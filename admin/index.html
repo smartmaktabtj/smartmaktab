@@ -235,106 +235,6 @@
               </table>
             </div>
 
-            <form id="roleForm" class="adm-grid adm-role-editor-card">
-              <div id="roleSelectedCard" class="adm-selected-user adm-wide" hidden>
-                <div class="adm-selected-user-main">
-                  <span class="adm-selected-user-tag" data-t="selectedUserBadge"></span>
-                  <strong id="roleSelectedLoginText"></strong>
-                  <span id="roleSelectedSubBadge" class="pill"></span>
-                </div>
-                <div class="adm-row" style="margin-top:0">
-                  <button id="roleSwitchToCreateBtn" type="button" class="btn alt sm" data-t="switchToNewUser"></button>
-                </div>
-              </div>
-
-              <div id="roleNewAccountBox" class="adm-grid adm-wide adm-subgrid">
-                <label class="adm-field">
-                  <span data-t="pickUser"></span>
-                  <select id="roleUserPick"></select>
-                </label>
-                <label class="adm-field">
-                  <span data-t="userEmail"></span>
-                  <input id="roleUserId" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="sharipov, 907972295 ё email">
-                </label>
-                <label class="adm-field">
-                  <span data-t="tempPassword"></span>
-                  <div class="adm-pass-wrap"><input id="roleTempPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="8" autocomplete="new-password"><button type="button" id="toggleRoleTempPassword" class="adm-pass-eye" aria-label="Показать пароль">👁️</button></div>
-                  <small data-t="tempPassHint"></small>
-                </label>
-                <div class="adm-field" style="align-self:end;gap:8px">
-                  <label class="adm-check"><input id="roleResetPass" type="checkbox"><span data-t="issueTempPassword"></span></label>
-                </div>
-                <p class="adm-latin-warn adm-wide" id="admRoleLatinWarn" hidden>⚠️ Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</p>
-              </div>
-
-              <label class="adm-field">
-                <span data-t="fullName"></span>
-                <input id="roleFullName" maxlength="160">
-              </label>
-              <label class="adm-field">
-                <span data-t="roleRegionFilter"></span>
-                <select id="roleRegionFilter"></select>
-              </label>
-              <label class="adm-field">
-                <span data-t="targetOrg"></span>
-                <select id="roleOrg" required></select>
-                <small id="roleOrgQuotaInfo" class="adm-quota-note"></small>
-              </label>
-              <label class="adm-field">
-                <span data-t="primaryPosition"></span>
-                <select id="rolePrimaryPos" required></select>
-                <small id="roleLoginAllowedHint"></small>
-              </label>
-              <label class="adm-field">
-                <span data-t="accessLevel"></span>
-                <select id="roleName"></select>
-                <small data-t="accessLevelHint"></small>
-              </label>
-              <label class="adm-field">
-                <span data-t="maxExtraPos"></span>
-                <input id="roleMaxExtra" type="number" min="0" max="19" value="0" required>
-                <small data-t="maxExtraHint"></small>
-              </label>
-              <label class="adm-field">
-                <span data-t="maxDevices"></span>
-                <input id="roleMaxDevices" type="number" min="1" max="40" value="2" required>
-                <small data-t="maxDevicesHint"></small>
-              </label>
-
-              <div id="roleGrantAccessBox" class="adm-grant-box adm-wide">
-                <div class="adm-grant-head">
-                  <strong data-t="grantBoxTitle"></strong>
-                  <button id="roleTesterPresetBtn" type="button" class="btn alt sm" data-t="testerPresetBtn"></button>
-                </div>
-                <div class="adm-grant-grid">
-                  <label class="adm-check"><input id="roleAccountActive" type="checkbox" checked><span data-t="accountActive"></span></label>
-                  <label class="adm-check"><input id="roleGrantFreeAccess" type="checkbox"><span data-t="grantFreeAccessLabel"></span></label>
-                  <label class="adm-field" id="roleGrantDaysWrap">
-                    <span data-t="grantDurationLabel"></span>
-                    <select id="roleGrantDays">
-                      <option value="30" data-t="grantDays30"></option>
-                      <option value="90" data-t="grantDays90"></option>
-                      <option value="180" data-t="grantDays180"></option>
-                      <option value="365" selected data-t="grantDays365"></option>
-                      <option value="3650" data-t="grantDays3650"></option>
-                      <option value="0" data-t="grantDaysRevoke"></option>
-                    </select>
-                  </label>
-                  <label class="adm-check"><input id="roleAliyaEnabled" type="checkbox"><span data-t="grantAliyaLabel"></span></label>
-                  <label class="adm-check"><input id="roleProStorageEnabled" type="checkbox"><span data-t="grantProStorageLabel"></span></label>
-                </div>
-                <small id="roleCurrentSubHint" class="adm-meta"></small>
-              </div>
-
-              <div class="adm-field adm-wide">
-                <span data-t="extraPositionsLabel"></span>
-                <div id="roleExtraPositionsBox" class="adm-checkbox-grid"></div>
-              </div>
-              <div class="adm-row adm-wide" style="align-self:end">
-                <button id="roleSubmitBtn" type="submit" class="btn" data-t="assignRole"></button>
-              </div>
-            </form>
-
             <section id="issuedAccessCard" class="adm-issued" hidden>
               <strong id="issuedAccessTitle"></strong>
               <pre id="issuedAccessText"></pre>
@@ -344,19 +244,134 @@
               </div>
             </section>
 
-            <h3 class="adm-subhead" data-t="devicesHeading"></h3>
-            <div class="adm-table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-t="colUser"></th>
-                    <th data-t="colDevice"></th>
-                    <th data-t="colLastSeen"></th>
-                    <th data-t="colActions"></th>
-                  </tr>
-                </thead>
-                <tbody id="devicesTbody"></tbody>
-              </table>
+            <details id="roleDevicesAccordion" class="adm-tree-box" style="margin-top:14px">
+              <summary class="adm-subhead" style="margin:0;cursor:pointer" data-t="devicesHeading"></summary>
+              <div class="adm-table-wrap" style="margin-top:10px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th data-t="colUser"></th>
+                      <th data-t="colDevice"></th>
+                      <th data-t="colLastSeen"></th>
+                      <th data-t="colActions"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="devicesTbody"></tbody>
+                </table>
+              </div>
+            </details>
+
+            <div id="roleEditorModal" class="adm-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="roleModalTitle" hidden>
+              <div class="adm-modal-dialog">
+                <div class="adm-modal-head">
+                  <h3 id="roleModalTitle"></h3>
+                  <button id="roleModalCloseBtn" type="button" class="btn alt sm" aria-label="✕">✕</button>
+                </div>
+
+                <form id="roleForm" class="adm-grid">
+                  <div id="roleSelectedCard" class="adm-selected-user adm-wide" hidden>
+                    <div class="adm-selected-user-main">
+                      <span class="adm-selected-user-tag" data-t="selectedUserBadge"></span>
+                      <strong id="roleSelectedLoginText"></strong>
+                      <span id="roleSelectedSubBadge" class="pill"></span>
+                    </div>
+                    <div class="adm-row" style="margin-top:0">
+                      <button id="roleSwitchToCreateBtn" type="button" class="btn alt sm" data-t="switchToNewUser"></button>
+                    </div>
+                  </div>
+
+                  <div id="roleNewAccountBox" class="adm-grid adm-wide adm-subgrid">
+                    <select id="roleUserPick" hidden></select>
+                    <label class="adm-field">
+                      <span data-t="userEmail"></span>
+                      <input id="roleUserId" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" required placeholder="sharipov, 907972295 ё email">
+                    </label>
+                    <label class="adm-field">
+                      <span data-t="tempPassword"></span>
+                      <div class="adm-pass-wrap"><input id="roleTempPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="new-password"><button type="button" id="toggleRoleTempPassword" class="adm-pass-eye" aria-label="Показать пароль">👁️</button></div>
+                      <small data-t="tempPassHint"></small>
+                    </label>
+                    <div class="adm-field" style="align-self:end;gap:8px">
+                      <label class="adm-check"><input id="roleResetPass" type="checkbox"><span data-t="issueTempPassword"></span></label>
+                    </div>
+                    <p class="adm-latin-warn adm-wide" id="admRoleLatinWarn" hidden>⚠️ Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</p>
+                  </div>
+
+                  <label class="adm-field">
+                    <span data-t="fullName"></span>
+                    <input id="roleFullName" maxlength="160">
+                  </label>
+                  <label class="adm-field">
+                    <span data-t="roleRegionFilter"></span>
+                    <select id="roleRegionFilter"></select>
+                  </label>
+                  <label class="adm-field">
+                    <span data-t="targetOrg"></span>
+                    <select id="roleOrg" required></select>
+                    <small id="roleOrgQuotaInfo" class="adm-quota-note"></small>
+                  </label>
+                  <label class="adm-field">
+                    <span data-t="primaryPosition"></span>
+                    <select id="rolePrimaryPos" required></select>
+                    <small id="roleLoginAllowedHint"></small>
+                  </label>
+                  <label class="adm-field">
+                    <span data-t="accessLevel"></span>
+                    <select id="roleName"></select>
+                    <small data-t="accessLevelHint"></small>
+                  </label>
+                  <label class="adm-field">
+                    <span data-t="maxExtraPos"></span>
+                    <input id="roleMaxExtra" type="number" min="0" max="19" value="0" required>
+                    <small data-t="maxExtraHint"></small>
+                  </label>
+                  <label class="adm-field">
+                    <span data-t="maxDevices"></span>
+                    <input id="roleMaxDevices" type="number" min="1" max="40" value="2" required>
+                    <small data-t="maxDevicesHint"></small>
+                  </label>
+
+                  <div id="roleGrantAccessBox" class="adm-grant-box adm-wide">
+                    <div class="adm-grant-head">
+                      <strong data-t="grantBoxTitle"></strong>
+                      <button id="roleTesterPresetBtn" type="button" class="btn alt sm" data-t="testerPresetBtn"></button>
+                    </div>
+                    <div class="adm-grant-grid">
+                      <label class="adm-check"><input id="roleAccountActive" type="checkbox" checked><span data-t="accountActive"></span></label>
+                      <label class="adm-check"><input id="roleGrantFreeAccess" type="checkbox"><span data-t="grantFreeAccessLabel"></span></label>
+                      <label class="adm-field" id="roleGrantDaysWrap">
+                        <span data-t="grantDurationLabel"></span>
+                        <select id="roleGrantDays">
+                          <option value="30" data-t="grantDays30"></option>
+                          <option value="90" data-t="grantDays90"></option>
+                          <option value="180" data-t="grantDays180"></option>
+                          <option value="365" selected data-t="grantDays365"></option>
+                          <option value="3650" data-t="grantDays3650"></option>
+                          <option value="0" data-t="grantDaysRevoke"></option>
+                        </select>
+                      </label>
+                      <label class="adm-check"><input id="roleAliyaEnabled" type="checkbox"><span data-t="grantAliyaLabel"></span></label>
+                      <label class="adm-check"><input id="roleProStorageEnabled" type="checkbox"><span data-t="grantProStorageLabel"></span></label>
+                    </div>
+                    <small id="roleCurrentSubHint" class="adm-meta"></small>
+                  </div>
+
+                  <div class="adm-field adm-wide">
+                    <span data-t="extraPositionsLabel"></span>
+                    <div id="roleExtraPositionsBox" class="adm-checkbox-grid"></div>
+                  </div>
+
+                  <p id="roleFormStatus" class="adm-status adm-wide" role="status" hidden></p>
+
+                  <div class="adm-modal-actions adm-wide">
+                    <button id="roleSubmitBtn" type="submit" class="btn" data-t="assignRole"></button>
+                    <button id="roleModalResetPassBtn" type="button" class="btn alt" data-t="resetPassword" hidden></button>
+                    <button id="roleModalResetDevBtn" type="button" class="btn alt" data-t="resetDevices" hidden></button>
+                    <button id="roleDeleteUserBtn" type="button" class="btn danger" data-t="deleteUserAccount" hidden></button>
+                    <button id="roleModalCancelBtn" type="button" class="btn alt" data-t="cancelBtn"></button>
+                  </div>
+                </form>
+              </div>
             </div>
           </section>
 

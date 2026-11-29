@@ -73,6 +73,70 @@ async function listAllAuthUsers(adminClient: ReturnType<typeof createClient>) {
   return collected;
 }
 
+async function collectUserDraftStoragePaths(
+  adminClient: ReturnType<typeof createClient>,
+  userId: string,
+): Promise<string[]> {
+  const paths = new Set<string>();
+  try {
+    const { data: rootEntries, error } = await adminClient.storage
+      .from('doc-drafts-private')
+      .list(userId, { limit: 1000 });
+    if (error || !Array.isArray(rootEntries)) return [];
+    for (const entry of rootEntries) {
+      if (!entry?.name) continue;
+      if (entry.id) {
+        paths.add(`${userId}/${entry.name}`);
+      } else {
+        const subPrefix = `${userId}/${entry.name}`;
+        const { data: subEntries } = await adminClient.storage
+          .from('doc-drafts-private')
+          .list(subPrefix, { limit: 1000 });
+        for (const sub of Array.isArray(subEntries) ? subEntries : []) {
+          if (sub?.name && sub.id) paths.add(`${subPrefix}/${sub.name}`);
+        }
+      }
+    }
+  } catch {
+    // Best-effort listing; DB draft_storage_path values are also merged below
+  }
+  return [...paths];
+}
+
+async function purgeAndDeleteUserAccount(
+  adminClient: ReturnType<typeof createClient>,
+  targetUserId: string,
+): Promise<{ ok: boolean; status: number; error?: string; storage_deleted_count?: number }> {
+  const listedPaths = await collectUserDraftStoragePaths(adminClient, targetUserId);
+  const { data: purgeRes, error: purgeErr } = await adminClient.rpc('service_purge_user_account', {
+    p_target_user_id: targetUserId,
+  });
+  if (purgeErr) {
+    const msg = purgeErr.message || 'purge_failed';
+    const status = msg.includes('cannot_delete_super_admin') ? 403 : 400;
+    return { ok: false, status, error: msg };
+  }
+
+  const dbDraftPaths = Array.isArray(purgeRes?.draft_storage_paths)
+    ? purgeRes.draft_storage_paths.filter((x: unknown): x is string => typeof x === 'string' && x.trim().length > 0)
+    : [];
+  const allPaths = [...new Set([...listedPaths, ...dbDraftPaths])];
+  let storageDeletedCount = 0;
+  for (let i = 0; i < allPaths.length; i += 100) {
+    const batch = allPaths.slice(i, i + 100);
+    if (!batch.length) continue;
+    const { error: rmErr } = await adminClient.storage.from('doc-drafts-private').remove(batch);
+    if (!rmErr) storageDeletedCount += batch.length;
+  }
+
+  const { error: authDelErr } = await adminClient.auth.admin.deleteUser(targetUserId);
+  if (authDelErr && !/not\s*found/i.test(authDelErr.message || '')) {
+    return { ok: false, status: 400, error: authDelErr.message || 'auth_delete_failed' };
+  }
+
+  return { ok: true, status: 200, storage_deleted_count: storageDeletedCount };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -178,10 +242,8 @@ Deno.serve(async (req) => {
 
       let deletedAuth = false;
       if (delRes?.should_delete_auth_user) {
-        const { error: authDelErr } = await adminClient.auth.admin.deleteUser(targetUserId);
-        if (!authDelErr) {
-          deletedAuth = true;
-        }
+        const purgeOut = await purgeAndDeleteUserAccount(adminClient, targetUserId);
+        if (purgeOut.ok) deletedAuth = true;
       }
 
       return json(200, {
@@ -189,6 +251,30 @@ Deno.serve(async (req) => {
         user_id: targetUserId,
         organization_id: orgId,
         deleted_auth_user: deletedAuth,
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Self-service full account deletion for any signed-in non-super-admin user
+    // -----------------------------------------------------------------------
+    if (action === 'delete_my_account') {
+      if (ctx?.is_super_admin === true) {
+        return json(403, { error: 'cannot_delete_super_admin' });
+      }
+      const { data: isPriv } = await adminClient.rpc('service_is_privileged_admin', {
+        p_user_id: ctx.user_id,
+      });
+      if (isPriv === true && ctx?.is_admin_manager !== true) {
+        return json(403, { error: 'cannot_delete_super_admin' });
+      }
+      const purgeOut = await purgeAndDeleteUserAccount(adminClient, ctx.user_id);
+      if (!purgeOut.ok) {
+        return json(purgeOut.status, { error: purgeOut.error || 'delete_my_account_failed' });
+      }
+      return json(200, {
+        deleted: true,
+        user_id: ctx.user_id,
+        storage_deleted_count: purgeOut.storage_deleted_count ?? 0,
       });
     }
 
@@ -361,13 +447,14 @@ Deno.serve(async (req) => {
       if (!hasAdminPerm('roles')) {
         return json(403, { error: 'super_admin_required' });
       }
+      const rawUserId = typeof body?.user_id === 'string' ? body.user_id.trim() : '';
+      const hasExplicitUserId = /^[0-9a-f-]{36}$/i.test(rawUserId);
       const rawIdentifier = typeof body?.login === 'string' && body.login.trim()
         ? body.login.trim()
         : (typeof body?.email === 'string' ? body.email.trim() : '');
       const parsedLogin = rawIdentifier ? normalizeLoginOrEmail(rawIdentifier) : { valid: true, email: '', display: '' };
       const rawEmail = parsedLogin.email;
       const loginDisplay = parsedLogin.display;
-      const rawUserId = typeof body?.user_id === 'string' ? body.user_id.trim() : '';
       const orgId = typeof body?.org_id === 'string' ? body.org_id.trim() : '';
       let role = typeof body?.role === 'string' ? body.role.trim() : '';
       const primaryPosition = typeof body?.primary_position === 'string' && body.primary_position.trim()
@@ -376,9 +463,13 @@ Deno.serve(async (req) => {
       const extraPositions = Array.isArray(body?.extra_positions)
         ? body.extra_positions.filter((x: unknown): x is string => typeof x === 'string' && x.trim().length > 0).map((x: string) => x.trim().toLowerCase())
         : [];
-      const maxExtraPositions = Number.isInteger(body?.max_extra_positions) ? Number(body.max_extra_positions) : extraPositions.length;
+      const rawMaxExtra = Number.isFinite(Number(body?.max_extra_positions))
+        ? Math.trunc(Number(body.max_extra_positions))
+        : extraPositions.length;
+      const maxExtraPositions = Math.max(extraPositions.length, Math.min(19, Math.max(0, rawMaxExtra)));
       const defaultDevices = Math.min(40, Math.max(2, (1 + extraPositions.length) * 2));
-      const maxDevices = Number.isInteger(body?.max_devices) ? Number(body.max_devices) : defaultDevices;
+      const rawMaxDev = Number.isFinite(Number(body?.max_devices)) ? Math.trunc(Number(body.max_devices)) : defaultDevices;
+      const maxDevices = Math.max(1, Math.min(40, rawMaxDev));
       const accountActive = body?.account_active !== false;
       const aliyaEnabled = body?.aliya_enabled === true;
       const customMethodName = typeof body?.custom_method_name === 'string' ? body.custom_method_name.trim().slice(0, 120) : '';
@@ -413,13 +504,10 @@ Deno.serve(async (req) => {
           return json(403, { error: 'region_scope_denied' });
         }
       }
-      if (maxExtraPositions < 0 || maxExtraPositions > 19 || maxDevices < 1 || maxDevices > 40) {
-        return json(400, { error: 'invalid_quotas' });
-      }
-      if (!rawEmail && !/^[0-9a-f-]{36}$/i.test(rawUserId)) {
+      if (!rawEmail && !hasExplicitUserId) {
         return json(400, { error: 'email_or_user_id_required' });
       }
-      if (rawIdentifier && !parsedLogin.valid) {
+      if (!hasExplicitUserId && rawIdentifier && !parsedLogin.valid) {
         return json(400, { error: 'invalid_email' });
       }
       if (customPassword && customPassword.length < 6) {
@@ -427,7 +515,7 @@ Deno.serve(async (req) => {
       }
 
       const authUsers = await listAllAuthUsers(adminClient);
-      let existing = rawUserId
+      let existing = hasExplicitUserId
         ? authUsers.find((u) => u.id === rawUserId)
         : undefined;
       if (!existing && rawEmail) {
@@ -477,11 +565,15 @@ Deno.serve(async (req) => {
         }
       }
 
-      if (fullName || loginDisplay) {
+      const resolvedLoginDisplay = loginDisplay
+        || (typeof existing?.user_metadata?.login_name === 'string' ? existing.user_metadata.login_name : '')
+        || (targetEmail.endsWith('@login.smartmaktab.tj') ? targetEmail.replace(/@login\.smartmaktab\.tj$/, '') : targetEmail);
+
+      if (fullName || resolvedLoginDisplay) {
         await adminClient.rpc('service_upsert_user_profile', {
           p_user_id: targetUserId,
           p_full_name: fullName || null,
-          p_login_name: loginDisplay || null,
+          p_login_name: resolvedLoginDisplay || null,
           p_preferred_lang: preferredLang,
         });
       }
@@ -507,7 +599,7 @@ Deno.serve(async (req) => {
       return json(200, {
         user_id: targetUserId,
         email: targetEmail,
-        login_name: loginDisplay || targetEmail,
+        login_name: resolvedLoginDisplay || targetEmail,
         full_name: fullName,
         membership_id: membershipId,
         organization_id: orgId,
@@ -525,6 +617,49 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (action === 'delete_user') {
+      if (!hasAdminPerm('roles')) {
+        return json(403, { error: 'super_admin_required' });
+      }
+      const targetUserId = typeof body?.user_id === 'string' ? body.user_id.trim() : '';
+      if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) {
+        return json(400, { error: 'invalid_user_id' });
+      }
+      if (targetUserId === ctx.user_id) {
+        return json(400, { error: 'cannot_delete_self_in_admin' });
+      }
+
+      const { data: isPriv } = await adminClient.rpc('service_is_privileged_admin', {
+        p_user_id: targetUserId,
+      });
+      if (!isSuperAdmin && isPriv === true) {
+        return json(403, { error: 'cannot_modify_privileged_account' });
+      }
+      if (!isSuperAdmin && managerRegionScope) {
+        const { data: memOrgs } = await adminClient
+          .from('school_memberships')
+          .select('organization_id, organizations!inner(region_name)')
+          .eq('user_id', targetUserId);
+        const rows = Array.isArray(memOrgs) ? memOrgs : [];
+        if (rows.length > 0 && rows.some((r: Record<string, unknown>) => {
+          const org = r.organizations as { region_name?: string } | undefined;
+          return String(org?.region_name || '').trim().toLowerCase() !== managerRegionScope;
+        })) {
+          return json(403, { error: 'region_scope_denied' });
+        }
+      }
+
+      const purgeOut = await purgeAndDeleteUserAccount(adminClient, targetUserId);
+      if (!purgeOut.ok) {
+        return json(purgeOut.status, { error: purgeOut.error || 'delete_user_failed' });
+      }
+      return json(200, {
+        deleted: true,
+        user_id: targetUserId,
+        storage_deleted_count: purgeOut.storage_deleted_count ?? 0,
+      });
+    }
+
     if (action === 'reset_password') {
       if (!hasAdminPerm('roles')) {
         return json(403, { error: 'super_admin_required' });
@@ -532,7 +667,7 @@ Deno.serve(async (req) => {
       const rawUserId = typeof body?.user_id === 'string' ? body.user_id.trim() : '';
       const rawEmail = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
       const customPassword = typeof body?.password === 'string' ? body.password.trim() : '';
-      if (customPassword && customPassword.length < 8) {
+      if (customPassword && customPassword.length < 6) {
         return json(400, { error: 'password_too_short' });
       }
       const authUsers = await listAllAuthUsers(adminClient);

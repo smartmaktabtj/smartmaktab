@@ -220,6 +220,7 @@ before(async () => {
     '../supabase/migrations/20261201000100_stage4_admin_managers_students_tahlil.sql',
     '../supabase/migrations/20261202000100_aliya_school_context_and_audit.sql',
     '../supabase/migrations/20261202000200_admin_grant_user_access.sql',
+    '../supabase/migrations/20261202000300_full_user_account_delete_and_assign_fix.sql',
   ]) {
     await db.exec(await read(m));
   }
@@ -456,5 +457,78 @@ test('Stage 5 DB: Admin grants unpaid tester full access + Aliya + Pro Storage w
   const revokedLic = (await as(9, () => q('select public.get_license_status($1) as lic', [schoolBId])))[0].lic;
   assert.equal(revokedLic.access_allowed, false);
 });
+
+test('Stage 6 DB: admin_assign_membership defaults new row without grant_days to 30-day trial & syncs max_extra_positions', async () => {
+  await q('insert into auth.users values ($1,$2,now()) on conflict (id) do nothing', [uid(10), 'fresh_teacher@example.test']);
+  const freshSchoolId = (await as(1, () => q("select public.admin_upsert_organization('МТМУ № 99','school',null,null,'Суғд','Хуҷанд','MTMU-99') as id")))[0].id;
+
+  // No school_licenses row and p_grant_days=NULL -> must assign 30-day trial and sync max_extra_positions >= extra count
+  await as(1, () => q(
+    "select public.admin_assign_membership($1,$2,'teacher','school-teacher',array['school-library-head','school-class-teacher']::text[],0,2,true,false,'',null,0)",
+    [uid(10), freshSchoolId],
+  ));
+  const mem = (await as(10, () => q('select subscription_status, subscription_expires_at, max_extra_positions, verification_status from public.school_memberships where user_id=$1 and organization_id=$2', [uid(10), freshSchoolId])))[0];
+  assert.equal(mem.subscription_status, 'trial');
+  assert.ok(mem.subscription_expires_at);
+  assert.equal(mem.max_extra_positions, 2);
+  assert.equal(mem.verification_status, 'verified');
+
+  const lic = (await as(10, () => q('select public.get_license_status($1) as lic', [freshSchoolId])))[0].lic;
+  assert.equal(lic.access_allowed, true);
+  assert.equal(lic.status, 'trial');
+});
+
+test('Stage 6 DB: full account purge deletes user and all related rows including audit_events while protecting super_admin', async () => {
+  // 1) Super-admin cannot be purged
+  await assert.rejects(
+    q('select public.service_purge_user_account($1)', [uid(1)]),
+    /cannot_delete_super_admin/,
+  );
+
+  // 2) Populate target user uid(10) across dependent tables + audit_events (actor & record)
+  const memRow = (await q('select id, organization_id from public.school_memberships where user_id=$1 limit 1', [uid(10)]))[0];
+  const targetOrgId = memRow.organization_id;
+
+  await q("insert into public.user_profiles(user_id, login_name, full_name, preferred_lang) values ($1,'fresh_teacher','Омӯзгори Тоза','tg') on conflict (user_id) do update set full_name=excluded.full_name", [uid(10)]);
+  const folderId = (await q("insert into public.user_document_folders(user_id, name) values ($1,'Папкаи ман') returning id", [uid(10)]))[0].id;
+  const tplId = (await q('select id from public.document_templates limit 1'))[0]?.id;
+  if (tplId) {
+    await q("insert into public.user_document_items(user_id, template_id, folder_id, custom_title, has_draft) values ($1,$2,$3,'Нақшаи ман',true)", [uid(10), tplId, folderId]);
+  }
+  await q("insert into public.user_device_sessions(user_id, organization_id, device_id, device_label, device_kind) values ($1,$2,'device-test-000010','Chrome','desktop')", [uid(10), targetOrgId]);
+  await q("insert into public.payment_submissions(organization_id, submitted_by, provider_code, receipt_hash, amount_declared, status) values ($1,$2,'dc',repeat('a',64),15,'pending')", [targetOrgId, uid(10)]);
+  await q("insert into public.audit_events(organization_id, actor_id, db_role, action, table_name, record_id) values ($1,$2,'authenticated','INSERT','manual_test',$3)", [targetOrgId, uid(10), uid(5)]);
+  await q("insert into public.audit_events(organization_id, actor_id, db_role, action, table_name, record_id) values ($1,$2,'authenticated','INSERT','manual_test',$3)", [targetOrgId, uid(1), uid(10)]);
+
+  const countBy = async (tbl, col = 'user_id') => Number((await q(`select count(*)::int as c from public.${tbl} where ${col}=$1`, [uid(10)]))[0].c);
+  assert.equal(await countBy('user_profiles'), 1);
+  assert.equal(await countBy('school_memberships'), 1);
+  assert.equal(await countBy('user_document_folders'), 1);
+  assert.equal(await countBy('user_device_sessions'), 1);
+  assert.equal(await countBy('payment_submissions', 'submitted_by'), 1);
+  assert.equal(Number((await q('select count(*)::int as c from public.audit_events where actor_id=$1 or record_id=$1', [uid(10)]))[0].c) >= 2, true);
+
+  // 3) Purge + delete from auth.users -> succeeds with zero FK violations and leaves zero rows anywhere
+  await q('select public.service_purge_user_account($1)', [uid(10)]);
+  await q('delete from auth.users where id=$1', [uid(10)]);
+
+  assert.equal(Number((await q('select count(*)::int as c from auth.users where id=$1', [uid(10)]))[0].c), 0);
+  for (const [tbl, col] of [
+    ['user_profiles', 'user_id'],
+    ['school_memberships', 'user_id'],
+    ['user_document_folders', 'user_id'],
+    ['user_document_items', 'user_id'],
+    ['user_device_sessions', 'user_id'],
+    ['payment_submissions', 'submitted_by'],
+  ]) {
+    assert.equal(await countBy(tbl, col), 0, `${tbl} must have 0 rows after purge`);
+  }
+  assert.equal(Number((await q('select count(*)::int as c from public.audit_events where actor_id=$1 or record_id=$1 or record_id=$2', [uid(10), memRow.id]))[0].c), 0);
+
+  // 4) Other users remain completely intact
+  assert.equal(Number((await q('select count(*)::int as c from public.user_profiles where user_id=$1', [uid(5)]))[0].c), 1);
+  assert.equal(Number((await q('select count(*)::int as c from public.school_memberships where user_id=$1', [uid(5)]))[0].c) >= 1, true);
+});
+
 
 

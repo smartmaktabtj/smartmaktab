@@ -378,12 +378,13 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
         created_at: '2026-11-18T10:00:00Z',
       },
     ];
-    const authUsersList = [
+    let authUsersList = [
       { id: testerId, email: 'tester_no_pay@login.smartmaktab.tj', login_name: 'tester_no_pay', full_name: 'Тестировщик Али', preferred_lang: 'ru', created_at: '2026-11-24T12:00:00Z' },
       { id: trialId, email: 'trial_user@login.smartmaktab.tj', login_name: 'trial_user', full_name: 'Неоплаченный Учитель', preferred_lang: 'tg', created_at: '2026-11-20T10:00:00Z' },
       { id: paidId, email: 'paid_director@login.smartmaktab.tj', login_name: 'paid_director', full_name: 'Оплаченный Директор', preferred_lang: 'tg', created_at: '2026-11-18T10:00:00Z' },
     ];
     const capturedAssignCalls = [];
+    const capturedDeleteCalls = [];
 
     await page.route('https://*.supabase.co/**', async route => {
       const url = route.request().url();
@@ -419,6 +420,12 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
         const body = JSON.parse(route.request().postData() || '{}');
         if (body.action === 'list_users') {
           return route.fulfill({ status: 200, headers, body: JSON.stringify({ users: authUsersList }) });
+        }
+        if (body.action === 'delete_user') {
+          capturedDeleteCalls.push(body);
+          authUsersList = authUsersList.filter(u => u.id !== body.user_id);
+          membershipsState = membershipsState.filter(m => m.user_id !== body.user_id);
+          return route.fulfill({ status: 200, headers, body: JSON.stringify({ deleted: true, user_id: body.user_id }) });
         }
         if (body.action === 'assign_or_create') {
           capturedAssignCalls.push(body);
@@ -481,7 +488,8 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     await page.locator('[data-tab="roles"]').click();
     await page.locator('section[data-pane="roles"]').waitFor({ state: 'visible' });
 
-    // 1) All 3 users (including unpaid & unassigned tester_no_pay) appear in #rolesTbody
+    // 1) Editor modal is hidden by default; all 3 users appear in #rolesTbody
+    assert.equal(await page.locator('#roleEditorModal').isHidden(), true);
     await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).waitFor({ state: 'visible' });
     assert.equal(await page.locator('#rolesTbody tr').count(), 3);
 
@@ -492,14 +500,17 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     await page.locator('#roleUserSearchClearBtn').click();
     assert.equal(await page.locator('#rolesTbody tr').count(), 3);
 
-    // 3) Click on login -> populates selected user banner, HIDES new-account login/password inputs
+    // 3) Click on login -> opens modal, populates selected user banner, HIDES & disables new-account inputs
     await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).click();
+    await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
     await page.locator('#roleSelectedCard').waitFor({ state: 'visible' });
     assert.match(await page.locator('#roleSelectedLoginText').innerText(), /tester_no_pay/);
     assert.equal(await page.locator('#roleNewAccountBox').isHidden(), true);
+    assert.equal(await page.locator('#roleUserId').evaluate(el => el.disabled), true);
     assert.equal(await page.locator('#roleUserId').evaluate(el => el.required), false);
+    assert.equal(await page.locator('#roleDeleteUserBtn').isVisible(), true);
 
-    // 4) Click 1-button tester preset (365 days + Aliya + Pro Storage) and save WITHOUT entering password
+    // 4) Click 1-button tester preset (365 days + Aliya + Pro Storage) and save -> closes modal automatically
     await page.locator('#roleTesterPresetBtn').click();
     assert.equal(await page.locator('#roleGrantFreeAccess').isChecked(), true);
     assert.equal(await page.locator('#roleAliyaEnabled').isChecked(), true);
@@ -507,9 +518,10 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     await page.screenshot({ path: `${SHOT_DIR}/admin-roles-grant-tester.png` });
 
     await page.locator('#roleSubmitBtn').click();
-    await page.waitForTimeout(200);
+    await page.locator('#roleEditorModal').waitFor({ state: 'hidden' });
     assert.equal(capturedAssignCalls.length, 1);
     assert.equal(capturedAssignCalls[0].user_id, testerId);
+    assert.equal(capturedAssignCalls[0].login, undefined);
     assert.equal(capturedAssignCalls[0].grant_days, 365);
     assert.equal(capturedAssignCalls[0].aliya_enabled, true);
     assert.equal(capturedAssignCalls[0].storage_pack_count, 1);
@@ -523,11 +535,87 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     assert.ok(testerRowText.includes('✦ Алия'));
     assert.ok(testerRowText.includes('💾 Pro +50'));
 
-    // 5) Clicking "+ Новый пользователь" restores the login/password creation inputs cleanly
+    // 5) Clicking "+ Новый пользователь" opens modal in create mode & Cancel closes it
     await page.locator('#roleNewUserBtn').click();
+    await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#roleNewAccountBox').isVisible(), true);
+    assert.equal(await page.locator('#roleUserId').evaluate(el => el.disabled), false);
     assert.equal(await page.locator('#roleUserId').evaluate(el => el.required), true);
+    await page.locator('#roleModalCancelBtn').click();
+    await page.locator('#roleEditorModal').waitFor({ state: 'hidden' });
 
+    // 6) Self-admin row (paid_director) hides delete button; tester_no_pay can be deleted completely via modal confirm
+    await page.locator('#rolesTbody .adm-login-btn', { hasText: 'paid_director' }).click();
+    await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#roleDeleteUserBtn').isHidden(), true);
+    await page.locator('#roleModalCloseBtn').click();
+
+    await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).click();
+    await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
+    await page.locator('#roleDeleteUserBtn').click();
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.danger').click();
+    await page.locator('#roleEditorModal').waitFor({ state: 'hidden' });
+
+    assert.equal(capturedDeleteCalls.length, 1);
+    assert.equal(capturedDeleteCalls[0].user_id, testerId);
+    assert.equal(await page.locator('#rolesTbody tr', { hasText: 'tester_no_pay' }).count(), 0);
+    assert.equal(await page.locator('#rolesTbody tr').count(), 2);
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Cabinet settings: user self-deletes account with double confirm, wipes local storage, and sees startup deleted notice', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await mockSupabaseRoutes(page, { isSuperAdmin: false, aliyaEnabled: false });
+
+    const selfDeleteCalls = [];
+    await page.route('https://*.supabase.co/functions/v1/admin-users', async route => {
+      const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const body = JSON.parse(route.request().postData() || '{}');
+      if (body.action === 'delete_my_account') {
+        selfDeleteCalls.push(body);
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ deleted: true, self: true }) });
+      }
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({}) });
+    });
+
+    await page.addInitScript(() => {
+      if (location.search.includes('setup=1')) return;
+      const orgId = 'aa000000-0000-4000-8000-000000000001';
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'tok', user: { id: 'bb000000-0000-4000-8000-000000000001' } }));
+      localStorage.setItem('smartmaktab.cloud.last_org.v1', orgId);
+      localStorage.setItem(`smartmaktab.license.v1.${orgId}`, JSON.stringify({ status: 'active' }));
+    });
+    await page.goto(`${base}/cabinets/school/teacher.html?school=demo-a&lang=tg`);
+    await homeView(page);
+
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('#smProfileDangerZone').waitFor({ state: 'visible' });
+    await page.locator('#deleteMyAccountBtn').click();
+
+    // Double confirmation
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.danger').click();
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.danger').click();
+
+    await page.waitForURL(/index\.html\?setup=1/, { timeout: 10000 });
+    await page.locator('#loginError').waitFor({ state: 'visible' });
+    const noticeText = await page.locator('#loginError').innerText();
+    assert.ok(noticeText.includes('Ҳисоб') || noticeText.includes('Аккаунт'), `expected account deleted notice, got: ${noticeText}`);
+
+    assert.equal(selfDeleteCalls.length, 1);
+    const remainingAccountKeys = await page.evaluate(() =>
+      Object.keys(localStorage).filter(k => k.startsWith('smartmaktab.') && k !== 'smartmaktab.language.v1'),
+    );
+    assert.deepEqual(remainingAccountKeys, []);
+    assert.equal(await page.evaluate(() => location.search.includes('account_deleted=')), false);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
