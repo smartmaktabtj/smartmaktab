@@ -2038,13 +2038,13 @@ function renderTables() {
       if (m.aliya_enabled === true) {
         const aPill = document.createElement('span');
         aPill.className = 'pill';
-        aPill.innerHTML = `${smIcon('sparkles', 12)}<span class="sm-sr-only">✦ </span><span>${t('aliyaActivePill')}</span>`;
+        aPill.innerHTML = `${smIcon('sparkles', 12)}<span><i class="sm-inline-a11y">✦ </i>${t('aliyaActivePill')}</span>`;
         pillsWrap.append(aPill);
       }
       if (isProStorageActive(m)) {
         const pPill = document.createElement('span');
         pPill.className = 'pill';
-        pPill.innerHTML = `${smIcon('save', 12)}<span class="sm-sr-only">💾 </span><span>${t('proStoragePill')}</span>`;
+        pPill.innerHTML = `${smIcon('save', 12)}<span><i class="sm-inline-a11y">💾 </i>${t('proStoragePill')}</span>`;
         pillsWrap.append(pPill);
       }
 

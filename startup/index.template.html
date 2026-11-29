@@ -181,6 +181,11 @@
 .row{background:var(--surface-alt);border:1px solid var(--line);border-radius:13px;padding:13px;margin-top:10px}
 .row h3{margin:0;font-size:1.01rem;overflow-wrap:anywhere}
 .row .inputs{margin-top:10px}
+.form-section-card{background:var(--surface-alt);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:10px}
+.form-section-card:first-child{margin-top:0}
+.form-section-title{margin:0 0 10px;font-size:.92rem;font-weight:750;color:var(--green);display:flex;align-items:center;gap:7px}
+[data-theme="dark"] .form-section-card{background:#20332b;border-color:#324c40}
+.role-search-bar{max-width:460px;margin-bottom:12px}
 
 .button{
  display:inline-flex;align-items:center;justify-content:center;gap:7px;
@@ -384,6 +389,9 @@ input[type="password"]::-ms-clear{display:none;}
 <h2 tabindex="-1" data-tg="Вазифаи асосиро интихоб кунед">Вазифаи асосиро интихоб кунед</h2>
 <div class="setup-step-body">
 <p class="intro" data-tg="Як вазифаи асосии муассисаро интихоб кунед.">Як вазифаи асосии муассисаро интихоб кунед.</p>
+<div class="role-search-bar">
+<div class="input-icon-wrap"><span class="input-lead-ico" aria-hidden="true"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span><input id="primaryRoleSearch" type="search" maxlength="60" placeholder="Ҷустуҷӯи вазифа (масалан: Омӯзгор, Директор…)" autocomplete="off"></div>
+</div>
 <div id="primaryChoices" class="choices"></div>
 </div>
 <div class="foot">
@@ -433,17 +441,25 @@ input[type="password"]::-ms-clear{display:none;}
 <div class="setup-step-body">
 <p id="mainFormRole" class="intro"></p>
 <form id="primaryForm" inert autocomplete="off">
+<div class="form-section-card">
+<h3 class="form-section-title" data-tg="1. Маълумоти шахсӣ">1. Маълумоти шахсӣ</h3>
 <div class="inputs">
 <label class="field"><span data-tg="Ном">Ном</span><input id="firstName" required maxlength="60"></label>
 <label class="field"><span data-tg="Насаб">Насаб</span><input id="lastName" required maxlength="60"></label>
 <label class="field"><span data-tg="Номи падар">Номи падар</span><input id="middleName" maxlength="60"></label>
 <label class="field"><span data-tg="Санаи таваллуд (рр.мм.сссс)">Санаи таваллуд (рр.мм.сссс)</span><input id="birthYear" type="text" inputmode="numeric" maxlength="10" required placeholder="15.05.1985" autocomplete="bday"></label>
 <label class="field"><span data-tg="Ҷинс">Ҷинс</span><select id="genderSelect" required><option value="" data-tg="Интихоб кунед">Интихоб кунед</option><option value="female" data-tg="Зан">Зан</option><option value="male" data-tg="Мард">Мард</option></select></label>
+</div>
+</div>
+<div class="form-section-card">
+<h3 class="form-section-title" data-tg="2. Ихтисос, собиқа ва муассиса">2. Ихтисос, собиқа ва муассиса</h3>
+<div class="inputs">
 <label class="field"><span data-tg="Ихтисос (аз рӯи диплом)">Ихтисос (аз рӯи диплом)</span><input id="specialtyInput" required maxlength="100"></label>
 <label class="field"><span data-tg="Собиқаи кор дар соҳаи маориф (сол)">Собиқаи кор дар соҳаи маориф (сол)</span><input id="eduYearsInput" type="number" min="0" max="70" required placeholder="5"></label>
 <label class="field"><span data-tg="Маълумот (таҳсилот)">Маълумот (таҳсилот)</span><select id="educationSelect" required><option value="" data-tg="Интихоб кунед">Интихоб кунед</option><option value="higher" data-tg="Олӣ">Олӣ</option><option value="bachelor" data-tg="Бакалавр">Бакалавр</option><option value="specialist" data-tg="Мутахассис">Мутахассис</option><option value="master" data-tg="Магистр">Магистр</option><option value="vocational" data-tg="Миёнаи касбӣ">Миёнаи касбӣ</option><option value="other" data-tg="Дигар">Дигар</option></select></label>
 <label class="field"><span data-tg="Навъи муассиса">Навъи муассиса</span><select id="institutionTypeSelect" required><option value="" data-tg="Интихоб кунед">Интихоб кунед</option><option value="school" data-tg="Мактаби таҳсилоти умумӣ">Мактаби таҳсилоти умумӣ</option><option value="gymnasium" data-tg="Гимназия">Гимназия</option><option value="lyceum" data-tg="Литсей">Литсей</option><option value="boarding" data-tg="Мактаб-интернат">Мактаб-интернат</option><option value="preschool" data-tg="Муассисаи томактабӣ">Муассисаи томактабӣ</option><option value="vocational" data-tg="Литсейи касбӣ / Коллеҷ">Литсейи касбӣ / Коллеҷ</option></select></label>
 <label class="field"><span data-tg="Тартиби таҳсил (Баст)">Тартиби таҳсил (Баст)</span><select id="institutionShiftsSelect" required><option value="" data-tg="Интихоб кунед">Интихоб кунед</option><option value="one" data-tg="Як баст">Як баст</option><option value="two" data-tg="Ду баст">Ду баст</option><option value="three" data-tg="Се баст">Се баст</option></select></label>
+</div>
 </div>
 <label class="field" id="customMethodWrap" hidden style="margin-top:10px"><span data-tg="Номи иттиҳодияи методии шумо">Номи иттиҳодияи методии шумо</span><input id="customMethodNameInput" maxlength="120" placeholder="Масалан: Иттиҳодияи методии фанҳои дақиқ"></label>
 <fieldset class="choice-set" style="margin-top:10px">

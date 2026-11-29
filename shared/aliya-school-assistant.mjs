@@ -7,12 +7,31 @@ const DEFAULT_ALIYA_PRICE_TJS = 30;
 const SESSION_KEY = 'smartmaktab.cloud.session.v1';
 const LAST_ORG_KEY = 'smartmaktab.cloud.last_org.v1';
 const PROFILE_KEY = 'smartmaktab.profile.v1';
+const ALIYA_MODE_KEY = 'smartmaktab.ui.aliya_mode.v1';
 
 const isRu = () => document.documentElement.lang === 'ru';
 const txt = (tg, ru) => (isRu() ? ru : tg);
 
 function safeJson(raw) {
   try { return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+function getCurrentSmTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+function readAliyaModePref() {
+  try {
+    return globalThis.localStorage?.getItem(ALIYA_MODE_KEY) === 'expanded' ? 'expanded' : 'split';
+  } catch {
+    return 'split';
+  }
+}
+
+function writeAliyaModePref(mode) {
+  try {
+    globalThis.localStorage?.setItem(ALIYA_MODE_KEY, mode === 'expanded' ? 'expanded' : 'split');
+  } catch {}
 }
 
 function readLocalAccessSnapshot(explicitOrgId = '') {
@@ -130,29 +149,66 @@ function ensureModalStyles() {
   const st = document.createElement('style');
   st.id = 'smAliyaAssistantStyles';
   st.textContent = `
-    .sm-aliya-dialog{border:1px solid rgba(232,201,109,.4);border-radius:20px;padding:0;max-width:480px;width:min(94vw,480px);background:#0f1b2e;color:#f8fafc;box-shadow:0 24px 64px rgba(0,0,0,.6);}
-    .sm-aliya-dialog::backdrop{background:rgba(4,9,18,.72);backdrop-filter:blur(6px);}
+    .sm-aliya-dialog{border:1px solid var(--line,#c8ddd1);border-radius:20px;padding:0;max-width:500px;width:min(94vw,500px);background:var(--paper,#ffffff);color:var(--ink,#152e24);box-shadow:0 24px 64px rgba(15,46,34,.24);}
+    [data-theme="dark"] .sm-aliya-dialog{background:#182721;color:#ebf6ef;border-color:#355044;box-shadow:0 24px 64px rgba(0,0,0,.58);}
+    .sm-aliya-dialog::backdrop{background:rgba(10,24,18,.52);backdrop-filter:blur(5px);}
     .sm-aliya-dialog-body{padding:24px;}
-    .sm-aliya-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(232,201,109,.14);color:#e8c96d;font-size:12px;font-weight:700;margin-bottom:10px;}
-    .sm-aliya-dialog h3{margin:0 0 8px;font-size:1.25rem;color:#fff;}
-    .sm-aliya-dialog p{margin:0 0 12px;font-size:.92rem;line-height:1.5;color:#cbd5e1;}
-    .sm-aliya-perks{margin:0 0 18px;padding:0 0 0 18px;font-size:.88rem;line-height:1.6;color:#e2e8f0;}
+    .sm-aliya-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--tint,#e6f4ed);color:var(--brand,#0f6248);border:1px solid var(--line,#c8ddd1);font-size:12px;font-weight:750;margin-bottom:12px;}
+    [data-theme="dark"] .sm-aliya-badge{background:rgba(156,226,189,.12);color:#9ce2bd;border-color:rgba(156,226,189,.25);}
+    .sm-aliya-dialog h3{margin:0 0 8px;font-size:1.25rem;letter-spacing:-.02em;color:inherit;}
+    .sm-aliya-dialog p{margin:0 0 14px;font-size:.92rem;line-height:1.55;color:var(--muted,#4b6358);}
+    .sm-aliya-perks{margin:0 0 20px;padding:0;list-style:none;display:grid;gap:8px;font-size:.88rem;line-height:1.5;}
+    .sm-aliya-perks li{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border-radius:11px;background:var(--surface-alt,#f6faf7);border:1px solid var(--line,#c8ddd1);}
+    [data-theme="dark"] .sm-aliya-perks li{background:#13201b;border-color:#2d453b;}
+    .sm-aliya-perks li .sm-ico{color:var(--brand,#0f6248);margin-top:2px;}
     .sm-aliya-dialog-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;}
-    .sm-aliya-iframe-dialog{border:0;border-radius:16px;padding:0;width:min(1180px,96vw);height:min(860px,92dvh);max-width:none;max-height:none;background:#0b1729;box-shadow:0 24px 64px rgba(0,0,0,.65);overflow:hidden;}
-    .sm-aliya-iframe-dialog::backdrop{background:rgba(4,9,18,.78);backdrop-filter:blur(6px);}
-    .sm-aliya-iframe-shell{display:flex;flex-direction:column;height:100%;width:100%;}
-    .sm-aliya-iframe-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0e1b30;border-bottom:1px solid rgba(255,255,255,.12);color:#f1f5f9;}
-    .sm-aliya-iframe-bar strong{font-size:.95rem;display:flex;align-items:center;gap:8px;}
-    .sm-aliya-iframe-frame{flex:1;width:100%;border:0;background:#0e1726;}
-    .sm-aliya-header-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;background:linear-gradient(135deg,#1d3557,#0f2036);color:#f5d57a;border:1px solid rgba(232,201,109,.5);border-radius:10px;padding:5px 11px;font-size:.83rem;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(15,32,54,.2);transition:transform .13s ease,box-shadow .16s ease,border-color .16s ease;}
-    .sm-aliya-header-btn:hover{border-color:#e8c96d;box-shadow:0 4px 12px rgba(15,32,54,.28);transform:translateY(-.5px);}
+
+    /* Seamless workspace-integrated Aliya & Reader panels */
+    .sm-aliya-iframe-dialog{border:0;padding:0;margin:0;max-width:none;max-height:none;background:var(--paper,#ffffff);color:var(--ink,#152e24);overflow:hidden;}
+    .sm-aliya-iframe-dialog:not([open]){display:none !important;}
+    [data-theme="dark"] .sm-aliya-iframe-dialog{background:#14211c;color:#ebf6ef;}
+
+    /* Docked Right Split-View inside .sm-workspace-shell on PC */
+    .sm-workspace-shell>.sm-aliya-iframe-dialog.is-split[open]{position:relative;flex:0 0 auto;width:clamp(385px,33vw,450px);height:100%;border-left:1px solid var(--line,#c8ddd1);border-radius:0;box-shadow:-6px 0 24px rgba(15,46,34,.07);display:flex;z-index:12;}
+    [data-theme="dark"] .sm-workspace-shell>.sm-aliya-iframe-dialog.is-split[open]{border-left-color:#355044;box-shadow:-6px 0 24px rgba(0,0,0,.32);}
+
+    /* Full Workspace Seamless View inside .sm-workspace-shell */
+    .sm-workspace-shell>.sm-aliya-iframe-dialog.is-expanded[open],
+    .sm-workspace-shell>.sm-aliya-iframe-dialog.is-reader[open]{position:absolute;inset:0;width:100%;height:100%;border-radius:0;display:flex;z-index:25;box-shadow:none;}
+
+    /* Modal fallback when outside .sm-workspace-shell (e.g., Admin portal) */
+    body>.sm-aliya-iframe-dialog[open]{width:min(1180px,96vw);height:min(860px,92dvh);margin:auto;border-radius:16px;border:1px solid var(--line,#c8ddd1);box-shadow:0 24px 64px rgba(15,46,34,.28);}
+    body>.sm-aliya-iframe-dialog::backdrop{background:rgba(10,24,18,.58);backdrop-filter:blur(5px);}
+
+    .sm-aliya-iframe-shell{display:flex;flex-direction:column;height:100%;width:100%;min-width:0;min-height:0;}
+    .sm-aliya-iframe-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:var(--surface-alt,#f6faf7);border-bottom:1px solid var(--line,#c8ddd1);color:var(--ink,#152e24);flex:none;}
+    [data-theme="dark"] .sm-aliya-iframe-bar{background:#182721;border-bottom-color:#355044;color:#ebf6ef;}
+    .sm-aliya-iframe-bar strong{font-size:.92rem;font-weight:750;display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .sm-aliya-bar-emblem{width:26px;height:26px;border-radius:8px;background:var(--tint,#e6f4ed);color:var(--brand,#0f6248);display:inline-grid;place-items:center;flex-shrink:0;}
+    [data-theme="dark"] .sm-aliya-bar-emblem{background:rgba(156,226,189,.15);color:#9ce2bd;}
+    .sm-aliya-bar-actions{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;}
+    .sm-aliya-bar-btn{border:1px solid var(--line,#c8ddd1);background:var(--paper,#ffffff);color:var(--ink,#152e24);border-radius:9px;min-height:32px;padding:4px 10px;font:inherit;font-size:.81rem;font-weight:660;display:inline-flex;align-items:center;gap:5px;cursor:pointer;transition:background .14s,border-color .14s,color .14s;}
+    .sm-aliya-bar-btn:hover{background:var(--tint,#e6f4ed);border-color:var(--brand,#0f6248);color:var(--brand,#0f6248);}
+    [data-theme="dark"] .sm-aliya-bar-btn{background:#13201b;border-color:#355044;color:#ebf6ef;}
+    [data-theme="dark"] .sm-aliya-bar-btn:hover{background:#1f352c;border-color:#9ce2bd;color:#9ce2bd;}
+    .sm-aliya-iframe-frame{flex:1;width:100%;height:100%;border:0;background:var(--paper,#ffffff);}
+    [data-theme="dark"] .sm-aliya-iframe-frame{background:#111a17;}
+
+    .sm-aliya-header-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;background:linear-gradient(135deg,#0f6248,#197a5b);color:#ffffff;border:1px solid rgba(15,98,72,.85);border-radius:10px;padding:5px 12px;font-size:.83rem;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(15,98,72,.2);transition:transform .13s ease,box-shadow .16s ease,filter .16s ease;}
+    .sm-aliya-header-btn:hover{filter:brightness(1.06);box-shadow:0 4px 12px rgba(15,98,72,.28);transform:translateY(-.5px);}
     .sm-aliya-header-btn:active{transform:translateY(1px);}
-    .sm-aliya-header-btn .sm-aliya-lock{display:inline-flex;align-items:center;gap:4px;font-size:11px;opacity:.92;background:rgba(232,201,109,.18);padding:2px 7px;border-radius:999px;}
-    @media (max-width:820px){
-      .sm-aliya-header-btn{min-height:38px;}
+    [data-theme="dark"] .sm-aliya-header-btn{background:linear-gradient(135deg,#1d5c46,#144232);color:#e9fbf1;border-color:rgba(156,226,189,.45);}
+    .sm-aliya-header-btn .sm-aliya-lock{display:inline-flex;align-items:center;gap:4px;font-size:11px;background:rgba(255,255,255,.18);color:#fff;padding:2px 7px;border-radius:999px;}
+
+    @media (max-width:960px){
+      .sm-workspace-shell>.sm-aliya-iframe-dialog.is-split[open]{position:fixed;inset:0;width:100vw;height:100dvh;z-index:1300;border-left:0;}
+      .sm-workspace-shell>.sm-aliya-iframe-dialog.is-expanded[open],
+      .sm-workspace-shell>.sm-aliya-iframe-dialog.is-reader[open]{position:fixed;inset:0;width:100vw;height:100dvh;z-index:1300;}
+      .sm-aliya-bar-btn[data-toggle-aliya-mode]{display:none;}
     }
     @media (max-width:720px){
-      .sm-aliya-iframe-dialog{width:100vw;height:100dvh;border-radius:0;}
+      body>.sm-aliya-iframe-dialog[open]{width:100vw;height:100dvh;border-radius:0;}
+      .sm-aliya-dialog-body{padding:18px;}
     }
   `;
   document.head.append(st);
@@ -164,16 +220,16 @@ export function showAliyaPurchaseGateDialog({ reason = 'aliya_not_purchased', pr
   dlg.className = 'sm-aliya-dialog';
   const authNeeded = reason === 'auth_required';
   const title = authNeeded
-    ? txt('Воридшавӣ ба абр лозим аст', 'Требуется вход в облачный аккаунт')
+    ? txt('Воридшавӣ ба система лозим аст', 'Требуется вход в аккаунт системы')
     : txt('Алия AI — Ёвари зеҳнии мактаб', 'Алия ИИ — Умный помощник школы');
   const lead = authNeeded
     ? txt(
-      'Барои истифодаи Алия AI аввал ба ҳисоби абрии SmartMaktab ворид шавед.',
-      'Для работы с Алия ИИ сначала войдите в облачный аккаунт SmartMaktab.'
+      'Барои истифодаи Алия AI аввал ба ҳисоби SmartMaktab ворид шавед.',
+      'Для работы с Алия ИИ сначала войдите в аккаунт SmartMaktab.'
     )
     : txt(
-      `Модули Алия AI (${priceTjs} сомонӣ / моҳ) барои корбар харидорӣ нашудааст. Пас аз харид тамоми абзорҳои зеҳнии зерин фаъол мешаванд:`,
-      `Модуль Алия ИИ (${priceTjs} сомони / мес.) не оплачен для вашего аккаунта. После подключения открываются все возможности:`
+      `Модули Алия AI (${priceTjs} сомонӣ / моҳ) барои корбар фаъол нашудааст. Пас аз пайвасткунӣ тамоми абзорҳои зеҳнӣ кушода мешаванд:`,
+      `Модуль Алия ИИ (${priceTjs} сомони / мес.) не подключён для вашего аккаунта. После подключения открываются все возможности:`
     );
 
   dlg.innerHTML = `
@@ -182,14 +238,14 @@ export function showAliyaPurchaseGateDialog({ reason = 'aliya_not_purchased', pr
       <h3>${title}</h3>
       <p>${lead}</p>
       <ul class="sm-aliya-perks">
-        <li>${txt('Чат бо назардошти вазифаи шумо ва маълумоти иҷозатдодашудаи мактаб', 'Чат с учётом вашей должности и разрешённых данных школы')}</li>
-        <li>${txt('Муҳаррири Word бо Алия: нақшаи солона → нақшаи моҳона, таҳлил, протокол ва хатогирӣ', 'Помощник в Word: годовой план → месячный план, анализ, протоколы и проверка орфографии')}</li>
-        <li>${txt('Китобхона: хулоса, тест, конспекти дарс, тарҷума ва OCR-и китобҳои сканшуда', 'Библиотека: выжимка, тесты, конспекты уроков, перевод и OCR сканов')}</li>
+        <li>${smIcon('messageSquare', 16)}<span>${txt('Чат бо назардошти вазифаи шумо ва маълумоти иҷозатдодашудаи мактаб', 'Чат с учётом вашей должности и разрешённых данных школы')}</span></li>
+        <li>${smIcon('fileText', 16)}<span>${txt('Муҳаррири Word бо Алия: нақшаи солона → нақшаи моҳона, таҳлил, протокол ва хатогирӣ', 'Помощник в Word: годовой план → месячный план, анализ, протоколы и проверка орфографии')}</span></li>
+        <li>${smIcon('bookOpen', 16)}<span>${txt('Китобхона: хулоса, тест, конспекти дарс, тарҷума ва OCR-и китобҳои сканшуда', 'Библиотека: выжимка, тесты, конспекты уроков, перевод и OCR сканов')}</span></li>
       </ul>
       <div class="sm-aliya-dialog-actions">
         <button type="button" class="button alt" data-close-gate>${txt('Пӯшидан', 'Закрыть')}</button>
         <button type="button" class="button" data-buy-aliya>
-          ${authNeeded ? txt('Воридшавӣ / Пардохт', 'Войти / Оплатить') : txt(`Харидани Алия (${priceTjs} сом./моҳ)`, `Купить Алия (${priceTjs} сом./мес.)`)}
+          ${authNeeded ? txt('Воридшавӣ / Пардохт', 'Войти / Оплатить') : txt(`Пайваст кардани Алия (${priceTjs} сом./моҳ)`, `Подключить Алия (${priceTjs} сом./мес.)`)}
         </button>
       </div>
     </div>
@@ -219,26 +275,47 @@ function registerHostBridge(extra = {}, onClose = null) {
     aliyaEnabled: extra.aliyaEnabled ?? snap.aliyaEnabled,
     isSuperAdmin: extra.isSuperAdmin ?? snap.isSuperAdmin,
     schoolName: extra.schoolName || snap.schoolName,
+    theme: getCurrentSmTheme(),
     closeModal: onClose,
     openPurchaseWizard: () => {
       if (onClose) onClose();
       document.dispatchEvent(new CustomEvent('sm:open-payment-wizard', { detail: { preselectAliya: true } }));
     },
   };
-  window.__smGetAliyaHostState = () => state;
+  window.__smGetAliyaHostState = () => ({ ...state, theme: getCurrentSmTheme() });
   window.__smOpenAliyaPurchase = state.openPurchaseWizard;
   window.__smCloseAliyaModal = onClose;
 }
 
+function bindLiveThemeForwarder(frameEl) {
+  const obs = new MutationObserver(() => {
+    try {
+      frameEl?.contentWindow?.postMessage({ type: 'sm-theme', theme: getCurrentSmTheme() }, '*');
+    } catch {}
+  });
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => obs.disconnect();
+}
+
 export async function openAliyaSchoolModal(options = {}) {
   const trigger = options.trigger || null;
+
+  // Toggle if already open and no specific prompt/tab was requested
+  const existing = document.querySelector('dialog.sm-aliya-iframe-dialog.is-aliya-hub[open]');
+  if (existing && !options.prompt && !options.tab) {
+    existing.querySelector('[data-close-iframe]')?.click();
+    return true;
+  }
+  if (existing) {
+    existing.querySelector('[data-close-iframe]')?.click();
+  }
+
   const gate = checkAliyaPurchaseAccess(options);
   if (!gate.allowed) {
     showAliyaPurchaseGateDialog({ reason: gate.reason, priceTjs: gate.priceTjs, trigger });
     return false;
   }
 
-  // Verify live with server if authenticated and not super_admin
   if (!gate.isSuperAdmin && gate.accessToken && gate.orgId) {
     const serverCtx = await fetchRoleScopedAliyaContext(gate.orgId, gate.activePosition);
     if (!serverCtx?.allowed) {
@@ -252,12 +329,23 @@ export async function openAliyaSchoolModal(options = {}) {
   }
 
   ensureModalStyles();
+  const shellHost = document.querySelector('.sm-workspace-shell');
+  let mode = readAliyaModePref();
   const dlg = document.createElement('dialog');
-  dlg.className = 'sm-aliya-iframe-dialog';
+  dlg.className = `sm-aliya-iframe-dialog is-aliya-hub ${mode === 'expanded' ? 'is-expanded' : 'is-split'}`;
 
+  let stopThemeObs = null;
+  const onEsc = (ev) => {
+    if (ev.key === 'Escape' && dlg.open && !document.querySelector('.sm-dlg-backdrop')) {
+      closeModal();
+    }
+  };
   const closeModal = () => {
+    document.removeEventListener('keydown', onEsc);
+    stopThemeObs?.();
     try { dlg.close(); } catch {}
     dlg.remove();
+    document.dispatchEvent(new CustomEvent('sm:aliya-state', { detail: { open: false } }));
     trigger?.focus?.();
   };
 
@@ -271,38 +359,84 @@ export async function openAliyaSchoolModal(options = {}) {
   }, closeModal);
 
   const hubUrl = new URL(`${resolveKitobkhonaBaseUrl()}/aliya/index.html`, location.href);
+  hubUrl.searchParams.set('embed', '1');
+  hubUrl.searchParams.set('smTheme', getCurrentSmTheme());
   if (gate.orgId) hubUrl.searchParams.set('orgId', gate.orgId);
   if (gate.activePosition) hubUrl.searchParams.set('pos', gate.activePosition);
   if (options.tab) hubUrl.searchParams.set('tab', options.tab);
   if (options.prompt) hubUrl.searchParams.set('prompt', options.prompt);
 
+  const renderModeBtnLabel = () => {
+    const isExp = mode === 'expanded';
+    return `${smIcon(isExp ? 'panelRight' : 'maximize', 14)}<span>${isExp ? txt('Ба паҳлӯ', 'Боковая панель') : txt('Васеъ кардан', 'Во весь экран')}</span>`;
+  };
+
   dlg.innerHTML = `
     <div class="sm-aliya-iframe-shell">
       <div class="sm-aliya-iframe-bar">
-        <strong>${smIcon('sparkles', 16)}<span>${txt('Алия AI · SmartMaktab', 'Алия ИИ · SmartMaktab')}</span></strong>
-        <button type="button" class="button alt" data-close-iframe>${smIcon('x', 15)}<span>${txt('Пӯшидан', 'Закрыть')}</span></button>
+        <strong><span class="sm-aliya-bar-emblem">${smIcon('sparkles', 15)}</span><span>${txt('Алия AI · Ёвари мактаб', 'Алия ИИ · Помощник школы')}</span></strong>
+        <div class="sm-aliya-bar-actions">
+          ${shellHost ? `<button type="button" class="sm-aliya-bar-btn" data-toggle-aliya-mode>${renderModeBtnLabel()}</button>` : ''}
+          <button type="button" class="sm-aliya-bar-btn" data-close-iframe>${smIcon('x', 15)}<span>${txt('Пӯшидан', 'Закрыть')}</span></button>
+        </div>
       </div>
       <iframe class="sm-aliya-iframe-frame" title="Алия AI" allow="clipboard-write" src="${hubUrl.toString()}"></iframe>
     </div>
   `;
+
+  const modeBtn = dlg.querySelector('[data-toggle-aliya-mode]');
+  if (modeBtn) {
+    modeBtn.addEventListener('click', () => {
+      mode = mode === 'expanded' ? 'split' : 'expanded';
+      writeAliyaModePref(mode);
+      dlg.classList.toggle('is-expanded', mode === 'expanded');
+      dlg.classList.toggle('is-split', mode !== 'expanded');
+      modeBtn.innerHTML = renderModeBtnLabel();
+    });
+  }
+
   dlg.querySelector('[data-close-iframe]').addEventListener('click', closeModal);
   dlg.addEventListener('cancel', closeModal);
-  document.body.append(dlg);
-  dlg.showModal();
+
+  const frameEl = dlg.querySelector('iframe');
+  stopThemeObs = bindLiveThemeForwarder(frameEl);
+  document.addEventListener('keydown', onEsc);
+
+  if (shellHost) {
+    shellHost.appendChild(dlg);
+    dlg.show();
+  } else {
+    document.body.append(dlg);
+    dlg.showModal();
+  }
+  document.dispatchEvent(new CustomEvent('sm:aliya-state', { detail: { open: true, mode } }));
   return true;
 }
 
 export function openKitobkhonaBookModal(book, options = {}) {
   if (!book?.url) return false;
   ensureModalStyles();
+
+  // Close any open reader panel first
+  document.querySelector('dialog.sm-aliya-iframe-dialog.is-reader[open]')?.querySelector('[data-close-reader]')?.click();
+
   const snap = readLocalAccessSnapshot(options.orgId || '');
+  const shellHost = document.querySelector('.sm-workspace-shell');
   const dlg = document.createElement('dialog');
-  dlg.className = 'sm-aliya-iframe-dialog';
+  dlg.className = 'sm-aliya-iframe-dialog is-reader';
+
+  let stopThemeObs = null;
+  const onEsc = (ev) => {
+    if (ev.key === 'Escape' && dlg.open) closeModal();
+  };
   const closeModal = () => {
+    document.removeEventListener('keydown', onEsc);
+    stopThemeObs?.();
     try { dlg.close(); } catch {}
     dlg.remove();
     options.trigger?.focus?.();
   };
+
   registerHostBridge({
     orgId: options.orgId || snap.orgId,
     activePosition: options.activePosition || snap.activePosition,
@@ -315,6 +449,8 @@ export function openKitobkhonaBookModal(book, options = {}) {
 
   const readerUrl = new URL(`${resolveKitobkhonaBaseUrl()}/reader.html`, location.href);
   readerUrl.searchParams.set('url', book.url);
+  readerUrl.searchParams.set('embed', '1');
+  readerUrl.searchParams.set('smTheme', getCurrentSmTheme());
   if (book.title) readerUrl.searchParams.set('name', book.title);
   if (snap.orgId) readerUrl.searchParams.set('orgId', snap.orgId);
   if (snap.activePosition) readerUrl.searchParams.set('pos', snap.activePosition);
@@ -322,16 +458,26 @@ export function openKitobkhonaBookModal(book, options = {}) {
   dlg.innerHTML = `
     <div class="sm-aliya-iframe-shell">
       <div class="sm-aliya-iframe-bar">
-        <strong>${smIcon('bookOpen', 16)}<span>${String(book.title || txt('Китобхона', 'Читалка')).replace(/[<>]/g, '')}</span></strong>
-        <button type="button" class="button alt" data-close-reader>${smIcon('x', 15)}<span>${txt('Пӯшидан', 'Закрыть')}</span></button>
+        <strong><span class="sm-aliya-bar-emblem">${smIcon('bookOpen', 15)}</span><span>${String(book.title || txt('Китобхона', 'Учебник')).replace(/[<>]/g, '')}</span></strong>
+        <div class="sm-aliya-bar-actions">
+          <button type="button" class="sm-aliya-bar-btn" data-close-reader>${smIcon('arrowLeft', 15)}<span>${txt('Бозгашт ба утоқ', 'Назад в кабинет')}</span></button>
+        </div>
       </div>
       <iframe class="sm-aliya-iframe-frame" title="Kitobkhona Reader" allow="clipboard-write" src="${readerUrl.toString()}"></iframe>
     </div>
   `;
   dlg.querySelector('[data-close-reader]').addEventListener('click', closeModal);
   dlg.addEventListener('cancel', closeModal);
-  document.body.append(dlg);
-  dlg.showModal();
+  stopThemeObs = bindLiveThemeForwarder(dlg.querySelector('iframe'));
+  document.addEventListener('keydown', onEsc);
+
+  if (shellHost) {
+    shellHost.appendChild(dlg);
+    dlg.show();
+  } else {
+    document.body.append(dlg);
+    dlg.showModal();
+  }
   return true;
 }
 

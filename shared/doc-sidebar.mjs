@@ -10,67 +10,162 @@ import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
 
+const RECENT_DOCS_KEY = 'smartmaktab.ui.recent_docs.v1';
+const SIDEBAR_TAB_KEY = 'smartmaktab.ui.doc_tab.v1';
+const SIDEBAR_PIN_KEY = 'smartmaktab.ui.doc_pin.v1';
+const OPEN_CATS_KEY = 'smartmaktab.ui.doc_open_cats.v1';
+
 const SIDEBAR_CSS = `
-.sm-home-layout{display:grid;grid-template-columns:clamp(325px,26.5vw,370px) minmax(0,1fr);gap:16px;align-items:start}
-.sm-home-layout.sm-doc-collapsed{grid-template-columns:56px minmax(0,1fr)}
-.sm-home-main{min-width:0;display:flex;flex-direction:column;gap:10px}
-.sm-doc-sidebar{background:#fff;border:1px solid var(--line,#d7e6dd);border-radius:16px;padding:14px;position:sticky;top:12px;max-height:calc(100dvh - 104px);overflow-y:auto;display:flex;flex-direction:column;gap:11px;box-shadow:0 2px 10px rgba(17,99,71,.05)}
-[data-theme="dark"] .sm-doc-sidebar{background:#182420;border-color:var(--line,#2e453b)}
-.sm-home-layout.sm-doc-collapsed .sm-doc-sidebar{padding:10px 6px;align-items:center}
-.sm-home-layout.sm-doc-collapsed .sm-doc-sidebar-body{display:none}
+.sm-workspace-shell{flex:1;min-height:0;min-width:0;display:flex;flex-direction:row;align-items:stretch;overflow:hidden;position:relative}
+.sm-workspace-center{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.sm-home-layout{display:block;min-width:0}
+.sm-home-main{min-width:0;display:flex;flex-direction:column;gap:12px}
+
+.sm-doc-sidebar{width:clamp(330px,25.5vw,360px);flex:0 0 auto;background:var(--paper,#ffffff);border-right:1px solid var(--line,#c8ddd1);display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;transition:width .2s cubic-bezier(.2,.8,.2,1),background .18s ease;z-index:6}
+[data-theme="dark"] .sm-doc-sidebar{background:#16231e;border-right-color:var(--line,#355044)}
+
+.sm-workspace-shell.sm-doc-collapsed .sm-doc-sidebar{width:54px}
+.sm-workspace-shell.sm-doc-collapsed .sm-doc-sidebar-body,
+.sm-workspace-shell.sm-doc-collapsed .sm-doc-head h2,
+.sm-workspace-shell.sm-doc-collapsed .sm-doc-footer-zone{display:none}
+.sm-workspace-shell.sm-doc-collapsed .sm-doc-top-zone{padding:10px 8px;border-bottom:0;align-items:center}
+.sm-workspace-shell.sm-doc-collapsed .sm-doc-head{justify-content:center;width:100%}
+.sm-doc-rail-nav{display:none;flex-direction:column;align-items:center;gap:8px;padding:4px 0 12px;width:100%}
+.sm-workspace-shell.sm-doc-collapsed .sm-doc-rail-nav{display:flex}
+.sm-doc-rail-btn{width:36px;height:36px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--muted,#4b6358);display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.sm-doc-rail-btn:hover,.sm-doc-rail-btn.active{background:var(--tint,#e6f4ed);color:var(--brand,#0f6248);border-color:var(--line,#c8ddd1)}
+[data-theme="dark"] .sm-doc-rail-btn:hover,[data-theme="dark"] .sm-doc-rail-btn.active{background:rgba(156,226,189,.12);color:var(--brand,#9ce2bd);border-color:rgba(156,226,189,.24)}
+
+.sm-doc-top-zone{flex:none;padding:12px 14px 10px;border-bottom:1px solid var(--line,#c8ddd1);display:flex;flex-direction:column;gap:9px;background:var(--paper,#ffffff)}
+[data-theme="dark"] .sm-doc-top-zone{background:#16231e}
 .sm-doc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.sm-doc-head h2{margin:0;font-size:15.5px;font-weight:750;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sm-home-layout.sm-doc-collapsed .sm-doc-head h2{display:none}
-.sm-doc-collapse-btn{border:1px solid var(--line,#d7e6dd);background:var(--tint,#e7f4eb);color:var(--brand,#116347);border-radius:8px;width:32px;height:30px;cursor:pointer;font-weight:700;display:grid;place-items:center;flex-shrink:0}
-.sm-doc-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:3px;border-radius:10px;background:#f1f5f9;border:1px solid var(--line,#d7e6dd)}
-[data-theme="dark"] .sm-doc-tabs{background:rgba(255,255,255,.05)}
-.sm-doc-tab{border:0;background:transparent;color:inherit;border-radius:7px;padding:7px 4px;font-size:12px;font-weight:700;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .12s,color .12s}
-.sm-doc-tab.active{background:var(--brand,#116347);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.sm-doc-search{width:100%;border:1px solid #bcd3c5;border-radius:10px;padding:8px 11px;font-size:13px;background:transparent;color:inherit;box-sizing:border-box}
-.sm-doc-quota{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:10px;background:var(--tint,#e7f4eb);color:var(--ink,#18332a);font-size:11.5px;font-weight:650;flex-wrap:nowrap}
-[data-theme="dark"] .sm-doc-quota{background:rgba(255,255,255,.06);color:inherit}
-.sm-doc-quota span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sm-doc-pro-link{border:0;background:var(--brand,#116347);color:#fff;border-radius:7px;padding:4px 9px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0}
-.sm-doc-cat{border:1px solid var(--line,#d7e6dd);border-radius:11px;padding:7px 9px;margin-bottom:7px;background:rgba(255,255,255,.55)}
-[data-theme="dark"] .sm-doc-cat{background:rgba(255,255,255,.02)}
-.sm-doc-cat>summary{cursor:pointer;font-weight:750;font-size:13.5px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 2px;user-select:none}
+.sm-doc-head h2{margin:0;font-size:15px;font-weight:760;letter-spacing:-.015em;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink,#152e24)}
+.sm-doc-head h2 .sm-ico{color:var(--brand,#0f6248)}
+.sm-doc-head-btns{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
+.sm-doc-collapse-btn,.sm-doc-mobile-close{border:1px solid var(--line,#c8ddd1);background:var(--surface-alt,#f6faf7);color:var(--ink,#152e24);border-radius:9px;width:32px;height:32px;cursor:pointer;display:grid;place-items:center;flex-shrink:0;transition:background .14s,border-color .14s,color .14s}
+.sm-doc-collapse-btn:hover,.sm-doc-mobile-close:hover{background:var(--tint,#e6f4ed);border-color:var(--brand,#0f6248);color:var(--brand,#0f6248)}
+[data-theme="dark"] .sm-doc-collapse-btn,[data-theme="dark"] .sm-doc-mobile-close{background:#1e3029;border-color:var(--line,#355044);color:var(--ink,#ebf6ef)}
+.sm-doc-mobile-close{display:none}
+
+.sm-doc-sidebar-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.sm-doc-controls-sub{flex:none;padding:10px 14px 8px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid rgba(15,98,72,.08)}
+[data-theme="dark"] .sm-doc-controls-sub{border-bottom-color:rgba(255,255,255,.06)}
+
+.sm-doc-search-wrap{position:relative;display:flex;align-items:center}
+.sm-doc-search-ico{position:absolute;left:10px;color:var(--muted,#4b6358);display:inline-flex;pointer-events:none}
+.sm-doc-search{width:100%;height:36px;border:1px solid var(--line,#c8ddd1);border-radius:10px;padding:0 30px 0 32px;font-size:13px;background:var(--surface-alt,#f6faf7);color:var(--ink,#152e24);box-sizing:border-box;transition:border-color .15s,background .15s,box-shadow .15s}
+.sm-doc-search:focus{outline:none;border-color:var(--brand,#0f6248);background:var(--paper,#fff);box-shadow:0 0 0 3px rgba(15,98,72,.12)}
+[data-theme="dark"] .sm-doc-search{background:#111c18;border-color:var(--line,#355044);color:var(--ink,#ebf6ef)}
+[data-theme="dark"] .sm-doc-search:focus{background:#182822;border-color:var(--brand,#9ce2bd);box-shadow:0 0 0 3px rgba(156,226,189,.14)}
+.sm-doc-search-clear{position:absolute;right:6px;border:0;background:transparent;color:var(--muted,#4b6358);width:22px;height:22px;border-radius:6px;display:grid;place-items:center;cursor:pointer;padding:0}
+.sm-doc-search-clear:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+
+.sm-doc-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:3px;border-radius:10px;background:var(--surface-alt,#f1f6f3);border:1px solid var(--line,#c8ddd1)}
+[data-theme="dark"] .sm-doc-tabs{background:#111c18;border-color:var(--line,#355044)}
+.sm-doc-tab{border:0;background:transparent;color:var(--muted,#4b6358);border-radius:7px;padding:6px 4px;font-size:12px;font-weight:700;cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .14s,color .14s,box-shadow .14s}
+.sm-doc-tab:hover{color:var(--ink,#152e24)}
+.sm-doc-tab.active{background:var(--brand,#0f6248);color:#fff;box-shadow:0 1px 3px rgba(15,46,34,.18)}
+[data-theme="dark"] .sm-doc-tab.active{background:var(--brand,#9ce2bd);color:#0f241c}
+
+.sm-doc-scroll-zone{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px 14px;scrollbar-width:thin}
+
+.sm-doc-recent{border:1px solid var(--line,#c8ddd1);border-radius:11px;padding:7px 9px;margin-bottom:9px;background:linear-gradient(180deg,rgba(15,98,72,.04),transparent)}
+[data-theme="dark"] .sm-doc-recent{background:rgba(156,226,189,.04);border-color:var(--line,#355044)}
+.sm-doc-recent-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:11.5px;font-weight:750;color:var(--muted,#4b6358);text-transform:uppercase;letter-spacing:.03em}
+.sm-doc-recent-head span{display:inline-flex;align-items:center;gap:5px}
+.sm-doc-recent-clear{border:0;background:transparent;color:var(--muted,#4b6358);font-size:11px;cursor:pointer;padding:2px 5px;border-radius:5px}
+.sm-doc-recent-clear:hover{background:var(--tint,#e6f4ed);color:var(--brand,#0f6248)}
+
+.sm-doc-cat{border:1px solid var(--line,#c8ddd1);border-radius:12px;padding:6px 9px;margin-bottom:8px;background:var(--surface-alt,#f9fcfa);transition:border-color .14s}
+.sm-doc-cat[open]{background:var(--paper,#ffffff);box-shadow:0 2px 8px rgba(15,46,34,.04)}
+[data-theme="dark"] .sm-doc-cat{background:#182721;border-color:var(--line,#355044)}
+[data-theme="dark"] .sm-doc-cat[open]{background:#1b2c25}
+.sm-doc-cat>summary{cursor:pointer;font-weight:730;font-size:13.2px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 2px;user-select:none;border-bottom:0}
 .sm-doc-cat>summary::-webkit-details-marker{display:none}
-.sm-doc-cat>summary::after{content:'▸';font-size:12px;opacity:.7;transition:transform .14s;flex-shrink:0}
+.sm-doc-cat-title{display:inline-flex;align-items:center;gap:7px;min-width:0;flex:1}
+.sm-doc-cat-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-doc-cat-title .sm-ico{color:var(--brand,#0f6248)}
+.sm-doc-cat-meta{display:inline-flex;align-items:center;gap:5px;flex-shrink:0}
+.sm-doc-count-pill{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--tint,#e6f4ed);color:var(--brand,#0f6248)}
+[data-theme="dark"] .sm-doc-count-pill{background:rgba(156,226,189,.14);color:var(--brand,#9ce2bd)}
+.sm-doc-cat>summary::after{content:'▸';font-size:12px;opacity:.65;transition:transform .15s;flex-shrink:0}
 .sm-doc-cat[open]>summary::after{content:'▾';opacity:1}
-.sm-doc-sub{margin:6px 0 3px 4px;padding-left:9px;border-left:2px solid var(--line,#d7e6dd)}
-.sm-doc-sub-details{margin:5px 0}
-.sm-doc-sub-details>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted,#4b6259);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-radius:7px;user-select:none}
+
+.sm-doc-sub{margin:5px 0 2px 5px;padding-left:9px;border-left:2px solid var(--line,#c8ddd1)}
+.sm-doc-sub-details{margin:4px 0;padding:0;border-bottom:0}
+.sm-doc-sub-details>summary{cursor:pointer;font-size:12.3px;font-weight:700;color:var(--muted,#4b6358);list-style:none;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-radius:7px;user-select:none}
 .sm-doc-sub-details>summary::-webkit-details-marker{display:none}
-.sm-doc-sub-details>summary:hover{background:var(--tint,#e7f4eb);color:var(--brand,#116347)}
+.sm-doc-sub-details>summary:hover{background:var(--tint,#e6f4ed);color:var(--brand,#0f6248)}
+[data-theme="dark"] .sm-doc-sub-details>summary:hover{background:rgba(156,226,189,.1);color:var(--brand,#9ce2bd)}
 .sm-doc-sub-details>summary::after{content:'▸';font-size:11px;opacity:.7;flex-shrink:0}
 .sm-doc-sub-details[open]>summary::after{content:'▾';opacity:1}
-.sm-doc-sub-list{padding-top:3px}
-.sm-doc-file{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 6px;border-radius:9px;margin:2px 0;border:1px solid transparent;transition:background .12s,border-color .12s}
-.sm-doc-file:hover{background:var(--tint,#e7f4eb);border-color:var(--line,#d7e6dd)}
-[data-theme="dark"] .sm-doc-file:hover{background:rgba(255,255,255,.07)}
-.sm-doc-file-open{border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;flex:1;min-width:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;padding:2px 0;line-height:1.3}
+.sm-doc-sub-list{padding-top:2px}
+
+.sm-doc-file{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:9px;margin:2px 0;border:1px solid transparent;transition:background .12s,border-color .12s}
+.sm-doc-file:hover{background:var(--tint,#e6f4ed);border-color:var(--line,#c8ddd1)}
+[data-theme="dark"] .sm-doc-file:hover{background:rgba(156,226,189,.08);border-color:rgba(156,226,189,.2)}
+.sm-doc-file-open{border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;flex:1;min-width:0;font-size:12.8px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 0;line-height:1.32}
 .sm-doc-file-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-doc-fmt-tag{font-size:10px;font-weight:750;padding:1px 5px;border-radius:4px;background:#fee2e2;color:#991b1b;flex-shrink:0;text-transform:uppercase}
 [data-theme="dark"] .sm-doc-fmt-tag{background:#451a1a;color:#fca5a5}
-.sm-doc-file-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
-.sm-doc-mini-btn{border:1px solid var(--line,#d7e6dd);background:transparent;color:inherit;border-radius:7px;min-width:28px;height:28px;padding:0 5px;font-size:12.5px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap}
-.sm-doc-mini-btn:hover{background:rgba(17,99,71,.1);border-color:var(--brand,#116347)}
+.sm-doc-file-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;transition:opacity .12s}
+.sm-doc-file:hover .sm-doc-file-actions{opacity:1}
+.sm-doc-mini-btn{border:1px solid var(--line,#c8ddd1);background:var(--paper,#fff);color:var(--muted,#4b6358);border-radius:7px;min-width:27px;height:27px;padding:0 5px;font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap;transition:background .12s,border-color .12s,color .12s}
+[data-theme="dark"] .sm-doc-mini-btn{background:#15221d;border-color:var(--line,#355044);color:var(--muted,#9cb7a9)}
+.sm-doc-mini-btn:hover{background:var(--tint,#e6f4ed);border-color:var(--brand,#0f6248);color:var(--brand,#0f6248)}
 .sm-doc-mini-btn.fav-on{background:#fef3c7;border-color:#f59e0b;color:#b45309}
-.sm-doc-folder-row{border:1px solid var(--line,#d7e6dd);border-radius:11px;padding:7px 9px;margin-bottom:7px}
+[data-theme="dark"] .sm-doc-mini-btn.fav-on{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.5);color:#fbbf24}
+.sm-inline-a11y{display:inline;position:static;font-style:normal;font-size:.1px;line-height:0;opacity:.001;pointer-events:none;user-select:none}
+
+.sm-doc-folder-row{border:1px solid var(--line,#c8ddd1);border-radius:11px;padding:7px 9px;margin-bottom:7px;background:var(--surface-alt,#f9fcfa)}
+[data-theme="dark"] .sm-doc-folder-row{background:#182721}
+.sm-doc-folder-row>summary{border-bottom:0;padding:2px 0}
 .sm-doc-folder-row>summary::-webkit-details-marker{display:none}
 .sm-doc-folder-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.sm-doc-main-folders{background:#fff;border:1px solid var(--line,#d7e6dd);border-radius:14px;padding:7px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+
+.sm-doc-footer-zone{flex:none;padding:9px 12px;border-top:1px solid var(--line,#c8ddd1);background:var(--surface-alt,#f6faf7)}
+[data-theme="dark"] .sm-doc-footer-zone{background:#131f1a;border-top-color:var(--line,#355044)}
+.sm-doc-quota{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:650;color:var(--ink,#152e24)}
+.sm-doc-quota-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:4px}
+.sm-doc-quota-info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-doc-quota-bar{height:4px;border-radius:999px;background:rgba(15,98,72,.14);overflow:hidden}
+[data-theme="dark"] .sm-doc-quota-bar{background:rgba(255,255,255,.1)}
+.sm-doc-quota-fill{height:100%;border-radius:999px;background:var(--brand,#0f6248);transition:width .25s ease}
+.sm-doc-pro-link{border:0;background:var(--brand,#0f6248);color:#fff;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:filter .14s,transform .12s}
+.sm-doc-pro-link:hover{filter:brightness(1.06)}
+.sm-doc-pro-link:active{transform:translateY(1px)}
+[data-theme="dark"] .sm-doc-pro-link{background:var(--brand,#9ce2bd);color:#0f241c}
+
+.sm-doc-main-folders{background:var(--paper,#fff);border:1px solid var(--line,#c8ddd1);border-radius:14px;padding:8px 13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;box-shadow:var(--sm-shadow-xs,0 1px 2px rgba(15,46,34,.04))}
 [data-theme="dark"] .sm-doc-main-folders{background:#1b2a24}
-.sm-doc-folder-chips{display:flex;flex-wrap:wrap;align-items:center;gap:7px;flex:1}
-.sm-doc-chip{border:1px solid var(--line,#d7e6dd);background:var(--tint,#e7f4eb);color:var(--brand,#116347);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:650;cursor:pointer}
-.sm-doc-empty{font-size:12.5px;color:var(--muted,#4b6259);padding:8px 4px;margin:0}
-.sm-doc-dialog-backdrop{position:fixed;inset:0;z-index:11500;background:rgba(15,23,42,.55);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px}
-.sm-doc-dialog{background:#fff;color:#0f172a;border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 48px rgba(0,0,0,.26);display:flex;flex-direction:column;gap:12px}
-[data-theme="dark"] .sm-doc-dialog{background:#1e293b;color:#f1f5f9;border:1px solid #334155}
-@media(max-width:980px){
-  .sm-home-layout{grid-template-columns:1fr}
-  .sm-home-layout.sm-doc-collapsed{grid-template-columns:1fr}
-  .sm-doc-sidebar{position:static;max-height:none}
+.sm-doc-folder-chips{display:flex;flex-wrap:wrap;align-items:center;gap:7px;flex:1;min-width:0}
+.sm-doc-chip{border:1px solid var(--line,#c8ddd1);background:var(--tint,#e6f4ed);color:var(--brand,#0f6248);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:650;cursor:pointer;transition:border-color .14s,transform .12s}
+.sm-doc-chip:hover{border-color:var(--brand,#0f6248)}
+[data-theme="dark"] .sm-doc-chip{background:rgba(156,226,189,.12);color:var(--brand,#9ce2bd)}
+
+.sm-doc-mobile-trigger{display:none;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 14px;border-radius:13px;border:1px solid var(--line,#c8ddd1);background:var(--paper,#fff);color:var(--ink,#152e24);font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:var(--sm-shadow-xs)}
+[data-theme="dark"] .sm-doc-mobile-trigger{background:#1b2a24;color:var(--ink,#ebf6ef)}
+.sm-doc-mobile-backdrop{display:none}
+
+.sm-doc-empty{font-size:12.5px;color:var(--muted,#4b6358);padding:10px 6px;margin:0;line-height:1.45}
+.sm-doc-dialog-backdrop{position:fixed;inset:0;z-index:11500;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px}
+.sm-doc-dialog{background:var(--paper,#fff);color:var(--ink,#0f172a);border-radius:16px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 48px rgba(0,0,0,.26);display:flex;flex-direction:column;gap:12px;border:1px solid var(--line,#c8ddd1)}
+[data-theme="dark"] .sm-doc-dialog{background:#1b2a24;color:#f1f5f9;border-color:#355044}
+
+@media(max-width:960px){
+  .sm-doc-sidebar{position:fixed;inset:0 auto 0 0;width:min(88vw,350px) !important;height:100dvh;z-index:1200;transform:translateX(-104%);transition:transform .24s cubic-bezier(.2,.8,.2,1);box-shadow:0 20px 50px rgba(0,0,0,.32)}
+  .sm-workspace-shell.sm-doc-mobile-open .sm-doc-sidebar{transform:translateX(0)}
+  .sm-workspace-shell.sm-doc-collapsed .sm-doc-sidebar{width:min(88vw,350px) !important}
+  .sm-workspace-shell.sm-doc-collapsed .sm-doc-sidebar-body,
+  .sm-workspace-shell.sm-doc-collapsed .sm-doc-head h2,
+  .sm-workspace-shell.sm-doc-collapsed .sm-doc-footer-zone{display:flex}
+  .sm-workspace-shell.sm-doc-collapsed .sm-doc-rail-nav{display:none}
+  .sm-doc-collapse-btn{display:none}
+  .sm-doc-mobile-close{display:grid}
+  .sm-doc-mobile-trigger{display:flex}
+  .sm-workspace-shell.sm-doc-mobile-open .sm-doc-mobile-backdrop{display:block;position:fixed;inset:0;z-index:1190;background:rgba(9,18,14,.52);backdrop-filter:blur(2px)}
+  .sm-doc-file{padding:8px 8px}
+  .sm-doc-mini-btn{min-width:34px;height:34px}
 }
 `;
 
@@ -81,6 +176,21 @@ function ensureSidebarStyles() {
   s.id = 'sm-doc-sidebar-styles';
   s.textContent = SIDEBAR_CSS;
   (document.head || document.documentElement).appendChild(s);
+}
+
+function readLocalUiJson(key, fallback) {
+  try {
+    const raw = globalThis.localStorage?.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocalUiJson(key, val) {
+  try {
+    globalThis.localStorage?.setItem(key, JSON.stringify(val));
+  } catch {}
 }
 
 function decodeBase64Bytes(b64) {
@@ -100,6 +210,8 @@ function getTexts(lang = 'tg') {
       tabCategories: 'Категории',
       tabFavorites: 'Избранное',
       tabFolders: 'Папки',
+      recentTitle: 'Недавние',
+      clearRecent: 'Очистить',
       searchPlaceholder: 'Поиск документа…',
       createFolder: '+ Создать папку',
       folderTitle: 'Новая папка',
@@ -118,6 +230,7 @@ function getTexts(lang = 'tg') {
       quotaLabel: (fU, fL, dU, dL) => `Папки: ${fU}/${fL} · Файлы: ${dU}/${dL}`,
       proBtn: '+10 TJS Pro',
       mainFoldersTitle: 'Мои папки и документы',
+      mobileOpenDocs: 'Открыть библиотеку документов',
       copyModalTitle: 'Сохранить копию в папку',
       copyCreateNew: '+ Новая папка и сохранить туда',
       cancel: 'Отмена',
@@ -127,6 +240,9 @@ function getTexts(lang = 'tg') {
       folderLimitMsg: 'Достигнут лимит (20 папок или 50 сохранённых документов). Подключить Pro-пакет +10 TJS/мес (+20 папок и +50 документов)?',
       openUpgrade: 'Подключить +10 TJS/мес',
       errorTitle: 'Ошибка',
+      expandDocs: 'Раскрыть документы',
+      collapseDocs: 'Свернуть документы',
+      closeDrawer: 'Закрыть панель',
     };
   }
   return {
@@ -134,6 +250,8 @@ function getTexts(lang = 'tg') {
     tabCategories: 'Категорияҳо',
     tabFavorites: 'Интихобшуда',
     tabFolders: 'Папкаҳо',
+    recentTitle: 'Ба наздикӣ',
+    clearRecent: 'Тоза',
     searchPlaceholder: 'Ҷустуҷӯи ҳуҷҷат…',
     createFolder: '+ Сохтани папка',
     folderTitle: 'Папкаи нав',
@@ -152,6 +270,7 @@ function getTexts(lang = 'tg') {
     quotaLabel: (fU, fL, dU, dL) => `Папка: ${fU}/${fL} · Лоиҳа: ${dU}/${dL}`,
     proBtn: '+10 смн Pro',
     mainFoldersTitle: 'Папкаҳои ман ва ҳуҷҷатҳо',
+    mobileOpenDocs: 'Кушодани китобхонаи ҳуҷҷатҳо',
     copyModalTitle: 'Нусхабардорӣ ба папка',
     copyCreateNew: '+ Папкаи нав созед ва гузоред',
     cancel: 'Бекор кардан',
@@ -161,10 +280,14 @@ function getTexts(lang = 'tg') {
     folderLimitMsg: 'Лимит пур шуд (20 папка ё 50 ҳуҷҷати захирашуда). Барои +20 папка ва +50 ҳуҷҷат бастаи Pro (+10 сомонӣ/моҳ)-ро фаъол мекунед?',
     openUpgrade: 'Фаъол кардани +10 сомонӣ',
     errorTitle: 'Хато',
+    expandDocs: 'Кушодани ҳуҷҷатҳо',
+    collapseDocs: 'Пӯшидани паҳлӯпанел',
+    closeDrawer: 'Пӯшидан',
   };
 }
 
 export function setupDocumentSidebar({
+  shellHost,
   layoutHost,
   sidebarHost,
   homeFolderBarHost,
@@ -174,17 +297,84 @@ export function setupDocumentSidebar({
 }) {
   ensureSidebarStyles();
 
-  let activeTab = 'categories';
+  const savedTabs = readLocalUiJson(SIDEBAR_TAB_KEY, {});
+  const savedPins = readLocalUiJson(SIDEBAR_PIN_KEY, {});
+  const savedOpenCats = readLocalUiJson(OPEN_CATS_KEY, {});
+
+  let activeTab = ['categories', 'favorites', 'folders'].includes(savedTabs?.[cabinetId]) ? savedTabs[cabinetId] : 'categories';
   let searchQuery = '';
-  let collapsed = false;
+  let userPinnedState = typeof savedPins?.[cabinetId] === 'boolean' ? savedPins[cabinetId] : null; // null = auto, true = collapsed, false = expanded
+  let collapsed = userPinnedState === true;
+  let mobileOpen = false;
   let activeFolderId = '';
   let library = null;
   let loading = false;
   let loadError = '';
-  const openCategoryState = new Map();
+  const openCategoryState = new Map(Object.entries(savedOpenCats?.[cabinetId] || {}));
   const openSubcategoryState = new Map();
 
+  const effectiveShell = shellHost || sidebarHost?.parentElement || layoutHost;
   const getLang = () => (document.documentElement.lang === 'ru' ? 'ru' : 'tg');
+
+  // Mobile backdrop inside shell
+  let mobileBackdrop = effectiveShell?.querySelector('.sm-doc-mobile-backdrop');
+  if (effectiveShell && !mobileBackdrop) {
+    mobileBackdrop = document.createElement('div');
+    mobileBackdrop.className = 'sm-doc-mobile-backdrop no-print';
+    mobileBackdrop.addEventListener('click', () => {
+      mobileOpen = false;
+      syncShellClasses();
+    });
+    effectiveShell.appendChild(mobileBackdrop);
+  }
+
+  function syncShellClasses() {
+    effectiveShell?.classList.toggle('sm-doc-collapsed', collapsed);
+    effectiveShell?.classList.toggle('sm-doc-mobile-open', mobileOpen);
+    layoutHost?.classList.toggle('sm-doc-collapsed', collapsed);
+    document.dispatchEvent(new CustomEvent('sm:doc-sidebar-state', {
+      detail: { collapsed, mobileOpen, activeTab },
+    }));
+  }
+
+  function saveTabPref(tab) {
+    const map = readLocalUiJson(SIDEBAR_TAB_KEY, {});
+    map[cabinetId] = tab;
+    writeLocalUiJson(SIDEBAR_TAB_KEY, map);
+  }
+
+  function savePinPref(isCollapsed) {
+    userPinnedState = isCollapsed;
+    const map = readLocalUiJson(SIDEBAR_PIN_KEY, {});
+    map[cabinetId] = isCollapsed;
+    writeLocalUiJson(SIDEBAR_PIN_KEY, map);
+  }
+
+  function saveOpenCatPref(catId, isOpen) {
+    openCategoryState.set(catId, isOpen);
+    const map = readLocalUiJson(OPEN_CATS_KEY, {});
+    map[cabinetId] = Object.fromEntries(openCategoryState.entries());
+    writeLocalUiJson(OPEN_CATS_KEY, map);
+  }
+
+  function getRecentDocIds() {
+    const map = readLocalUiJson(RECENT_DOCS_KEY, {});
+    return Array.isArray(map?.[cabinetId]) ? map[cabinetId] : [];
+  }
+
+  function recordRecentDoc(templateId) {
+    if (!templateId) return;
+    const map = readLocalUiJson(RECENT_DOCS_KEY, {});
+    const prev = Array.isArray(map?.[cabinetId]) ? map[cabinetId] : [];
+    map[cabinetId] = [templateId, ...prev.filter(id => id !== templateId)].slice(0, 5);
+    writeLocalUiJson(RECENT_DOCS_KEY, map);
+  }
+
+  function clearRecentDocs() {
+    const map = readLocalUiJson(RECENT_DOCS_KEY, {});
+    delete map[cabinetId];
+    writeLocalUiJson(RECENT_DOCS_KEY, map);
+  }
 
   function getCloudSessionAndClient() {
     const cfg = getCloudConfig(persistentStore);
@@ -214,6 +404,8 @@ export function setupDocumentSidebar({
       cancelLabel: t.cancel,
     });
     if (ok) {
+      mobileOpen = false;
+      syncShellClasses();
       document.dispatchEvent(new CustomEvent('sm:open-payment-wizard', {
         detail: { preselectStoragePack: 1 },
       }));
@@ -266,6 +458,7 @@ export function setupDocumentSidebar({
         library.folders = [...(library.folders || []), res.folder];
         if (res.quota) library.quota = res.quota;
         activeTab = 'folders';
+        saveTabPref(activeTab);
         activeFolderId = res.folder.id;
         collapsed = false;
         render();
@@ -317,6 +510,7 @@ export function setupDocumentSidebar({
           await client.copyTemplateToUserFolder(template.id, f.id, '');
           backdrop.remove();
           activeTab = 'folders';
+          saveTabPref(activeTab);
           activeFolderId = f.id;
           await refreshLibrary();
         } catch (err) {
@@ -348,7 +542,10 @@ export function setupDocumentSidebar({
       || (lang === 'ru' && template.title_ru ? template.title_ru : template.title_tg)
       || 'SmartMaktab';
 
-    // PDF templates and scanned PDFs open in strictly read-only & printable viewer
+    mobileOpen = false;
+    recordRecentDoc(template.id);
+    render();
+
     if (template.doc_format === 'pdf' || (!template.storage_path && !template.content_json?.html && template.pdf_storage_path)) {
       await openPdfDocumentModal({
         title,
@@ -376,7 +573,6 @@ export function setupDocumentSidebar({
       return;
     }
 
-    // Word document templates open in MS Word-style editor
     let initialHtml = '';
     let pageOrientation = template.page_orientation || 'portrait';
     let pageMarginsMm = template.page_margins_mm || DEFAULT_PAGE_MARGINS_MM;
@@ -500,7 +696,7 @@ export function setupDocumentSidebar({
     });
   }
 
-  function renderFileRow(tpl, item = null, insideFolder = false) {
+  function renderFileRow(tpl, item = null, insideFolder = false, isRecent = false) {
     const lang = getLang();
     const title = item?.custom_title || (lang === 'ru' && tpl.title_ru ? tpl.title_ru : tpl.title_tg);
     const allItems = library?.items || [];
@@ -517,7 +713,7 @@ export function setupDocumentSidebar({
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = 'sm-doc-file-open';
-    const iconName = tpl.strict_native_only ? 'shieldCheck' : (isPdf ? 'filePdf' : (hasDraft ? 'edit' : 'fileText'));
+    const iconName = isRecent ? 'history' : (tpl.strict_native_only ? 'shieldCheck' : (isPdf ? 'filePdf' : (hasDraft ? 'edit' : 'fileText')));
     openBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">${smIcon(iconName, 14)}<span>${escapeHtml(title)}</span></span>${isPdf ? '<span class="sm-doc-fmt-tag">PDF</span>' : ''}`;
     openBtn.title = title;
     openBtn.addEventListener('click', () => openDocumentTemplate(tpl, item || rootItem));
@@ -530,7 +726,7 @@ export function setupDocumentSidebar({
       const favBtn = document.createElement('button');
       favBtn.type = 'button';
       favBtn.className = `sm-doc-mini-btn${isFav ? ' fav-on' : ''}`;
-      favBtn.innerHTML = `${smIcon(isFav ? 'starFilled' : 'star', 13)}<span class="sm-sr-only">${isFav ? '★' : '☆'}</span>`;
+      favBtn.innerHTML = `${smIcon(isFav ? 'starFilled' : 'star', 13)}<i class="sm-inline-a11y">${isFav ? '★' : '☆'}</i>`;
       favBtn.title = isFav ? 'Избранное' : 'В избранное';
       favBtn.addEventListener('click', async () => {
         const { client } = getCloudSessionAndClient();
@@ -543,7 +739,7 @@ export function setupDocumentSidebar({
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'sm-doc-mini-btn';
-      copyBtn.innerHTML = `${smIcon('folderPlus', 13)}<span class="sm-sr-only">📁+</span>`;
+      copyBtn.innerHTML = `${smIcon('folderPlus', 13)}<i class="sm-inline-a11y">📁+</i>`;
       copyBtn.title = '+';
       copyBtn.addEventListener('click', () => openCopyToFolderModal(tpl));
       actions.appendChild(copyBtn);
@@ -568,12 +764,27 @@ export function setupDocumentSidebar({
   function renderMainFolderBar(t) {
     if (!homeFolderBarHost) return;
     homeFolderBarHost.replaceChildren();
+
+    // Mobile quick trigger pill so smartphone users can also tap right at top of Home
+    const mobileBtn = document.createElement('button');
+    mobileBtn.type = 'button';
+    mobileBtn.className = 'sm-doc-mobile-trigger no-print';
+    const tplCount = library?.templates?.length || 0;
+    mobileBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px;">${smIcon('library', 17)}<span>${escapeHtml(t.mobileOpenDocs)}</span></span><span class="sm-doc-count-pill">${tplCount > 0 ? tplCount : '→'}</span>`;
+    mobileBtn.addEventListener('click', () => {
+      mobileOpen = true;
+      syncShellClasses();
+    });
+
     const { hasSession } = getCloudSessionAndClient();
     if (!hasSession) {
-      homeFolderBarHost.hidden = true;
+      homeFolderBarHost.hidden = false;
+      homeFolderBarHost.appendChild(mobileBtn);
       return;
     }
     homeFolderBarHost.hidden = false;
+    homeFolderBarHost.appendChild(mobileBtn);
+
     const bar = document.createElement('section');
     bar.className = 'sm-doc-main-folders no-print';
     bar.id = 'smMainFoldersBar';
@@ -594,10 +805,11 @@ export function setupDocumentSidebar({
         chip.innerHTML = `${smIcon('folder', 13)}<span>${escapeHtml(f.name)}</span>`;
         chip.addEventListener('click', () => {
           collapsed = false;
+          mobileOpen = window.innerWidth <= 960;
           activeTab = 'folders';
+          saveTabPref(activeTab);
           activeFolderId = f.id;
           render();
-          sidebarHost?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
         });
         left.appendChild(chip);
       }
@@ -618,65 +830,144 @@ export function setupDocumentSidebar({
     if (!sidebarHost) return;
     const lang = getLang();
     const t = getTexts(lang);
-    layoutHost?.classList.toggle('sm-doc-collapsed', collapsed);
+    syncShellClasses();
     renderMainFolderBar(t);
 
     sidebarHost.replaceChildren();
+
+    const topZone = document.createElement('div');
+    topZone.className = 'sm-doc-top-zone';
     const head = document.createElement('div');
     head.className = 'sm-doc-head';
     const h2 = document.createElement('h2');
     h2.innerHTML = `${smIcon('library', 17)}<span>${escapeHtml(t.docsTitle)}</span>`;
+
+    const headBtns = document.createElement('div');
+    headBtns.className = 'sm-doc-head-btns';
+
     const cBtn = document.createElement('button');
     cBtn.type = 'button';
     cBtn.className = 'sm-doc-collapse-btn';
     cBtn.innerHTML = smIcon(collapsed ? 'panelLeftOpen' : 'panelLeftClose', 16);
-    cBtn.title = t.docsTitle;
-    cBtn.setAttribute('aria-label', t.docsTitle);
+    cBtn.title = collapsed ? t.expandDocs : t.collapseDocs;
+    cBtn.setAttribute('aria-label', collapsed ? t.expandDocs : t.collapseDocs);
     cBtn.addEventListener('click', () => {
       collapsed = !collapsed;
+      savePinPref(collapsed);
       render();
     });
-    head.append(h2, cBtn);
-    sidebarHost.appendChild(head);
+
+    const mClose = document.createElement('button');
+    mClose.type = 'button';
+    mClose.className = 'sm-doc-mobile-close';
+    mClose.innerHTML = smIcon('x', 16);
+    mClose.title = t.closeDrawer;
+    mClose.setAttribute('aria-label', t.closeDrawer);
+    mClose.addEventListener('click', () => {
+      mobileOpen = false;
+      syncShellClasses();
+    });
+
+    headBtns.append(cBtn, mClose);
+    head.append(h2, headBtns);
+    topZone.appendChild(head);
+
+    // Compact icon rail shown when collapsed on PC
+    const railNav = document.createElement('div');
+    railNav.className = 'sm-doc-rail-nav';
+    for (const [tabId, ico, lbl] of [
+      ['categories', 'library', t.tabCategories],
+      ['favorites', 'star', t.tabFavorites],
+      ['folders', 'folder', t.tabFolders],
+      ['search', 'search', t.searchPlaceholder],
+    ]) {
+      const rb = document.createElement('button');
+      rb.type = 'button';
+      rb.className = `sm-doc-rail-btn${activeTab === tabId ? ' active' : ''}`;
+      rb.innerHTML = smIcon(ico, 16);
+      rb.title = lbl;
+      rb.setAttribute('aria-label', lbl);
+      rb.addEventListener('click', () => {
+        collapsed = false;
+        savePinPref(false);
+        if (tabId !== 'search') {
+          activeTab = tabId;
+          saveTabPref(activeTab);
+        }
+        render();
+        if (tabId === 'search') {
+          sidebarHost.querySelector('.sm-doc-search')?.focus();
+        }
+      });
+      railNav.appendChild(rb);
+    }
+    topZone.appendChild(railNav);
+    sidebarHost.appendChild(topZone);
 
     const body = document.createElement('div');
     body.className = 'sm-doc-sidebar-body';
-    body.style.display = 'flex';
-    body.style.flexDirection = 'column';
-    body.style.gap = '9px';
 
     const { hasSession } = getCloudSessionAndClient();
     if (!hasSession) {
+      const scrollZone = document.createElement('div');
+      scrollZone.className = 'sm-doc-scroll-zone';
       const hint = document.createElement('p');
       hint.className = 'sm-doc-empty';
       hint.textContent = t.signInHint;
-      body.appendChild(hint);
+      scrollZone.appendChild(hint);
+      body.appendChild(scrollZone);
       sidebarHost.appendChild(body);
       return;
     }
 
     if (loading && !library) {
+      const scrollZone = document.createElement('div');
+      scrollZone.className = 'sm-doc-scroll-zone';
       const p = document.createElement('p');
       p.className = 'sm-doc-empty';
       p.textContent = '…';
-      body.appendChild(p);
+      scrollZone.appendChild(p);
+      body.appendChild(scrollZone);
       sidebarHost.appendChild(body);
       return;
     }
 
-    const q = library?.quota || { folders_used: 0, folders_limit: 20, drafts_used: 0, drafts_limit: 50 };
-    const quotaBox = document.createElement('div');
-    quotaBox.className = 'sm-doc-quota';
-    quotaBox.innerHTML = `<span>${escapeHtml(t.quotaLabel(q.folders_used ?? 0, q.folders_limit ?? 20, q.drafts_used ?? 0, q.drafts_limit ?? 50))}</span>`;
-    const proBtn = document.createElement('button');
-    proBtn.type = 'button';
-    proBtn.className = 'sm-doc-pro-link';
-    proBtn.textContent = t.proBtn;
-    proBtn.addEventListener('click', () => {
-      document.dispatchEvent(new CustomEvent('sm:open-payment-wizard', { detail: { preselectStoragePack: 1 } }));
+    const controlsSub = document.createElement('div');
+    controlsSub.className = 'sm-doc-controls-sub';
+
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'sm-doc-search-wrap';
+    const searchIco = document.createElement('span');
+    searchIco.className = 'sm-doc-search-ico';
+    searchIco.innerHTML = smIcon('search', 14);
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'sm-doc-search';
+    search.placeholder = t.searchPlaceholder;
+    search.value = searchQuery;
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'sm-doc-search-clear';
+    clearBtn.innerHTML = smIcon('x', 13);
+    clearBtn.hidden = !searchQuery;
+    clearBtn.addEventListener('click', () => {
+      searchQuery = '';
+      search.value = '';
+      clearBtn.hidden = true;
+      renderContentPane(contentHost, t, lang);
+      search.focus();
     });
-    quotaBox.appendChild(proBtn);
-    body.appendChild(quotaBox);
+
+    const contentHost = document.createElement('div');
+    contentHost.className = 'sm-doc-scroll-zone';
+
+    search.addEventListener('input', () => {
+      searchQuery = search.value;
+      clearBtn.hidden = !searchQuery;
+      renderContentPane(contentHost, t, lang);
+    });
+    searchWrap.append(searchIco, search, clearBtn);
+    controlsSub.appendChild(searchWrap);
 
     const tabs = document.createElement('div');
     tabs.className = 'sm-doc-tabs';
@@ -685,26 +976,43 @@ export function setupDocumentSidebar({
       b.type = 'button';
       b.className = `sm-doc-tab${activeTab === id ? ' active' : ''}`;
       b.textContent = lbl;
-      b.addEventListener('click', () => { activeTab = id; render(); });
+      b.addEventListener('click', () => {
+        activeTab = id;
+        saveTabPref(activeTab);
+        render();
+      });
       tabs.appendChild(b);
     }
-    body.appendChild(tabs);
+    controlsSub.appendChild(tabs);
+    body.appendChild(controlsSub);
 
-    const search = document.createElement('input');
-    search.type = 'search';
-    search.className = 'sm-doc-search';
-    search.placeholder = t.searchPlaceholder;
-    search.value = searchQuery;
-    search.addEventListener('input', () => {
-      searchQuery = search.value;
-      renderContentPane(contentHost, t, lang);
-    });
-    body.appendChild(search);
-
-    const contentHost = document.createElement('div');
     renderContentPane(contentHost, t, lang);
     body.appendChild(contentHost);
     sidebarHost.appendChild(body);
+
+    const q = library?.quota || { folders_used: 0, folders_limit: 20, drafts_used: 0, drafts_limit: 50 };
+    const footerZone = document.createElement('div');
+    footerZone.className = 'sm-doc-footer-zone';
+    const quotaBox = document.createElement('div');
+    quotaBox.className = 'sm-doc-quota';
+    const dUsed = q.drafts_used ?? 0;
+    const dLim = Math.max(1, q.drafts_limit ?? 50);
+    const pct = Math.min(100, Math.round((dUsed / dLim) * 100));
+    const quotaInfo = document.createElement('div');
+    quotaInfo.className = 'sm-doc-quota-info';
+    quotaInfo.innerHTML = `<span>${escapeHtml(t.quotaLabel(q.folders_used ?? 0, q.folders_limit ?? 20, dUsed, dLim))}</span><div class="sm-doc-quota-bar"><div class="sm-doc-quota-fill" style="width:${pct}%"></div></div>`;
+    const proBtn = document.createElement('button');
+    proBtn.type = 'button';
+    proBtn.className = 'sm-doc-pro-link';
+    proBtn.textContent = t.proBtn;
+    proBtn.addEventListener('click', () => {
+      mobileOpen = false;
+      syncShellClasses();
+      document.dispatchEvent(new CustomEvent('sm:open-payment-wizard', { detail: { preselectStoragePack: 1 } }));
+    });
+    quotaBox.append(quotaInfo, proBtn);
+    footerZone.appendChild(quotaBox);
+    sidebarHost.appendChild(footerZone);
   }
 
   function renderContentPane(host, t, lang) {
@@ -731,6 +1039,33 @@ export function setupDocumentSidebar({
     };
 
     if (activeTab === 'categories') {
+      // Recent documents quick strip when not searching
+      if (!needle) {
+        const recentIds = getRecentDocIds();
+        const recentTpls = recentIds.map(id => tplById.get(id)).filter(Boolean);
+        if (recentTpls.length) {
+          const recBox = document.createElement('div');
+          recBox.className = 'sm-doc-recent';
+          const recHead = document.createElement('div');
+          recHead.className = 'sm-doc-recent-head';
+          recHead.innerHTML = `<span>${smIcon('history', 13)}<b>${escapeHtml(t.recentTitle)}</b></span>`;
+          const clr = document.createElement('button');
+          clr.type = 'button';
+          clr.className = 'sm-doc-recent-clear';
+          clr.textContent = t.clearRecent;
+          clr.addEventListener('click', () => {
+            clearRecentDocs();
+            renderContentPane(host, t, lang);
+          });
+          recHead.appendChild(clr);
+          recBox.appendChild(recHead);
+          for (const rt of recentTpls) {
+            recBox.appendChild(renderFileRow(rt, null, false, true));
+          }
+          host.appendChild(recBox);
+        }
+      }
+
       if (!cats.length || !tpls.length) {
         const p = document.createElement('p');
         p.className = 'sm-doc-empty';
@@ -742,9 +1077,11 @@ export function setupDocumentSidebar({
       for (const cat of cats) {
         const catSubs = subs.filter((s) => s.category_id === cat.id);
         const subBlocks = [];
+        let catFileTotal = 0;
         for (const sub of catSubs) {
           const files = tpls.filter((x) => x.subcategory_id === sub.id && matchesSearch(x));
           if (!files.length) continue;
+          catFileTotal += files.length;
 
           const subDet = document.createElement('details');
           subDet.className = 'sm-doc-sub-details';
@@ -777,14 +1114,13 @@ export function setupDocumentSidebar({
         const det = document.createElement('details');
         det.className = 'sm-doc-cat';
         const defaultCatOpen = Boolean(needle) || cats.length <= 2;
-        det.open = needle ? true : (openCategoryState.has(cat.id) ? openCategoryState.get(cat.id) : defaultCatOpen);
+        det.open = needle ? true : (openCategoryState.has(cat.id) ? Boolean(openCategoryState.get(cat.id)) : defaultCatOpen);
         det.addEventListener('toggle', () => {
-          if (!needle) openCategoryState.set(cat.id, det.open);
+          if (!needle) saveOpenCatPref(cat.id, det.open);
         });
         const sum = document.createElement('summary');
         const cTitle = lang === 'ru' && cat.title_ru ? cat.title_ru : cat.title_tg;
-        sum.style.cssText = 'display:flex;align-items:center;gap:6px;';
-        sum.innerHTML = `${smIcon(resolveCategoryIconName(cat.icon), 15)}<span>${escapeHtml(cTitle)}</span>`;
+        sum.innerHTML = `<span class="sm-doc-cat-title">${smIcon(resolveCategoryIconName(cat.icon), 15)}<span>${escapeHtml(cTitle)}</span></span><span class="sm-doc-cat-meta"><span class="sm-doc-count-pill">${catFileTotal}</span></span>`;
         det.appendChild(sum);
         for (const sb of subBlocks) det.appendChild(sb);
         host.appendChild(det);
@@ -915,6 +1251,94 @@ export function setupDocumentSidebar({
       }
       host.appendChild(fBox);
     }
+  }
+
+  // Auto-adapt width when entering wide data sub-screens unless manually pinned by user
+  const articleEl = document.querySelector('article[data-cabinet-id]');
+  if (articleEl) {
+    new MutationObserver(() => {
+      const screenId = articleEl.dataset.smScreen || '';
+      if (userPinnedState !== null) return; // Respect user's explicit preference
+      const wideScreens = new Set([
+        'smStudentsPanel',
+        'smTahlilPanel',
+        'smPayrollPanel',
+        'smTeacherWorkloadPanel',
+        'smUsersPanel',
+        'schoolOperations',
+      ]);
+      const shouldCollapse = wideScreens.has(screenId);
+      if (collapsed !== shouldCollapse) {
+        collapsed = shouldCollapse;
+        syncShellClasses();
+        const cBtn = sidebarHost?.querySelector('.sm-doc-collapse-btn');
+        if (cBtn) {
+          cBtn.innerHTML = smIcon(collapsed ? 'panelLeftOpen' : 'panelLeftClose', 16);
+        }
+      }
+    }).observe(articleEl, { attributes: true, attributeFilter: ['data-sm-screen'] });
+  }
+
+  // Event listeners for Mobile Bottom Bar & Quick Search
+  document.addEventListener('sm:toggle-doc-sidebar', () => {
+    if (window.innerWidth <= 960) {
+      mobileOpen = !mobileOpen;
+      syncShellClasses();
+    } else {
+      collapsed = !collapsed;
+      savePinPref(collapsed);
+      render();
+    }
+  });
+  document.addEventListener('sm:close-mobile-drawers', () => {
+    if (mobileOpen) {
+      mobileOpen = false;
+      syncShellClasses();
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && mobileOpen) {
+      mobileOpen = false;
+      syncShellClasses();
+    }
+  });
+
+  // Expose searchable catalog for Global Quick Search (Ctrl+K)
+  if (typeof window !== 'undefined') {
+    window.__smDocSidebarApi = {
+      isMobileOpen: () => mobileOpen,
+      getEntries: () => {
+        const lang = getLang();
+        const tpls = library?.templates || [];
+        const cats = new Map((library?.categories || []).map(c => [c.id, lang === 'ru' && c.title_ru ? c.title_ru : c.title_tg]));
+        const out = tpls.map(tpl => ({
+          id: `doc:${tpl.id}`,
+          kind: 'doc',
+          icon: tpl.doc_format === 'pdf' ? 'filePdf' : 'fileText',
+          title: (lang === 'ru' && tpl.title_ru ? tpl.title_ru : tpl.title_tg) || 'Ҳуҷҷат',
+          subtitle: cats.get(tpl.category_id) || (lang === 'ru' ? 'Документы' : 'Ҳуҷҷатҳо'),
+          run: () => openDocumentTemplate(tpl, null),
+        }));
+        for (const f of library?.folders || []) {
+          out.push({
+            id: `folder:${f.id}`,
+            kind: 'folder',
+            icon: 'folder',
+            title: f.name,
+            subtitle: lang === 'ru' ? 'Личная папка' : 'Папкаи шахсӣ',
+            run: () => {
+              activeTab = 'folders';
+              saveTabPref(activeTab);
+              activeFolderId = f.id;
+              if (window.innerWidth <= 960) mobileOpen = true;
+              else collapsed = false;
+              render();
+            },
+          });
+        }
+        return out;
+      },
+    };
   }
 
   document.addEventListener('cabinet:language', () => render());

@@ -1,5 +1,12 @@
 html[data-app-theme="dark"]{--bg:#101c2b;--bg2:#22354a;--card:#19283b;--card2:#22354a;--gold:#e6bd70;--gold2:#e6bd70;--text:#f2ead9;--text-dim:#c6ced8;--muted:#b5c1d1;--dim:#91a3ba;--border:#304054;--border-strong:#50647b;--soft:#22354a}
-html[data-app-theme="light"]{--bg:#f5f6f0;--bg2:#e6eddd;--card:#fff;--card2:#e6eddd;--gold:#25634e;--gold2:#25634e;--text:#203b34;--text-dim:#53685f;--muted:#53685f;--dim:#6c8176;--border:#dce4da;--border-strong:#9bb2a3;--soft:#e6eddd}
+html[data-app-theme="light"]{--bg:#f4f8f5;--bg2:#e6f2ec;--card:#ffffff;--card2:#edf6f1;--gold:#0f6248;--gold2:#0f6248;--text:#152e24;--text-dim:#4b6358;--muted:#4b6358;--dim:#607a6e;--border:#c8ddd1;--border-strong:#8fb4a1;--soft:#e6f4ed}
 html[data-app-theme="minimal"]{--bg:#f4f7fb;--bg2:#e9effb;--card:#fff;--card2:#e9effb;--gold:#315dcc;--gold2:#315dcc;--text:#1e304c;--text-dim:#52647b;--muted:#52647b;--dim:#6b7a90;--border:#dce4ef;--border-strong:#a0b2d4;--soft:#e9effb}
-html[data-app-theme]{--gold-glow:transparent;--shadow:0 8px 26px #00000012;--danger:#c35e57;--success:#4c9b72}
+html[data-sm-embed="1"][data-app-theme="dark"]{--bg:#111a17;--bg2:#182721;--card:#1b2c25;--card2:#21362d;--gold:#9ce2bd;--gold2:#9ce2bd;--text:#ebf6ef;--text-dim:#b5cec1;--muted:#9fbdb0;--dim:#84a597;--border:#355044;--border-strong:#4b7160;--soft:#1f352c}
+html[data-sm-embed="1"] .aliya-back-btn{display:none!important}
+html[data-sm-embed="1"] .aliya-header{padding:6px 12px!important;min-height:42px!important}
+html[data-sm-embed="1"] .aliya-title-wrap h1{display:none!important}
+html[data-sm-embed="1"] .aliya-title-wrap #currentChatTitle{font-size:13px!important;font-weight:700!important;color:var(--text)!important}
+html[data-sm-embed="1"] .aliya-tabs-bar{padding:6px 10px!important;gap:6px!important;scrollbar-width:thin}
+html[data-sm-embed="1"] .tab-chip{padding:6px 10px!important;font-size:12.5px!important}
+html[data-app-theme]{--gold-glow:transparent;--shadow:0 8px 26px #00000012;--danger:#c35e57;--success:#16794d}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
