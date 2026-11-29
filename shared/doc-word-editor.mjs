@@ -8,6 +8,12 @@ import {
   sanitizeDocHtml,
 } from './doc-template-engine.mjs';
 import { smConfirm } from './sm-dialog.mjs';
+import {
+  checkAliyaPurchaseAccess,
+  fetchRoleScopedAliyaContext,
+  showAliyaPurchaseGateDialog,
+} from './aliya-school-assistant.mjs';
+import { ensureWordAliyaStyles, mountWordAliyaPanel } from './aliya-word-assistant.mjs';
 
 const TAJIK_LETTERS = ['Ғ', 'ғ', 'Ӣ', 'ӣ', 'Қ', 'қ', 'Ӯ', 'ӯ', 'Ҳ', 'ҳ', 'Ҷ', 'ҷ'];
 const THEME_STORAGE_KEY = 'smartmaktab.editor.theme';
@@ -910,6 +916,7 @@ export function openDocumentEditorModal(options = {}) {
       ${quotaText ? `<span class="sm-we-badge" id="smWeQuotaBadge">${escapeHtml(quotaText)}</span>` : ''}
     </div>
     <div class="sm-we-actions">
+      <button type="button" class="sm-we-topbtn" data-we-aliya style="background:linear-gradient(135deg,#e8c96d,#c89b3b);border-color:#b88939;color:#0f172a;font-weight:700;">✦ Алия AI</button>
       <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="День / Ночь">${currentTheme === 'night' ? t.themeDay : t.themeNight}</button>
       ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>💾 ${escapeHtml(t.save)}</button>` : ''}
       ${options.hasDraft && options.onReset ? `<button type="button" class="sm-we-topbtn" data-we-reset>↺ ${escapeHtml(t.reset)}</button>` : ''}
@@ -935,11 +942,16 @@ export function openDocumentEditorModal(options = {}) {
     return { close: closeFn };
   }
 
+  ensureWordAliyaStyles();
+  const split = document.createElement('div');
+  split.className = 'sm-we-body-split';
   const host = document.createElement('div');
-  host.style.flex = '1';
-  host.style.minHeight = '0';
-  host.style.display = 'flex';
-  modal.appendChild(host);
+  host.className = 'sm-we-editor-pane';
+  const aliyaDrawer = document.createElement('aside');
+  aliyaDrawer.className = 'sm-we-aliya-drawer';
+  aliyaDrawer.hidden = true;
+  split.append(host, aliyaDrawer);
+  modal.appendChild(split);
   document.body.appendChild(modal);
 
   const editor = mountWordEditor(host, {
@@ -954,6 +966,37 @@ export function openDocumentEditorModal(options = {}) {
   host.querySelector('.sm-we-root').style.flex = '1';
   host.querySelector('.sm-we-root').style.borderRadius = '0';
   host.querySelector('.sm-we-root').style.border = '0';
+
+  let aliyaCtrl = null;
+  const aliyaBtn = topbar.querySelector('[data-we-aliya]');
+  aliyaBtn?.addEventListener('click', async () => {
+    if (!aliyaDrawer.hidden) {
+      aliyaDrawer.hidden = true;
+      return;
+    }
+    const gate = checkAliyaPurchaseAccess({ orgId: options.orgId || '', activePosition: options.cabinetId || '' });
+    if (!gate.allowed) {
+      showAliyaPurchaseGateDialog({ reason: gate.reason, priceTjs: gate.priceTjs, trigger: aliyaBtn });
+      return;
+    }
+    if (!gate.isSuperAdmin && gate.accessToken && gate.orgId) {
+      const srv = await fetchRoleScopedAliyaContext(gate.orgId, gate.activePosition || options.cabinetId || '');
+      if (!srv?.allowed) {
+        showAliyaPurchaseGateDialog({ reason: srv?.reason || 'aliya_not_purchased', priceTjs: srv?.aliya_price_tjs || 30, trigger: aliyaBtn });
+        return;
+      }
+    }
+    if (!aliyaCtrl) {
+      aliyaCtrl = mountWordAliyaPanel(aliyaDrawer, {
+        editor,
+        title: titleText,
+        orgId: options.orgId || '',
+        cabinetId: options.cabinetId || '',
+        onClose: () => { aliyaDrawer.hidden = true; },
+      });
+    }
+    aliyaDrawer.hidden = false;
+  });
 
   const themeBtn = topbar.querySelector('[data-we-theme]');
   themeBtn?.addEventListener('click', () => {
@@ -1068,6 +1111,7 @@ export function openDocumentEditorModal(options = {}) {
       if (!ok) return;
     }
     for (const fn of cleanupFns) fn();
+    aliyaCtrl?.destroy?.();
     editor.destroy();
     modal.remove();
     options.onClose?.();
@@ -1108,15 +1152,18 @@ export function openDocumentEditorModal(options = {}) {
   const onBlur = () => editor.setPrivacyShield(true);
   const onFocus = () => editor.setPrivacyShield(false);
   const onVisibility = () => editor.setPrivacyShield(document.hidden);
+  const onPayOpen = () => { void closeFn(); };
 
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('blur', onBlur);
   window.addEventListener('focus', onFocus);
+  window.addEventListener('sm:open-payment-wizard', onPayOpen);
   document.addEventListener('visibilitychange', onVisibility);
   cleanupFns.push(() => {
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('blur', onBlur);
     window.removeEventListener('focus', onFocus);
+    window.removeEventListener('sm:open-payment-wizard', onPayOpen);
     document.removeEventListener('visibilitychange', onVisibility);
   });
 

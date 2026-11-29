@@ -218,6 +218,7 @@ before(async () => {
     '../supabase/migrations/20261130000100_document_library_editor_storage.sql',
     '../supabase/migrations/20261130000200_stage3_pdf_templates_support.sql',
     '../supabase/migrations/20261201000100_stage4_admin_managers_students_tahlil.sql',
+    '../supabase/migrations/20261202000100_aliya_school_context_and_audit.sql',
   ]) {
     await db.exec(await read(m));
   }
@@ -383,3 +384,41 @@ test('Stage 4 DB: admin_managers scoped permissions, student birth_date + update
   assert.equal(savedGr.ps, '2026-09-01');
   assert.equal(savedGr.pe, '2026-10-31');
 });
+
+test('Stage 5 DB: Aliya role-scoped context enforces purchase gate & teacher salary privacy', async () => {
+  // 1) Unpaid memberships -> teacher & director both denied fail-closed
+  await as(1, () => q("select public.admin_assign_membership($1,$2,'director','school-director',array[]::text[],0,2,true,false,'')", [uid(4), schoolAId]));
+  await as(1, () => q("select public.admin_assign_membership($1,$2,'teacher','school-teacher',array[]::text[],0,2,true,false,'')", [uid(5), schoolAId]));
+
+  await denied(as(0, () => q('select public.get_aliya_school_context($1,$2) as res', [schoolAId, 'school-teacher']), 'anon'));
+
+  const unpaidTeacher = (await as(5, () => q('select public.get_aliya_school_context($1,$2) as res', [schoolAId, 'school-teacher'])))[0].res;
+  assert.equal(unpaidTeacher.allowed, false);
+  assert.equal(unpaidTeacher.reason, 'aliya_not_purchased');
+  assert.equal(unpaidTeacher.aliya_price_tjs, 30);
+
+  // 2) Non-member from School B denied via 42501 even when School A memberships have Aliya enabled
+  await as(1, () => q("select public.admin_assign_membership($1,$2,'director','school-director',array[]::text[],0,2,true,true,'')", [uid(4), schoolAId]));
+  await as(1, () => q("select public.admin_assign_membership($1,$2,'teacher','school-teacher',array[]::text[],0,2,true,true,'')", [uid(5), schoolAId]));
+  await denied(as(6, () => q('select public.get_aliya_school_context($1,$2) as res', [schoolAId, 'school-teacher'])));
+
+  // 3) Paid teacher: gets school totals & own workloads ONLY (no payroll, no colleague salaries)
+  await as(5, () => q("select public.upsert_teacher_workload($1,'Устод Карим','higher',2026,20,'Математика',array['6А'],false,false,'')", [schoolAId]));
+  const teacherCtx = (await as(5, () => q('select public.get_aliya_school_context($1,$2) as res', [schoolAId, 'school-teacher'])))[0].res;
+  assert.equal(teacherCtx.allowed, true);
+  assert.equal(teacherCtx.scope, 'teacher');
+  assert.equal(teacherCtx.payroll, null);
+  assert.equal(teacherCtx.staff_workloads, null);
+  assert.equal(teacherCtx.staff_directory, null);
+  assert.ok(teacherCtx.school.total_students >= 2);
+  assert.ok(teacherCtx.self.my_workloads.some(w => w.subject === 'Математика' && w.weekly_hours === 20));
+
+  // 4) Paid director: gets full payroll config & staff workloads with gross/net TJS
+  const directorCtx = (await as(4, () => q('select public.get_aliya_school_context($1,$2) as res', [schoolAId, 'school-director'])))[0].res;
+  assert.equal(directorCtx.allowed, true);
+  assert.equal(directorCtx.scope, 'director');
+  assert.equal(directorCtx.payroll.base_rate_18h_tjs, 2000);
+  assert.ok(directorCtx.staff_workloads.length >= 1);
+  assert.ok(directorCtx.staff_workloads[0].gross_tjs > 0);
+});
+

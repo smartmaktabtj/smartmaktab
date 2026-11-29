@@ -614,6 +614,33 @@ function applyTheme(nextTheme = theme) {
   }
 }
 
+let sidebarCollapsed = false;
+try { sidebarCollapsed = localStorage.getItem('smartmaktab.admin.sidebarCollapsed') === '1'; } catch {}
+
+function syncSidebarCollapsedState(nextCollapsed = sidebarCollapsed) {
+  sidebarCollapsed = Boolean(nextCollapsed);
+  try { localStorage.setItem('smartmaktab.admin.sidebarCollapsed', sidebarCollapsed ? '1' : '0'); } catch {}
+  const shell = $('admShell');
+  const sidebar = $('admSidebar');
+  const colBtn = $('admSidebarCollapseBtn');
+  const menuBtn = $('admMenuToggle');
+  if (shell) shell.classList.toggle('is-sidebar-collapsed', sidebarCollapsed);
+  if (sidebar) sidebar.classList.toggle('is-collapsed', sidebarCollapsed);
+  if (colBtn) {
+    const mobile = window.innerWidth <= 960;
+    colBtn.textContent = mobile ? (sidebarCollapsed ? '▼' : '▲') : (sidebarCollapsed ? '▶' : '◀');
+    const lbl = sidebarCollapsed
+      ? (lang === 'ru' ? 'Раскрыть панель' : 'Кушодани паҳлӯпанел')
+      : (lang === 'ru' ? 'Свернуть панель' : 'Пӯшидани паҳлӯпанел');
+    colBtn.title = lbl;
+    colBtn.setAttribute('aria-label', lbl);
+    colBtn.setAttribute('aria-expanded', String(!sidebarCollapsed));
+  }
+  if (menuBtn) {
+    menuBtn.setAttribute('aria-expanded', String(!sidebarCollapsed));
+  }
+}
+
 function syncAdminSidebarAndAccess() {
   const roleLbl = $('admRoleLabel');
   const scopeLbl = $('admScopeLabel');
@@ -623,12 +650,15 @@ function syncAdminSidebarAndAccess() {
   for (const btn of btns) {
     const tab = btn.dataset.tab;
     btn.hidden = tab === 'managers' ? !adminAccess.isSuperAdmin : !canPerm(tab);
+    const labelTxt = btn.querySelector('.adm-tab-txt')?.textContent?.trim();
+    if (labelTxt) btn.title = labelTxt;
   }
   const activeBtn = btns.find(b => b.dataset.tab === activeTab && !b.hidden);
   if (!activeBtn) {
     const firstVisible = btns.find(b => !b.hidden);
     if (firstVisible) showTab(firstVisible.dataset.tab);
   }
+  syncSidebarCollapsedState(sidebarCollapsed);
   if (adminAccess.regionScope) {
     const fReg = $('filterRegion');
     if (fReg && !fReg.value) fReg.value = adminAccess.regionScope;
@@ -789,7 +819,7 @@ function showTab(name) {
     pane.hidden = pane.dataset.pane !== name;
   }
   if (window.innerWidth <= 960) {
-    $('admSidebar')?.classList.add('is-collapsed');
+    syncSidebarCollapsedState(true);
   }
 }
 
@@ -2095,7 +2125,15 @@ $('admLangToggle')?.addEventListener('click', () => {
 });
 
 $('admMenuToggle')?.addEventListener('click', () => {
-  $('admSidebar')?.classList.toggle('is-collapsed');
+  syncSidebarCollapsedState(!sidebarCollapsed);
+});
+
+$('admSidebarCollapseBtn')?.addEventListener('click', () => {
+  syncSidebarCollapsedState(!sidebarCollapsed);
+});
+
+window.addEventListener('resize', () => {
+  syncSidebarCollapsedState(sidebarCollapsed);
 });
 
 $('managerForm')?.addEventListener('submit', async e => {

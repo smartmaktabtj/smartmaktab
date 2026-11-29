@@ -4,6 +4,7 @@ import {setupSchoolForms} from './school-forms.mjs';
 import {setupCloudWorkspace} from './cloud-workspace-ui.mjs';
 import {setupPhase2Panels} from './phase2-panels.mjs';
 import {setupDocumentSidebar} from './doc-sidebar.mjs';
+import {mountAliyaHeaderTrigger} from './aliya-school-assistant.mjs';
 import {createCloudClient} from './cloud-client.mjs';
 import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
@@ -492,6 +493,7 @@ export function setupWorkspace({configured,school}){
 
  const themeEl=$('themeToggle');
  if(themeEl)themeEl.before(bellWrap,toggle); else actionsEl?.append(bellWrap,toggle);
+ mountAliyaHeaderTrigger(actionsEl,()=>({orgId:school?.()?.id||'',activePosition:cabinetId}));
 
  setupSchoolForms(article,formsBar,school);setupCloudWorkspace(article,profCard.cloudHost,school);
  const views=initWorkspaceViews(article);

@@ -341,25 +341,34 @@ export function makeReaderAliya(host, readContext, onClose) {
 
   const hasAliyaAddonAccess = () => {
     try {
-      const profRaw = persistentStore.getItem('smartmaktab.profile.v1');
       const sessRaw = persistentStore.getItem('smartmaktab.cloud.session.v1');
+      if (!sessRaw) return false;
       const orgId = persistentStore.getItem('smartmaktab.cloud.last_org.v1') || '';
       const licRaw = orgId ? persistentStore.getItem(`smartmaktab.license.v1.${orgId}`) : '';
       if (licRaw) {
         const lic = JSON.parse(licRaw);
         if (lic?.is_super_admin) return true;
-        if (typeof lic?.aliya_enabled === 'boolean') return lic.aliya_enabled;
-      }
-      if (profRaw) {
-        const prof = JSON.parse(profRaw);
-        if (typeof prof?.includeAliya === 'boolean' && sessRaw) return prof.includeAliya;
+        return lic?.aliya_enabled === true;
       }
     } catch {}
-    return true;
+    return false;
   };
 
   const syncCloudState = val => {
     const allowed = hasAliyaAddonAccess();
+    if (val && !allowed) {
+      cloud.checked = false;
+      cloudBarToggle.checked = false;
+      try { readerStore.set('prefs', 'aliya_cloud', '0'); } catch {}
+      setResult(local(
+        'Алия AI — модули иловагӣ (30 сомонӣ / моҳ) мебошад ва барои ҳисоби шумо харидорӣ нашудааст. Ҳолати маҳаллӣ бе интернет фаъол боқӣ мемонад.',
+        'Алия ИИ — дополнительный модуль (30 сомони / мес.) и не оплачен для вашего аккаунта. Локальный оффлайн-режим продолжает работать.'
+      ));
+      try {
+        document.dispatchEvent(new CustomEvent('sm:open-payment-wizard', { detail: { preselectAliya: true } }));
+      } catch {}
+      return;
+    }
     const flag = !!val && gatewayEnabled && allowed;
     cloud.checked = flag;
     cloudBarToggle.checked = flag;

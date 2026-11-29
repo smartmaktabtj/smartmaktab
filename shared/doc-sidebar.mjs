@@ -435,6 +435,8 @@ export function setupDocumentSidebar({
 
     openDocumentEditorModal({
       title,
+      orgId,
+      cabinetId,
       initialHtml,
       pageOrientation,
       pageMarginsMm,

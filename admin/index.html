@@ -51,21 +51,24 @@
         </form>
       </section>
 
-      <div class="adm-shell">
+      <div id="admShell" class="adm-shell">
         <aside id="admSidebar" class="adm-sidebar">
-          <div class="adm-profile-badge">
-            <strong id="admRoleLabel">Супер-админ</strong>
-            <span id="admScopeLabel">Ҳамаи минтақаҳо</span>
+          <div class="adm-sidebar-head">
+            <div class="adm-profile-badge">
+              <strong id="admRoleLabel">Супер-админ</strong>
+              <span id="admScopeLabel">Ҳамаи минтақаҳо</span>
+            </div>
+            <button id="admSidebarCollapseBtn" type="button" class="btn alt sm adm-sidebar-collapse" aria-label="Свернуть панель" aria-expanded="true">◀</button>
           </div>
           <nav class="adm-tabs" role="tablist">
-            <button type="button" class="btn alt" data-tab="orgs"><span>🏛 <span data-t="tabOrgs"></span></span></button>
-            <button type="button" class="btn alt" data-tab="verifications"><span>✅ <span data-t="tabVerifications"></span></span><span class="adm-tab-badge" id="admTabBadgeVerif" hidden></span></button>
-            <button type="button" class="btn alt" data-tab="roles"><span>👥 <span data-t="tabRoles"></span></span></button>
-            <button type="button" class="btn alt" data-tab="licenses"><span>🪪 <span data-t="tabLicenses"></span></span></button>
-            <button type="button" class="btn alt" data-tab="plans"><span>💳 <span data-t="tabPlans"></span></span></button>
-            <button type="button" class="btn alt" data-tab="payments"><span>🧾 <span data-t="tabPayments"></span></span><span class="adm-tab-badge" id="admTabBadgePay" hidden></span></button>
-            <button type="button" class="btn alt" data-tab="documents"><span>📄 <span data-t="tabDocuments"></span></span></button>
-            <button type="button" class="btn alt" data-tab="managers" hidden><span>🛡 <span data-t="tabManagers"></span></span></button>
+            <button type="button" class="btn alt" data-tab="orgs"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">🏛</span><span class="adm-tab-txt" data-t="tabOrgs"></span></span></button>
+            <button type="button" class="btn alt" data-tab="verifications"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">✅</span><span class="adm-tab-txt" data-t="tabVerifications"></span></span><span class="adm-tab-badge" id="admTabBadgeVerif" hidden></span></button>
+            <button type="button" class="btn alt" data-tab="roles"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">👥</span><span class="adm-tab-txt" data-t="tabRoles"></span></span></button>
+            <button type="button" class="btn alt" data-tab="licenses"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">🪪</span><span class="adm-tab-txt" data-t="tabLicenses"></span></span></button>
+            <button type="button" class="btn alt" data-tab="plans"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">💳</span><span class="adm-tab-txt" data-t="tabPlans"></span></span></button>
+            <button type="button" class="btn alt" data-tab="payments"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">🧾</span><span class="adm-tab-txt" data-t="tabPayments"></span></span><span class="adm-tab-badge" id="admTabBadgePay" hidden></span></button>
+            <button type="button" class="btn alt" data-tab="documents"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">📄</span><span class="adm-tab-txt" data-t="tabDocuments"></span></span></button>
+            <button type="button" class="btn alt" data-tab="managers" hidden><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true">🛡</span><span class="adm-tab-txt" data-t="tabManagers"></span></span></button>
           </nav>
         </aside>
 

@@ -1,6 +1,7 @@
 import {openWorkspaceView,closeWorkspaceView} from '../../shared/workspace-view.mjs';
 import {readableSize} from '../../shared/book-transfer.mjs';
 import {makePdfReader} from '../../shared/pdf-reader.mjs';
+import {openKitobkhonaBookModal,isHttpRuntime} from '../../shared/aliya-school-assistant.mjs';
 import {mountTeachingEditor} from '../../shared/teaching-editor.mjs';
 import {subjectName} from '../../shared/subjects.mjs';
 import {booksFor,teacherShelf} from '../../shared/teacher-books.mjs';
@@ -33,6 +34,12 @@ function bookControls(li,book,home=false){
  const open=document.createElement('button');open.type='button';open.className='button alt';open.textContent=pdfReader.buttonText();
  if(home)open.dataset.homeRead='';else open.dataset.readerLaunch='';
  open.addEventListener('click',()=>pdfReader.open(book,{trigger:open}));li.append(open);
+ if(isHttpRuntime()){
+  const kkhBtn=document.createElement('button');kkhBtn.type='button';kkhBtn.className='button alt';kkhBtn.dataset.kitobkhonaReader='';
+  kkhBtn.textContent=text('Китобхона + Алия','Китобхона + Алия');
+  kkhBtn.addEventListener('click',()=>openKitobkhonaBookModal(book,{orgId:school?.id||'',activePosition:'school-teacher',trigger:kkhBtn}));
+  li.append(kkhBtn);
+ }
  if(!home){const save=document.createElement('button');save.type='button';save.className='button alt';save.dataset.bookDownload='';save.textContent=pdfReader.downloadText();save.addEventListener('click',()=>pdfReader.open(book,{download:true,trigger:save}));li.append(save);}
 }
 function bookLink(book){const link=document.createElement('a');link.target='_blank';link.rel='noopener noreferrer';link.href=book.url;link.textContent=book.title;return link;}

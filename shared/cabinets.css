@@ -321,4 +321,12 @@ article[data-sm-locked="1"]:has(#cloudWorkspacePanel.sm-screen-current) #license
 .sm-tahlil-dist-bar{flex:1;height:18px;border-radius:6px;background:rgba(17,99,71,.1);overflow:hidden}
 .sm-tahlil-dist-fill{height:100%;display:flex;align-items:center;padding:0 6px;color:#fff;font-weight:700;font-size:.75rem}
 
+/* Aliya AI Module card accent */
+.sm-module-card-aliya{border-color:rgba(217,172,72,.55);background:linear-gradient(135deg,rgba(232,201,109,.12),rgba(17,99,71,.06))}
+[data-theme="dark"] .sm-module-card-aliya{border-color:rgba(232,201,109,.45);background:linear-gradient(135deg,rgba(232,201,109,.16),rgba(16,32,48,.55))}
+.sm-module-card-aliya .sm-mod-icon{color:#d97706}
+[data-theme="dark"] .sm-module-card-aliya .sm-mod-icon{color:#f5d57a}
+.sm-module-card-aliya .sm-mod-badge{background:linear-gradient(135deg,#e8c96d,#b88939);color:#0f172a}
+
+
 

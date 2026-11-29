@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1729">
+  <title>Алия — Китобхона</title>
+  <link rel="icon" type="image/x-icon" href="../favicon.ico">
+  <script src="../assets/libs/pdf.min.js"></script>
+  <link rel="stylesheet" href="reader-aliya.css?v=clean-1">
+<link rel="stylesheet" href="aliya-theme.css?v=clean-1">
+<script src="aliya-theme.js?v=clean-1"></script>
+</head>
+<body class="at-navy">
+<div class="ra-app">
+  <header class="ra-head">
+    <a class="ra-back" id="raBack" href="../reader.html" aria-label="Бозгашт ба китоб">‹</a>
+    <div class="ra-title"><b><span id="raEmb"></span>Алия</b><small id="raLabel">Китоб боргузорӣ мешавад…</small></div>
+    <button class="ra-notes" id="raNotesBtn" type="button" title="Ёддоштҳои ин китоб" aria-label="Ёддоштҳо">🔖 <span id="raNotesCount">0</span></button>
+  </header>
+
+  <div class="ra-scroll" id="raScroll">
+    <div class="ra-inner">
+      <div class="ra-load" id="raLoad" hidden><span id="raLoadTxt">Китоб боргузорӣ мешавад</span><i id="raLoadBar"></i></div>
+      <section class="ra-book-context" aria-label="Китоби кушода">
+        <div class="ra-context-eyebrow">КИТОБИ КУШОДА</div>
+        <h1 id="raBookTitle"></h1>
+        <p id="raBookPosition"></p>
+        <div class="ra-book-progress" role="progressbar" id="raBookProgress" aria-label="Пешрафти хондан" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+      </section>
+      <h2 class="ra-task-heading">Бо матни китоб кор кунед</h2>
+      <nav id="raTasks" aria-label="Амалҳои Алия"></nav>
+      <section id="raAns" aria-live="polite"></section>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/js/native-fallback.js?v=184"></script>
+<script src="aliya-bridge.js?v=184"></script>
+<script src="aliya-doc-templates.js?v=184"></script>
+<script src="aliya-tasks.js?v=184"></script>
+<script src="smartmaktab-bridge.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  try {
+    if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg && typeof reg.update === 'function') reg.update().catch(function () {});
+      }).catch(function () {});
+    }
+  } catch (e) {}
+  var AT = window.AliyaTasks;
+  var $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search);
+  function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+  var bookUrl = AT.bookKey(qs.get('url') || '');
+  var bookName = qs.get('name') || 'Китоб';
+  var curPage = Math.max(1, parseInt(qs.get('page'), 10) || 1);
+  var grade = AT.detectGrade(safeDecode(bookUrl), bookName);
+  var pdfDoc = null, reader = null, loading = null, totalPages = 0, busy = false, current = null, runCfg = null;
+  // v159: дар дохили Reader (iframe) кушода шудааст — китоби аллакай кушодаи Reader истифода мешавад
+  var host = null;
+  try { if (qs.get('embed') === '1' && window.parent !== window && window.parent.__kkCloseAliya) host = window.parent; } catch (e) { host = null; }
+  if (host) document.documentElement.classList.add('ra-embed');
+  function hostDoc() {
+    try {
+      var d = host && host.__kkReaderDoc;
+      if (d && d.doc && d.doc.numPages && AT.bookKey(d.url) === bookUrl) return d.doc;
+    } catch (e) {}
+    return null;
+  }
+  var states = {};
+
+  $('raEmb').innerHTML = AT.emblem(false, 'navy');
+  function readerHref(page) {
+    return '../reader.html?url=' + encodeURIComponent(bookUrl) + '&name=' + encodeURIComponent(bookName) + '&page=' + (page || curPage);
+  }
+  if (bookUrl) $('raBack').href = readerHref(curPage);
+  $('raBack').addEventListener('click', function (e) {
+    if (current) current.abort(false);               // v159: баромадан — кори Алия қатъ мешавад
+    if (host) { e.preventDefault(); host.__kkCloseAliya(); return; }
+    // агар аз Reader омада бошем — бозгашти таърих (ҳолати Reader нигоҳ дошта мешавад)
+    if (document.referrer && /reader\.html/.test(document.referrer) && history.length > 1) { e.preventDefault(); history.back(); }
+  });
+
+  function setLabel() {
+    $('raLabel').textContent = '«' + bookName + '» · саҳ. ' + curPage + (totalPages ? ' аз ' + totalPages : '');
+    $('raBookTitle').textContent=bookName;
+    $('raBookPosition').textContent=(grade?'Синфи '+grade+' · ':'')+'Саҳифаи '+curPage+(totalPages?' аз '+totalPages:'');
+    var pct=totalPages?Math.min(100,Math.round(curPage/totalPages*100)):0;
+    $('raBookProgress').setAttribute('aria-valuenow',String(pct));
+    $('raBookProgress').querySelector('span').style.width=pct+'%';
+  }
+  function updateCount() { $('raNotesCount').textContent = bookUrl ? AT.notes.count(bookUrl) : 0; }
+  setLabel(); updateCount();
+
+  function showEmpty(msg) {
+    $('raAns').innerHTML = '<div class="at-empty-wrap"><div class="at-ans"><div class="at-empty">' + AT.emblem(false, 'navy') + '<span>' + AT.esc(msg) + '</span></div></div></div>';
+  }
+  showEmpty('Амалро интихоб кунед. Алия бо матни ҳамин китоб кор мекунад — ҳам PDF-и матнӣ, ҳам китоби сканшуда.');
+
+  // Китоб дар замина бор мешавад (аз кэши Reader — фавран)
+  function ensureBook(ui) {
+    if (pdfDoc) return Promise.resolve(pdfDoc);
+    if (!bookUrl) return Promise.reject(new Error('Китоб интихоб нашудааст. Китобро аз Китобхона кушоед.'));
+    var shared = hostDoc();
+    if (!shared && /\.(epub|fb2|djvu?|docx?|txt|rtf|html?)(\?|#|$)/i.test(bookUrl)) {
+      return Promise.reject(new Error('Ин амалҳои саҳифавӣ ҳоло танҳо барои китобҳои PDF кор мекунанд.'));
+    }
+    if (shared && !loading) {
+      loading = Promise.resolve(shared).then(function (doc) {
+        pdfDoc = doc; totalPages = doc.numPages; curPage = Math.min(curPage, totalPages);
+        reader = AT.createPageReader(doc, { bookUrl: bookUrl, bookName: bookName });
+        setLabel();
+        return doc;
+      });
+    }
+    if (!loading) {
+      var timer = setTimeout(function () { $('raLoad').hidden = false; }, 400);
+      loading = AT.loadPdf(bookUrl, function (loaded, total) {
+        if (total) $('raLoadBar').style.setProperty('--p', Math.round(loaded / total * 100) + '%');
+        $('raLoadTxt').textContent = (loaded === 1 && total === 1) ? 'Китоб аз хотираи дастгоҳ кушода мешавад…' : 'Китоб боргузорӣ мешавад' + (total ? ' · ' + Math.round(loaded / total * 100) + '%' : '');
+      }, { signal: ui && ui.signal }).then(function (doc) {
+        clearTimeout(timer); $('raLoad').hidden = true;
+        pdfDoc = doc; totalPages = doc.numPages; curPage = Math.min(curPage, totalPages);
+        reader = AT.createPageReader(doc, { bookUrl: bookUrl, bookName: bookName });
+        setLabel();
+        return doc;
+      }, function (err) {
+        clearTimeout(timer); $('raLoad').hidden = true; loading = null;
+        if (err && err.name === 'AbortError') throw err;
+        throw new Error('Китоб боргузорӣ нашуд (' + (err && err.message || err) + '). Интернетро санҷед ва дубора кӯшиш кунед.');
+      });
+    }
+    return loading;
+  }
+  ensureBook().catch(function (e) { showEmpty(e.message); });
+  // v184: Бедор кардани шлюзи Алия дар замина (Space-и HF дар хоб намонад)
+  try {
+    var warmCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+    if (warmCtrl) setTimeout(function () { try { warmCtrl.abort(); } catch (e) {} }, 9000);
+    fetch('https://sharipovip-aliya-gateway.hf.space/health', { mode: 'cors', cache: 'no-store', signal: warmCtrl ? warmCtrl.signal : undefined }).catch(function () {});
+  } catch (e) {}
+
+  function setBusy(v) {
+    busy = v;
+    document.querySelectorAll('#raTasks .at-task').forEach(function (b) { b.disabled = v; });
+  }
+  function ctx() { return { curPage: curPage, totalPages: totalPages, grade: grade, gradeAuto: true, fixedPage: true }; }
+
+  function start(task, opts) {
+    document.querySelectorAll('#raTasks .at-task').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-task') === task); });
+    if (current) current.abort();
+    // v172: ҳар ҷавоби Алия дар панели Reader бо тугмаҳои «Word»/«PDF»-и
+    // худ меҳошид — ҷавобҳои қаблӣ ҳам дар зери онҳо мемонанд.
+    // Як объекти cfg муштарак истифода мебарем, то «Аз нав оғоз» ҳамон ҷавобро
+    // боз ҷойгир кунад (на як ҷавоби дуб).
+    runCfg = runCfg || {
+      box: $('raAns'), scroller: $('raScroll'),
+      onBusy: setBusy, onSaved: updateCount,
+      append: true,
+      getText: function (o, ui) {
+        return ensureBook(ui).then(function () { return reader.rangeText(o.from, o.to, ui); });
+      }
+    };
+    delete runCfg._appendTarget;
+    runCfg.task = task;
+    runCfg.opts = opts;
+    runCfg.bookName = bookName;   // v172: номи китоб метавонад тағйир ёбад
+    runCfg.bookUrl = bookUrl;
+    current = AT.run(runCfg);
+  }
+
+  function pick(task) {
+    if (busy) return;
+    if (!bookUrl) { AT.toast('Китоб интихоб нашудааст. Китобро аз Китобхона кушоед.'); return; }
+    if (task === 'words') { start('words', { from: curPage, to: curPage }); return; }
+    var st = states[task] || (states[task] = AT.newState(curPage));
+    var def = AT.TASKS[task];
+    function render() {
+      var sh = AT.openSheet('<h3>' + def.ic + ' ' + AT.esc(def.label) + '</h3>' + AT.fieldsHTML(task, st, ctx()) +
+        '<div class="at-ferr" id="fErr"></div><button type="button" class="at-go" id="fGo">Оғоз</button><button type="button" class="at-cancel" id="fCancel">Бекор</button>');
+      AT.bindFields(sh, task, st, ctx(), render);
+      $('fCancel').onclick = AT.closeSheet;
+      $('fGo').onclick = function () {
+        var v = AT.validate(task, st, ctx());
+        if (v.error) { $('fErr').textContent = v.error; return; }
+        AT.closeSheet();
+        start(task, v.opts);
+      };
+    }
+    render();
+  }
+  AT.renderTaskGrid($('raTasks'), pick, { wide: true });
+
+  // Ёддоштҳои ин китоб — дар варақаи поёнӣ
+  $('raNotesBtn').addEventListener('click', function () {
+    var sh = AT.openSheet('<h3>🔖 Ёддоштҳо</h3><div id="raNotesList"></div>');
+    AT.renderNotesList(sh.querySelector('#raNotesList'), {
+      book: bookUrl, onChange: updateCount,
+      onGo: function (page) { if (host) { AT.closeSheet(); host.__kkReaderGoPage(page); } else location.href = readerHref(page); }
+    });
+  });
+  window.addEventListener('pageshow', updateCount);
+  // v159: ҳангоми баромадан аз саҳифа (ё бастани қабати Алия) кор худкор қатъ мешавад
+  window.addEventListener('pagehide', function () { if (current) current.abort(false); });
+})();
+</script>
+</body>
+</html>
