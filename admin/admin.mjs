@@ -180,7 +180,42 @@ const copy = {
     addMaorifUnder: '+ Маорифи нав',
     addSchoolUnder: '+ Мактаби нав',
     unlinkedOrgs: 'Муассисаҳои бе волид',
-    rolesHint: 'Барои пешгирии суиистифода (тақсими 1 логину парол ба 20 омӯзгор), дар ин бахш шумораи дастгоҳҳо (одатан 1) ва шумораи вазифаҳои иловагиро барои ҳар як корбар маҳдуд кунед.',
+    rolesHint: 'Ҳамаи корбарон ва логинҳо ин ҷо нишон дода мешаванд. Барои додани ҳуқуқ ва дастрасӣ (ҳатто бе пардохт — барои санҷишгарон ва таҳия), ба логини корбар пахш кунед — дигар логину парол пурсида намешавад.',
+    searchByLoginLabel: 'Ҷустуҷӯ аз рӯи логин, телефон, ном ё мактаб',
+    findUserBtn: '🔍 Ҷустуҷӯ',
+    clearSearchBtn: 'Тоза кардан',
+    filterUserStatus: 'Филтри ҳолати пардохт / дастрасӣ',
+    userFilterAll: 'Ҳамаи корбарон',
+    userFilterUnpaid: 'Бе пардохт (Trial / Муҳлат гузашта / Нотасдиқ)',
+    userFilterActive: 'Бо дастрасии фаъол',
+    userFilterAliya: 'Бо ✦ Алия AI',
+    userFilterUnassigned: 'Бе мактаб (навсабтшуда)',
+    newUserModeBtn: '+ Корбари нав',
+    colUserLogin: 'Логин / Корбар',
+    colAccessBilling: 'Ҳолати дастрасӣ ва пардохт',
+    selectedUserBadge: 'Корбари интихобшуда:',
+    switchToNewUser: '+ Сохтани корбари нав',
+    grantBoxTitle: 'Додани дастрасӣ ва имтиёзҳо (кор мекунад бе пардохт низ — барои тест ва идора)',
+    testerPresetBtn: '⚡ Ҳамаи дастрасӣ барои тест (1 сол + Алия + Pro)',
+    grantFreeAccessLabel: 'Додани дастрасии пурра / обунаи бе пардохт (фаъол кардан)',
+    grantDurationLabel: 'Муҳлати дастрасӣ',
+    grantDays30: '30 рӯз (1 моҳ)',
+    grantDays90: '90 рӯз (3 моҳ)',
+    grantDays180: '180 рӯз (6 моҳ)',
+    grantDays365: '365 рӯз (1 сол)',
+    grantDays3650: '3650 рӯз (10 сол / барои таҳия)',
+    grantDaysRevoke: 'Бекор кардани обунаи ройгон (Муҳлат гузашта)',
+    grantAliyaLabel: '✦ Алия AI (+30 TJS — дастрасии бе пардохт)',
+    grantProStorageLabel: '💾 Pro Storage +50 ҳуҷҷат (+10 TJS — бе пардохт)',
+    savePermissionsOnly: 'Захира кардани ҳуқуқ ва дастрасӣ',
+    usersShowingCount: 'Нишон дода шуд: {shown} аз {total} (барои танзим ба логин пахш кунед)',
+    unpaidPill: 'Бе пардохт',
+    paidActivePill: 'Дастрасӣ то {date}',
+    unassignedPill: 'Бе мактаб / бе ҳуқуқ',
+    aliyaActivePill: '✦ Алия ✓',
+    proStoragePill: '💾 Pro +50',
+    selectUserHint: 'Шумо метавонед тариқи пахши логин корбарро интихоб кунед ё «+ Корбари нав»-ро пахш намоед.',
+    savedUserPerms: 'Ҳуқуқ ва дастрасӣ барои «{login}» бо муваффақият сабт шуд ✓',
     licensesHint: 'Иҷозатнома муҳлати дастрасии муассиса, давраи имтиёзии офлайн (30 рӯз) ва шумораи умумии логинҳоро барои як мактаб муайян мекунад.',
     plansHint: 'Нархи инфиродӣ барои ҳар як вазифа (асосӣ ва иловагӣ), шумораи дастгоҳҳо ва иҷозати гирифтани логину пароли алоҳидаро ин ҷо муқаррар намоед.',
     orgName: 'Номи муассиса',
@@ -413,7 +448,42 @@ const copy = {
     addMaorifUnder: '+ Добавить Маориф',
     addSchoolUnder: '+ Добавить школу',
     unlinkedOrgs: 'Организации без привязки',
-    rolesHint: 'Контроль доступа и защита от передачи одного пароля 20 учителям: задайте кому выдаётся логин, какую должность и сколько доп. кабинетов он открывает, и на скольких устройствах (обычно 1) работает логин.',
+    rolesHint: 'Здесь отображаются все пользователи и их логины. Нажмите на логин или «Настроить» и задайте права и доступ (даже без оплаты — для тестировщиков и разработки), без повторного запроса логина и пароля.',
+    searchByLoginLabel: 'Поиск по логину, телефону, ФИО или школе',
+    findUserBtn: '🔍 Найти',
+    clearSearchBtn: 'Сбросить',
+    filterUserStatus: 'Фильтр оплаты / доступа',
+    userFilterAll: 'Все пользователи',
+    userFilterUnpaid: 'Без оплаты (Trial / Истёк / Ожидает)',
+    userFilterActive: 'С активным доступом',
+    userFilterAliya: 'С ✦ Алия AI',
+    userFilterUnassigned: 'Без школы (новые регистрации)',
+    newUserModeBtn: '+ Новый пользователь',
+    colUserLogin: 'Логин / Пользователь',
+    colAccessBilling: 'Доступ и оплата',
+    selectedUserBadge: 'Выбран пользователь:',
+    switchToNewUser: '+ Создать нового пользователя',
+    grantBoxTitle: 'Права доступа и модули (выдаётся и без оплаты — для тестировщиков и разработки)',
+    testerPresetBtn: '⚡ Открыть всё для тестирования (1 год + Алия + Pro)',
+    grantFreeAccessLabel: 'Выдать доступ / подписку без оплаты (активировать)',
+    grantDurationLabel: 'Срок доступа',
+    grantDays30: '30 дней (1 мес.)',
+    grantDays90: '90 дней (3 мес.)',
+    grantDays180: '180 дней (6 мес.)',
+    grantDays365: '365 дней (1 год)',
+    grantDays3650: '3650 дней (10 лет / для разработки)',
+    grantDaysRevoke: 'Сбросить бесплатную подписку (Истёк — для теста оплаты)',
+    grantAliyaLabel: '✦ Алия AI (+30 TJS — доступ без оплаты)',
+    grantProStorageLabel: '💾 Pro Storage +50 документов (+10 TJS — без оплаты)',
+    savePermissionsOnly: 'Сохранить права и доступ',
+    usersShowingCount: 'Показано: {shown} из {total} (нажмите на логин, чтобы настроить права)',
+    unpaidPill: 'Без оплаты',
+    paidActivePill: 'Доступ до {date}',
+    unassignedPill: 'Без школы / без прав',
+    aliyaActivePill: '✦ Алия ✓',
+    proStoragePill: '💾 Pro +50',
+    selectUserHint: 'Нажмите на логин нужного пользователя в списке или выберите «+ Новый пользователь».',
+    savedUserPerms: 'Права и доступ для «{login}» успешно сохранены ✓',
     licensesHint: 'Лицензия задаёт срок доступа организации, льготный офлайн-период (30 дней) и квоту — сколько всего отдельных логинов и должностей разрешено этой школе.',
     plansHint: 'Настройте индивидуальную цену (основную и как дополнительная должность), срок действия, лимит устройств и право получения отдельного логина для каждой из 24 должностей.',
     orgName: 'Название организации',
@@ -594,6 +664,9 @@ let adminManagers = [];
 let selectedExtraSet = new Set();
 let selectedMgrPerms = new Set(['orgs', 'verifications']);
 let editingMgrUserId = null;
+let selectedRoleUser = null;
+let roleUserSearchQuery = '';
+let roleUserStatusFilter = 'all';
 let docsPanel = null;
 
 function canPerm(perm) {
@@ -793,6 +866,7 @@ function applyTranslations() {
   renderEditBanner();
   syncAdminSidebarAndAccess();
   renderTables();
+  syncRoleEditorModeUi();
   docsPanel?.rerenderLabels?.();
 }
 
@@ -963,7 +1037,7 @@ async function refreshAll() {
     const [o, m, l, pl, rt, p, ds, pv, locRows, uRes, mgrRows] = await Promise.all([
       client.select('organizations', 'select=id,name,kind,parent_id,authority_tier,region_name,district_name,jamoat_name,village_name,verification_status,school_code&order=name.asc').catch(() => []),
       (canRoles || canLic)
-        ? client.select('school_memberships', 'select=id,user_id,organization_id,role,primary_position,extra_positions,max_extra_positions,max_devices,account_active,aliya_enabled,custom_method_name,verification_status,subscription_status,subscription_expires_at,created_at&order=created_at.desc').catch(() => [])
+        ? client.select('school_memberships', 'select=id,user_id,organization_id,role,primary_position,extra_positions,max_extra_positions,max_devices,account_active,aliya_enabled,aliya_expires_at,storage_pack_count,storage_pack_expires_at,custom_method_name,verification_status,subscription_status,subscription_expires_at,created_at&order=created_at.desc').catch(() => [])
         : Promise.resolve([]),
       (canRoles || canLic)
         ? client.select('school_licenses', 'select=id,organization_id,status,plan_code,starts_at,expires_at,grace_days,max_accounts,max_positions_per_account,default_max_devices,notes,updated_at&order=updated_at.desc').catch(() => [])
@@ -1002,6 +1076,19 @@ async function refreshAll() {
     renderManagerControls();
     renderEditBanner();
     syncAdminSidebarAndAccess();
+    if (selectedRoleUser?.userId) {
+      const stillExists = authUsers.find(u => u.id === selectedRoleUser.userId);
+      if (stillExists) {
+        const refreshedMem = memberships.find(mm => mm.user_id === stillExists.id && (!selectedRoleUser.orgId || mm.organization_id === selectedRoleUser.orgId))
+          || memberships.find(mm => mm.user_id === stillExists.id)
+          || null;
+        selectUserForPermissions(stillExists, refreshedMem, { scroll: false });
+      } else {
+        resetRoleFormToCreateMode();
+      }
+    } else {
+      syncRoleEditorModeUi();
+    }
     renderTables();
     if (canDocs) await docsPanel?.refresh?.();
   } catch (err) {
@@ -1158,27 +1245,201 @@ function renderPositionControls() {
   }));
 }
 
-function loadMembershipIntoForm(m) {
-  const u = userById(m.user_id);
-  $('roleUserPick').value = u ? u.id : '';
-  $('roleUserId').value = u?.login_name || (u?.email ? u.email.replace(/@login\.smartmaktab\.tj$/, '') : '');
-  $('roleFullName').value = u?.full_name || '';
-  if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = m.aliya_enabled === true;
+function displayLoginOfUser(u) {
+  if (!u) return '—';
+  if (u.login_name) return String(u.login_name).trim();
+  const em = String(u.email || '').trim();
+  return em.endsWith('@login.smartmaktab.tj') ? em.replace(/@login\.smartmaktab\.tj$/, '') : (em || '—');
+}
+
+function isMembershipPaidActive(m) {
+  if (!m) return false;
+  if (m.subscription_status !== 'active') return false;
+  if (!m.subscription_expires_at) return false;
+  const ts = Date.parse(m.subscription_expires_at);
+  return Number.isFinite(ts) && ts > Date.now();
+}
+
+function isProStorageActive(m) {
+  if (!m) return false;
+  if (Number(m.storage_pack_count || 0) <= 0) return false;
+  if (!m.storage_pack_expires_at) return true;
+  const ts = Date.parse(m.storage_pack_expires_at);
+  return Number.isFinite(ts) && ts > Date.now();
+}
+
+function syncGrantDaysVisibility() {
+  const grantCb = $('roleGrantFreeAccess');
+  const daysSel = $('roleGrantDays');
+  const wrap = $('roleGrantDaysWrap');
+  if (!grantCb || !daysSel) return;
+  daysSel.disabled = !grantCb.checked;
+  if (wrap) wrap.style.opacity = grantCb.checked ? '1' : '0.6';
+}
+
+function syncRoleEditorModeUi() {
+  const selectedCard = $('roleSelectedCard');
+  const newAccBox = $('roleNewAccountBox');
+  const loginInput = $('roleUserId');
+  const submitBtn = $('roleSubmitBtn');
+  const subBadge = $('roleSelectedSubBadge');
+  const subHint = $('roleCurrentSubHint');
+
+  if (selectedRoleUser) {
+    if (selectedCard) selectedCard.hidden = false;
+    if (newAccBox) newAccBox.hidden = true;
+    if (loginInput) loginInput.required = false;
+    if (submitBtn) submitBtn.textContent = t('savePermissionsOnly');
+
+    const mem = selectedRoleUser.membershipId
+      ? memberships.find(mm => mm.id === selectedRoleUser.membershipId)
+      : memberships.find(mm => mm.user_id === selectedRoleUser.userId && (!selectedRoleUser.orgId || mm.organization_id === selectedRoleUser.orgId)) || null;
+    const paid = isMembershipPaidActive(mem);
+    if (subBadge) {
+      subBadge.className = `pill${!mem ? ' warn' : paid ? '' : ' warn'}`;
+      subBadge.textContent = !mem
+        ? t('unassignedPill')
+        : paid
+          ? t('paidActivePill').replace('{date}', String(mem.subscription_expires_at).slice(0, 10))
+          : `${t('unpaidPill')} (${mem.subscription_status || 'trial'})`;
+    }
+    if (subHint) {
+      if (!mem) {
+        subHint.textContent = lang === 'ru'
+          ? 'Пользователь ещё не привязан к школе. Выберите школу, должность и при необходимости отметьте выдачу доступа без оплаты.'
+          : 'Корбар ҳанӯз ба мактаб пайваст нест. Мактаб, вазифа ва дастрасии бе пардохтро интихоб кунед.';
+      } else if (paid) {
+        subHint.textContent = lang === 'ru'
+          ? `Подписка активна до ${String(mem.subscription_expires_at).slice(0, 10)}. Оставьте галочку снятой, чтобы не менять срок, или выберите новый срок.`
+          : `Дастрасӣ то ${String(mem.subscription_expires_at).slice(0, 10)} фаъол аст. Агар муҳлатро иваз кардан нахоҳед, қайдро холӣ монед.`;
+      } else {
+        subHint.textContent = lang === 'ru'
+          ? 'Сейчас у пользователя нет оплаченной подписки. Отметьте «Выдать доступ без оплаты» или нажмите «Всё для тестирования», чтобы открыть доступ сразу.'
+          : 'Ин корбар ҳоло обунаи фаъол надорад. Барои кушодани дастрасии бе пардохт қайдро гузоред ё «Ҳамаи дастрасӣ барои тест»-ро пахш кунед.';
+      }
+    }
+  } else {
+    if (selectedCard) selectedCard.hidden = true;
+    if (newAccBox) newAccBox.hidden = false;
+    if (loginInput) loginInput.required = true;
+    if (submitBtn) submitBtn.textContent = t('assignRole');
+    if (subHint) subHint.textContent = t('selectUserHint');
+  }
+  syncGrantDaysVisibility();
+}
+
+function selectUserForPermissions(userObj, m = null, { scroll = true } = {}) {
+  if (!userObj) return;
+  const loginName = displayLoginOfUser(userObj);
+  selectedRoleUser = {
+    userId: userObj.id,
+    loginName,
+    email: userObj.email || '',
+    fullName: userObj.full_name || '',
+    membershipId: m?.id || null,
+    orgId: m?.organization_id || null,
+    proPackCount: Number(m?.storage_pack_count || 0),
+  };
+
+  if ($('roleSelectedLoginText')) {
+    $('roleSelectedLoginText').textContent = `${loginName}${userObj.full_name ? ` · ${userObj.full_name}` : ''}`;
+  }
+  $('roleUserPick').value = userObj.id;
+  $('roleUserId').value = loginName;
+  $('roleFullName').value = userObj.full_name || '';
+  $('roleTempPassword').value = '';
+  $('roleResetPass').checked = false;
+
   $('roleRegionFilter').value = '';
   renderOrgSelects();
-  $('roleOrg').value = m.organization_id;
+  if (m?.organization_id && [...$('roleOrg').options].some(o => o.value === m.organization_id)) {
+    $('roleOrg').value = m.organization_id;
+  } else if ($('roleOrg').options.length > 0 && !$('roleOrg').value) {
+    $('roleOrg').selectedIndex = 0;
+  }
   renderOrgQuotaBanner();
-  selectedExtraSet = new Set(Array.isArray(m.extra_positions) ? m.extra_positions : []);
+
+  selectedExtraSet = new Set(Array.isArray(m?.extra_positions) ? m.extra_positions : []);
   renderPositionControls();
-  if (m.primary_position && [...$('rolePrimaryPos').options].some(o => o.value === m.primary_position)) {
+  if (m?.primary_position && [...$('rolePrimaryPos').options].some(o => o.value === m.primary_position)) {
     $('rolePrimaryPos').value = m.primary_position;
   }
   renderPositionControls();
-  $('roleName').value = m.role || 'school_admin';
-  $('roleMaxExtra').value = String(m.max_extra_positions ?? selectedExtraSet.size ?? 0);
-  $('roleMaxDevices').value = String(m.max_devices ?? 2);
-  $('roleAccountActive').checked = m.account_active !== false;
-  $('roleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('roleName').value = m?.role || getRoleForPosition($('rolePrimaryPos').value || 'school-teacher') || 'teacher';
+  $('roleMaxExtra').value = String(m?.max_extra_positions ?? selectedExtraSet.size ?? 0);
+  $('roleMaxDevices').value = String(m?.max_devices ?? 2);
+  $('roleAccountActive').checked = m ? m.account_active !== false : true;
+  if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = m?.aliya_enabled === true;
+  if ($('roleProStorageEnabled')) $('roleProStorageEnabled').checked = isProStorageActive(m);
+  if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = false;
+  if ($('roleGrantDays')) $('roleGrantDays').value = '365';
+
+  syncRoleEditorModeUi();
+  if (scroll) {
+    renderTables();
+    $('roleForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+function resetRoleFormToCreateMode() {
+  selectedRoleUser = null;
+  $('roleUserPick').value = '';
+  $('roleUserId').value = '';
+  $('roleFullName').value = '';
+  $('roleTempPassword').value = '';
+  $('roleResetPass').checked = false;
+  $('roleAccountActive').checked = true;
+  if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = false;
+  if ($('roleProStorageEnabled')) $('roleProStorageEnabled').checked = false;
+  if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = false;
+  if ($('roleGrantDays')) $('roleGrantDays').value = '365';
+  selectedExtraSet = new Set();
+  renderPositionControls();
+  syncRoleEditorModeUi();
+  renderTables();
+}
+
+function loadMembershipIntoForm(m) {
+  const u = userById(m.user_id) || { id: m.user_id, email: '', login_name: '', full_name: '' };
+  selectUserForPermissions(u, m, { scroll: true });
+}
+
+function buildUnifiedRoleDirectoryRows() {
+  const entries = [];
+  const seenUsersWithMembership = new Set();
+
+  for (const m of memberships) {
+    const u = userById(m.user_id) || { id: m.user_id, email: '', login_name: '', full_name: '', created_at: m.created_at };
+    seenUsersWithMembership.add(m.user_id);
+    entries.push({ user: u, membership: m });
+  }
+  for (const u of authUsers) {
+    if (!seenUsersWithMembership.has(u.id)) {
+      entries.push({ user: u, membership: null });
+    }
+  }
+
+  entries.sort((a, b) => {
+    const ta = Date.parse(a.user?.created_at || a.membership?.created_at || '') || 0;
+    const tb = Date.parse(b.user?.created_at || b.membership?.created_at || '') || 0;
+    return tb - ta || displayLoginOfUser(a.user).localeCompare(displayLoginOfUser(b.user), 'ru');
+  });
+
+  const q = roleUserSearchQuery.trim().toLowerCase();
+  const statusF = roleUserStatusFilter || 'all';
+  const filtered = entries.filter(({ user: u, membership: m }) => {
+    if (statusF === 'unpaid' && isMembershipPaidActive(m)) return false;
+    if (statusF === 'active' && !isMembershipPaidActive(m)) return false;
+    if (statusF === 'aliya' && m?.aliya_enabled !== true) return false;
+    if (statusF === 'unassigned' && m !== null) return false;
+    if (!q) return true;
+    const orgName = m ? orgShortName(m.organization_id) : '';
+    const posName = m?.primary_position ? formatPositionTitle(m.primary_position, lang) : '';
+    const hay = `${displayLoginOfUser(u)} ${u?.email || ''} ${u?.full_name || ''} ${orgName} ${posName}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  return { total: entries.length, filtered };
 }
 
 function loadLicenseIntoForm(l) {
@@ -1507,48 +1768,118 @@ function renderTables() {
     }) : [emptyRow(4)]));
   }
 
-  // 2. Пользователи и должности
+  // 2. Все пользователи, логины, должности и статусы оплаты
   const memBody = $('rolesTbody');
-  memBody.replaceChildren(...(memberships.length ? memberships.map(m => {
+  const { total: totalDirUsers, filtered: dirRows } = buildUnifiedRoleDirectoryRows();
+  const countEl = $('roleUsersCountInfo');
+  if (countEl) {
+    countEl.textContent = t('usersShowingCount')
+      .replace('{shown}', String(dirRows.length))
+      .replace('{total}', String(totalDirUsers));
+  }
+  const clearSearchBtn = $('roleUserSearchClearBtn');
+  if (clearSearchBtn) clearSearchBtn.hidden = !roleUserSearchQuery.trim();
+
+  memBody.replaceChildren(...(dirRows.length ? dirRows.map(({ user: u, membership: m }) => {
     const tr = document.createElement('tr');
-    const u = userById(m.user_id);
+    const isRowSelected = Boolean(
+      selectedRoleUser
+      && selectedRoleUser.userId === u.id
+      && (!selectedRoleUser.membershipId || !m || selectedRoleUser.membershipId === m.id),
+    );
+    if (isRowSelected) tr.className = 'adm-row-selected';
+
     const td1 = document.createElement('td');
-    const uTitle = document.createElement('strong');
-    uTitle.textContent = u?.login_name || (u?.email ? u.email.replace(/@login\.smartmaktab\.tj$/, '') : '') || (lang === 'ru' ? 'Пользователь' : 'Корбар');
-    td1.append(uTitle);
+    const loginText = displayLoginOfUser(u);
+    const loginBtn = document.createElement('button');
+    loginBtn.type = 'button';
+    loginBtn.className = 'adm-login-btn';
+    loginBtn.textContent = `👤 ${loginText}`;
+    loginBtn.title = lang === 'ru' ? 'Нажмите, чтобы настроить права без ввода логина/пароля' : 'Барои танзими ҳуқуқ пахш кунед';
+    loginBtn.addEventListener('click', () => selectUserForPermissions(u, m, { scroll: true }));
+    td1.append(loginBtn);
     if (u?.full_name) {
-      td1.append(document.createElement('br'), document.createTextNode(u.full_name));
+      const nameDiv = document.createElement('div');
+      nameDiv.style.marginTop = '4px';
+      nameDiv.textContent = u.full_name;
+      td1.append(nameDiv);
     }
 
     const td2 = document.createElement('td');
-    const orgLine = document.createElement('strong');
-    orgLine.textContent = orgShortName(m.organization_id);
-    const posTitle = m.primary_position
-      ? formatPositionTitle(m.primary_position, lang)
-      : roleDisplayLabel(m.role);
-    const extraTitles = (m.extra_positions || []).map(p => formatPositionTitle(p, lang));
-    const posDiv = document.createElement('div');
-    posDiv.textContent = `${posTitle}${extraTitles.length ? ` (+ ${extraTitles.join(', ')})` : ''}`;
-    td2.append(orgLine, posDiv);
+    if (m) {
+      const orgLine = document.createElement('strong');
+      orgLine.textContent = orgShortName(m.organization_id);
+      const posTitle = m.primary_position
+        ? formatPositionTitle(m.primary_position, lang)
+        : roleDisplayLabel(m.role);
+      const extraTitles = (m.extra_positions || []).map(p => formatPositionTitle(p, lang));
+      const posDiv = document.createElement('div');
+      posDiv.textContent = `${posTitle}${extraTitles.length ? ` (+ ${extraTitles.join(', ')})` : ''}`;
+      td2.append(orgLine, posDiv);
+    } else {
+      const unPill = document.createElement('span');
+      unPill.className = 'pill warn';
+      unPill.textContent = t('unassignedPill');
+      td2.append(unPill);
+    }
 
     const td3 = document.createElement('td');
-    const activeDevCount = deviceSessions.filter(d => d.user_id === m.user_id && d.organization_id === m.organization_id && d.is_active !== false).length;
-    const statusPill = document.createElement('span');
-    statusPill.className = `pill${m.account_active === false ? ' danger' : ''}`;
-    statusPill.textContent = m.account_active === false ? t('disabledBadge') : t('activeBadge');
-    const quotaText = document.createElement('div');
-    const verifBadgeMap = {
-      verified: lang === 'ru' ? 'Вериф. ✓' : 'Тасдиқ ✓',
-      pending: lang === 'ru' ? 'Ожидает вериф.' : 'Интизор',
-      rejected: lang === 'ru' ? 'Отклонён' : 'Радшуда',
-      unverified: lang === 'ru' ? 'Не вериф.' : 'Бе тасдиқ',
-    };
-    const verifLabel = verifBadgeMap[m.verification_status || 'unverified'] || '';
-    const subExp = m.subscription_expires_at ? ` · ${m.subscription_status || 'trial'}→${String(m.subscription_expires_at).slice(0, 10)}` : '';
-    quotaText.textContent = lang === 'ru'
-      ? `Устройства: ${activeDevCount}/${m.max_devices ?? 2} · Доп. роли: ${(m.extra_positions || []).length}/${m.max_extra_positions ?? 0}${m.aliya_enabled ? ' · Алия ✓' : ''} · ${verifLabel}${subExp}`
-      : `Дастгоҳҳо: ${activeDevCount}/${m.max_devices ?? 2} · Иловагӣ: ${(m.extra_positions || []).length}/${m.max_extra_positions ?? 0}${m.aliya_enabled ? ' · Алия ✓' : ''} · ${verifLabel}${subExp}`;
-    td3.append(statusPill, quotaText);
+    const pillsWrap = document.createElement('div');
+    pillsWrap.className = 'adm-pills-inline';
+
+    if (m) {
+      const activeDevCount = deviceSessions.filter(d => d.user_id === m.user_id && d.organization_id === m.organization_id && d.is_active !== false).length;
+      const statusPill = document.createElement('span');
+      statusPill.className = `pill${m.account_active === false ? ' danger' : ''}`;
+      statusPill.textContent = m.account_active === false ? t('disabledBadge') : t('activeBadge');
+      pillsWrap.append(statusPill);
+
+      const paid = isMembershipPaidActive(m);
+      const subPill = document.createElement('span');
+      subPill.className = `pill${paid ? '' : ' warn'}`;
+      subPill.textContent = paid
+        ? t('paidActivePill').replace('{date}', String(m.subscription_expires_at).slice(0, 10))
+        : `${t('unpaidPill')} (${m.subscription_status || 'trial'})`;
+      pillsWrap.append(subPill);
+
+      if (m.aliya_enabled === true) {
+        const aPill = document.createElement('span');
+        aPill.className = 'pill';
+        aPill.textContent = t('aliyaActivePill');
+        pillsWrap.append(aPill);
+      }
+      if (isProStorageActive(m)) {
+        const pPill = document.createElement('span');
+        pPill.className = 'pill';
+        pPill.textContent = t('proStoragePill');
+        pillsWrap.append(pPill);
+      }
+
+      const verifBadgeMap = {
+        verified: lang === 'ru' ? 'Вериф. ✓' : 'Тасдиқ ✓',
+        pending: lang === 'ru' ? 'Ожидает вериф.' : 'Интизор',
+        rejected: lang === 'ru' ? 'Отклонён' : 'Радшуда',
+        unverified: lang === 'ru' ? 'Не вериф.' : 'Бе тасдиқ',
+      };
+      const verifLabel = verifBadgeMap[m.verification_status || 'unverified'] || '';
+      const quotaText = document.createElement('div');
+      quotaText.style.marginTop = '4px';
+      quotaText.textContent = lang === 'ru'
+        ? `Устройства: ${activeDevCount}/${m.max_devices ?? 2} · Доп. роли: ${(m.extra_positions || []).length}/${m.max_extra_positions ?? 0} · ${verifLabel}`
+        : `Дастгоҳҳо: ${activeDevCount}/${m.max_devices ?? 2} · Иловагӣ: ${(m.extra_positions || []).length}/${m.max_extra_positions ?? 0} · ${verifLabel}`;
+      td3.append(pillsWrap, quotaText);
+    } else {
+      const noPayPill = document.createElement('span');
+      noPayPill.className = 'pill warn';
+      noPayPill.textContent = t('unpaidPill');
+      pillsWrap.append(noPayPill);
+      const regHint = document.createElement('div');
+      regHint.style.marginTop = '4px';
+      regHint.textContent = u?.created_at
+        ? `${lang === 'ru' ? 'Регистрация' : 'Сабт'}: ${String(u.created_at).slice(0, 10)}`
+        : '';
+      td3.append(pillsWrap, regHint);
+    }
 
     const td4 = document.createElement('td');
     const wrap = document.createElement('div');
@@ -1559,63 +1890,70 @@ function renderTables() {
     editUserBtn.type = 'button';
     editUserBtn.className = 'btn sm';
     editUserBtn.textContent = t('editUser');
-    editUserBtn.addEventListener('click', () => loadMembershipIntoForm(m));
+    editUserBtn.addEventListener('click', () => selectUserForPermissions(u, m, { scroll: true }));
+    wrap.append(editUserBtn);
 
-    const resetDevBtn = document.createElement('button');
-    resetDevBtn.type = 'button';
-    resetDevBtn.className = 'btn alt sm';
-    resetDevBtn.textContent = t('resetDevices');
-    resetDevBtn.addEventListener('click', async () => {
-      resetDevBtn.disabled = true;
-      try {
-        await client.adminResetUserDevices({ p_user_id: m.user_id, p_org_id: m.organization_id, p_device_id: null });
-        setStatus(t('saved'));
-        await refreshAll();
-      } catch (err) {
-        setStatus(err.message, 'error');
-        resetDevBtn.disabled = false;
-      }
-    });
+    if (m) {
+      const resetDevBtn = document.createElement('button');
+      resetDevBtn.type = 'button';
+      resetDevBtn.className = 'btn alt sm';
+      resetDevBtn.textContent = t('resetDevices');
+      resetDevBtn.addEventListener('click', async () => {
+        resetDevBtn.disabled = true;
+        try {
+          await client.adminResetUserDevices({ p_user_id: m.user_id, p_org_id: m.organization_id, p_device_id: null });
+          setStatus(t('saved'));
+          await refreshAll();
+        } catch (err) {
+          setStatus(err.message, 'error');
+          resetDevBtn.disabled = false;
+        }
+      });
 
-    const resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.className = 'btn alt sm';
-    resetBtn.textContent = t('resetPassword');
-    resetBtn.addEventListener('click', async () => {
-      resetBtn.disabled = true;
-      try {
-        const res = await client.adminUsers({ action: 'reset_password', user_id: m.user_id });
-        showIssuedCredentials({
-          ...res,
-          organization_id: m.organization_id,
-          primary_position: m.primary_position,
-          extra_positions: m.extra_positions,
-          max_devices: m.max_devices,
-        });
-        setStatus(t('saved'));
-      } catch (err) {
-        setStatus(err.message, 'error');
-      } finally {
-        resetBtn.disabled = false;
-      }
-    });
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'btn alt sm';
+      resetBtn.textContent = t('resetPassword');
+      resetBtn.addEventListener('click', async () => {
+        resetBtn.disabled = true;
+        try {
+          const res = await client.adminUsers({ action: 'reset_password', user_id: m.user_id });
+          showIssuedCredentials({
+            ...res,
+            organization_id: m.organization_id,
+            primary_position: m.primary_position,
+            extra_positions: m.extra_positions,
+            max_devices: m.max_devices,
+          });
+          setStatus(t('saved'));
+        } catch (err) {
+          setStatus(err.message, 'error');
+        } finally {
+          resetBtn.disabled = false;
+        }
+      });
 
-    const rm = document.createElement('button');
-    rm.type = 'button';
-    rm.className = 'btn alt sm';
-    rm.textContent = t('remove');
-    rm.addEventListener('click', async () => {
-      rm.disabled = true;
-      try {
-        await client.adminRemoveMembership(m.id);
-        setStatus(t('saved'));
-        await refreshAll();
-      } catch (err) {
-        setStatus(err.message, 'error');
-        rm.disabled = false;
-      }
-    });
-    wrap.append(editUserBtn, resetDevBtn, resetBtn, rm);
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'btn alt sm';
+      rm.textContent = t('remove');
+      rm.addEventListener('click', async () => {
+        rm.disabled = true;
+        try {
+          await client.adminRemoveMembership(m.id);
+          if (selectedRoleUser?.membershipId === m.id) {
+            selectedRoleUser.membershipId = null;
+          }
+          setStatus(t('saved'));
+          await refreshAll();
+        } catch (err) {
+          setStatus(err.message, 'error');
+          rm.disabled = false;
+        }
+      });
+      wrap.append(resetDevBtn, resetBtn, rm);
+    }
+
     td4.append(wrap);
     tr.append(td1, td2, td3, td4);
     return tr;
@@ -2040,9 +2378,56 @@ $('rolePrimaryPos').addEventListener('change', () => {
 
 $('roleUserPick').addEventListener('change', e => {
   const u = userById(e.target.value);
-  if (!u) return;
-  $('roleUserId').value = u.email || '';
-  if (u.full_name) $('roleFullName').value = u.full_name;
+  if (!u) {
+    resetRoleFormToCreateMode();
+    return;
+  }
+  const m = memberships.find(mm => mm.user_id === u.id) || null;
+  selectUserForPermissions(u, m, { scroll: false });
+});
+
+const applyRoleUserSearch = () => {
+  roleUserSearchQuery = ($('roleUserSearch')?.value || '').trim();
+  renderTables();
+};
+$('roleUserSearchBtn')?.addEventListener('click', applyRoleUserSearch);
+$('roleUserSearch')?.addEventListener('input', applyRoleUserSearch);
+$('roleUserSearch')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    applyRoleUserSearch();
+  }
+});
+$('roleUserSearchClearBtn')?.addEventListener('click', () => {
+  if ($('roleUserSearch')) $('roleUserSearch').value = '';
+  roleUserSearchQuery = '';
+  renderTables();
+  $('roleUserSearch')?.focus();
+});
+$('roleUserStatusFilter')?.addEventListener('change', e => {
+  roleUserStatusFilter = e.target.value || 'all';
+  renderTables();
+});
+$('roleNewUserBtn')?.addEventListener('click', () => {
+  resetRoleFormToCreateMode();
+  $('roleForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  $('roleUserId')?.focus();
+});
+$('roleSwitchToCreateBtn')?.addEventListener('click', () => {
+  resetRoleFormToCreateMode();
+  $('roleUserId')?.focus();
+});
+$('roleGrantFreeAccess')?.addEventListener('change', syncGrantDaysVisibility);
+$('roleTesterPresetBtn')?.addEventListener('click', () => {
+  if ($('roleAccountActive')) $('roleAccountActive').checked = true;
+  if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = true;
+  if ($('roleGrantDays')) $('roleGrantDays').value = '365';
+  if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = true;
+  if ($('roleProStorageEnabled')) $('roleProStorageEnabled').checked = true;
+  if ($('roleMaxDevices') && Number($('roleMaxDevices').value || 0) < 2) {
+    $('roleMaxDevices').value = '2';
+  }
+  syncGrantDaysVisibility();
 });
 
 $('orgGenCode').addEventListener('click', () => {
@@ -2207,7 +2592,8 @@ $('orgForm').addEventListener('submit', async e => {
 
 $('roleForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const email = $('roleUserId').value.trim();
+  const isSelectedMode = Boolean(selectedRoleUser?.userId);
+  const loginValue = isSelectedMode ? selectedRoleUser.loginName : $('roleUserId').value.trim();
   const orgId = $('roleOrg').value;
   const primaryPos = $('rolePrimaryPos').value;
   const role = $('roleName').value;
@@ -2216,14 +2602,23 @@ $('roleForm').addEventListener('submit', async e => {
   const maxDevices = Math.max(1, Number($('roleMaxDevices').value || 2));
   const accountActive = $('roleAccountActive').checked;
   const aliyaEnabled = $('roleAliyaEnabled')?.checked === true;
+  const proChecked = $('roleProStorageEnabled')?.checked === true;
+  const storagePackCount = proChecked
+    ? Math.max(1, Number(selectedRoleUser?.proPackCount || 0))
+    : 0;
+  const grantFreeChecked = $('roleGrantFreeAccess')?.checked === true;
+  const grantDays = grantFreeChecked ? Number($('roleGrantDays')?.value ?? 365) : null;
   const fullName = $('roleFullName').value.trim();
-  const password = $('roleTempPassword').value.trim();
-  const resetPass = $('roleResetPass').checked;
+  const password = isSelectedMode ? '' : $('roleTempPassword').value.trim();
+  const resetPass = isSelectedMode ? false : $('roleResetPass').checked;
 
+  const submitBtn = $('roleSubmitBtn');
+  if (submitBtn) submitBtn.disabled = true;
   try {
     const res = await client.adminUsers({
       action: 'assign_or_create',
-      login: email,
+      ...(isSelectedMode ? { user_id: selectedRoleUser.userId } : {}),
+      ...(loginValue ? { login: loginValue } : {}),
       org_id: orgId,
       role,
       primary_position: primaryPos,
@@ -2232,18 +2627,31 @@ $('roleForm').addEventListener('submit', async e => {
       max_devices: maxDevices,
       account_active: accountActive,
       aliya_enabled: aliyaEnabled,
+      ...(grantDays !== null ? { grant_days: grantDays } : {}),
+      storage_pack_count: storagePackCount,
       full_name: fullName,
       preferred_lang: lang,
       ...(password ? { password } : {}),
       reset_password: resetPass,
     });
-    showIssuedCredentials(res);
+    if (res?.created || res?.temporary_password) {
+      showIssuedCredentials(res);
+    } else {
+      $('issuedAccessCard').hidden = true;
+    }
+    if (selectedRoleUser) {
+      selectedRoleUser.orgId = orgId;
+      selectedRoleUser.membershipId = res?.membership_id || selectedRoleUser.membershipId;
+    }
     $('roleTempPassword').value = '';
     $('roleResetPass').checked = false;
-    setStatus(t('saved'));
+    const savedLabel = res?.login_name || loginValue || fullName || '—';
+    setStatus(t('savedUserPerms').replace('{login}', savedLabel));
     await refreshAll();
   } catch (err) {
     setStatus(err.message, 'error');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
   }
 });
 
