@@ -710,9 +710,42 @@ html,body{
 /* Native-style local conversation drawer (sessions, pin, rename, delete, search). */
 .history-drawer{ position:fixed; inset:0; z-index:1400; display:flex; }
 .history-drawer[hidden]{ display:none; }
-.history-backdrop{ position:absolute; inset:0; border:0; background:var(--card); cursor:pointer; }
+.history-backdrop{ position:absolute; inset:0; border:0; background:rgba(8,12,22,.46); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); cursor:pointer; animation:history-backdrop-in .22s ease both; }
+.history-drawer.is-closing .history-backdrop{ animation:history-backdrop-out .18s ease forwards; }
+.history-drawer.is-closing .history-panel{ animation:history-slide-out .19s cubic-bezier(.4,0,.2,1) forwards !important; }
 
-@keyframes history-slide-in { from { opacity:.75; transform:translateX(-24px); } to { opacity:1; transform:translateX(0); } }
+@keyframes history-backdrop-in { from { opacity:0; } to { opacity:1; } }
+@keyframes history-backdrop-out { from { opacity:1; } to { opacity:0; } }
+@keyframes history-slide-in { from { opacity:0; transform:translateX(-28px); } to { opacity:1; transform:translateX(0); } }
+@keyframes history-slide-out { from { opacity:1; transform:translateX(0); } to { opacity:0; transform:translateX(-24px); } }
+@keyframes aliya-pane-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+@keyframes aliya-sheet-in { from { opacity:0; transform:translateY(14px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes aliya-sheet-out { from { opacity:1; transform:translateY(0) scale(1); } to { opacity:0; transform:translateY(10px) scale(.98); } }
+
+.tab-pane.active{ animation:aliya-pane-in .22s cubic-bezier(.22,1,.36,1) both; }
+.attachment-sheet:not([hidden]) .attachment-panel{ animation:aliya-sheet-in .2s cubic-bezier(.22,1,.36,1) both; }
+.attachment-sheet.is-closing .attachment-panel{ animation:aliya-sheet-out .17s ease forwards; }
+.attachment-sheet.is-closing .attachment-backdrop{ animation:history-backdrop-out .17s ease forwards; }
+.attachment-option{ transition:transform .15s cubic-bezier(.22,1,.36,1), border-color .16s ease, background .16s ease; }
+.attachment-option:hover{ transform:translateY(-1px); }
+.attachment-option:active{ transform:scale(.985); }
+.attachment-option small{ display:none !important; }
+.tab-chip,.header-icon-btn,.aliya-back-btn,.history-new-chat,.history-chat-row,.history-row-action,.msg-action,.send-btn,.attach-btn,.quick-prompt-btn{
+  transition:transform .16s cubic-bezier(.22,1,.36,1), background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, opacity .16s ease;
+}
+.header-icon-btn:hover,.aliya-back-btn:hover,.history-new-chat:hover{ transform:translateY(-1px); border-color:var(--gold); }
+.header-icon-btn:active,.aliya-back-btn:active,.tab-chip:active,.history-new-chat:active,.send-btn:active:not(:disabled){ transform:scale(.96); }
+.quick-prompt-btn{
+  flex-direction:row !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
+  gap:9px !important;
+  min-height:46px !important;
+  padding:10px 12px !important;
+}
+.quick-prompt-btn svg{ margin-bottom:0 !important; flex:0 0 18px; }
+.quick-prompt-btn small{ display:none !important; }
+.quick-prompt-btn:hover{ transform:translateY(-1px); border-color:var(--gold); box-shadow:0 6px 18px rgba(0,0,0,.08); }
 .history-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 4px 14px; color:var(--text); }
 .history-head strong{ display:block; font-size:18px; font-weight:700; }
 .history-head small{ display:block; margin-top:3px; color:var(--text); font-size:11px; }

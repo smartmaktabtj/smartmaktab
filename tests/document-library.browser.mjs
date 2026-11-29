@@ -495,6 +495,11 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     await page.locator('#smDocSidebar .sm-doc-file-open', { hasText: 'Рӯйхати хонандагони синф' }).click();
     await page.locator('#smWordEditorModal').waitFor();
     assert.equal(await page.locator('#smWordEditorModal .sm-we-watermark').count(), 0);
+    // Verify all 4 MS Word interactive rulers (Top, Bottom, Left, Right) + handles
+    for (const side of ['top', 'bottom', 'left', 'right']) {
+      assert.equal(await page.locator(`#smWordEditorModal [data-ruler-side="${side}"]`).isVisible(), true, `Word ruler ${side} should be visible`);
+    }
+    assert.ok((await page.locator('#smWordEditorModal [data-ruler-drag]').count()) >= 7);
     const editorHeaderText = await page.locator('#smWordEditorModal').innerText();
     assert.match(editorHeaderText, /Главная/);
     assert.match(editorHeaderText, /Вставка/);

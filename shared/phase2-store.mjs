@@ -122,7 +122,10 @@ export function resolvePhase2Context(pageCtx = {}) {
     actorName,
     primaryPosition,
     positionTitle,
-    canApproveStudentUpdates: canPositionApproveStudentUpdates(primaryPosition) || pageCtx.cabinetId === 'school-director',
+    canApproveStudentUpdates:
+      canPositionApproveStudentUpdates(primaryPosition) ||
+      canPositionApproveStudentUpdates(pageCtx.cabinetId) ||
+      (Array.isArray(cloudProfile?.extraPositions) && cloudProfile.extraPositions.some(p => canPositionApproveStudentUpdates(p))),
     cabinetId: pageCtx.cabinetId || '',
     userId: cloudSess?.user?.id || 'local-user',
   };
