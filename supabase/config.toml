@@ -40,3 +40,15 @@ enabled = false
 
 [analytics]
 enabled = false
+
+[functions.register-user]
+verify_jwt = false
+
+[functions.admin-users]
+verify_jwt = false
+
+[functions.doc-storage]
+verify_jwt = false
+
+[functions.verify-payment-receipt]
+verify_jwt = false

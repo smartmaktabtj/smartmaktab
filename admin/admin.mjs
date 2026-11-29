@@ -792,12 +792,22 @@ function setMgrFormStatus(msg, kind = '') {
   el.hidden = !msg;
 }
 
+function formatActionError(err, fallback = 'Error') {
+  const code = String(err?.payload?.error || err?.message || '');
+  if (/failed to fetch|networkerror|load failed/i.test(code)) {
+    return lang === 'ru'
+      ? `Не удалось связаться с сервером (${code}). Обновите страницу или проверьте соединение.`
+      : `Пайвастшавӣ ба сервер муяссар нашуд (${code}). Саҳифаро нав кунед ё интернетро санҷед.`;
+  }
+  return code || fallback;
+}
+
 function describeManagerError(err) {
   const code = String(err?.payload?.error || err?.message || '');
   if (code === 'invalid_email' || code === 'email_or_user_id_required') return t('mgrErrInvalidLogin');
   if (code === 'password_too_short') return t('mgrErrPassShort');
   if (code === 'super_admin_required') return t('needSuperAdmin');
-  return code || 'Error';
+  return formatActionError(err, 'Error');
 }
 
 function clearMgrAutofillIfUntouched() {
@@ -2953,7 +2963,7 @@ $('roleForm').addEventListener('submit', async e => {
     setStatus(t('savedUserPerms').replace('{login}', savedLabel));
     await refreshAll();
   } catch (err) {
-    const msg = err?.message || 'Error';
+    const msg = formatActionError(err, 'Error');
     setRoleFormStatus(msg, 'error');
     setStatus(msg, 'error');
   } finally {

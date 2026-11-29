@@ -21,6 +21,26 @@ export function createCloudClient({
   }
 
   let session = readStoredSession();
+  let refreshPromise = null;
+
+  function readJwtExpirySec(token) {
+    try {
+      const parts = String(token || '').split('.');
+      if (parts.length !== 3) return null;
+      const b64 = parts[1]
+        .replace(/-/g, '+')
+        .replace(/_/g, '/')
+        .padEnd(Math.ceil(parts[1].length / 4) * 4, '=');
+      const jsonStr = typeof atob === 'function'
+        ? atob(b64)
+        : Buffer.from(b64, 'base64').toString('utf8');
+      const payload = JSON.parse(jsonStr);
+      const exp = Number(payload?.exp);
+      return Number.isFinite(exp) && exp > 0 ? exp : null;
+    } catch {
+      return null;
+    }
+  }
 
   function persistSession(next) {
     session = next && typeof next.access_token === 'string' && next.access_token ? next : null;
@@ -106,24 +126,37 @@ export function createCloudClient({
 
   async function refreshSession() {
     if (!session?.refresh_token) return null;
-    const res = await fetchImpl(`${config.url}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: headers({}, false),
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
-    });
-    const data = await parseJson(res);
-    persistSession(data);
-    return data;
+    if (refreshPromise) return refreshPromise;
+    refreshPromise = (async () => {
+      const res = await fetchImpl(`${config.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: headers({}, false),
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+      });
+      const data = await parseJson(res);
+      persistSession(data);
+      return data;
+    })();
+    try {
+      return await refreshPromise;
+    } finally {
+      refreshPromise = null;
+    }
   }
 
   async function ensureFreshSession() {
     if (!session?.access_token) return;
-    const expiresAtSec = Number(session.expires_at);
+    const rawExp = Number(session.expires_at);
+    const expiresAtSec = Number.isFinite(rawExp) && rawExp > 0
+      ? rawExp
+      : readJwtExpirySec(session.access_token);
     if (Number.isFinite(expiresAtSec) && expiresAtSec * 1000 - Date.now() < 60_000 && session.refresh_token) {
       try {
         await refreshSession();
-      } catch {
-        persistSession(null);
+      } catch (err) {
+        if (err?.status === 400 || err?.status === 401 || err?.status === 403) {
+          persistSession(null);
+        }
       }
     }
   }
@@ -136,8 +169,10 @@ export function createCloudClient({
       try {
         await refreshSession();
         res = await fetchImpl(url, { ...init, headers: headers(init?.headers || {}) });
-      } catch {
-        persistSession(null);
+      } catch (err) {
+        if (err?.status === 400 || err?.status === 401 || err?.status === 403) {
+          persistSession(null);
+        }
       }
     }
     return parseJson(res);
