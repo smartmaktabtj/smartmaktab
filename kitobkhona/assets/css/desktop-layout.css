@@ -1,0 +1,262 @@
+/* ==========================================================================
+   Kitobkhona Desktop & Tablet Responsive Layer v2.0.0
+   Широкий адаптивный экран для ПК, ноутбуков и планшетов (>= 960px).
+   На смартфонах (< 768px) остаётся 1:1 идеальный мобильный вид!
+   ========================================================================== */
+
+/* 1. Адаптив барои компютер ва экранҳои калон (>= 960px) */
+@media (min-width: 960px) {
+  body {
+    background: #08101A;
+    overflow-y: auto !important;
+    padding-bottom: 85px !important;
+  }
+
+  .phone-wrapper,
+  .app,
+  .page,
+  .reader-wrapper,
+  main.main-content {
+    max-width: 1400px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    min-height: 100vh !important;
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.45);
+    position: relative;
+  }
+
+  /* Панели навигатсияи поён дар компютер (Floating Dock) */
+  .nav-bottom {
+    position: fixed !important;
+    bottom: 14px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 100% !important;
+    max-width: 650px !important;
+    height: 60px !important;
+    border-radius: 24px !important;
+    background: rgba(13, 27, 42, 0.94) !important;
+    backdrop-filter: blur(16px) !important;
+    border: 1px solid rgba(232, 201, 109, 0.35) !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65) !important;
+    z-index: 9999 !important;
+    padding: 0 8px !important;
+  }
+
+  /* Каталог книг в широкую сетку по 4-6 книг в ряд */
+  .books-scroll-v3,
+  .books-grid,
+  .catalog-grid,
+  #popBooks,
+  #kitobhoList {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+    gap: 18px !important;
+    overflow: visible !important;
+  }
+
+  /* Лента ва навидҳо дар ду сутун */
+  .news-grid-v3,
+  .lenta-feed {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 18px !important;
+  }
+
+  /* Читалкаи китоб дар ПК */
+  .page-stage {
+    max-width: 1100px !important;
+    margin: 0 auto !important;
+  }
+
+  /* Нишон додани тирчаҳои канории саҳифагардон дар ПК */
+  .pc-page-arrow {
+    display: flex !important;
+  }
+}
+
+/* 2. Стиль центральной 3D-кнопки АЛИЯ в нижней навигации (3 + [✨ АЛИЯ] + 3) */
+.kh-nav2 {
+  display: flex;
+  width: 100%;
+  justify-content: space-around;
+  align-items: center;
+  position: relative;
+  gap: 2px;
+}
+
+.nav-item.nav-aliya-center {
+  position: relative;
+  top: -12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  z-index: 10;
+}
+
+.aliya-fab-glow {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1E3350 0%, #0D1B2A 100%);
+  border: 2px solid #E8C96D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 20px rgba(232, 201, 109, 0.45), 0 6px 16px rgba(0, 0, 0, 0.6);
+  color: #E8C96D;
+  font-size: 20px;
+  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.aliya-fab-glow::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(60deg, transparent 30%, rgba(232, 201, 109, 0.35) 50%, transparent 70%);
+  animation: fabShine 3s infinite linear;
+}
+
+@keyframes fabShine {
+  0% { transform: translateX(-100%) rotate(25deg); }
+  100% { transform: translateX(100%) rotate(25deg); }
+}
+
+.nav-item.nav-aliya-center:hover .aliya-fab-glow,
+.nav-item.nav-aliya-center:active .aliya-fab-glow {
+  transform: scale(1.12);
+  box-shadow: 0 0 28px rgba(232, 201, 109, 0.7), 0 8px 24px rgba(0, 0, 0, 0.8);
+}
+
+.nav-item.nav-aliya-center span {
+  font-size: 10px;
+  font-weight: 800;
+  color: #E8C96D;
+  margin-top: 2px;
+  letter-spacing: 0.2px;
+}
+
+/* Kitobkhona desktop-fit pass (v2.1): wide-screen-only overrides.
+   The original mobile rules above remain untouched; this block is gated at 1024px. */
+@media screen and (min-width: 1024px) {
+  html, body {
+    width: 100%;
+    min-width: 0;
+    min-height: 100%;
+  }
+  body {
+    overflow-x: hidden !important;
+    padding-bottom: 0 !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+  }
+
+  /* Remove the phone-sized / 1400px hard ceiling on the page shell. */
+  .phone-wrapper,
+  .app,
+  .app-container,
+  .page,
+  .reader-wrapper {
+    width: 100% !important;
+    max-width: min(100%, 1720px) !important;
+    margin-inline: auto !important;
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: none !important;
+  }
+
+  /* The previous generic rule gave main-content a full viewport minimum height
+     inside an already full-height wrapper, creating an artificial blank tail. */
+  .phone-wrapper > main.main-content,
+  main.main-content {
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 0 112px !important;
+    flex: 1 1 auto !important;
+  }
+  .screen-area { min-height: 0 !important; }
+  .screen,
+  .content-wrapper {
+    padding-bottom: 112px !important;
+    scroll-padding-bottom: 112px !important;
+    overscroll-behavior: contain;
+  }
+
+  /* Keep the desktop dock visible without covering the top layer of dialogs. */
+  .nav-bottom {
+    z-index: 1000 !important;
+    width: min(720px, calc(100vw - 48px)) !important;
+    max-width: 720px !important;
+    height: 66px !important;
+    bottom: 14px !important;
+  }
+  .oz-sheet-wrap {
+    z-index: 12000 !important;
+    align-items: center !important;
+    padding: 24px !important;
+  }
+  .oz-sheet {
+    width: min(760px, calc(100vw - 64px)) !important;
+    max-width: 760px !important;
+    max-height: calc(100dvh - 48px) !important;
+    border-radius: 22px !important;
+    border-bottom: 1px solid rgba(201,168,76,.25) !important;
+    padding: 20px 24px !important;
+  }
+  .oz-title { font-size: 19px !important; }
+  .oz-sub, .oz-stage-meta { font-size: 13px !important; }
+  .oz-h { font-size: 12px !important; }
+  .oz-p, .oz-ol { font-size: 14px !important; }
+  .oz-stage-name { font-size: 14px !important; }
+  .oz-contact b { font-size: 14px !important; }
+  .oz-contact span { font-size: 12px !important; }
+
+  /* Use the available desktop width for book shelves/catalog and reading pages. */
+  .content-wrapper { max-width: none !important; width: 100% !important; }
+  .books-section { max-width: 1600px; margin-inline: auto; }
+  .books-grid12 {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+    gap: clamp(16px, 1.5vw, 26px) !important;
+  }
+  .page-stage {
+    width: 100% !important;
+    max-width: min(1400px, calc(100vw - 96px)) !important;
+    margin-inline: auto !important;
+  }
+
+  /* Give profile content a readable measure instead of stretching labels apart. */
+  .profile-card,
+  .rstats,
+  .action-row,
+  .tabs,
+  .tab-panel {
+    width: calc(100% - 40px);
+    max-width: 1480px;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  .profile-card { padding-left: 22px !important; padding-right: 22px !important; }
+  .tab-panel { padding-left: 0 !important; padding-right: 0 !important; }
+  .book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 220px)) !important;
+    justify-content: start;
+    gap: 20px !important;
+  }
+}
+
+@media screen and (min-width: 1600px) {
+  .phone-wrapper,
+  .app,
+  .app-container,
+  .page,
+  .reader-wrapper { max-width: 1720px !important; }
+}

@@ -269,6 +269,7 @@ export function createCloudClient({
     adminUpsertAdminManager: args => rpc('admin_upsert_admin_manager', args),
     adminDeleteAdminManager: userId => rpc('admin_delete_admin_manager', { p_user_id: userId }),
     getSchoolColleaguesDirectory: (orgId = null) => rpc('get_school_colleagues_directory', { p_org_id: orgId }),
+    getAliyaSchoolContext: (orgId, activePosition = null) => rpc('get_aliya_school_context', { p_org_id: orgId, p_active_position: activePosition }),
     submitStudentUpdateRequest: args => rpc('submit_student_update_request', args),
     reviewStudentUpdateRequest: args => rpc('review_student_update_request', args),
   };

@@ -339,7 +339,7 @@ export function setupCloudWorkspace(article, group, school) {
 
   const receiptForm = make('form', 'school-fields');
   receiptForm.id = 'cloudReceiptForm';
-  const recTitle = make('h3');
+  const recTitle = make('h3', 'school-field-wide');
   const reqBox = make('div', 'notice school-field-wide');
   const reqTitle = make('strong');
   const reqDetail = make('p', 'small');
@@ -384,12 +384,21 @@ export function setupCloudWorkspace(article, group, school) {
   tariffCalcLine.style.cssText = 'margin-top:8px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;';
   extraWrap.append(extraLbl, extraListBox, aliyaLabel, storagePackLabel, tariffCalcLine);
 
-  const fileWrap = make('label', 'field');
+  const fileWrap = make('label', 'field school-field-wide');
   const fileLbl = make('span');
   const fileInput = make('input');
   fileInput.type = 'file';
   fileInput.accept = 'image/*,application/pdf';
-  fileWrap.append(fileLbl, fileInput);
+  const scanSummaryLine = make('small', 'small');
+  scanSummaryLine.id = 'smReceiptScanSummary';
+  scanSummaryLine.hidden = true;
+  fileWrap.append(fileLbl, fileInput, scanSummaryLine);
+
+  const overpayWarnBox = make('div', 'notice school-field-wide');
+  overpayWarnBox.id = 'smOverpayWarn';
+  overpayWarnBox.setAttribute('role', 'alert');
+  overpayWarnBox.hidden = true;
+  overpayWarnBox.style.cssText = 'border:1.5px solid #d97706;background:#fffbeb;color:#92400e;padding:12px 14px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.45;';
 
   const provWrap = make('label', 'field');
   const provLbl = make('span');
@@ -460,6 +469,8 @@ export function setupCloudWorkspace(article, group, school) {
     step2Nav.hidden = payStep !== 2;
     reqBox.hidden = payStep !== 3;
     fileWrap.hidden = payStep !== 3;
+    if (payStep !== 3) overpayWarnBox.hidden = true;
+    else updateOverpayWarning();
     step3Nav.hidden = payStep !== 3;
   }
   payNext1Btn.addEventListener('click', () => { payStep = 2; syncPayWizardStep(); });
@@ -467,7 +478,6 @@ export function setupCloudWorkspace(article, group, school) {
   paySkip2Btn.addEventListener('click', () => { selectedExtras.clear(); rebuildPositionSelectors(); payStep = 3; syncPayWizardStep(); });
   payNext2Btn.addEventListener('click', () => { payStep = 3; syncPayWizardStep(); });
   payBack3Btn.addEventListener('click', () => { payStep = 2; syncPayWizardStep(); });
-  syncPayWizardStep();
 
   receiptForm.append(
     recTitle,
@@ -478,6 +488,7 @@ export function setupCloudWorkspace(article, group, school) {
     step2Nav,
     reqBox,
     fileWrap,
+    overpayWarnBox,
     provWrap,
     amtWrap,
     ocrWrap,
@@ -570,11 +581,15 @@ export function setupCloudWorkspace(article, group, school) {
         prof.organizationName = m.organization_name || prof.organizationName || '';
         prof.verificationStatus = ctx?.is_super_admin ? 'verified' : (m.verification_status || 'unverified');
         prof.primaryPosition = m.primary_position || prof.primaryPosition || '';
+        prof.aliyaEnabled = Boolean(ctx?.is_super_admin || m.aliya_enabled);
+        prof.isSuperAdmin = Boolean(ctx?.is_super_admin);
         prof.canReviewVerifications = canReviewVerifications();
         prof.canManageUsers = canManageUsers();
         if (ctx?.profile?.full_name && !prof.fullName) prof.fullName = ctx.profile.full_name;
       } else {
         delete prof.verificationStatus;
+        delete prof.aliyaEnabled;
+        delete prof.isSuperAdmin;
         delete prof.canReviewVerifications;
         delete prof.canManageUsers;
       }
@@ -592,6 +607,7 @@ export function setupCloudWorkspace(article, group, school) {
           orgId: selectedOrgId,
           verificationStatus: ctx?.is_super_admin ? 'verified' : (m?.verification_status || 'unverified'),
           verified: isAccountVerified(),
+          aliyaEnabled: Boolean(ctx?.is_super_admin || m?.aliya_enabled),
           isPrimaryPosition: isCurrentCabinetPrimary(),
           canReviewVerifications: canReviewVerifications(),
           canManageUsers: canManageUsers(),
@@ -829,7 +845,58 @@ export function setupCloudWorkspace(article, group, school) {
     tariffCalcLine.textContent = tg()
       ? `Тарофаи моҳона: ${calc.basePrice} + ${extras.length} иловагӣ (${calc.extrasPrice})${aliyaPart}${packPart} = ${calc.totalTjs} TJS/моҳ${discPart} → Ҳамагӣ: ${pkgCalc.totalTjs} TJS`
       : `Месячный тариф: ${calc.basePrice} + ${extras.length} доп. (${calc.extrasPrice})${aliyaPart}${packPart} = ${calc.totalTjs} TJS/мес${discPart} → Итого: ${pkgCalc.totalTjs} TJS`;
+    updateOverpayWarning();
   }
+
+  function getExpectedTariffTotal() {
+    const primary = posSelect.value || cabinetId || 'school-teacher';
+    const extras = [...selectedExtras].filter(code => code !== primary);
+    const includeAliya = Boolean(aliyaToggle.checked);
+    const storagePackCount = Math.max(0, Number(storagePackSelect.value || 0));
+    const months = Number(periodSelect.value || 1);
+    const calc = computePositionTariffTotal({
+      primaryPosition: primary,
+      extraPositions: extras,
+      tariffs: roleTariffs,
+      includeAliya,
+      storagePackCount,
+    });
+    const pkgCalc = computeSubscriptionPackagePrice(calc.totalTjs, months);
+    return Number(pkgCalc?.totalTjs || 0);
+  }
+
+  function formatRefundPhone() {
+    const raw = String(activePlan.recipient_phone || '+992 907972295').trim();
+    const digits = raw.replace(/\D/g, '');
+    const local9 = digits.endsWith('907972295') ? '907 972 295' : null;
+    return local9 || raw || '907 972 295';
+  }
+
+  let lastScannedAmount = null;
+  function updateOverpayWarning(parsedAmountMaybe) {
+    if (typeof parsedAmountMaybe === 'number' && Number.isFinite(parsedAmountMaybe)) {
+      lastScannedAmount = parsedAmountMaybe;
+    } else if (parsedAmountMaybe === null) {
+      lastScannedAmount = null;
+    }
+    const candidateRaw = typeof parsedAmountMaybe === 'number'
+      ? parsedAmountMaybe
+      : (lastScannedAmount !== null ? lastScannedAmount : (manualAmountOverride ? Number(amtInput.value) : NaN));
+    const paid = Number(candidateRaw);
+    const expected = getExpectedTariffTotal();
+    const diff = Number.isFinite(paid) && expected > 0 ? Math.round((paid - expected) * 100) / 100 : 0;
+    if (diff > 2) {
+      const phone = formatRefundPhone();
+      overpayWarnBox.textContent = tg()
+        ? `⚠️ Шумо маблағро (${paid.toFixed(2)} сомонӣ) ба андозаи ${diff.toFixed(2)} сомонӣ зиёдтар аз арзиши тарифи худ (${expected.toFixed(2)} сомонӣ) фиристодед. Агар хоҳед маблағро баргардонед, лутфан ба рақами ${phone} занг занед.`
+        : `⚠️ Вы отправили деньги (${paid.toFixed(2)} сомони) на ${diff.toFixed(2)} сомони больше стоимости вашего тарифа (${expected.toFixed(2)} сомони). Если хотите вернуть лишние деньги, пожалуйста, позвоните по номеру ${phone}.`;
+      overpayWarnBox.hidden = false;
+    } else {
+      overpayWarnBox.textContent = '';
+      overpayWarnBox.hidden = true;
+    }
+  }
+  syncPayWizardStep();
 
   function renderVerificationSection() {
     const m = activeOrg();
@@ -1152,9 +1219,51 @@ export function setupCloudWorkspace(article, group, school) {
     }
   }
 
+  async function extractReceiptPdfText(bytes) {
+    try {
+      const { appRoot: cabinetRoot } = await import('./cabinet-runtime.mjs').catch(() => ({}));
+      const rootUrl = (typeof location !== 'undefined' && /\/admin(?:\/|$)/.test(location.pathname))
+        ? new URL(location.pathname.replace(/\/admin(?:\/.*)?$/, '/'), location.origin)
+        : (cabinetRoot || new URL('/', location.href));
+      const pdfjs = await import(new URL('vendor/pdf/pdf.min.mjs', rootUrl).href).catch(() => null);
+      if (pdfjs?.getDocument) {
+        if (pdfjs.GlobalWorkerOptions) {
+          pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf/pdf.worker.min.mjs', rootUrl).href;
+        }
+        const doc = await pdfjs.getDocument({
+          data: new Uint8Array(bytes),
+          isEvalSupported: false,
+          enableXfa: false,
+          useWasm: false,
+        }).promise;
+        const chunks = [];
+        for (let i = 1; i <= Math.min(3, doc.numPages); i += 1) {
+          const pg = await doc.getPage(i);
+          const tc = await pg.getTextContent();
+          chunks.push((tc.items || []).map(x => x.str || '').join(' '));
+        }
+        const out = chunks.join('\n').trim();
+        if (out) return out;
+      }
+    } catch {}
+    try {
+      const raw = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      const paren = [...raw.matchAll(/\(([^()]{2,200})\)\s*T[jJ]/g)].map(m => m[1]).join(' ').trim();
+      return paren || raw.slice(0, 12000);
+    } catch {
+      return '';
+    }
+  }
+
   function updateParsedPreview() {
     const raw = ocrInput.value.trim();
-    if (!raw) { ocrParsedLine.textContent = ''; return; }
+    if (!raw) {
+      ocrParsedLine.textContent = '';
+      scanSummaryLine.textContent = '';
+      scanSummaryLine.hidden = true;
+      updateOverpayWarning(null);
+      return;
+    }
     const p = parseReceiptText(raw);
     if (p.detectedProvider) provSelect.value = p.detectedProvider;
     if (p.detectedAmount !== null) {
@@ -1168,7 +1277,11 @@ export function setupCloudWorkspace(article, group, school) {
       p.detectedRecipient && `${tg() ? 'Қабулкунанда' : 'Получатель'}: ${p.detectedRecipient}`,
       p.statusConfirmed && (tg() ? 'Ҳолат: ✓' : 'Статус: ✓'),
     ].filter(Boolean);
-    ocrParsedLine.textContent = parts.join(' · ');
+    const summary = parts.join(' · ');
+    ocrParsedLine.textContent = summary;
+    scanSummaryLine.textContent = summary;
+    scanSummaryLine.hidden = !summary;
+    updateOverpayWarning(p.detectedAmount !== null ? p.detectedAmount : (manualAmountOverride ? Number(amtInput.value) : null));
   }
 
   async function applySignedInContext() {
@@ -1257,6 +1370,7 @@ export function setupCloudWorkspace(article, group, school) {
     ocrLbl.textContent = t('ocrText');
     sendReceiptBtn.textContent = t('sendReceipt');
     status.textContent = statusMessage;
+    if (payStep === 3) updateOverpayWarning();
     renderMyDevices();
     renderVerificationSection();
     updatePaymentVisibility();
@@ -1346,6 +1460,8 @@ export function setupCloudWorkspace(article, group, school) {
 
   amtInput.addEventListener('input', () => {
     manualAmountOverride = true;
+    const v = Number(amtInput.value);
+    updateOverpayWarning(Number.isFinite(v) && amtInput.value !== '' ? v : null);
   });
 
   loginForm.addEventListener('submit', async e => {
@@ -1411,7 +1527,14 @@ export function setupCloudWorkspace(article, group, school) {
 
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0];
-    if (!file) { receiptBytes = null; receiptBase64 = ''; return; }
+    if (!file) {
+      receiptBytes = null;
+      receiptBase64 = '';
+      scanSummaryLine.textContent = '';
+      scanSummaryLine.hidden = true;
+      updateOverpayWarning(null);
+      return;
+    }
     receiptBytes = new Uint8Array(await file.arrayBuffer());
     const base64Reader = await new Promise(resolve => {
       const fr = new FileReader();
@@ -1420,13 +1543,28 @@ export function setupCloudWorkspace(article, group, school) {
       fr.readAsDataURL(file);
     });
     receiptBase64 = base64Reader;
+    scanSummaryLine.hidden = false;
+    scanSummaryLine.textContent = tg() ? '⏳ Чек хонда шуда истодааст...' : '⏳ Чтение чека...';
     if (file.type.startsWith('image/')) {
       const ocr = await runClientOcr(file).catch(() => ({ text: '', confidence: null }));
       if (ocr.text) {
         ocrInput.value = ocr.text;
         receiptConfidence = ocr.confidence;
         updateParsedPreview();
+      } else {
+        scanSummaryLine.textContent = tg() ? 'Чек интихоб шуд.' : 'Чек выбран.';
       }
+    } else if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')) {
+      const pdfTxt = await extractReceiptPdfText(receiptBytes);
+      if (pdfTxt) {
+        ocrInput.value = pdfTxt;
+        receiptConfidence = 0.9;
+        updateParsedPreview();
+      } else {
+        scanSummaryLine.textContent = tg() ? 'PDF-чек интихоб шуд.' : 'PDF-чек выбран.';
+      }
+    } else {
+      scanSummaryLine.textContent = tg() ? 'Файл интихоб шуд.' : 'Файл выбран.';
     }
   });
 
@@ -1466,15 +1604,24 @@ export function setupCloudWorkspace(article, group, school) {
       const overpaid = declaredAmt && expectedTotal > 0 && declaredAmt > expectedTotal
         ? Math.round((declaredAmt - expectedTotal) * 100) / 100
         : 0;
-      statusMessage = overpaid > 0
+      const refundPhone = formatRefundPhone();
+      statusMessage = overpaid > 2
         ? (!tg()
-          ? `${t('receiptSent')} Вы отправили на ${overpaid} сомони больше. Если хотите вернуть лишние деньги, пожалуйста, позвоните по номеру ${activePlan.recipient_phone}.`
-          : `${t('receiptSent')} Шумо ${overpaid} сомонӣ зиёд пардохт кардед. Агар хоҳед маблағи зиёдатиро баргардонед, лутфан ба рақами ${activePlan.recipient_phone} занг занед.`)
-        : t('receiptSent');
+          ? `${t('receiptSent')} Вы отправили деньги на ${overpaid} сомони больше стоимости вашего тарифа (${expectedTotal} TJS). Если хотите вернуть лишние деньги, пожалуйста, позвоните по номеру ${refundPhone}.`
+          : `${t('receiptSent')} Шумо маблағро ба андозаи ${overpaid} сомонӣ зиёдтар аз арзиши тарифи худ (${expectedTotal} TJS) фиристодед. Агар хоҳед маблағро баргардонед, лутфан ба рақами ${refundPhone} занг занед.`)
+        : (overpaid > 0
+          ? (!tg()
+            ? `${t('receiptSent')} Вы отправили на ${overpaid} сомони больше. Если хотите вернуть лишние деньги, пожалуйста, позвоните по номеру ${refundPhone}.`
+            : `${t('receiptSent')} Шумо ${overpaid} сомонӣ зиёд пардохт кардед. Агар хоҳед маблағи зиёдатиро баргардонед, лутфан ба рақами ${refundPhone} занг занед.`)
+          : t('receiptSent'));
       receiptForm.reset();
       payStep = 1;
       syncPayWizardStep();
       manualAmountOverride = false;
+      lastScannedAmount = null;
+      overpayWarnBox.hidden = true;
+      scanSummaryLine.textContent = '';
+      scanSummaryLine.hidden = true;
       selectedExtras.clear();
       rebuildPositionSelectors();
       receiptBytes = null;
@@ -1497,10 +1644,19 @@ export function setupCloudWorkspace(article, group, school) {
   document.addEventListener('sm:open-payment-wizard', (ev) => {
     panelFocusMode = 'payment';
     panel.hidden = false;
+    let jumpToStep2 = false;
+    if (ev?.detail?.preselectAliya) {
+      aliyaToggle.checked = true;
+      manualAmountOverride = false;
+      jumpToStep2 = true;
+    }
     if (ev?.detail?.preselectStoragePack) {
       const packs = Math.max(1, Number(ev.detail.preselectStoragePack) || 1);
       storagePackSelect.value = String(Math.min(5, packs));
       manualAmountOverride = false;
+      jumpToStep2 = true;
+    }
+    if (jumpToStep2) {
       payStep = 2;
       syncPayWizardStep();
       updateTariffSummary();
@@ -1516,7 +1672,13 @@ export function setupCloudWorkspace(article, group, school) {
   rebuildPositionSelectors();
   renderLabels();
   if (client.session?.access_token) {
-    void applySignedInContext().catch(async err => {
+    void applySignedInContext().then(() => {
+      try {
+        if (new URLSearchParams(location.search).get('buy_aliya') === '1') {
+          document.dispatchEvent(new CustomEvent('sm:open-payment-wizard', { detail: { preselectAliya: true } }));
+        }
+      } catch {}
+    }).catch(async err => {
       if (err?.status === 401 || err?.status === 403 || /invalid|expired|jwt/i.test(String(err?.message || ''))) {
         await client.signOut();
       }

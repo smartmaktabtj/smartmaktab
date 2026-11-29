@@ -19,7 +19,8 @@
     "test:kitobkhona-reader:browser": "node --test tests/kitobkhona-reader.browser.mjs",
     "test:phase2:browser": "node --test tests/phase2.browser.mjs",
     "test:verification:browser": "node --test tests/verification.browser.mjs",
-    "test:document-library:browser": "node --test tests/document-library.browser.mjs"
+    "test:document-library:browser": "node --test tests/document-library.browser.mjs",
+    "test:aliya-admin:browser": "node --test tests/aliya-admin-polish.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.100.1",

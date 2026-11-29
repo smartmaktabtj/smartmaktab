@@ -1,0 +1,319 @@
+(function (window) {
+  'use strict';
+
+  var KITOB_CONFIG = {
+    EDGE_API_BASE: '',
+    NEON_API_BASE: '',
+    SUPABASE_REST: '',
+    SUPABASE_KEY: '',
+    SMARTMAKTAB: true
+  };
+  window.KITOB_CONFIG = KITOB_CONFIG;
+
+  var APP_VERSION = '3.1.4-sm';
+  window.APP_VERSION = APP_VERSION;
+
+  var KKH_THEMES = {
+    dark: { label: 'Шаб', icon: '🌙', bg: '#101C2B', bg2: '#22354A', card: '#19283B', card2: '#22354A', text: '#F2EAD9', cream: '#F2EAD9', muted: '#B5C1D1', gold: '#E6BD70', gold2: '#E6BD70', line: '#304054', red: '#E48A85', green: '#7AC79D' },
+    light: { label: 'Рӯз', icon: '☀️', bg: '#F5F6F0', bg2: '#E6EDDD', card: '#FFFFFF', card2: '#E6EDDD', text: '#203B34', cream: '#203B34', muted: '#53685F', gold: '#25634E', gold2: '#25634E', line: '#DCE4DA', red: '#B94A43', green: '#2F7855' },
+    minimal: { label: 'Минимализм', icon: '◻', bg: '#F4F7FB', bg2: '#E9EFFB', card: '#FFFFFF', card2: '#E9EFFB', text: '#1E304C', cream: '#1E304C', muted: '#52647B', gold: '#315DCC', gold2: '#315DCC', line: '#DCE4EF', red: '#B94A43', green: '#2F7855' }
+  };
+  window.KKH_THEMES = KKH_THEMES;
+  window.KKH_THEME_ORDER = ['dark', 'light', 'minimal'];
+
+  var style = null;
+  if (typeof document !== 'undefined' && !document.getElementById('kkhResponsiveViewportGuard')) {
+    style = document.createElement('style');
+    style.id = 'kkhResponsiveViewportGuard';
+    style.textContent = [
+      'html, body { max-width: 100% !important; }',
+      'body { overflow-x: clip !important; }',
+      '@supports not (overflow-x: clip) { html, body { overflow-x: hidden !important; } }',
+      'img, video, canvas, iframe { max-width: 100% !important; }',
+      'main, section, article, .phone-wrapper, .main-content, .reader-wrapper, .page { min-width: 0; }',
+      '.reader-top-bar .rating-stars, .reader-top-bar .reader-favorite-btn, #readerReactions { display: none !important; }'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function canonicalBookUrl(value) {
+    var raw = String(value || '').trim();
+    if (!raw) return raw;
+    try {
+      var u = new URL(raw, window.location.href);
+      var owner = '', repo = '', branch = '', parts = [];
+      if (u.hostname === 'raw.githubusercontent.com') {
+        var p = u.pathname.split('/').filter(Boolean);
+        owner = p.shift() || '';
+        repo = p.shift() || '';
+        branch = p.shift() || 'main';
+        parts = p;
+      } else if (u.hostname === 'cdn.jsdelivr.net') {
+        var p2 = u.pathname.replace(/^\/gh\//, '').split('/').filter(Boolean);
+        owner = p2.shift() || '';
+        var second = p2.shift() || '';
+        var at = second.lastIndexOf('@');
+        repo = at >= 0 ? second.slice(0, at) : second;
+        branch = at >= 0 ? second.slice(at + 1) : 'main';
+        parts = p2;
+      } else {
+        return raw;
+      }
+      var clean = parts.map(function (part) {
+        var x = part;
+        for (var i = 0; i < 3; i++) {
+          try {
+            var y = decodeURIComponent(x);
+            if (y === x) break;
+            x = y;
+          } catch (e) { break; }
+        }
+        return encodeURIComponent(x);
+      }).join('/');
+      return 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + branch + '/' + clean;
+    } catch (e) {
+      return raw;
+    }
+  }
+  window.canonicalBookUrl = canonicalBookUrl;
+
+  var KITOB_PDF_CACHE = 'kitobkhona-pdf-cache-v1';
+  var kitobPdfInflight = new Map();
+
+  async function getCachedBookResponse(value) {
+    if (!('caches' in window)) return null;
+    var key = canonicalBookUrl(value);
+    var cache = await caches.open(KITOB_PDF_CACHE);
+    var hit = await cache.match(key);
+    if (hit) return hit;
+    var reqs = await cache.keys();
+    for (var i = 0; i < reqs.length; i++) {
+      var req = reqs[i];
+      if (canonicalBookUrl(req.url) === key) {
+        hit = await cache.match(req);
+        if (hit) {
+          try {
+            await cache.put(key, hit.clone());
+            if (req.url !== key) await cache.delete(req);
+          } catch (e) {}
+          return hit;
+        }
+      }
+    }
+    return null;
+  }
+  window.getCachedBookResponse = getCachedBookResponse;
+
+  async function getOrFetchBookResponse(value, opts) {
+    opts = opts || {};
+    var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+    var key = canonicalBookUrl(value);
+    if (!key) throw new Error('PDF URL required');
+    var cached = await getCachedBookResponse(key);
+    if (cached) return cached.clone();
+    if (kitobPdfInflight.has(key)) return (await kitobPdfInflight.get(key)).clone();
+    var task = (async function () {
+      var response = await fetch(key, { cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      var total = Number(response.headers.get('content-length') || 0);
+      var loaded = 0;
+      var blob;
+      if (response.body && response.body.getReader) {
+        var reader = response.body.getReader();
+        var chunks = [];
+        while (true) {
+          var step = await reader.read();
+          if (step.done) break;
+          chunks.push(step.value);
+          loaded += step.value.byteLength;
+          if (onProgress) onProgress(loaded, total);
+        }
+        blob = new Blob(chunks, { type: response.headers.get('content-type') || 'application/pdf' });
+      } else {
+        blob = await response.blob();
+        loaded = blob.size;
+        if (onProgress) onProgress(loaded, total || loaded);
+      }
+      var stored = new Response(blob, {
+        status: 200,
+        headers: {
+          'Content-Type': response.headers.get('content-type') || 'application/pdf',
+          'Content-Length': String(blob.size),
+          'X-Kitob-Canonical': encodeURIComponent(key),
+          'X-Kitob-Cached-At': String(Date.now())
+        }
+      });
+      if ('caches' in window) {
+        try {
+          var cache = await caches.open(KITOB_PDF_CACHE);
+          await cache.put(key, stored.clone());
+        } catch (e) {
+          try {
+            var cache2 = await caches.open(KITOB_PDF_CACHE);
+            await cache2.delete(key);
+          } catch (e2) {}
+        }
+      }
+      return stored;
+    })();
+    kitobPdfInflight.set(key, task);
+    try {
+      return (await task).clone();
+    } finally {
+      kitobPdfInflight.delete(key);
+    }
+  }
+  window.getOrFetchBookResponse = getOrFetchBookResponse;
+
+  function isAndroid() {
+    try { return !!(window.AndroidBridge && typeof window.AndroidBridge.saveFile === 'function'); }
+    catch (e) { return false; }
+  }
+  window.isAndroid = isAndroid;
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result || '').split(',')[1] || ''); };
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  }
+  window.blobToBase64 = blobToBase64;
+
+  var BOOK_MIMES = {
+    pdf: 'application/pdf',
+    epub: 'application/epub+zip',
+    fb2: 'application/x-fictionbook+xml',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    mp4: 'video/mp4',
+    m4v: 'video/mp4',
+    webm: 'video/webm',
+    txt: 'text/plain',
+    zip: 'application/zip'
+  };
+
+  function bookFileExt(url) {
+    var m = String(url || '').split('?')[0].match(/\.(pdf|epub|fb2|docx?|mp4|m4v|webm|txt|zip)\s*$/i);
+    return m ? m[1].toLowerCase() : '';
+  }
+  function bookFileName(name, url) {
+    var ext = bookFileExt(url) || 'pdf';
+    var base = (name || 'kitob').replace(/\.(pdf|epub|fb2|docx?|mp4|m4v|webm|txt|zip)$/i, '');
+    return base + '.' + ext;
+  }
+  function bookMime(url) {
+    return BOOK_MIMES[bookFileExt(url) || 'pdf'] || 'application/pdf';
+  }
+  window.bookFileExt = bookFileExt;
+  window.bookFileName = bookFileName;
+  window.bookMime = bookMime;
+
+  function getToastEl() {
+    return typeof document !== 'undefined' ? (document.getElementById('toast') || document.querySelector('.toast')) : null;
+  }
+
+  async function downloadFile(url, name, showProgress) {
+    if (showProgress === undefined) showProgress = true;
+    url = canonicalBookUrl(url);
+    var toastEl = getToastEl();
+    try {
+      var already = await getCachedBookResponse(url);
+      if (toastEl && showProgress) {
+        toastEl.textContent = already ? '✓ Аз хотира гирифта шуд' : 'Боргирӣ шуда истодааст... 0%';
+        toastEl.classList.add('show');
+      }
+      var res = await getOrFetchBookResponse(url, {
+        onProgress: function (loaded, total) {
+          if (toastEl && showProgress && total) {
+            toastEl.textContent = 'Боргирӣ шуда истодааст... ' + Math.min(100, Math.round(loaded * 100 / total)) + '%';
+          }
+        }
+      });
+      var blob = await res.blob();
+      var fileName = bookFileName(name, url);
+      var mime = bookMime(url);
+      if (isAndroid() && typeof window.AndroidBridge.saveFile === 'function') {
+        window.AndroidBridge.saveFile(await blobToBase64(blob), fileName, mime);
+        if (toastEl) {
+          toastEl.textContent = '✓ Файл барои захира омода шуд';
+          setTimeout(function () { toastEl.classList.remove('show'); }, 2000);
+        }
+        return;
+      }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        try { URL.revokeObjectURL(a.href); } catch (e) {}
+        try { a.remove(); } catch (e) {}
+      }, 15000);
+      if (toastEl) {
+        toastEl.textContent = '✓ Китоб боргирӣ шуд';
+        setTimeout(function () { toastEl.classList.remove('show'); }, 2000);
+      }
+    } catch (e) {
+      if (toastEl) {
+        toastEl.textContent = 'Хатогӣ: ' + (e && e.message || e);
+        toastEl.classList.add('show');
+        setTimeout(function () { toastEl.classList.remove('show'); }, 3000);
+      }
+    }
+  }
+  window.downloadFile = downloadFile;
+
+  async function shareFile(url, name) {
+    url = canonicalBookUrl(url);
+    var toastEl = getToastEl();
+    try {
+      if (toastEl) {
+        toastEl.textContent = 'Омодасозии китоб...';
+        toastEl.classList.add('show');
+      }
+      var res = await getOrFetchBookResponse(url);
+      var blob = await res.blob();
+      var fileName = bookFileName(name, url);
+      var mime = bookMime(url);
+      if (isAndroid() && typeof window.AndroidBridge.shareFile === 'function') {
+        window.AndroidBridge.shareFile(await blobToBase64(blob), fileName, mime);
+        if (toastEl) toastEl.classList.remove('show');
+        return;
+      }
+      if (navigator.canShare && navigator.share) {
+        var file = new File([blob], fileName, { type: mime });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: name, files: [file] });
+          if (toastEl) toastEl.classList.remove('show');
+          return;
+        }
+      }
+      await downloadFile(url, name, false);
+    } catch (e) {
+      if (e && e.name === 'AbortError') {
+        if (toastEl) toastEl.classList.remove('show');
+      } else if (toastEl) {
+        toastEl.textContent = 'Мубодила нашуд: ' + (e && e.message || e);
+        toastEl.classList.add('show');
+        setTimeout(function () { toastEl.classList.remove('show'); }, 3000);
+      }
+    }
+  }
+  window.shareFile = shareFile;
+
+  window.KKReadingSyncV2 = {
+    add: function (entry) {
+      try {
+        var list = JSON.parse(localStorage.getItem('sm_reading_log_v1') || '[]');
+        list.unshift({ ...entry, ts: Date.now() });
+        localStorage.setItem('sm_reading_log_v1', JSON.stringify(list.slice(0, 100)));
+      } catch (e) {}
+    },
+    active: function () {},
+    closed: function () {},
+    flush: function () {},
+    state: function () { return {}; }
+  };
+})(window);

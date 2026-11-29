@@ -47,6 +47,10 @@ import {
   renderQuarterBarsSvg,
   renderTerritoryBarsSvg,
 } from './analytics-charts.mjs';
+import {
+  openAliyaSchoolModal,
+  checkAliyaPurchaseAccess,
+} from './aliya-school-assistant.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
@@ -239,6 +243,48 @@ export function setupPhase2Panels(article, docs, school, views) {
     docs.append(tile);
     navEntries.push({ panelId, icon, labelTg, labelRu, descTg, descRu, st, sm });
   }
+
+  // Always show Aliya AI school assistant card in #smMainModules (gated by purchase on click)
+  const aliyaTile = document.createElement('button');
+  aliyaTile.type = 'button';
+  aliyaTile.className = 'sm-module-card sm-module-card-aliya';
+  aliyaTile.id = 'smAliyaModuleCard';
+  aliyaTile.dataset.openAliya = '1';
+  const aliyaIcon = document.createElement('span');
+  aliyaIcon.className = 'sm-mod-icon';
+  aliyaIcon.setAttribute('aria-hidden', 'true');
+  aliyaIcon.textContent = '✦';
+  const aliyaBody = document.createElement('span');
+  aliyaBody.className = 'sm-mod-body';
+  const aliyaTitleEl = document.createElement('strong');
+  const aliyaDescEl = document.createElement('small');
+  aliyaBody.append(aliyaTitleEl, aliyaDescEl);
+  const aliyaBadge = document.createElement('span');
+  aliyaBadge.className = 'sm-mod-badge';
+  aliyaTile.append(aliyaIcon, aliyaBody, aliyaBadge);
+  const syncAliyaTile = (detail = null) => {
+    const s = typeof school === 'function' ? school() : null;
+    const access = checkAliyaPurchaseAccess({
+      orgId: detail?.orgId || s?.id || '',
+      activePosition: detail?.primaryPosition || cabinetId,
+      aliyaEnabled: detail?.aliyaEnabled,
+    });
+    aliyaTitleEl.textContent = txt('Алия AI — Ёвари зеҳнӣ', 'Алия ИИ — Умный помощник');
+    aliyaDescEl.textContent = access.allowed
+      ? txt('✓ Фаъол · Чат, нақшаи солона/моҳона ва Китобхона', '✓ Активна · Чат, планы, анализ и Китобхона')
+      : txt('🔒 30 сом./моҳ · Чат, таҳлили ҳуҷҷатҳо ва Китобхона', '🔒 30 сом./мес. · Чат, разбор документов и Китобхона');
+    aliyaBadge.textContent = access.allowed ? 'AI' : '30с';
+    aliyaBadge.hidden = false;
+  };
+  aliyaTile.addEventListener('click', () => {
+    const s = typeof school === 'function' ? school() : null;
+    void openAliyaSchoolModal({ orgId: s?.id || '', activePosition: cabinetId, trigger: aliyaTile });
+  });
+  docs.append(aliyaTile);
+  syncAliyaTile();
+  document.addEventListener('sm:cloud-context-changed', ev => syncAliyaTile(ev?.detail || null));
+  document.addEventListener('cabinet:language', () => syncAliyaTile());
+  document.addEventListener('cabinet:school', () => syncAliyaTile());
 
   // Allow bell popover or other UI triggers to open a panel & specific subtab
   document.addEventListener('sm:open-phase2-panel', ev => {

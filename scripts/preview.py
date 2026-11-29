@@ -28,6 +28,25 @@ for font in (ROOT/'vendor/pdf/standard_fonts').glob('*'):
     if font.is_file() and font.suffix in {'.pfb','.ttf'}:
         ROUTES[f'/vendor/pdf/standard_fonts/{font.name}']=f'vendor/pdf/standard_fonts/{font.name}'
 
+# Admin portal and its shared ES modules
+ROUTES['/admin'] = 'admin/index.html'
+ROUTES['/admin/'] = 'admin/index.html'
+for admin_file in (ROOT / 'admin').glob('*'):
+    if admin_file.is_file() and admin_file.suffix in {'.html', '.css', '.mjs', '.js', '.json', '.png', '.svg'}:
+        ROUTES[f'/admin/{admin_file.name}'] = f'admin/{admin_file.name}'
+for shared_file in (ROOT / 'shared').rglob('*'):
+    if shared_file.is_file() and shared_file.suffix in {'.mjs', '.js', '.css', '.png', '.svg', '.json'}:
+        rel = shared_file.relative_to(ROOT).as_posix()
+        ROUTES[f'/{rel}'] = rel
+
+# Kitobkhona web reader & Aliya school hub
+ROUTES['/kitobkhona/aliya'] = 'kitobkhona/aliya/index.html'
+ROUTES['/kitobkhona/aliya/'] = 'kitobkhona/aliya/index.html'
+for kit_file in (ROOT / 'kitobkhona').rglob('*'):
+    if kit_file.is_file() and not any(part.startswith('.') for part in kit_file.relative_to(ROOT).parts):
+        rel = kit_file.relative_to(ROOT).as_posix()
+        ROUTES[f'/{rel}'] = rel
+
 
 
 # Only registry-listed HTML pages are public; never serve arbitrary workspace files.

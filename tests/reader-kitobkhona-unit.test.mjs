@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createAliyaDocxBytes, safeSlug } from '../shared/reader-doc-export.mjs';
+import { buildSimpleDocxBytes } from '../shared/spreadsheet-import.mjs';
 
 if (!globalThis.location) globalThis.location = { protocol: 'https:', hostname: 'smartmaktabtj.github.io', href: 'https://smartmaktabtj.github.io/smartmaktab/cabinets/school/teacher.html' };
 if (!globalThis.window) globalThis.window = { origin: 'https://smartmaktabtj.github.io' };
@@ -15,6 +16,8 @@ if (!globalThis.document) {
 }
 
 const gw = await import('../shared/reader-gateway.mjs');
+const aliyaSchool = await import('../shared/aliya-school-assistant.mjs');
+const aliyaWord = await import('../shared/aliya-word-assistant.mjs');
 
 test('MiniZip DOCX exporter creates valid OOXML archive with Tajik/Russian markdown', () => {
   const bytes = createAliyaDocxBytes({
@@ -62,3 +65,63 @@ test('pdf-reader defines 12 paper colors and curl module is bundled into teacher
   assert.ok(decodedJs.includes('word/header1.xml'));
   assert.ok(decodedJs.includes('reader-curl-surface'));
 });
+
+test('Aliya purchase gate fails closed without session or license and formats role-scoped school context', () => {
+  const noAuth = aliyaSchool.checkAliyaPurchaseAccess({});
+  assert.equal(noAuth.allowed, false);
+  assert.equal(noAuth.reason, 'auth_required');
+
+  const noAddon = aliyaSchool.checkAliyaPurchaseAccess({ accessToken: 'tok', aliyaEnabled: false });
+  assert.equal(noAddon.allowed, false);
+  assert.equal(noAddon.reason, 'aliya_not_purchased');
+
+  const paid = aliyaSchool.checkAliyaPurchaseAccess({ accessToken: 'tok', aliyaEnabled: true });
+  assert.equal(paid.allowed, true);
+
+  const superAdmin = aliyaSchool.checkAliyaPurchaseAccess({ isSuperAdmin: true, aliyaEnabled: false });
+  assert.equal(superAdmin.allowed, true);
+  assert.equal(superAdmin.reason, 'super_admin');
+
+  const teacherPrompt = aliyaSchool.formatAliyaContextForAi({
+    allowed: true,
+    scope: 'teacher',
+    school: { name: 'МТМУ № 88', total_students: 600, total_boys: 310, total_girls: 290, classes_count: 24 },
+    self: { full_name: 'Устод Карим', active_position: 'school-teacher', my_workloads: [{ subject: 'Математика', weekly_hours: 18, class_codes: ['5А'] }] },
+  });
+  assert.ok(teacherPrompt.includes('МТМУ № 88'));
+  assert.ok(teacherPrompt.includes('ҚОИДАИ МАХФИЯТ'));
+
+  const dirPrompt = aliyaSchool.formatAliyaContextForAi({
+    allowed: true,
+    scope: 'director',
+    school: { name: 'МТМУ № 88', total_students: 600 },
+    payroll: { base_rate_18h_tjs: 2000, class_leadership_tjs: 200, notebook_check_tjs: 100 },
+    staff_workloads: [{ teacher_name: 'Каримов А.', subject: 'Физика', weekly_hours: 18, class_codes: ['9А'], gross_tjs: 2400, net_tjs: 2088 }],
+  });
+  assert.ok(dirPrompt.includes('2400 сом.'));
+  assert.ok(!dirPrompt.includes('ҚОИДАИ МАХФИЯТ'));
+});
+
+test('Aliya Word assistant extracts .docx text, converts Markdown tables cleanly, and Kitobkhona reader is stripped of ratings', async () => {
+  const docxBytes = buildSimpleDocxBytes('Нақшаи солона', ['№', 'Чорабинӣ'], [['1', 'Маҷлиси омӯзгорон']]);
+  const extracted = aliyaWord.extractDocxText(docxBytes);
+  assert.ok(extracted.includes('Нақшаи солона'));
+  assert.ok(extracted.includes('Маҷлиси омӯзгорон'));
+
+  const html = aliyaWord.markdownReplyToWordHtml('## Нақшаи моҳи ноябр\n\n| № | Чорабинӣ |\n| --- | --- |\n| 1 | **Дарси кушод** |');
+  const compact = html.replace(/\s*\n\s*/g, '');
+  assert.ok(compact.includes('<h2>Нақшаи моҳи ноябр</h2>'));
+  assert.ok(compact.includes('<table><thead><tr><th>№</th><th>Чорабинӣ</th></tr></thead>'));
+  assert.ok(compact.includes('<td><strong>Дарси кушод</strong></td>'));
+
+  const readerHtml = await readFile(new URL('../kitobkhona/reader.html', import.meta.url), 'utf8');
+  assert.ok(!readerHtml.includes('id="ratingRow"'));
+  assert.ok(!readerHtml.includes('id="btnFav"'));
+  assert.ok(!readerHtml.includes('id="btnLike"'));
+  assert.ok(!readerHtml.includes('function rateBook'));
+
+  const bridgeJs = await readFile(new URL('../kitobkhona/aliya/smartmaktab-bridge.js', import.meta.url), 'utf8');
+  assert.ok(bridgeJs.includes('SmartMaktabAliyaBridge'));
+  assert.ok(bridgeJs.includes('get_aliya_school_context'));
+});
+

@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0E0F12">
+  <title>Алия — Зеҳни сунъии Тоҷикӣ · Китобхона</title>
+  <link rel="icon" type="image/x-icon" href="../favicon.ico">
+  <link rel="stylesheet" href="aliya-ui.css?v=175">
+  <link rel="stylesheet" href="aliya-desktop.css?v=159">
+  <link rel="stylesheet" href="aliya-theme.css?v=clean-1">
+  <script src="aliya-theme.js?v=clean-1"></script>
+</head>
+<body class="at-aliya">
+  <div class="aliya-app">
+    <!-- Header -->
+    <header class="aliya-header">
+      <div class="aliya-header-left">
+        <a href="../index.html" class="aliya-back-btn" title="Бозгашт ба Китобхона" aria-label="Бозгашт">‹</a>
+        <div class="aliya-brand">
+          <button type="button" class="aliya-avatar-3d" id="aliyaHistoryTrigger" title="Чатҳо ва таърих" aria-label="Кушодани чатҳо ва таърих" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+          <div class="aliya-title-wrap">
+            <h1>АЛИЯ</h1>
+            <span id="currentChatTitle">Чати нав</span>
+          </div>
+        </div>
+      </div>
+      <div class="service-status" id="aliyaStatus" role="status" aria-live="polite"><span class="status-dot"></span><span class="status-label">Санҷиши сервер…</span></div>
+      <div class="aliya-header-right">
+        <button type="button" class="header-icon-btn new-chat-header-btn" id="newChatBtn" title="Чати нав" aria-label="Оғози чати нав">＋</button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="aliya-tabs-bar" role="tablist">
+      <button type="button" class="tab-chip active" data-tab="chat">💬 Чат</button>
+      <button type="button" class="tab-chip" data-tab="t-summary">📝 Хулосаи мавзӯъ</button>
+      <button type="button" class="tab-chip" data-tab="t-words">📖 Калимаҳо</button>
+      <button type="button" class="tab-chip" data-tab="t-translate">🌐 Тарҷума</button>
+      <button type="button" class="tab-chip" data-tab="t-test">✅ Санҷиш ва тест</button>
+      <button type="button" class="tab-chip" data-tab="t-lesson">🎓 Нақшаи дарс</button>
+      <button type="button" class="tab-chip" data-tab="t-notes">📌 Сабт дар ёддошт</button>
+      <button type="button" class="tab-chip" data-tab="dictation">✍️ Диктант & Баён</button>
+      <button type="button" class="tab-chip" data-tab="notes">🔖 Ёддоштҳо</button>
+      <button type="button" class="tab-chip" data-tab="settings">⚙️ Танзимот</button>
+    </nav>
+
+    <div class="history-drawer" id="historyDrawer" hidden>
+      <button type="button" class="history-backdrop" id="historyBackdrop" aria-label="Пӯшидани таърихи чатҳо"></button>
+      <aside class="history-panel" role="dialog" aria-modal="true" aria-labelledby="historyHeading">
+        <div class="history-head">
+          <div><strong id="historyHeading">Чатҳо</strong><small id="historyCount">Дар ҳамин дастгоҳ сабт мешаванд</small></div>
+          <button type="button" id="historyClose" aria-label="Пӯшидан">×</button>
+        </div>
+        <button type="button" class="history-new-chat" id="historyNewChat">＋ <span>Чати нав</span></button>
+        <label class="history-search-wrap"><span aria-hidden="true">⌕</span><input type="search" id="historySearch" placeholder="Ҷустуҷӯи чатҳо" aria-label="Ҷустуҷӯи чатҳо"></label>
+        <div class="history-lists" id="historyLists">
+          <section class="history-group" id="pinnedGroup"><h2>Маҳкамшуда</h2><div id="pinnedChats"></div></section>
+          <section class="history-group" id="projectsGroup"><div class="history-project-heading"><h2>Лоиҳаҳо</h2><button type="button" id="createProjectBtn" aria-label="Сохтани лоиҳа">＋</button></div><div id="projectChats"></div></section>
+          <section class="history-group"><h2>Чатҳо</h2><div id="recentChats"></div></section>
+        </div>
+        <p class="history-storage-note">Таърих танҳо дар ҳамин браузер/дастгоҳ нигоҳ дошта мешавад.</p>
+      </aside>
+      <div class="move-folder-modal" id="moveFolderModal" hidden>
+        <button type="button" class="move-folder-backdrop" id="moveFolderBackdrop" aria-label="Бекор кардани интиқол"></button>
+        <div class="move-folder-panel" role="dialog" aria-modal="true" aria-labelledby="moveFolderTitle">
+          <div class="move-folder-head"><strong id="moveFolderTitle">Чатро ба лоиҳа гузарондан</strong><button type="button" id="moveFolderClose" aria-label="Пӯшидан">×</button></div>
+          <div id="moveFolderOptions"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content Panes -->
+    <main class="aliya-main">
+      <!-- 1. ЧАТ (Chat Tab) -->
+      <section class="tab-pane active" id="pane-chat">
+        <div class="reader-context-pill" id="readerContextPill" hidden>
+          <span id="readerContextLabel">📖 Саҳифаи китоб ба чат замима шуд</span>
+          <button type="button" id="clearReaderContext" aria-label="Хориҷ кардани контексти китоб">✕</button>
+        </div>
+        <div class="chat-messages" id="chatMsgs">
+          <div class="chat-welcome-card">
+            <div class="welcome-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M24 5c2 12 7 17 19 19-12 2-17 7-19 19C22 31 17 26 5 24c12-2 17-7 19-19Z"/><path d="M24 14c2 5 5 8 10 10-5 2-8 5-10 10-2-5-5-8-10-10 5-2 8-5 10-10Z"/></svg></div><div class="welcome-eyebrow">АЛИЯ · ҲАМРОҲИ МУТОЛИА</div>
+            <div class="welcome-title">Имрӯз чиро меомӯзем?</div>
+            <div class="welcome-desc">Дар бораи китоб суҳбат кунед, савол диҳед ё яке аз абзорҳоро интихоб намоед.</div>
+            <div class="quick-prompts-grid">
+              <button class="quick-prompt-btn" data-prompt="Дар бораи озмуни «Фурӯғи субҳи доноӣ китоб аст» маълумот деҳ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v5c0 4-2 6-5 6S7 12 7 8V3Zm0 2H3v3c0 3 2 4 5 4m9-7h4v3c0 3-2 4-5 4m-4 2v5m-5 2h10"/></svg><b>Фурӯғи субҳи доноӣ</b><small>Омодагӣ ба озмун</small></button>
+              <button class="quick-prompt-btn" data-prompt="Шоҳномаи Фирдавсӣ чиро меомӯзонад? Хулосаи мухтасар"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v18H4V3Zm3 4h10M7 11h10M7 15h10M7 18h6"/></svg><b>Дар бораи Шоҳнома</b><small>Савол дар бораи асар</small></button>
+              <button class="quick-prompt-btn" data-prompt="Барои иншои «Ватан — сарчашмаи умед» нақша ва намуна тартиб деҳ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 20 4-1L21 6l-3-3L5 16l-1 4Zm10-13 3 3"/></svg><b>Нақшаи иншо</b><small>Аз андеша то матн</small></button>
+              <button class="quick-prompt-btn" data-prompt="Чӣ тавр ба имтиҳонҳои ММТ беҳтар омода шавам? Маслиҳатҳо"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v18H4V3Zm4 0v18m4-18v18m4-18v18"/></svg><b>Маслиҳати Довталаб</b><small>Омодагӣ ба имтиҳон</small></button>
+            </div>
+          </div>
+        </div>
+
+        <input type="file" id="imageInput" accept="image/*" hidden aria-label="Интихоби акси китоб ё дафтар">
+        <input type="file" id="documentInput" accept=".pdf,.docx,.xlsx,.csv,.txt,.md,.json,.html,.xml,.log,.py,.js,.kt" hidden aria-label="Интихоби ҳуҷҷат">
+        <div class="attachment-sheet" id="attachmentSheet" hidden>
+          <button class="attachment-backdrop" id="closeAttachmentSheet" type="button" aria-label="Пӯшидани рӯйхати замимаҳо"></button>
+          <div class="attachment-panel" role="dialog" aria-modal="true" aria-labelledby="attachmentTitle">
+            <div class="attachment-panel-head"><strong id="attachmentTitle">Илова ба паём</strong><button type="button" id="dismissAttachmentSheet" aria-label="Пӯшидан">×</button></div>
+            <button type="button" class="attachment-option" id="choosePhoto"><span class="attachment-option-icon">▧</span><span><b>Сурат</b><small>Камера ё акс аз дастгоҳ</small></span></button>
+            <button type="button" class="attachment-option" id="chooseDocument"><span class="attachment-option-icon">▤</span><span><b>Ҳуҷҷат ё файли матнӣ</b><small>PDF, DOCX, XLSX, CSV, TXT, MD, JSON, HTML…</small></span></button>
+            <p class="attachment-note">Матни ҳуҷҷат дар ин дастгоҳ гирифта мешавад; барои ҷавоб танҳо матни интихобшуда ба чати Алия фиристода мешавад.</p>
+          </div>
+        </div>
+        <div class="pending-document" id="pendingDocument" role="status" aria-live="polite" hidden>
+          <img id="pendingThumb" alt="" hidden><span id="pendingIcon">▤</span><span class="pending-document-name" id="pendingDocumentName"></span>
+          <button type="button" id="removePendingDocument" aria-label="Хориҷ кардани ҳуҷҷат">×</button>
+        </div>
+        <div class="chat-input-bar">
+          <div class="chat-textarea-wrap">
+            <button type="button" class="attach-btn" id="attachBtn" title="Илова кардани акс ё ҳуҷҷат" aria-label="Илова кардани акс ё ҳуҷҷат" aria-expanded="false">＋</button>
+            <textarea id="chatInput" class="chat-textarea" placeholder="Саволи худро нависед..." rows="1"></textarea>
+          </div>
+          <button type="button" class="send-btn" id="sendBtn" title="Фиристодан" aria-label="Фиристодан">↑</button>
+        </div>
+      </section>
+
+      <!-- 2. ШАШ АМАЛИ КИТОБ (ҳамон амалҳое, ки дар Reader → Алия): китоб + синф ҳатмӣ -->
+      <section class="tab-pane" id="pane-task">
+        <div class="task-wrap">
+          <div class="task-ctx" id="taskCtx"></div>
+          <div class="task-need" id="taskNeed" hidden></div>
+          <div class="task-form" id="taskForm"></div>
+          <div id="taskAns"></div>
+        </div>
+      </section>
+
+      <!-- 4. ДИКТАНТ & БАЁН (Dictation Tab) -->
+      <section class="tab-pane" id="pane-dictation">
+        <div class="wizard-container">
+          <div class="wizard-card">
+            <div class="wizard-title">✍️ Ёвари диктант ва баёни хаттӣ</div>
+            <div class="wizard-subtitle">Матнҳои санҷишӣ барои чорякҳо бо супоришҳои грамматикӣ:</div>
+
+            <form id="dictForm" class="form-grid">
+              <div class="form-group">
+                <label class="form-label">Навъ:</label>
+                <select class="form-select" id="dType">
+                  <option value="dictation">Диктант</option>
+                  <option value="bayon">Баёни хаттӣ</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Синф:</label>
+                <select class="form-select" id="dGrade">
+                  <option value="3">3 синф</option>
+                  <option value="4">4 синф</option>
+                  <option value="5" selected>5 синф</option>
+                  <option value="6">6 синф</option>
+                  <option value="7">7 синф</option>
+                  <option value="8">8 синф</option>
+                  <option value="9">9 синф</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Чоряк:</label>
+                <select class="form-select" id="dQuarter">
+                  <option value="1">Чоряки 1</option>
+                  <option value="2">Чоряки 2</option>
+                  <option value="3">Чоряки 3</option>
+                  <option value="4">Чоряки 4</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Сатҳи душворӣ:</label>
+                <select class="form-select" id="dDiff">
+                  <option value="осон">Осон</option>
+                  <option value="миёна" selected>Миёна</option>
+                  <option value="мураккаб">Мураккаб</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label class="form-label">Мавзӯи диктант:</label>
+                <input type="text" class="form-input" id="dTopic" value="Баҳори Тоҷикистон ва зебоиҳои табиат">
+              </div>
+              <div class="form-group full">
+                <button type="submit" class="primary-btn" id="dGenBtn">✨ Омода кардани матни диктант</button>
+              </div>
+            </form>
+
+            <div id="dResult" class="doc-result-box" style="display:none">
+              <div class="doc-result-head">
+                <span class="doc-result-title">✓ Матни диктант омода шуд!</span>
+                <div class="doc-export-actions">
+                  <button type="button" class="export-btn docx" id="dDocxBtn">⬇ Word (.docx)</button>
+                  <button type="button" class="export-btn pdf" id="dPdfBtn">⬇ PDF</button>
+                  <button type="button" class="export-btn share" id="dShareBtn">↗ Мубодила</button>
+                </div>
+              </div>
+              <div id="dTextContent" style="font-size:12.5px; line-height:1.6; max-height:280px; overflow-y:auto; white-space:pre-wrap; color:var(--text-dim)"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. ЁДДОШТҲО (Notes Tab) -->
+      <section class="tab-pane" id="pane-notes">
+        <div class="notes-container">
+          <div class="notes-toolbar">
+            <div><span class="notes-eyebrow">ХОТИРАИ АЛИЯ</span><h2 class="notes-heading">Ёддоштҳои шумо</h2><p class="notes-caption" id="notesCount">Дар ҳамин дастгоҳ нигоҳ дошта мешаванд</p></div>
+            <button type="button" class="export-btn share" id="newNoteBtn">＋ Ёддошти нав</button>
+          </div>
+          <div class="notes-seg" role="tablist" aria-label="Намуди ёддоштҳо">
+            <button type="button" class="on" data-nseg="books">📚 Аз китобҳо</button>
+            <button type="button" data-nseg="mine">📝 Ёддоштҳои ман</button>
+          </div>
+          <div id="bookNotesList" class="book-notes-list"></div>
+          <label class="notes-search-wrap" data-mine-only hidden><span aria-hidden="true">⌕</span><input type="search" class="notes-search" id="notesSearch" placeholder="Ҷустуҷӯи сарлавҳа ё матн…" aria-label="Ҷустуҷӯ дар ёддоштҳо"></label>
+          <div class="notes-list" id="notesList" data-mine-only hidden></div>
+        </div>
+        <div class="note-editor-modal" id="noteEditorModal" hidden>
+          <button type="button" class="note-editor-backdrop" id="noteEditorBackdrop" aria-label="Пӯшидани муҳаррири ёддошт"></button>
+          <form class="note-editor-panel" id="noteEditorForm" role="dialog" aria-modal="true" aria-labelledby="noteEditorHeading">
+            <div class="note-editor-head"><div><span class="notes-eyebrow">АЛИЯ · ЁДДОШТ</span><h2 id="noteEditorHeading">Ёддошти нав</h2></div><button type="button" id="noteEditorClose" aria-label="Пӯшидан">×</button></div>
+            <label class="note-field-label" for="noteTitleInput">Сарлавҳа</label><input id="noteTitleInput" class="note-field" maxlength="160" placeholder="Номи ёддошт">
+            <label class="note-field-label" for="noteBodyInput">Матн</label><textarea id="noteBodyInput" class="note-field note-body-input" maxlength="30000" placeholder="Матн ё фикрҳои худро нависед…"></textarea>
+            <label class="note-field-label" for="noteChecklistInput">Рӯйхати амалҳо <small>(як амал дар ҳар сатр)</small></label><textarea id="noteChecklistInput" class="note-field note-checklist-input" maxlength="5000" placeholder="Маводи дарсро такрор кардан&#10;Саволҳоро омода кардан"></textarea>
+            <label class="note-field-label" for="noteColorInput">Ранг</label><select id="noteColorInput" class="note-field"><option value="0">Коралӣ</option><option value="1">Сабз</option><option value="2">Кабуд</option><option value="3">Бунафш</option></select>
+            <div class="note-editor-actions"><button type="button" class="note-cancel-btn" id="noteEditorCancel">Бекор кардан</button><button type="submit" class="note-save-btn">Захира кардан</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 7. ТАНЗИМОТ (browser-backed controls only; model packs are not exposed as downloadable without API proof) -->
+      <section class="tab-pane settings-pane" id="pane-settings">
+        <div class="settings-container">
+          <div class="settings-heading"><span class="settings-eyebrow">АЛИЯ · КИТОБХОНА</span><h2>Танзимот</h2><p>Намуди саҳифа ва маълумоти маҳаллиро идора кунед.</p></div>
+          <section class="settings-card">
+            <div class="settings-section-title"><span>💬</span><div><h3>Чат</h3><p>Танзимоти асосии Алия.</p></div></div>
+            <label class="settings-toggle-row"><span><b>Мавзӯи торик</b><small>Мавзӯи сабук низ дастрас аст; интихоб дар ҳамин дастгоҳ нигоҳ дошта мешавад.</small></span><input type="checkbox" id="settingsDarkTheme" checked></label>
+            <label class="settings-toggle-row"><span><b>Захира кардани таърихи чат</b><small>Агар хомӯш кунед, таърихи сабтшудаи чатҳо ва лоиҳаҳо тоза мешавад; паёмҳои ҷории ҳамин саҳифа то баста шудан боқӣ мемонанд.</small></span><input type="checkbox" id="settingsSaveHistory" checked></label>
+
+          </section>
+          <section class="settings-card personal-context-card">
+            <div class="settings-section-title"><span>👤</span><div><h3>Профил ва хотираи ихтиёрӣ</h3><p>Маълумот дар ин дастгоҳ мемонад, то даме ки ирсоли контекстро худатон фаъол кунед.</p></div></div>
+            <label class="settings-profile-field"><span>Ном</span><input id="profileNameInput" maxlength="80" autocomplete="name" placeholder="Ном ё номи дилхоҳ"></label>
+            <label class="settings-profile-field"><span>Шаҳр</span><input id="profileCityInput" maxlength="100" autocomplete="address-level2" placeholder="Масалан, Хуҷанд"></label>
+            <label class="settings-profile-field"><span>Дар бораи шумо</span><textarea id="profileAboutInput" maxlength="1200" placeholder="Мавзӯъҳо, ҳадафҳо ё тарзи ҷавоби писандида"></textarea></label>
+            <label class="settings-profile-field"><span>Далелҳо барои хотира <small>(якто дар ҳар сатр)</small></span><textarea id="profileFactsInput" maxlength="4000" placeholder="Ман синфи 8 мехонам.&#10;Ба таърихи Тоҷикистон шавқ дорам."></textarea></label>
+            <div class="settings-data-actions"><button type="button" class="settings-secondary-btn" id="saveProfileBtn">Сабти профил дар дастгоҳ</button></div>
+            <label class="settings-toggle-row profile-consent-row"><span><b>Ирсоли контексти профил ба AI</b><small>Аввал профилро сабт кунед. Бо фаъол кардан розӣ мешавед, ки маълумоти профил ва далелҳои хотира ба шлюзи AI ҳамроҳи ҳар дархости матнӣ фиристода шаванд. Бо хомӯш кардан фавран қатъ мегардад.</small></span><input type="checkbox" id="settingsIncludeProfile"></label>
+          </section>
+          <section class="settings-card privacy-card">
+            <div class="settings-section-title"><span>🔐</span><div><h3>Маълумот дар ин дастгоҳ</h3><p>Чатҳо, лоиҳаҳо ва ёддоштҳо байни дастгоҳҳо ҳамоҳанг намешаванд.</p></div></div>
+            <div class="settings-data-actions"><button type="button" class="settings-secondary-btn" id="settingsExportBtn">⬇ Нусхаи маълумот (JSON)</button><button type="button" class="settings-danger-btn" id="settingsClearDataBtn">Пок кардани маълумоти Алия</button></div>
+            <small class="settings-privacy-footnote">Нусхаи JSON метавонад матни чатҳо ва профили шахсии сабтшударо дар бар гирад; файлро эҳтиёткорона нигоҳ доред. Барқароркунӣ аз JSON дар ин версия нест. Файлҳои аслии ҳуҷҷат ва аксҳо дар чат сабт намешаванд.</small>
+          </section>
+</div>
+      </section>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="aliya-toast" id="aliyaToast">Паём</div>
+  </div>
+
+  <script src="../assets/js/native-fallback.js?v=184"></script>
+  <script src="aliya-bridge.js?v=184"></script>
+  <script src="aliya-doc-templates.js?v=184"></script>
+  <script src="aliya-core.js?v=184"></script>
+  <script src="aliya-tasks.js?v=184"></script>
+  <script src="smartmaktab-bridge.js?v=1"></script>
+  <script>
+    (function () {
+      'use strict';
+      try {
+        if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistration === 'function') {
+          navigator.serviceWorker.getRegistration().then(function (reg) {
+            if (reg && typeof reg.update === 'function') reg.update().catch(function () {});
+          }).catch(function () {});
+        }
+      } catch (e) {}
+
+      var currentDictBlob = null;
+      var AT = window.AliyaTasks;
+
+      function toast(msg) {
+        var el = document.getElementById('aliyaToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        setTimeout(function () { el.classList.remove('show'); }, 2600);
+      }
+
+      // 1. Интихоби Tab (v159: 6 амали китоб дар як панели умумӣ «pane-task»)
+      function openTab(tabId) {
+        var btn = document.querySelector('.tab-chip[data-tab="' + tabId + '"]');
+        if (!btn) return;
+        document.querySelectorAll('.tab-chip').forEach(function (b) { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+        document.querySelectorAll('.tab-pane').forEach(function (p) { p.classList.remove('active'); });
+        btn.classList.add('active'); btn.setAttribute('aria-selected', 'true');
+        var isTask = tabId.indexOf('t-') === 0;
+        var pane = document.getElementById(isTask ? 'pane-task' : 'pane-' + tabId);
+        if (pane) pane.classList.add('active');
+        if (isTask) renderTaskPane(tabId.slice(2));
+        if (tabId === 'notes') renderNotesPane();
+        try { btn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+      }
+      document.querySelectorAll('.tab-chip').forEach(function (btn) {
+        btn.setAttribute('role', 'tab');
+        btn.addEventListener('click', function () { openTab(btn.dataset.tab); });
+      });
+
+      // Тафаккур ҳамеша дар сатҳи баландтарин аст; корбар танзими модели намебинад.
+      window.AliyaCore.state.depth = 'deep';
+
+      // 3. Чат Алии — устойчивые ответы, локальная история и фото-контекст
+      var chatInput = document.getElementById('chatInput');
+      var sendBtn = document.getElementById('sendBtn');
+      var chatMsgs = document.getElementById('chatMsgs');
+      var imageInput = document.getElementById('imageInput');
+      var documentInput = document.getElementById('documentInput');
+      var attachmentSheet = document.getElementById('attachmentSheet');
+      var pendingDocument = null;
+      var chatHistory = [];
+      var readerContext = null;
+      try { readerContext = JSON.parse(sessionStorage.getItem('aliya_reader_context') || 'null'); } catch (e) {}
+      if (readerContext && typeof readerContext.text === 'string' && readerContext.text.trim()) {
+        document.getElementById('readerContextPill').hidden = false;
+        document.getElementById('readerContextLabel').textContent = '📖 «' + (readerContext.book || 'Китоб') + '» · саҳифаи ' + (readerContext.page || '?') + ' ба чат замима шуд';
+      } else { readerContext = null; }
+      document.getElementById('clearReaderContext').addEventListener('click', function () {
+        readerContext = null; document.getElementById('readerContextPill').hidden = true;
+        try { sessionStorage.removeItem('aliya_reader_context'); } catch (e) {}
+        toast('Матни саҳифа аз чат гирифта шуд.');
+      });
+      var HISTORY_KEY = 'aliya_chat_history_v2';
+      var CONVERSATIONS_KEY = 'aliya_chat_sessions_v1';
+      var FOLDERS_KEY = 'aliya_chat_projects_v1';
+      var ACTIVE_CONVERSATION_KEY = 'aliya_active_chat_v1';
+      var conversations = [];
+      var folders = [];
+      var activeConversation = null;
+      var draftSaveTimer = null;
+      var activeRequestController = null;
+      var SETTINGS_PREFS_KEY='aliya_web_settings_v1';
+      var settingsPrefs={saveHistory:true,darkTheme:true};
+      try { settingsPrefs=Object.assign(settingsPrefs,JSON.parse(localStorage.getItem(SETTINGS_PREFS_KEY)||'{}')); } catch(e) {}
+      settingsPrefs.saveHistory=settingsPrefs.saveHistory!==false;
+      settingsPrefs.darkTheme=settingsPrefs.darkTheme!==false;
+      settingsPrefs.includeProfileContext=!!settingsPrefs.includeProfileContext;
+      var PROFILE_KEY='aliya_web_profile_v1';
+      var personalProfile={name:'',city:'',about:'',facts:[]};
+      try{var savedProfile=JSON.parse(localStorage.getItem(PROFILE_KEY)||'{}');personalProfile={name:String(savedProfile.name||'').slice(0,80),city:String(savedProfile.city||'').slice(0,100),about:String(savedProfile.about||'').slice(0,1200),facts:Array.isArray(savedProfile.facts)?savedProfile.facts.map(String).map(function(x){return x.slice(0,300);}).slice(0,30):[]};}catch(e){}
+      function buildProfileContext(){var parts=[];if(personalProfile.name)parts.push('Ном: '+personalProfile.name);if(personalProfile.city)parts.push('Шаҳр: '+personalProfile.city);if(personalProfile.about)parts.push('Дар бораи корбар: '+personalProfile.about);if(personalProfile.facts.length)parts.push('Далелҳои интихобшуда: '+personalProfile.facts.join(' | '));return parts.join('\n').slice(0,5000);}
+      if(window.AliyaCore&&window.AliyaCore.state)window.AliyaCore.state.profileContext=settingsPrefs.includeProfileContext?buildProfileContext():'';
+      function applyTheme(persist){var t=window.KitobkhonaAliyaTheme;if(!t)return;var chosen=persist?(settingsPrefs.darkTheme?'dark':'light'):t.read();t.apply(chosen,!!persist);settingsPrefs.darkTheme=chosen==='dark';}
+      applyTheme();
+      var historyStorageWarningShown = false;
+
+      function createConversation(title, messages) {
+        return {
+          id: 'chat_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+          title: hidePersonalGithubAddress(title || 'Чати нав'),
+          updatedAt: Date.now(),
+          pinned: false,
+          folderId: null,
+          draft: '',
+          messages: Array.isArray(messages) ? messages.slice(-40) : []
+        };
+      }
+      function cleanConversationTitle(text) {
+        var title = String(text || '').replace(/\s+\[Ҳуҷҷат:.*?\]$/, '').replace(/^📎\s*[^\n]+\n*/, '').replace(/\s+/g, ' ').trim();
+        return hidePersonalGithubAddress(title).slice(0, 42) || 'Чати нав';
+      }
+      function saveConversations() {
+        if(!settingsPrefs.saveHistory){
+          try { localStorage.removeItem(CONVERSATIONS_KEY); localStorage.removeItem(ACTIVE_CONVERSATION_KEY); localStorage.removeItem(HISTORY_KEY); } catch(e) {}
+          renderConversationList(); return;
+        }
+        try {
+          conversations.sort(function (a, b) { return Number(b.updatedAt || 0) - Number(a.updatedAt || 0); });
+          conversations = conversations.slice(0, 50);
+          var serialized = JSON.stringify(conversations);
+          var trimmed = false;
+          // Keep the JSON comfortably below common localStorage quotas (UTF-16 bytes + metadata).
+          while (serialized.length > 1600000) {
+            var candidate = conversations.filter(function(item){return item!==activeConversation && item.messages.length>4;})
+              .sort(function(a,b){return Number(a.updatedAt||0)-Number(b.updatedAt||0);})[0];
+            if(candidate) candidate.messages=candidate.messages.slice(-Math.max(4,Math.ceil(candidate.messages.length/2)));
+            else if(conversations.length>1) {
+              var removable=conversations.slice().reverse().find(function(item){return item!==activeConversation;});
+              if(removable) conversations=conversations.filter(function(item){return item!==removable;});
+              else break;
+            } else if(activeConversation && activeConversation.messages.length>8) {
+              activeConversation.messages=activeConversation.messages.slice(-Math.max(8,Math.ceil(activeConversation.messages.length/2)));
+            } else if(activeConversation && activeConversation.messages.some(function(m){return m.content.length>3000;})) {
+              activeConversation.messages=activeConversation.messages.map(function(m){return Object.assign({},m,{content:m.content.slice(-3000)});});
+            } else break;
+            trimmed=true;
+            serialized=JSON.stringify(conversations);
+          }
+          localStorage.setItem(CONVERSATIONS_KEY, serialized);
+          if (activeConversation) localStorage.setItem(ACTIVE_CONVERSATION_KEY, activeConversation.id);
+          if (trimmed && !historyStorageWarningShown) { historyStorageWarningShown=true; toast('Барои ҷой кардани таърих баъзе паёмҳои куҳна кӯтоҳ карда шуданд.'); }
+        } catch (e) { /* Quota/availability errors must not interrupt the chat. */ }
+        renderConversationList();
+      }
+      function renderConversationList() {
+        var pinnedRoot = document.getElementById('pinnedChats');
+        var recentRoot = document.getElementById('recentChats');
+        var projectsRoot = document.getElementById('projectChats');
+        if (!pinnedRoot || !recentRoot || !projectsRoot) return;
+        pinnedRoot.replaceChildren(); recentRoot.replaceChildren(); projectsRoot.replaceChildren();
+        var query = (document.getElementById('historySearch').value || '').trim().toLocaleLowerCase();
+        function chatMatches(item) {
+          return !query || (item.title + ' ' + item.messages.map(function(m){return m.content;}).join(' ')).toLocaleLowerCase().includes(query);
+        }
+        var matches = conversations.filter(chatMatches).sort(function (a, b) { return Number(b.updatedAt || 0) - Number(a.updatedAt || 0); });
+        var pinned = matches.filter(function (item) { return item.pinned; });
+        var recent = matches.filter(function (item) { return !item.pinned && !item.folderId; });
+        document.getElementById('pinnedGroup').hidden = !pinned.length;
+        document.getElementById('historyCount').textContent = conversations.length + ' чат · ' + folders.length + ' лоиҳа';
+        function addRow(parent, item) {
+          var row = document.createElement('div');
+          row.className = 'history-chat-row' + (activeConversation && item.id === activeConversation.id ? ' is-active' : '');
+          var select = document.createElement('button');
+          select.type = 'button'; select.className = 'history-chat-select'; select.dataset.action = 'select'; select.dataset.id = item.id;
+          select.setAttribute('aria-current', activeConversation && item.id === activeConversation.id ? 'page' : 'false');
+          var title = document.createElement('span'); title.className = 'history-chat-title'; title.textContent = hidePersonalGithubAddress(item.title || 'Чати нав');
+          var date = document.createElement('small'); date.className = 'history-chat-date';
+          date.textContent = new Date(item.updatedAt || Date.now()).toLocaleDateString('tg-TJ', { month: 'short', day: 'numeric' });
+          select.append(title, date);
+          var move = document.createElement('button'); move.type='button'; move.className='history-row-action'; move.dataset.action='move'; move.dataset.id=item.id;
+          move.textContent='↗'; move.title='Ба лоиҳа гузарондан'; move.setAttribute('aria-label',move.title);
+          var pin = document.createElement('button'); pin.type='button'; pin.className='history-row-action'; pin.dataset.action='pin'; pin.dataset.id=item.id;
+          pin.textContent = item.pinned ? '📌' : '⌑'; pin.title = item.pinned ? 'Аз маҳкамшуда хориҷ кардан' : 'Маҳкам кардан'; pin.setAttribute('aria-label', pin.title);
+          var rename = document.createElement('button'); rename.type='button'; rename.className='history-row-action'; rename.dataset.action='rename'; rename.dataset.id=item.id;
+          rename.textContent='✎'; rename.title='Иваз кардани ном'; rename.setAttribute('aria-label',rename.title);
+          var remove = document.createElement('button'); remove.type='button'; remove.className='history-row-action danger'; remove.dataset.action='delete'; remove.dataset.id=item.id;
+          remove.textContent='×'; remove.title='Нест кардан'; remove.setAttribute('aria-label',remove.title);
+          row.append(select,move,pin,rename,remove); parent.appendChild(row);
+        }
+        pinned.forEach(function (item) { addRow(pinnedRoot, item); });
+        folders.slice().sort(function(a,b){return a.name.localeCompare(b.name,'tg');}).forEach(function(folder){
+          var folderChats=matches.filter(function(item){return item.folderId===folder.id;});
+          var folderMatches=!query || folder.name.toLocaleLowerCase().includes(query) || folderChats.length>0;
+          if(!folderMatches) return;
+          var section=document.createElement('section'); section.className='history-project';
+          var head=document.createElement('div'); head.className='history-project-row';
+          var toggle=document.createElement('button'); toggle.type='button'; toggle.className='history-project-toggle'; toggle.dataset.action='toggle-project'; toggle.dataset.id=folder.id;
+          toggle.setAttribute('aria-expanded',String(!!folder.open || !!query));
+          var arrow=document.createElement('span'); arrow.className='history-project-arrow'; arrow.textContent=(folder.open || query)?'⌄':'›';
+          var name=document.createElement('span'); name.className='history-project-name'; name.textContent=folder.name;
+          var count=document.createElement('small'); count.textContent=folderChats.length;
+          toggle.append(arrow,name,count);
+          var renameFolder=document.createElement('button'); renameFolder.type='button'; renameFolder.className='history-row-action'; renameFolder.dataset.action='rename-project'; renameFolder.dataset.id=folder.id; renameFolder.textContent='✎'; renameFolder.title='Иваз кардани номи лоиҳа'; renameFolder.setAttribute('aria-label',renameFolder.title);
+          var deleteFolder=document.createElement('button'); deleteFolder.type='button'; deleteFolder.className='history-row-action danger'; deleteFolder.dataset.action='delete-project'; deleteFolder.dataset.id=folder.id; deleteFolder.textContent='×'; deleteFolder.title='Нест кардани лоиҳа'; deleteFolder.setAttribute('aria-label',deleteFolder.title);
+          head.append(toggle,renameFolder,deleteFolder); section.appendChild(head);
+          var chatRoot=document.createElement('div'); chatRoot.className='history-project-chats'; chatRoot.hidden=!(folder.open || query);
+          folderChats.forEach(function(item){addRow(chatRoot,item);});
+          if(!folderChats.length){var emptyFolder=document.createElement('p'); emptyFolder.className='history-empty project-empty'; emptyFolder.textContent='Дар ин лоиҳа чат нест.'; chatRoot.appendChild(emptyFolder);}
+          section.appendChild(chatRoot); projectsRoot.appendChild(section);
+        });
+        document.getElementById('projectsGroup').hidden = false;
+        if(!projectsRoot.children.length){var noProjects=document.createElement('p');noProjects.className='history-empty project-empty';noProjects.textContent=query?'Лоиҳаи мувофиқ ёфт нашуд.':'Лоиҳа надоред; барои сохтани лоиҳа + -ро пахш кунед.';projectsRoot.appendChild(noProjects);}
+        recent.forEach(function (item) { addRow(recentRoot, item); });
+        if (!pinned.length && !recent.length && !projectsRoot.children.length) {
+          var empty = document.createElement('p'); empty.className='history-empty'; empty.textContent=query ? 'Чати мувофиқ ёфт нашуд.' : 'То ҳол чат сабт нашудааст.';
+          recentRoot.appendChild(empty);
+        }
+      }
+      function renderActiveConversation() {
+        if (!activeConversation) return;
+        chatHistory = activeConversation.messages.slice(-40);
+        window.AliyaCore.state.chatHistory = chatHistory.slice();
+        chatMsgs.querySelectorAll('.msg-row').forEach(function (row) { row.remove(); });
+        chatHistory.forEach(function (m) {
+          var bubble = appendMsg(m.role === 'assistant' ? 'bot' : 'user', m.content, false);
+          if (m.role === 'assistant') addMessageActions(bubble, m.content);
+        });
+        document.getElementById('pane-chat').classList.toggle('has-conversation', chatHistory.length > 0);
+        document.getElementById('currentChatTitle').textContent = hidePersonalGithubAddress(activeConversation.title || 'Чати нав');
+        chatInput.value = activeConversation.draft || '';
+        chatInput.style.height = 'auto';
+        chatInput.style.height = Math.min(chatInput.scrollHeight, 140) + 'px';
+        chatMsgs.scrollTop = chatMsgs.scrollHeight;
+        renderConversationList();
+      }
+      function loadConversations() {
+        try {
+          var savedFolders=settingsPrefs.saveHistory?JSON.parse(localStorage.getItem(FOLDERS_KEY)||'[]'):[];
+          if(Array.isArray(savedFolders)) folders=savedFolders.filter(function(f){return f&&typeof f.id==='string'&&typeof f.name==='string';}).map(function(f){return{id:f.id,name:f.name.slice(0,60),open:f.open!==false};});
+        } catch(e){folders=[];}
+        try {
+          var saved = settingsPrefs.saveHistory?JSON.parse(localStorage.getItem(CONVERSATIONS_KEY)||'[]'):[];
+          if (Array.isArray(saved)) conversations = saved.filter(function (item) {
+            return item && typeof item.id === 'string' && Array.isArray(item.messages);
+          }).map(function (item) {
+            return { id:item.id, title:hidePersonalGithubAddress(String(item.title || 'Чати нав')).slice(0,80), updatedAt:Number(item.updatedAt || Date.now()),
+              pinned:!!item.pinned, folderId:folders.some(function(f){return f.id===item.folderId;})?item.folderId:null,
+              draft:String(item.draft || '').slice(0,4000), messages:item.messages.filter(function (m) {
+                return m && (m.role==='user' || m.role==='assistant') && typeof m.content==='string';
+              }).slice(-40) };
+          });
+        } catch (e) { conversations = []; }
+        if (!conversations.length && settingsPrefs.saveHistory) {
+          try {
+            var legacy = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            if (Array.isArray(legacy) && legacy.length) {
+              var messages = legacy.filter(function (m) { return m && (m.role==='user' || m.role==='assistant') && typeof m.content==='string'; }).slice(-40);
+              conversations.push(createConversation(cleanConversationTitle(messages.find(function(m){return m.role==='user';})?.content), messages));
+            }
+            localStorage.removeItem(HISTORY_KEY);
+          } catch (e) {}
+        }
+        if (!conversations.length) conversations.push(createConversation('Чати нав', []));
+        var savedActive = '';
+        try { savedActive = localStorage.getItem(ACTIVE_CONVERSATION_KEY) || ''; } catch (e) {}
+        activeConversation = conversations.find(function (item) { return item.id === savedActive; }) || conversations.slice().sort(function(a,b){return b.updatedAt-a.updatedAt;})[0];
+        saveFolders();
+        renderActiveConversation();
+        saveConversations();
+      }
+      function saveFolders() {
+        try { if(settingsPrefs.saveHistory)localStorage.setItem(FOLDERS_KEY,JSON.stringify(folders)); else localStorage.removeItem(FOLDERS_KEY); } catch(e) {}
+        renderConversationList();
+      }
+      async function createProject() {
+        // v159: диалоги дохилӣ — диалоги браузер суроғаи сайтро (github.io) нишон медод
+        var name=await AT.prompt('Лоиҳаи нав',{placeholder:'Номи лоиҳа',ok:'Сохтан',maxLength:60});
+        if(!name || !name.trim()) return;
+        folders.push({id:'folder_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,6),name:hidePersonalGithubAddress(name.trim()).slice(0,60),open:true});
+        saveFolders(); toast('Лоиҳа сохта шуд.');
+      }
+      function openMoveFolderPicker(conversationId) {
+        if(sendBtn.disabled || activeRequestController){toast('Аввал интизори ҷавоби ҷорӣ шавед.');return;}
+        var target=conversations.find(function(item){return item.id===conversationId;});
+        if(!target) return;
+        var root=document.getElementById('moveFolderOptions'); root.replaceChildren();
+        function option(id,name){
+          var button=document.createElement('button'); button.type='button'; button.className='move-folder-option';
+          button.textContent=(target.folderId===id?'✓ ':'')+name; button.dataset.folderId=id||'';
+          button.addEventListener('click',function(){target.folderId=id||null;target.updatedAt=Date.now();saveConversations();closeMoveFolderPicker();toast(id?'Чат ба лоиҳа гузаронида шуд.':'Чат аз лоиҳа бароварда шуд.');});
+          root.appendChild(button);
+        }
+        option(null,'Бе лоиҳа');
+        folders.forEach(function(folder){option(folder.id,folder.name);});
+        document.getElementById('moveFolderModal').hidden=false;
+        var first=root.querySelector('button'); if(first) first.focus();
+      }
+      function closeMoveFolderPicker(){document.getElementById('moveFolderModal').hidden=true;}
+      function persistHistory() {
+        if (!activeConversation) return;
+        activeConversation.messages = chatHistory.slice(-40);
+        activeConversation.updatedAt = Date.now();
+        saveConversations();
+      }
+      function appendHistory(role, content) {
+        var visibleContent = role === 'assistant' ? hidePersonalGithubAddress(content) : String(content || '');
+        var message = { role: role, content: visibleContent.slice(0,12000) };
+        chatHistory.push(message);
+        chatHistory = chatHistory.slice(-40);
+        window.AliyaCore.state.chatHistory = chatHistory.slice();
+        if (activeConversation) {
+          activeConversation.messages = chatHistory.slice();
+          activeConversation.updatedAt = Date.now();
+          if (role === 'user' && (!activeConversation.title || activeConversation.title === 'Чати нав')) activeConversation.title = cleanConversationTitle(message.content);
+          activeConversation.draft = chatInput.value || '';
+        }
+        persistHistory();
+        document.getElementById('currentChatTitle').textContent = activeConversation ? activeConversation.title : 'Чати нав';
+      }
+      function saveCurrentDraft() {
+        if (!activeConversation) return;
+        activeConversation.draft = chatInput.value.slice(0,4000);
+        activeConversation.updatedAt = Date.now();
+        if (draftSaveTimer) clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(saveConversations, 250);
+      }
+      function closeHistoryDrawer() {
+        document.getElementById('historyDrawer').hidden = true;
+        document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','false');
+        document.getElementById('aliyaHistoryTrigger').focus();
+      }
+      function openHistoryDrawer() {
+        renderConversationList();
+        document.getElementById('historyDrawer').hidden = false;
+        document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','true');
+        document.getElementById('historyClose').focus();
+      }
+      function switchConversation(id) {
+        if (sendBtn.disabled || activeRequestController) { toast('Аввал интизори ҷавоби ҷорӣ шавед.'); return; }
+        if (pendingDocument) { toast('Аввал ҳуҷҷатро фиристед ё аз паём хориҷ кунед.'); return; }
+        var target = conversations.find(function (item) { return item.id === id; });
+        if (!target || target === activeConversation) { closeHistoryDrawer(); return; }
+        if (activeConversation) activeConversation.draft = chatInput.value.slice(0,4000);
+        activeConversation = target;
+        activeConversation.updatedAt = Date.now();
+        renderActiveConversation();
+        saveConversations();
+        closeHistoryDrawer();
+      }
+      function startNewConversation() {
+        if (sendBtn.disabled || activeRequestController) { toast('Аввал интизори ҷавоби ҷорӣ шавед.'); return; }
+        if (pendingDocument) { toast('Аввал ҳуҷҷатро фиристед ё аз паём хориҷ кунед.'); return; }
+        if (activeConversation && !activeConversation.messages.length && !chatInput.value.trim()) {
+          document.getElementById('historyDrawer').hidden = true;
+          document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','false');
+          chatInput.focus(); return;
+        }
+        if (activeConversation) activeConversation.draft = chatInput.value.slice(0,4000);
+        activeConversation = createConversation('Чати нав', []);
+        conversations.unshift(activeConversation);
+        renderActiveConversation();
+        saveConversations();
+        document.getElementById('historyDrawer').hidden = true;
+        document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','false');
+        chatInput.focus();
+      }
+
+      function closeAttachmentSheet() {
+        attachmentSheet.hidden = true;
+        document.getElementById('attachBtn').setAttribute('aria-expanded', 'false');
+      }
+      document.getElementById('attachBtn').addEventListener('click', function () {
+        attachmentSheet.hidden = false;
+        document.getElementById('attachBtn').setAttribute('aria-expanded', 'true');
+        document.getElementById('choosePhoto').focus();
+      });
+      document.getElementById('closeAttachmentSheet').addEventListener('click', closeAttachmentSheet);
+      document.getElementById('dismissAttachmentSheet').addEventListener('click', closeAttachmentSheet);
+      document.getElementById('choosePhoto').addEventListener('click', function () { closeAttachmentSheet(); imageInput.click(); });
+      document.getElementById('chooseDocument').addEventListener('click', function () { closeAttachmentSheet(); documentInput.click(); });
+      document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !attachmentSheet.hidden) closeAttachmentSheet(); });
+
+      function updatePendingDocument() {
+        var shell = document.getElementById('pendingDocument');
+        var thumb = document.getElementById('pendingThumb'), icon = document.getElementById('pendingIcon');
+        shell.hidden = !pendingDocument;
+        if (!pendingDocument) { thumb.hidden = true; thumb.removeAttribute('src'); icon.hidden = false; document.getElementById('pendingDocumentName').textContent = ''; return; }
+        var isImg = !!pendingDocument.dataUrl;
+        thumb.hidden = !isImg; icon.hidden = isImg;
+        if (isImg) thumb.src = pendingDocument.dataUrl;
+        document.getElementById('pendingDocumentName').textContent = pendingDocument.name + (isImg ? ' · акс омода аст' : ' · матн гирифта шуд');
+      }
+      document.getElementById('removePendingDocument').addEventListener('click', function () { pendingDocument = null; updatePendingDocument(); });
+      documentInput.addEventListener('change', async function () {
+        var file = documentInput.files && documentInput.files[0];
+        documentInput.value = '';
+        if (!file) return;
+        if (file.size > 18 * 1024 * 1024) { toast('Ҳуҷҷат калон аст; андозаи ҳадди аксар 18 МБ.'); return; }
+        toast('Матни ҳуҷҷат гирифта мешавад…');
+        try {
+          var extracted;
+          try { extracted = await window.AliyaCore.extractDocumentText(file); }
+          catch (firstError) {
+            // v159: PDF-и сканшуда — OCR / vision тавассути AliyaTasks (то 5 саҳифаи аввал)
+            if (!/\.pdf$/i.test(file.name)) throw firstError;
+            toast('PDF-и сканшуда — Алия саҳифаҳоро мехонад…');
+            var blobUrl = URL.createObjectURL(file);
+            try {
+              var sdoc = await AT.loadPdf(blobUrl);
+              var srd = AT.createPageReader(sdoc, { bookUrl: 'local:' + file.name + ':' + file.size, bookName: file.name });
+              extracted = String(await srd.rangeText(1, Math.min(5, sdoc.numPages), { deadlineAt: Date.now() + 75000 }) || '').trim().slice(0, 26000);
+            } finally { URL.revokeObjectURL(blobUrl); }
+            if (!extracted) throw firstError;
+          }
+          pendingDocument = { name: file.name, text: extracted };
+          updatePendingDocument();
+          toast('Матни ҳуҷҷат омода аст. Саволро нависед ё бевосита фиристед.');
+        } catch (error) {
+          pendingDocument = null;
+          updatePendingDocument();
+          toast(error.message || 'Ҳуҷҷатро хонда натавонистам.');
+        }
+      });
+
+      // v159: статуси кӯтоҳи аниматсионӣ дар дохили корт (як сатр): «Меҷӯям → Фикр мекунам → Омода мешавам»
+      var CHAT_STEPS = ['Меҷӯям', 'Фикр мекунам', 'Омода мешавам'];
+      // v171: ҳоло вақти саргузашта низ нишон дода мешавад — корбар мебинад, ки Алия кор мекунад, на ки «hang» шудааст.
+      function startThinking(bubble, steps) {
+        var i = 0, timer = null, elapsedTimer = null, startedAt = Date.now();
+        var top = bubble.parentElement && bubble.parentElement.querySelector('.msg-top');
+        if (top) { top.hidden = true; top.style.display = 'none'; }
+        bubble.classList.add('is-waiting');
+        function show() {
+          var secs = Math.round((Date.now() - startedAt) / 1000);
+          bubble.innerHTML = AT.emblem(true, 'aliya') + '<span class="at-think-txt swap">' + AT.esc(steps[i]) + '</span>' +
+            '<span class="at-dots" aria-hidden="true"><i></i><i></i><i></i></span>' +
+            '<span class="at-think-secs" aria-live="off">' + secs + ' с</span>';
+        }
+        show();
+        timer = setInterval(function () { if (i < steps.length - 1) { i++; show(); } }, 1700);
+        elapsedTimer = setInterval(show, 1000);
+        return function stop() {
+          clearInterval(timer);
+          clearInterval(elapsedTimer);
+          if (bubble.classList.contains('is-waiting')) bubble.replaceChildren();
+          bubble.classList.remove('is-waiting');
+          if (top) { top.hidden = false; top.style.display = ''; }
+        };
+      }
+
+      async function handleSend(prefilledText) {
+        var text = String(prefilledText || chatInput.value || '').trim();
+        var doc = pendingDocument;
+        var isPhoto = !!(doc && doc.dataUrl);
+        if (!text && doc) text = isPhoto ? 'Ин аксро бихон ва мазмунашро шарҳ деҳ.' : 'Лутфан ҳуҷҷати замимашударо таҳлил карда, нуктаҳои асосиашро шарҳ деҳ.';
+        if (!text || activeRequestController || sendBtn.disabled) return;
+        var historyText = text + (doc ? (isPhoto ? ' [акс: ' : ' [Ҳуҷҷат: ') + doc.name + ']' : '');
+        var visibleText = hidePersonalGithubAddress((doc ? (isPhoto ? '📷 ' : '📎 ') + doc.name + '\n\n' : '') + text);
+        chatInput.value = '';
+        chatInput.style.height = 'auto';
+        pendingDocument = null;
+        updatePendingDocument();
+        document.getElementById('pane-chat').classList.add('has-conversation');
+        appendHistory('user', historyText);
+        var userBubble = appendMsg('user', visibleText);
+        if (isPhoto) { var im = document.createElement('img'); im.className = 'msg-photo'; im.src = doc.dataUrl; im.alt = doc.name; userBubble.insertBefore(im, userBubble.firstChild); }
+        var botBubble = appendMsg('bot', '');
+        var stopThinking = startThinking(botBubble, isPhoto ? ['Аксро мехонам', 'Фикр мекунам', 'Омода мешавам'] : CHAT_STEPS);
+        activeRequestController = new AbortController();
+        var chatBudgetExpired = false;
+        var chatWatchdog = setTimeout(function () {
+          chatBudgetExpired = true;
+          if (activeRequestController) activeRequestController.abort();
+        }, (doc || isPhoto) ? 110000 : 95000);
+        sendBtn.disabled = false;
+        sendBtn.classList.add('is-loading', 'is-cancel');
+        sendBtn.title = 'Қатъ кардани ҷавоб';
+        sendBtn.setAttribute('aria-label', 'Қатъ кардани ҷавоб');
+        sendBtn.textContent = '■';
+        var started = false;
+        function onToken(tok, full) {
+          if (!started) { started = true; stopThinking(); }
+          botBubble.innerHTML = formatMarkdown(full);
+          var gap = chatMsgs.scrollHeight - chatMsgs.scrollTop - chatMsgs.clientHeight;
+          if (gap < 160) chatMsgs.scrollTop = chatMsgs.scrollHeight;
+        }
+        try {
+          var reply = isPhoto
+            ? await window.AliyaCore.analyzePhoto(doc.dataUrl, text, { signal: activeRequestController.signal, onToken: onToken })
+            : await window.AliyaCore.sendMessage(text, {
+                signal: activeRequestController.signal,
+                history: chatHistory.slice(0, -1),
+                contextText: readerContext ? readerContext.text : '',
+                documentText: doc ? doc.text : '',
+                documentName: doc ? doc.name : '',
+                onToken: onToken
+              });
+          stopThinking();
+          botBubble.innerHTML = formatMarkdown(reply);
+          appendHistory('assistant', reply);
+          addMessageActions(botBubble, reply);
+        } catch (err) {
+          stopThinking();
+          var userCancelled = err && err.code === 'aborted' && !chatBudgetExpired;
+          var message = userCancelled
+            ? 'Ҷавоб қатъ карда шуд.'
+            : (chatBudgetExpired
+                ? 'Сервери Алия дер ҷавоб дод. Саволро кӯтоҳтар нависед ё дубора фиристед.'
+                : 'Алия ҳоло ҷавоб гирифта натавонист. Паёми шумо дар таърихи чат нигоҳ дошта шуд. ' + ((err && err.message) || 'Пайвастро санҷида, дубора фиристед.'));
+          botBubble.textContent=message; botBubble.classList.add('error-bubble');
+          if (!userCancelled) {
+            var retry=document.createElement('button');retry.type='button';retry.className='aliya-retry-message';retry.textContent='↻ Дубора фиристодан';
+            retry.addEventListener('click',function(){retry.remove(); if (doc) { pendingDocument = doc; updatePendingDocument(); } handleSend(text);});
+            botBubble.appendChild(retry);
+          }
+        } finally {
+          clearTimeout(chatWatchdog);
+          activeRequestController = null;
+          sendBtn.disabled = false;
+          sendBtn.classList.remove('is-loading', 'is-cancel');
+          sendBtn.title = 'Фиристодан';
+          sendBtn.setAttribute('aria-label', 'Фиристодан');
+          sendBtn.textContent = '↑';
+          chatInput.focus({ preventScroll: true });
+        }
+      }
+
+      document.getElementById('aliyaHistoryTrigger').addEventListener('click', openHistoryDrawer);
+      document.getElementById('aliyaHistoryTrigger').addEventListener('keydown', function(event){if(event.key==='Enter'||event.key===' '){event.preventDefault();openHistoryDrawer();}});
+      document.getElementById('historyClose').addEventListener('click', closeHistoryDrawer);
+      document.getElementById('historyBackdrop').addEventListener('click', closeHistoryDrawer);
+      document.getElementById('historySearch').addEventListener('input', renderConversationList);
+      document.getElementById('createProjectBtn').addEventListener('click', createProject);
+      document.getElementById('moveFolderClose').addEventListener('click', closeMoveFolderPicker);
+      document.getElementById('moveFolderBackdrop').addEventListener('click', closeMoveFolderPicker);
+      document.getElementById('newChatBtn').addEventListener('click', startNewConversation);
+      document.getElementById('historyNewChat').addEventListener('click', startNewConversation);
+      document.getElementById('historyDrawer').addEventListener('click', function (event) {
+        var button = event.target.closest('[data-action]');
+        if (!button) return;
+        var action=button.dataset.action;
+        if(action==='toggle-project'){
+          var folder=folders.find(function(f){return f.id===button.dataset.id;});
+          if(folder){folder.open=!folder.open;saveFolders();}
+          return;
+        }
+        if(action==='rename-project'){
+          var renameTarget=folders.find(function(f){return f.id===button.dataset.id;});
+          if(renameTarget){AT.prompt('Номи нави лоиҳа',{value:renameTarget.name,ok:'Сабт',maxLength:60}).then(function(renamed){if(renamed&&renamed.trim()){renameTarget.name=hidePersonalGithubAddress(renamed.trim()).slice(0,60);saveFolders();}});}
+          return;
+        }
+        if(action==='delete-project'){
+          var deleteTarget=folders.find(function(f){return f.id===button.dataset.id;});
+          if(!deleteTarget) return;
+          AT.confirm('Лоиҳа нест карда шавад?',{text:'Чатҳои он ба рӯйхати умумӣ бармегарданд.',ok:'Нест кардан',danger:true}).then(function(yes){
+            if(!yes) return;
+            conversations.forEach(function(item){if(item.folderId===deleteTarget.id)item.folderId=null;});
+            folders=folders.filter(function(f){return f.id!==deleteTarget.id;});
+            saveFolders();saveConversations();
+          });
+          return;
+        }
+        var item = conversations.find(function (candidate) { return candidate.id === button.dataset.id; });
+        if (!item) return;
+        if (action === 'select') { switchConversation(item.id); return; }
+        if (action === 'move') { openMoveFolderPicker(item.id); return; }
+        if (action === 'pin') { item.pinned = !item.pinned; item.updatedAt=Date.now(); saveConversations(); return; }
+        if (action === 'rename') {
+          AT.prompt('Номи нави чат',{value:item.title,ok:'Сабт',maxLength:80}).then(function(nextName){
+            if (nextName && nextName.trim()) { item.title=hidePersonalGithubAddress(nextName.trim()).slice(0,80); if(item===activeConversation) document.getElementById('currentChatTitle').textContent=item.title; saveConversations(); }
+          });
+          return;
+        }
+        if (action === 'delete') {
+          if (sendBtn.disabled || activeRequestController) { toast('Ҳангоми омода шудани ҷавоб чатро нест кардан мумкин нест.'); return; }
+          AT.confirm('Ин чат нест карда шавад?',{text:'Чат аз ҳамин дастгоҳ пок мешавад.',ok:'Нест кардан',danger:true}).then(function(yes){
+            if (!yes) return;
+            conversations = conversations.filter(function(candidate){return candidate.id!==item.id;});
+            if (item===activeConversation) {
+              activeConversation = conversations[0] || createConversation('Чати нав',[]);
+              if (!conversations.length) conversations.push(activeConversation);
+              renderActiveConversation(); saveConversations();
+            } else saveConversations();
+          });
+        }
+      });
+      document.addEventListener('keydown', function(event){ if(event.key==='Escape' && !document.getElementById('moveFolderModal').hidden) closeMoveFolderPicker(); else if(event.key==='Escape' && !document.getElementById('historyDrawer').hidden) closeHistoryDrawer(); });
+      loadConversations();
+
+      sendBtn.addEventListener('click', function () { if (activeRequestController) activeRequestController.abort(); else handleSend(); });
+      chatInput.addEventListener('input', function () {
+        chatInput.style.height = 'auto';
+        chatInput.style.height = Math.min(chatInput.scrollHeight, 140) + 'px';
+        saveCurrentDraft();
+      });
+      chatInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+      });
+      document.querySelectorAll('.quick-prompt-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () { handleSend(btn.dataset.prompt || ''); });
+      });
+      imageInput.addEventListener('change', async function () {
+        var file = imageInput.files && imageInput.files[0];
+        imageInput.value = '';
+        if (!file) return;
+        if (!/^image\//i.test(file.type) || file.size > 15 * 1024 * 1024) { toast('Акс интихоб кунед (то 15 МБ).'); return; }
+        try {
+          var dataUrl = await new Promise(function (resolve, reject) {
+            var reader = new FileReader(); reader.onload = function () { resolve(String(reader.result || '')); }; reader.onerror = reject; reader.readAsDataURL(file);
+          });
+          // Акси калон фишурда мешавад (то 1600 px), то зуд фиристода шавад
+          dataUrl = await new Promise(function (resolve) {
+            var img = new Image();
+            img.onload = function () {
+              var k = Math.min(1, 1600 / Math.max(img.width, img.height));
+              if (k >= 1 && dataUrl.length < 2500000) { resolve(dataUrl); return; }
+              var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              resolve(c.toDataURL('image/jpeg', 0.85));
+            };
+            img.onerror = function () { resolve(dataUrl); };
+            img.src = dataUrl;
+          });
+          pendingDocument = { name: file.name || 'акс.jpg', dataUrl: dataUrl };
+          updatePendingDocument();
+          chatInput.focus({ preventScroll: true });
+          toast('Акс замима шуд. Саволро нависед ё бевосита фиристед.');
+        } catch (err) { toast('Аксро хонда натавонистам.'); }
+      });
+
+      // v159: ҳолати сервер дар сарлавҳа (пештар функсия вуҷуд надошт ва хато боқимондаи скриптро қатъ мекард)
+      var statusCheckedAt = 0;
+      function checkServiceStatus() {
+        var box = document.getElementById('aliyaStatus'); if (!box) return;
+        if (Date.now() - statusCheckedAt < 30000) return;
+        statusCheckedAt = Date.now();
+        var label = box.querySelector('.status-label');
+        var ctrl = new AbortController(); var t = setTimeout(function () { ctrl.abort(); }, 9000);
+        fetch(AT.GATEWAY + '/health', { cache: 'no-store', signal: ctrl.signal }).then(function (r) { return r.ok ? r.json() : Promise.reject(); }).then(function () {
+          box.classList.add('is-online'); box.classList.remove('is-offline'); if (label) label.textContent = 'Онлайн';
+        }).catch(function () {
+          box.classList.add('is-offline'); box.classList.remove('is-online'); if (label) label.textContent = navigator.onLine === false ? 'Бе интернет' : 'Сервер банд аст';
+        }).then(function () { clearTimeout(t); });
+      }
+      checkServiceStatus();
+      window.addEventListener('online', checkServiceStatus);
+      window.addEventListener('focus', checkServiceStatus);
+
+      function appendMsg(role, content, scroll) {
+        var row = document.createElement('div');
+        row.className = 'msg-row ' + role;
+        row.setAttribute('role', role === 'bot' ? 'status' : 'note');
+        var body = document.createElement('div'); body.className = 'msg-body';
+        if (role === 'bot') { var top = document.createElement('div'); top.className = 'msg-top'; top.innerHTML = AT.emblem(false, 'aliya') + '<span class="msg-who">Алия</span>'; body.appendChild(top); }
+        var bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+        bubble.innerHTML = formatMarkdown(content);
+        body.appendChild(bubble); row.appendChild(body);
+        chatMsgs.appendChild(row);
+        if (scroll !== false) chatMsgs.scrollTop = chatMsgs.scrollHeight;
+        return bubble;
+      }
+
+      // v161: номи файли ҷавоб — «Мавзӯъ Ҷавоби Алия сана»
+      function answerMeta(text) {
+        var ru = AT.detectLang(AT.plain(text)) === 'ru';
+        var topic = AT.guessTopic('', text);
+        if (!topic) topic = AT.plain(text).replace(/\s+/g, ' ').trim().split(' ').slice(0, 6).join(' ').replace(/[.,;:!?…]+$/, '');
+        var date = new Date().toLocaleDateString('ru-RU');
+        return { topic: topic, docType: ru ? 'Ответ Алии' : 'Ҷавоби Алия', book: date, lang: ru ? 'ru' : 'tg',
+          title: topic || (ru ? 'Ответ Алии' : 'Ҷавоби Алия'), subtitle: (ru ? 'Ответ Алии · ' : 'Ҷавоби Алия · ') + date };
+      }
+      function addMessageActions(bubble, content) {
+        var body = bubble && bubble.parentElement;
+        if (!body || body.querySelector('.msg-actions')) return;
+        var text = hidePersonalGithubAddress(content).trim();
+        if (!text) return;
+        var actions = document.createElement('div'); actions.className = 'msg-actions';
+        function action(label, title, run, extra) {
+          var button = document.createElement('button'); button.type = 'button'; button.className = 'msg-action' + (extra ? ' ' + extra : '');
+          button.textContent = label; button.title = title; button.setAttribute('aria-label', title);
+          button.addEventListener('click', async function () {
+            button.disabled = true;
+            try { await run(); } catch (error) { toast(error.message || 'Амал иҷро нашуд.'); }
+            finally { button.disabled = false; }
+          });
+          actions.appendChild(button);
+        }
+        action('📋 Нусха', 'Нусхабардории ҷавоб', async function () {
+          await AT.copyText(text);
+          toast('Ҷавоб нусхабардорӣ шуд.');
+        });
+        action('📄 Word', 'Сабт ҳамчун Word', async function () {
+          var r = await AT.exportDoc('docx', 'Ҷавоби Алия', text, answerMeta(text));
+          toast('Word сабт шуд: ' + AT.savedWhere(r, 'Word'));
+        });
+        action('⬇ PDF', 'Сабт ҳамчун PDF', async function () {
+          var r = await AT.exportDoc('pdf', 'Ҷавоби Алия', text, answerMeta(text));
+          toast('PDF сабт шуд: ' + AT.savedWhere(r, 'PDF'));
+        });
+        action('🔖', 'Ба ёддоштҳо', async function () {
+          await window.AliyaCore.saveNote(AT.plain(text).slice(0,90).replace(/\s+/g,' ') || 'Ҷавоби Алия', AT.plain(text), ['aliya-answer']);
+          toast('🔖 Ба ёддоштҳо илова шуд.');
+        }, 'is-icon');
+        if (/^\s*\|.+\|\s*$/m.test(text)) action('XLSX', 'Содироти ҷадвал ба Excel', async function () {
+          var XLSX=await window.AliyaCore.loadDocumentLibrary('XLSX','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+          var rows=text.split(/\r?\n/).filter(function(line){return /^\s*\|.+\|\s*$/.test(line);}).map(function(line){return line.trim().replace(/^\||\|$/g,'').split('|').map(function(cell){return cell.trim();});}).filter(function(row){return !row.every(function(cell){return /^:?-{3,}:?$/.test(cell);});});
+          if(!rows.length) throw new Error('Ҷадвал ёфт нашуд.');
+          var sheet=XLSX.utils.aoa_to_sheet(rows); var book=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(book,sheet,'Aliya');
+          var bytes=XLSX.write(book,{bookType:'xlsx',type:'array'}); await window.AliyaBridge.saveFile(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Ҷавоби_Алия_'+Date.now()+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        });
+        body.appendChild(actions);
+      }
+
+      function hidePersonalGithubAddress(value) {
+        return String(value || '').replace(/(?:https?:\/\/)?(?:www\.)?github\.com\/sharipovip(?:\/[^\s)\]}>]*)?/gi, '').replace(/(?:https?:\/\/)?sharipovip\.github\.io(?:\/[^\s)\]}>]*)?/gi, '').replace(/[ \t]{2,}/g, ' ');
+      }
+      function formatMarkdown(str) {
+        var safeText = hidePersonalGithubAddress(str);
+        var html = window.AliyaCore && typeof window.AliyaCore.formatMarkdown === 'function'
+          ? window.AliyaCore.formatMarkdown(safeText) : safeText.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+        // v159: номи қаҳрамонҳо [[Ном]] — бо ҳуруф ва ранги ҷудо; маркери нопурра ҳангоми чоп пинҳон мешавад
+        return html.replace(/\[\[([^\]<>\n]{1,80}?)\]\]/g, '<span class="at-nm">$1</span>').replace(/\[\[([^\]<>]*)$/, '$1').replace(/\[\[|\]\]/g, '').replace(/\*\*/g,'');
+      }
+
+      // Code blocks stay inert text; controls copy or download only the displayed source.
+      document.addEventListener('click', function (event) {
+        var button=event.target.closest('.rich-code-copy,.rich-code-download');
+        if(!button)return;
+        var code=button.closest('.rich-code-block')?.querySelector('pre code');
+        if(!code)return;
+        var value=code.textContent||'';
+        if(button.classList.contains('rich-code-copy')){
+          var copy=navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(value):Promise.reject(new Error('Нусхабардорӣ дастнорас аст.'));
+          copy.then(function(){toast('Код нусхабардорӣ шуд.');}).catch(function(){toast('Нусхабардорӣ иҷозат дода нашуд.');});
+        } else {
+          var lang=(code.dataset.language||'txt').toLowerCase(),ext={javascript:'js',typescript:'ts',python:'py',kotlin:'kt',html:'html',css:'css',json:'json',bash:'sh',shell:'sh',text:'txt'}[lang]||lang.replace(/[^a-z0-9]/g,'').slice(0,8)||'txt';
+          var blob=new Blob([value],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+          a.href=url;a.download='aliya-code-'+Date.now()+'.'+ext;a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);
+        }
+      });
+
+      // Танзимоти оддӣ: намуди саҳифа, таърих, профил ва нусхаи маълумот.
+      function saveSettingsPrefs(){try{localStorage.setItem(SETTINGS_PREFS_KEY,JSON.stringify(settingsPrefs));}catch(e){toast('Танзимот сабт нашуд.');}}
+      var darkThemeToggle=document.getElementById('settingsDarkTheme');
+      var saveHistoryToggle=document.getElementById('settingsSaveHistory');
+      darkThemeToggle.checked=settingsPrefs.darkTheme;
+      saveHistoryToggle.checked=settingsPrefs.saveHistory;
+      var profileNameInput=document.getElementById('profileNameInput');
+      var profileCityInput=document.getElementById('profileCityInput');
+      var profileAboutInput=document.getElementById('profileAboutInput');
+      var profileFactsInput=document.getElementById('profileFactsInput');
+      var includeProfileToggle=document.getElementById('settingsIncludeProfile');
+      profileNameInput.value=personalProfile.name; profileCityInput.value=personalProfile.city;
+      profileAboutInput.value=personalProfile.about; profileFactsInput.value=personalProfile.facts.join('\n');
+      includeProfileToggle.checked=settingsPrefs.includeProfileContext;
+      darkThemeToggle.addEventListener('change',function(){settingsPrefs.darkTheme=darkThemeToggle.checked;applyTheme(true);saveSettingsPrefs();});
+      saveHistoryToggle.addEventListener('change',function(){
+        settingsPrefs.saveHistory=saveHistoryToggle.checked; saveSettingsPrefs();
+        if(!settingsPrefs.saveHistory){
+          try{localStorage.removeItem(CONVERSATIONS_KEY);localStorage.removeItem(FOLDERS_KEY);localStorage.removeItem(ACTIVE_CONVERSATION_KEY);localStorage.removeItem(HISTORY_KEY);}catch(e){}
+          toast('Сабти таърихи оянда хомӯш шуд; таърихи сабтшуда пок карда шуд.');
+        } else {saveFolders();saveConversations();toast('Сабти таърихи чат фаъол шуд.');}
+      });
+      document.getElementById('saveProfileBtn').addEventListener('click',function(){
+        personalProfile={name:profileNameInput.value.trim().slice(0,80),city:profileCityInput.value.trim().slice(0,100),about:profileAboutInput.value.trim().slice(0,1200),facts:profileFactsInput.value.split(/\r?\n/).map(function(f){return f.trim().slice(0,300);}).filter(Boolean).slice(0,30)};
+        try{localStorage.setItem(PROFILE_KEY,JSON.stringify(personalProfile));}catch(error){toast('Профилро сабт карда натавонистам.');return;}
+        window.AliyaCore.state.profileContext=settingsPrefs.includeProfileContext?buildProfileContext():'';
+        toast('Профил дар ҳамин дастгоҳ сабт шуд.');
+      });
+      includeProfileToggle.addEventListener('change',function(){
+        if(includeProfileToggle.checked){
+          if(!buildProfileContext()){includeProfileToggle.checked=false;toast('Аввал профилро пур ва сабт кунед.');return;}
+          includeProfileToggle.checked=false;
+          AT.confirm('Маълумоти профил ҳамроҳи дархостҳо фиристода шавад?',{text:'Маълумоти сабтшудаи профил ба Алия ҳамчун контекст фиристода мешавад.',ok:'Розӣ'}).then(function(yes){
+            if(!yes) return;
+            includeProfileToggle.checked=true;
+            settingsPrefs.includeProfileContext=true;
+            window.AliyaCore.state.profileContext=buildProfileContext();
+            saveSettingsPrefs();
+            toast('Ирсоли контексти профил фаъол аст.');
+          });
+          return;
+        }
+        settingsPrefs.includeProfileContext=includeProfileToggle.checked;
+        window.AliyaCore.state.profileContext=settingsPrefs.includeProfileContext?buildProfileContext():'';
+        saveSettingsPrefs();
+        toast(settingsPrefs.includeProfileContext?'Ирсоли контексти профил фаъол аст.':'Ирсоли контексти профил хомӯш шуд.');
+      });
+      document.getElementById('settingsExportBtn').addEventListener('click',async function(){
+        var button=this;button.disabled=true;
+        try{
+          var backup={format:'kitobkhona-aliya-local-backup-v1',exportedAt:new Date().toISOString(),conversations:conversations,projects:folders,notes:await window.AliyaCore.getNotes(),bookNotes:AT.notes.all(),profile:personalProfile,preferences:settingsPrefs};
+          var fileName='Kitobkhona_Aliya_backup_'+new Date().toISOString().slice(0,10)+'.json';
+          await window.AliyaBridge.saveFile(new Blob([JSON.stringify(backup,null,2)],{type:'application/json;charset=utf-8'}),fileName,'application/json');
+          toast('Нусхаи маҳаллии JSON омода шуд.');
+        }catch(error){toast('Нусха сохта нашуд: '+(error.message||''));}finally{button.disabled=false;}
+      });
+      document.getElementById('settingsClearDataBtn').addEventListener('click',async function(){
+        if(!(await AT.confirm('Ҳамаи маълумоти Алия пок карда шавад?',{text:'Чатҳо, лоиҳаҳо, ёддоштҳо ва профили маҳаллӣ аз ҳамин дастгоҳ нест мешаванд.',ok:'Пок кардан',danger:true})))return;
+        if(activeRequestController)activeRequestController.abort();
+        try{
+          await window.AliyaCore.clearNotes();
+          [CONVERSATIONS_KEY,FOLDERS_KEY,ACTIVE_CONVERSATION_KEY,HISTORY_KEY,PROFILE_KEY,'aliya_pending_note','kk_aliya_notes','kk_aliya_ocr_v1','kk_aliya_ctx_v1'].forEach(function(key){try{localStorage.removeItem(key);}catch(e){}});
+          try{sessionStorage.removeItem('aliya_reader_context');sessionStorage.removeItem('aliya_pending_note');}catch(e){}
+          personalProfile={name:'',city:'',about:'',facts:[]};profileNameInput.value='';profileCityInput.value='';profileAboutInput.value='';profileFactsInput.value='';
+          settingsPrefs.includeProfileContext=false;includeProfileToggle.checked=false;saveSettingsPrefs();window.AliyaCore.state.profileContext='';
+          conversations=[createConversation('Чати нав',[])];activeConversation=conversations[0];folders=[];chatHistory=[];window.AliyaCore.state.chatHistory=[];
+          renderActiveConversation();renderNotesPane();taskCtx={};toast('Маълумоти маҳаллии Алия пок карда шуд.');
+        }catch(error){toast('Ҳамаи маълумот пок карда нашуд: '+(error.message||''));}
+      });
+
+      async function savePdfFromResult(resultId, title) {
+        var result = document.getElementById(resultId);
+        var text = result && result.dataset.pdfText;
+        if (!text) { toast('Аввал маводро созед.'); return; }
+        var button = document.getElementById(resultId.replace('Result', 'PdfBtn'));
+        if (button) { button.disabled = true; button.textContent = '⏳ PDF…'; }
+        try {
+          var blob = await window.AliyaCore.generatePdf(title, text);
+          await window.AliyaBridge.saveFile(blob, title.replace(/[^\p{L}\p{N}_ -]+/gu, '').replace(/\s+/g, '_') + '.pdf', 'application/pdf');
+          toast('PDF омода ва сабт шуд.');
+        } catch (err) { toast('PDF сохта нашуд: ' + (err.message || '')); }
+        finally { if (button) { button.disabled = false; button.textContent = '⬇ PDF'; } }
+      }
+      document.getElementById('dPdfBtn').addEventListener('click', function () { savePdfFromResult('dResult', 'Диктант ва баён'); });
+
+      // 6. Диктант
+      document.getElementById('dictForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var btn = document.getElementById('dGenBtn');
+        btn.disabled = true;
+        btn.textContent = '⏳ Дар ҳоли тартиб додан...';
+
+        var isBayon = document.getElementById('dType').value === 'bayon';
+        var prompt = 'Барои синфи ' + document.getElementById('dGrade').value + ' аз рӯи мавзӯи "' + document.getElementById('dTopic').value +
+          '" матни ' + (isBayon ? 'баёни хаттӣ' : 'диктант') + ' тартиб деҳ (сатҳи ' + document.getElementById('dDiff').value + ', чоряки ' + document.getElementById('dQuarter').value +
+          '). Ҳаҷмро ба синф мувофиқ соз (тахминан: 1–4 синф 25–55 калима, 5–7 синф 60–110, 8–9 синф 110–150, 10–11 синф 150–200; ин меъёри тавсиявӣ аст, на меъёри расмии ҳатмӣ). 3 супориши грамматикӣ ва меъёри баҳогузориро илова кун.';
+
+        var dictCtrl = new AbortController();
+        var dictTimer = setTimeout(function () { dictCtrl.abort(); }, 95000);
+        try {
+          var resText = await window.AliyaCore.sendMessage(prompt, { signal: dictCtrl.signal });
+          // Dictation/bayon is a finished school document, not a Markdown editor:
+          // remove every asterisk delimiter (including escaped \* and *** runs)
+          // before rendering so no service-specific markers can leak to the screen.
+          var cleanDictationMarkdown = String(resText || '').replace(/\\?\*+/g, '');
+          var renderedDictation = formatMarkdown(cleanDictationMarkdown);
+          var plainDictationBox = document.createElement('div');
+          plainDictationBox.innerHTML = renderedDictation;
+          var cleanDictationText = (plainDictationBox.innerText || plainDictationBox.textContent || '')
+            .replace(/\n{3,}/g, '\n\n').trim();
+          var dictData = {
+            grade: document.getElementById('dGrade').value,
+            quarter: document.getElementById('dQuarter').value,
+            type: document.getElementById('dType').value,
+            topic: document.getElementById('dTopic').value,
+            difficulty: document.getElementById('dDiff').value,
+            text: cleanDictationText
+          };
+          currentDictBlob = window.AliyaTemplates.generateDictationDocx(dictData);
+          document.getElementById('dResult').style.display = 'block';
+          document.getElementById('dTextContent').innerHTML = renderedDictation;
+          document.getElementById('dResult').dataset.pdfText = cleanDictationText;
+          toast('Матни диктант омода шуд!');
+        } catch (err) {
+          toast('Хатогӣ: ' + err.message);
+        } finally {
+          clearTimeout(dictTimer);
+          btn.disabled = false;
+          btn.textContent = '✨ Омода кардани матни диктант';
+        }
+      });
+
+      document.getElementById('dDocxBtn').addEventListener('click', function () {
+        if (currentDictBlob) {
+          window.AliyaBridge.saveFile(currentDictBlob, 'Диктант_' + document.getElementById('dTopic').value.replace(/\s+/g, '_') + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document').catch(function(e){ toast('Word сабт нашуд: ' + e.message); });
+          toast('Файли диктант сабт шуд!');
+        }
+      });
+
+      document.getElementById('dShareBtn').addEventListener('click', function () {
+        window.AliyaBridge.shareFileOrText({ title: 'Диктант ва баён', text: document.getElementById('dTextContent').textContent, blob: currentDictBlob, fileName: 'Диктант.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+      });
+
+      // 8. Ёддоштҳои таҳриршаванда, маҳкамшаванда ва бо рӯйхати амалҳо
+      var editingNote=null;
+      var noteModal=document.getElementById('noteEditorModal');
+      var noteTitleInput=document.getElementById('noteTitleInput');
+      var noteBodyInput=document.getElementById('noteBodyInput');
+      var noteChecklistInput=document.getElementById('noteChecklistInput');
+      var noteColorInput=document.getElementById('noteColorInput');
+      function closeNoteEditor(){noteModal.hidden=true;editingNote=null;document.getElementById('newNoteBtn').focus();}
+      function openNoteEditor(note){
+        editingNote=note||null;
+        document.getElementById('noteEditorHeading').textContent=note?'Таҳрири ёддошт':'Ёддошти нав';
+        noteTitleInput.value=note?String(note.title||''):'';
+        noteBodyInput.value=note?String(note.content||''):'';
+        noteChecklistInput.value=note&&Array.isArray(note.checklist)?note.checklist.map(function(item){return item.text||'';}).join('\n'):'';
+        noteColorInput.value=String(note&&note.colorIndex||0);
+        noteModal.hidden=false; noteTitleInput.focus();
+      }
+      document.getElementById('newNoteBtn').addEventListener('click',function(){openNoteEditor(null);});
+      document.getElementById('noteEditorClose').addEventListener('click',closeNoteEditor);
+      document.getElementById('noteEditorCancel').addEventListener('click',closeNoteEditor);
+      document.getElementById('noteEditorBackdrop').addEventListener('click',closeNoteEditor);
+      document.addEventListener('keydown',function(event){if(event.key==='Escape'&&!noteModal.hidden)closeNoteEditor();});
+      document.getElementById('noteEditorForm').addEventListener('submit',async function(event){
+        event.preventDefault();
+        var title=noteTitleInput.value.trim().slice(0,160), content=noteBodyInput.value.trim().slice(0,30000);
+        if(!title&&!content){toast('Сарлавҳа ё матни ёддоштро ворид кунед.');return;}
+        if(!title)title=content.split(/\r?\n/)[0].slice(0,80)||'Ёддошти нав';
+        var oldChecklist=editingNote&&Array.isArray(editingNote.checklist)?editingNote.checklist:[];
+        var checklist=noteChecklistInput.value.split(/\r?\n/).map(function(text){return text.trim().slice(0,300);}).filter(Boolean).slice(0,50).map(function(text){var old=oldChecklist.find(function(item){return item.text===text;});return {text:text,done:!!(old&&old.done)};});
+        var metadata={pinned:!!(editingNote&&editingNote.pinned),colorIndex:Number(noteColorInput.value)||0,checklist:checklist};
+        try {
+          if(editingNote){var updated=Object.assign({},editingNote,{title:title,content:content,pinned:metadata.pinned,colorIndex:metadata.colorIndex,checklist:checklist});await window.AliyaCore.updateNote(updated);}
+          else await window.AliyaCore.saveNote(title,content,[],metadata);
+          closeNoteEditor();await renderNotes();toast('Ёддошт захира шуд.');
+        } catch(error){toast('Ёддошт захира нашуд: '+(error.message||''));}
+      });
+      async function renderNotes() {
+        var list=await window.AliyaCore.getNotes();
+        var container=document.getElementById('notesList');
+        var query=(document.getElementById('notesSearch').value||'').trim().toLocaleLowerCase();
+        var matched=list.filter(function(n){return !query||(String(n.title||'')+' '+String(n.content||'')+' '+(Array.isArray(n.checklist)?n.checklist.map(function(x){return x.text;}).join(' '):'')).toLocaleLowerCase().includes(query);})
+          .sort(function(a,b){return Number(!!b.pinned)-Number(!!a.pinned)||String(b.updatedAt||'').localeCompare(String(a.updatedAt||''));});
+        document.getElementById('notesCount').textContent=list.length+' ёддошт · маҳаллӣ дар ҳамин дастгоҳ';
+        container.replaceChildren();
+        matched.forEach(function(n){
+          var card=document.createElement('article');card.className='note-item note-color-'+(Number(n.colorIndex)||0)+(n.pinned?' is-pinned':'');
+          var head=document.createElement('div');head.className='note-card-head';
+          var title=document.createElement('h3');title.className='note-title';title.textContent=n.title||'Бе ном';
+          var pin=document.createElement('button');pin.type='button';pin.className='note-icon-action note-pin-btn';pin.textContent=n.pinned?'📌':'⌑';pin.title=n.pinned?'Аз маҳкамшуда хориҷ кардан':'Маҳкам кардан';pin.setAttribute('aria-label',pin.title);
+          pin.addEventListener('click',async function(){n.pinned=!n.pinned;await window.AliyaCore.updateNote(n);renderNotes();});
+          var edit=document.createElement('button');edit.type='button';edit.className='note-icon-action';edit.textContent='✎';edit.title='Таҳрири ёддошт';edit.setAttribute('aria-label',edit.title);edit.addEventListener('click',function(){openNoteEditor(n);});
+          var del=document.createElement('button');del.type='button';del.className='note-icon-action note-delete-action';del.textContent='×';del.title='Нест кардани ёддошт';del.setAttribute('aria-label',del.title);del.addEventListener('click',async function(){if(!(await AT.confirm('Ин ёддошт нест карда шавад?',{ok:'Нест кардан',danger:true})))return;await window.AliyaCore.deleteNote(n.id);renderNotes();toast('Ёддошт нест карда шуд.');});
+          head.append(title,pin,edit,del);card.appendChild(head);
+          var body=document.createElement('p');body.className='note-body';body.textContent=n.content||'';if(n.content)card.appendChild(body);
+          if(Array.isArray(n.checklist)&&n.checklist.length){var tasks=document.createElement('div');tasks.className='note-checklist';n.checklist.forEach(function(item,index){var label=document.createElement('label');label.className='note-check-item'+(item.done?' is-done':'');var checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!!item.done;checkbox.addEventListener('change',async function(){n.checklist[index].done=checkbox.checked;await window.AliyaCore.updateNote(n);renderNotes();});var text=document.createElement('span');text.textContent=item.text||'';label.append(checkbox,text);tasks.appendChild(label);});card.appendChild(tasks);}
+          var date=document.createElement('time');date.className='note-date';date.dateTime=String(n.updatedAt||'');date.textContent=new Date(n.updatedAt||Date.now()).toLocaleString('tg-TJ');card.appendChild(date);container.appendChild(card);
+        });
+        if(!container.children.length){var empty=document.createElement('div');empty.className='notes-empty';empty.textContent=query?'Ёддошти мувофиқ ёфт нашуд.':'Ёддошт надоред. Барои оғоз «Ёддошти нав»-ро пахш кунед.';container.appendChild(empty);}
+      }
+      document.getElementById('notesSearch').addEventListener('input',renderNotes);
+
+
+      // 9. v159: Шаш амали китоб — ҳамон техникаи Reader. Китоб ва синф ҳатмӣ.
+      var CTX_KEY = 'kk_aliya_ctx_v1';
+      var taskCtx = {};
+      try { taskCtx = JSON.parse(localStorage.getItem(CTX_KEY) || '{}') || {}; } catch (e) { taskCtx = {}; }
+      var taskStates = {}, currentTask = 'summary', taskRun = null, taskBusy = false;
+      var bookDoc = { url: '', doc: null, reader: null, loading: null };
+      function saveCtx() { try { localStorage.setItem(CTX_KEY, JSON.stringify(taskCtx)); } catch (e) {} }
+      function progressFor(url) {
+        try { var all = JSON.parse(localStorage.getItem('kk_reader_progress') || '{}'); var k = AT.bookKey(url); return all[k] || all[url] || null; } catch (e) { return null; }
+      }
+      function recentBooks() {
+        var out = [];
+        try {
+          var all = JSON.parse(localStorage.getItem('kk_reader_progress') || '{}');
+          Object.keys(all).forEach(function (u) { var p = all[u] || {}; if (/\.pdf($|\?)/i.test(u)) out.push({ url: AT.bookKey(u), name: p.name || 'Китоб', page: p.page || 1, pages: p.pages || 0, ts: p.ts || 0 }); });
+        } catch (e) {}
+        return out.sort(function (a, b) { return b.ts - a.ts; }).slice(0, 8);
+      }
+      function bookUrlFromIndex(item) {
+        var folder = String(item.folder || '').replace(/^books\//, '');
+        var enc = folder ? folder.split('/').map(encodeURIComponent).join('/') + '/' : '';
+        return 'https://raw.githubusercontent.com/sharipovip/books/main/books/' + enc + encodeURIComponent(item.file);
+      }
+      var bookIndex = null, bookIndexLoading = null;
+      function loadBookIndex() {
+        if (bookIndex) return Promise.resolve(bookIndex);
+        if (!bookIndexLoading) {
+          var urls = ['../search-index.json', 'https://raw.githubusercontent.com/sharipovip/books/main/search-index.json', 'https://cdn.jsdelivr.net/gh/sharipovip/books@main/search-index.json'];
+          bookIndexLoading = (async function () {
+            for (var i = 0; i < urls.length; i++) {
+              var idxCtrl = typeof AbortController === 'function' ? new AbortController() : null;
+              var idxTimer = idxCtrl ? setTimeout(function () { try { idxCtrl.abort(); } catch (e) {} }, 12000) : null;
+              try {
+                var r = await fetch(urls[i], { cache: 'force-cache', signal: idxCtrl ? idxCtrl.signal : undefined });
+                if (!r.ok) continue;
+                var d = await r.json();
+                if (d && Array.isArray(d.items)) { bookIndex = d.items.filter(function (b) { return /\.pdf$/i.test(b.file || ''); }); return bookIndex; }
+              } catch (e) {} finally {
+                if (idxTimer) clearTimeout(idxTimer);
+              }
+            }
+            bookIndexLoading = null;
+            throw new Error('Рӯйхати китобҳо бор нашуд.');
+          })();
+        }
+        return bookIndexLoading;
+      }
+      function ctxReady() { return !!(taskCtx.url && taskCtx.grade); }
+      function renderCtx() {
+        var box = document.getElementById('taskCtx'), need = document.getElementById('taskNeed');
+        var has = !!taskCtx.url;
+        box.innerHTML = '<button type="button" class="ctx-book" id="ctxBookBtn"><span class="ctx-cv' + (has ? '' : ' none') + '">' + (has ? '📘' : '＋') + '</span><span class="ctx-txt"><b>' +
+          AT.esc(has ? taskCtx.name : 'Китобро интихоб кунед') + '</b><small>' + (has ? (bookDoc.url === taskCtx.url && bookDoc.doc ? bookDoc.doc.numPages + ' саҳифа · ' : '') + 'иваз кардан ›' : 'Алия маводро аз ҳамин китоб мегирад') + '</small></span></button>' +
+          '<button type="button" class="ctx-cls" id="ctxClsBtn">' + (taskCtx.grade ? '🎓 синфи ' + taskCtx.grade : '🎓 Синф') + '</button>';
+        need.hidden = ctxReady();
+        need.textContent = !has ? '⚠️ Аввал китобро интихоб кунед' : (!taskCtx.grade ? '⚠️ Синфро интихоб кунед' : '');
+        document.getElementById('ctxBookBtn').onclick = pickBook;
+        document.getElementById('ctxClsBtn').onclick = pickGrade;
+      }
+      function setBook(item) {
+        taskCtx.url = AT.bookKey(item.url); taskCtx.name = item.name || 'Китоб';
+        var g = AT.detectGrade(item.folder || '', decodeURIComponent(taskCtx.url), taskCtx.name);
+        if (g) taskCtx.grade = g;
+        var pr = progressFor(taskCtx.url); taskCtx.page = (pr && pr.page) || item.page || 1;
+        taskStates = {};
+        saveCtx(); AT.closeSheet(); renderTaskPane(currentTask);
+        toast(g ? 'Китоб интихоб шуд · синф худкор: ' + g : 'Китоб интихоб шуд');
+        ensureTaskBook().catch(function () {});
+      }
+      function pickBook() {
+        if (taskBusy) return;
+        var recent = recentBooks();
+        function row(b, i, src) {
+          return '<button type="button" class="bk-it" data-src="' + src + '" data-i="' + i + '"><span class="bk-cv">📘</span><span class="bk-t"><b>' + AT.esc(b.name) + '</b><small>' +
+            AT.esc(src === 'r' ? (b.pages ? 'саҳ. ' + b.page + ' / ' + b.pages : 'охирин хондашуда') : [b.category, b.subcategory].filter(Boolean).join(' · ')) + '</small></span></button>';
+        }
+        var sh = AT.openSheet('<h3>📘 Интихоби китоб</h3><input class="at-inp" id="bkSearch" type="search" placeholder="Ҷустуҷӯи китоб…" autocomplete="off" style="margin-bottom:12px">' +
+          '<div id="bkResults">' + (recent.length ? '<div class="at-lbl">Охирин хондашуда</div><div class="bk-list">' + recent.map(function (b, i) { return row(b, i, 'r'); }).join('') + '</div>' : '') +
+          '<div class="at-hint" id="bkHint">' + (recent.length ? 'Ё номи китобро нависед.' : 'Номи китоб ё муаллифро нависед.') + '</div></div><button type="button" class="at-cancel" id="bkCancel">Бекор</button>');
+        var found = [];
+        function bind() {
+          sh.querySelectorAll('.bk-it').forEach(function (b) {
+            b.onclick = function () {
+              var i = Number(b.dataset.i);
+              if (b.dataset.src === 'r') setBook(recent[i]);
+              else { var it = found[i]; setBook({ url: bookUrlFromIndex(it), name: it.name, folder: it.folder }); }
+            };
+          });
+        }
+        bind();
+        sh.querySelector('#bkCancel').onclick = AT.closeSheet;
+        var inp = sh.querySelector('#bkSearch'), timer = null;
+        inp.oninput = function () {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            var q = inp.value.trim().toLocaleLowerCase();
+            var res = sh.querySelector('#bkResults');
+            if (q.length < 2) { found = []; res.innerHTML = (recent.length ? '<div class="at-lbl">Охирин хондашуда</div><div class="bk-list">' + recent.map(function (b, i) { return row(b, i, 'r'); }).join('') + '</div>' : '') + '<div class="at-hint">Камаш 2 ҳарф нависед.</div>'; bind(); return; }
+            res.innerHTML = '<div class="at-hint">Ҷустуҷӯ…</div>';
+            loadBookIndex().then(function (items) {
+              var words = q.split(/\s+/);
+              found = items.filter(function (b) { var h = (b.name + ' ' + (b.author || '') + ' ' + (b.subcategory || '') + ' ' + (b.category || '')).toLocaleLowerCase(); return words.every(function (w) { return h.indexOf(w) >= 0; }); }).slice(0, 30);
+              res.innerHTML = found.length ? '<div class="bk-list">' + found.map(function (b, i) { return row(b, i, 's'); }).join('') + '</div>' : '<div class="at-hint">Китоб ёфт нашуд.</div>';
+              bind();
+            }, function (e) { res.innerHTML = '<div class="at-hint">' + AT.esc(e.message) + '</div>'; });
+          }, 250);
+        };
+        setTimeout(function () { if (window.matchMedia('(hover:hover)').matches) inp.focus(); }, 120);
+      }
+      function pickGrade() {
+        if (taskBusy) return;
+        var sh = AT.openSheet('<h3>🎓 Синф</h3><div class="at-chips grade-chips">' + [1,2,3,4,5,6,7,8,9,10,11].map(function (n) {
+          return '<button type="button" class="at-chip' + (taskCtx.grade === n ? ' on' : '') + '" data-g="' + n + '">' + n + '</button>'; }).join('') +
+          '</div><div class="at-hint" style="margin-top:10px">Барои китобҳои дарсӣ синф аз папкаи китоб худкор муайян мешавад.</div><button type="button" class="at-cancel" id="grCancel">Бекор</button>');
+        sh.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { taskCtx.grade = Number(b.dataset.g); saveCtx(); AT.closeSheet(); renderTaskPane(currentTask); }; });
+        sh.querySelector('#grCancel').onclick = AT.closeSheet;
+      }
+      function ensureTaskBook(onProgress, ui) {
+        if (bookDoc.url === taskCtx.url && bookDoc.doc) return Promise.resolve(bookDoc);
+        if (bookDoc.url === taskCtx.url && bookDoc.loading) return bookDoc.loading;
+        var url = taskCtx.url;
+        bookDoc = { url: url, doc: null, reader: null, loading: null };
+        bookDoc.loading = AT.loadPdf(url, onProgress, { signal: ui && ui.signal }).then(function (doc) {
+          if (bookDoc.url !== url) return bookDoc;
+          bookDoc.doc = doc; bookDoc.reader = AT.createPageReader(doc, { bookUrl: url, bookName: taskCtx.name });
+          bookDoc.loading = null;
+          if (document.getElementById('pane-task').classList.contains('active') && !taskBusy) renderTaskPane(currentTask, true);
+          return bookDoc;
+        }, function (err) {
+          bookDoc.loading = null; bookDoc.url = '';
+          if (err && err.name === 'AbortError') throw err;
+          throw new Error('Китоб бор нашуд (' + (err && err.message || err) + ').');
+        });
+        return bookDoc.loading;
+      }
+      function taskFormCtx() {
+        return { curPage: taskCtx.page || 1, totalPages: bookDoc.url === taskCtx.url && bookDoc.doc ? bookDoc.doc.numPages : 0, grade: taskCtx.grade || null, gradeAuto: false, fixedPage: false };
+      }
+      function renderTaskPane(task, keepAnswer) {
+        currentTask = task;
+        renderCtx();
+        var def = AT.TASKS[task], ctx = taskFormCtx();
+        var st = taskStates[task] || (taskStates[task] = AT.newState(taskCtx.page || 1));
+        var form = document.getElementById('taskForm');
+        function draw() {
+          form.innerHTML = '<div class="task-title"><span>' + def.ic + '</span><b>' + AT.esc(def.label) + '</b></div>' + AT.fieldsHTML(task, st, ctx) +
+            '<div class="at-ferr" id="taskErr"></div><button type="button" class="at-go" id="taskGo"' + (taskBusy ? ' disabled' : '') + '>Оғоз</button>';
+          AT.bindFields(form, task, st, ctx, draw);
+          document.getElementById('taskGo').onclick = function () {
+            if (!taskCtx.url) { toast('Аввал китобро интихоб кунед'); pickBook(); return; }
+            if (!taskCtx.grade) { toast('Синфро интихоб кунед'); pickGrade(); return; }
+            var v = AT.validate(task, st, taskFormCtx());
+            if (v.error) { document.getElementById('taskErr').textContent = v.error; return; }
+            document.getElementById('taskErr').textContent = '';
+            startTask(task, v.opts);
+          };
+        }
+        draw();
+        if (!keepAnswer && !taskBusy) {
+          document.getElementById('taskAns').innerHTML = '<div class="at-ans"><div class="at-empty">' + AT.emblem(false, 'aliya') +
+            '<span>Натиҷа дар ҳамин ҷо пайдо мешавад — бо нусхабардорӣ, Word, PDF ва 🔖 ёддошт. Китобҳои сканшуда ҳам хонда мешаванд.</span></div></div>';
+        }
+      }
+      function startTask(task, opts) {
+        if (taskRun) taskRun.abort();
+        var name = taskCtx.name;
+        taskRun = AT.run({
+          box: document.getElementById('taskAns'), task: task, opts: opts, bookName: name, bookUrl: taskCtx.url,
+          scroller: document.getElementById('pane-task'),
+          onBusy: function (v) { taskBusy = v; var go = document.getElementById('taskGo'); if (go) go.disabled = v; },
+          getText: function (o, ui) {
+            return ensureTaskBook(null, ui).then(function (b) {
+              var total = b.doc.numPages;
+              if (o.to > total) throw new Error('Китоб ҳамагӣ ' + total + ' саҳифа дорад.');
+              return b.reader.rangeText(o.from, o.to, ui);
+            });
+          }
+        });
+      }
+
+      function renderNotesPane() {
+        var seg = document.querySelector('.notes-seg .on');
+        var mode = seg ? seg.dataset.nseg : 'books';
+        document.getElementById('bookNotesList').hidden = mode !== 'books';
+        document.querySelectorAll('[data-mine-only]').forEach(function (el) { el.hidden = mode !== 'mine'; });
+        document.getElementById('newNoteBtn').hidden = mode !== 'mine';
+        if (mode === 'books') {
+          AT.renderNotesList(document.getElementById('bookNotesList'), {
+            allBooks: true,
+            onGo: function (page, key, note) { location.href = '../reader.html?url=' + encodeURIComponent(key) + '&name=' + encodeURIComponent(note.book || 'Китоб') + '&page=' + (page || 1); }
+          });
+        } else renderNotes();
+      }
+      document.querySelectorAll('.notes-seg button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.querySelectorAll('.notes-seg button').forEach(function (x) { x.classList.toggle('on', x === b); });
+          renderNotesPane();
+        });
+      });
+      window.addEventListener('pageshow', function () { if (document.getElementById('pane-notes').classList.contains('active')) renderNotesPane(); });
+
+      // Оғоз
+      window.AliyaCore.init().then(async function () {
+        try {
+          var pending = JSON.parse(sessionStorage.getItem('aliya_pending_note') || 'null');
+          if (pending && pending.content) {
+            await window.AliyaCore.saveNote(pending.title || 'Ёддошти китоб', pending.content, ['reader']);
+            sessionStorage.removeItem('aliya_pending_note');
+            toast('Хулосаи саҳифа ба Ёддоштҳо илова шуд.');
+          }
+        } catch (e) { console.warn('[Aliya] Pending note not saved', e); }
+      });
+    })();
+  </script>
+<script src="aliya-brand-animation.js?v=1" defer></script>
+</body>
+</html>
