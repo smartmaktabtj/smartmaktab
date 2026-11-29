@@ -2013,7 +2013,9 @@ export function setupPhase2Panels(article, docs, school, views) {
         const file = ev.target?.files?.[0];
         if (!file) return;
         try {
-          const parsed = await parseStudentImportFile(file, state.classCode);
+          const buf = await file.arrayBuffer();
+          ev.target.value = '';
+          const parsed = parseStudentImportFile(buf, file.name, state.classCode);
           const importedRows = (parsed?.rows || [])
             .filter(r => r.full_name)
             .map(r => ({
