@@ -1375,6 +1375,17 @@ async function validateResumeAndNavigate(candidate){
 render();
 $('wizard').inert=false;
 $('viewerNotReady').hidden=true;
+if(params.get('account_deleted')==='1'){
+ const delNote=lang==='ru'
+  ?'Ваш аккаунт и все связанные данные удалены.'
+  :'Ҳисоб ва ҳамаи маълумоти вобастаи шумо пурра нест карда шуданд.';
+ if($('loginError'))$('loginError').textContent=delNote;
+ try{
+  const cleanUrl=new URL(location.href);
+  cleanUrl.searchParams.delete('account_deleted');
+  history.replaceState(null,'',cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);
+ }catch{}
+}
 
 const resumeCandidate=checkResumeCandidate();
 if(resumeCandidate){

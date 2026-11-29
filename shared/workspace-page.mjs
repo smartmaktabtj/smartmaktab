@@ -8,6 +8,7 @@ import {mountAliyaHeaderTrigger} from './aliya-school-assistant.mjs';
 import {createCloudClient} from './cloud-client.mjs';
 import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
+import {smConfirm} from './sm-dialog.mjs';
 import {cabinetFormAction,clearActiveResume,appRoot,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
 
 const $=id=>document.getElementById(id);
@@ -382,6 +383,25 @@ export function setupWorkspace({configured,school}){
  settingsFooter.style.cssText='margin-top:16px;padding-top:12px;border-top:1px solid var(--line,#d1d5db);display:flex;gap:10px;flex-wrap:wrap;';
  settingsFooter.append(switchRole,signOutApp);
  drawer.append(settingsFooter);
+
+ const dangerZone=document.createElement('div');
+ dangerZone.id='smProfileDangerZone';
+ dangerZone.style.cssText='margin-top:14px;padding:12px 14px;border:1px solid rgba(220,38,38,0.35);border-radius:12px;background:rgba(220,38,38,0.05);display:grid;gap:8px;';
+ const dangerInfo=document.createElement('div');
+ dangerInfo.className='small';
+ dangerInfo.style.margin='0';
+ const deleteAccountBtn=document.createElement('button');
+ deleteAccountBtn.type='button';
+ deleteAccountBtn.id='deleteMyAccountBtn';
+ deleteAccountBtn.className='button alt';
+ deleteAccountBtn.style.cssText='border-color:#dc2626;color:#dc2626;justify-self:start;';
+ const deleteAccountStatus=document.createElement('p');
+ deleteAccountStatus.id='deleteMyAccountStatus';
+ deleteAccountStatus.className='small';
+ deleteAccountStatus.setAttribute('role','status');
+ deleteAccountStatus.style.cssText='margin:0;color:#dc2626;';
+ dangerZone.append(dangerInfo,deleteAccountBtn,deleteAccountStatus);
+ drawer.append(dangerZone);
  if($('teacherBookPanel'))article.append($('teacherBookPanel'));
 
  const actionsEl=document.querySelector('header.top .actions');
@@ -521,6 +541,19 @@ export function setupWorkspace({configured,school}){
   close.textContent=label('Закрыть','Пӯшидан');
   switchRole.textContent=label('Сменить должность','Иваз кардани вазифа');
   signOutApp.textContent=label('Выйти','Баромадан');
+  const syncDangerZone=()=>{
+   const hasCloudSession=Boolean(readJsonStore(cloudSessionKey)?.access_token);
+   const isSuperAdmin=readJsonStore(profileKey)?.isSuperAdmin===true;
+   dangerZone.hidden=!hasCloudSession||isSuperAdmin;
+   dangerInfo.textContent=label(
+    'Удаление аккаунта навсегда сотрёт вашу учётную запись, привязки, личные папки, черновики документов, чеки и устройства.',
+    'Нест кардани ҳисоб сабти корбарӣ, пайвастшавиҳо, папкаҳои шахсӣ, лоиҳаҳои ҳуҷҷатҳо, чекҳо ва дастгоҳҳои шуморо бебозгашт пок мекунад.',
+   );
+   if(!deleteAccountBtn.disabled){
+    deleteAccountBtn.textContent=label('🗑 Удалить аккаунт навсегда','🗑 Нест кардани ҳисоб (пурра)');
+   }
+  };
+  syncDangerZone();
   const badge=$('workspaceSchool');
   if(badge)badge.textContent=school()?.name??label('Не выбрано','Интихоб нашудааст');
   profCard.syncLabels();
@@ -550,10 +583,74 @@ export function setupWorkspace({configured,school}){
   dest.searchParams.set('lang','tg');
   openCabinetView(dest);
  });
+ deleteAccountBtn.addEventListener('click',async()=>{
+  deleteAccountStatus.textContent='';
+  const step1=await smConfirm({
+   title:label('Удаление аккаунта','Нест кардани ҳисоб'),
+   message:label(
+    'Вы действительно хотите удалить свой аккаунт безвозвратно?\n\nБудут полностью удалены:\n• логин и учётная запись\n• все привязки к организациям, устройства и заявки\n• личные папки, черновики документов и чеки.\n\nВосстановить аккаунт будет невозможно.',
+    'Оё шумо дар ҳақиқат мехоҳед ҳисоби худро бебозгашт нест кунед?\n\nПурра нест карда мешаванд:\n• логин ва ҳисоби корбарӣ\n• ҳамаи пайвастшавиҳо, дастгоҳҳо ва дархостҳо\n• папкаҳои шахсӣ, лоиҳаҳои ҳуҷҷатҳо ва чекҳо.\n\nБарқарор кардани ҳисоб ғайриимкон мешавад.',
+   ),
+   confirmLabel:label('Продолжить','Давом додан'),
+   cancelLabel:label('Отмена','Бекор'),
+   danger:true,
+  });
+  if(!step1)return;
+  const step2=await smConfirm({
+   title:label('Подтвердите удаление','Тасдиқи несткунӣ'),
+   message:label(
+    'Точно удалить аккаунт навсегда? Отменить это действие невозможно.',
+    'Дар ҳақиқат ҳисобро пурра нест кунем? Ин амалро бекор кардан ғайриимкон аст.',
+   ),
+   confirmLabel:label('Удалить навсегда','Пурра нест кардан'),
+   cancelLabel:label('Отмена','Бекор'),
+   danger:true,
+  });
+  if(!step2)return;
+
+  deleteAccountBtn.disabled=true;
+  deleteAccountBtn.textContent=label('Удаление аккаунта…','Ҳисоб нест шуда истодааст…');
+  try{
+   const client=createCloudClient({storage:persistentStore});
+   if(!client.session?.access_token){
+    throw new Error(label('Требуется вход в облачный аккаунт.','Воридшавӣ ба ҳисоби абрӣ лозим аст.'));
+   }
+   await client.deleteMyAccount();
+   clearActiveResume();
+   try{await client.signOut();}catch{}
+   for(const storeObj of [globalThis.localStorage,globalThis.sessionStorage]){
+    try{
+     if(!storeObj)continue;
+     for(const key of Object.keys(storeObj)){
+      if(key.startsWith('smartmaktab.')||key.startsWith('sm:')){
+       persistentStore.removeItem(key);
+       tabStorage.removeItem(key);
+      }
+     }
+    }catch{}
+   }
+   persistentStore.removeItem(cloudSessionKey);
+   persistentStore.removeItem('smartmaktab.cloud.last_org.v1');
+   persistentStore.removeItem(workspaceKey);
+   persistentStore.removeItem(profileKey);
+   const dest=new URL('index.html',appRoot);
+   dest.searchParams.set('setup','1');
+   dest.searchParams.set('lang',tg()?'tg':'ru');
+   dest.searchParams.set('account_deleted','1');
+   openCabinetView(dest);
+  }catch(err){
+   const rawMsg=String(err?.message||'');
+   deleteAccountStatus.textContent=rawMsg.includes('cannot_delete_super_admin')
+    ? label('Учётную запись главного разработчика нельзя удалить.','Ҳисоби барномасози асосиро нест кардан мумкин нест.')
+    : (rawMsg||label('Не удалось удалить аккаунт. Попробуйте ещё раз.','Нест кардани ҳисоб нашуд. Бори дигар кӯшиш кунед.'));
+   deleteAccountBtn.disabled=false;
+   sync();
+  }
+ });
  const navState=new MutationObserver(sync);navState.observe(article,{attributes:true,attributeFilter:['data-sm-screen']});
  document.addEventListener('cabinet:language',sync);
  document.addEventListener('cabinet:school',()=>{profCard.loadData();sync();});
- document.addEventListener('sm:cloud-context-changed',()=>{syncProfTopBar();syncProfSubBar();});
+ document.addEventListener('sm:cloud-context-changed',()=>{syncProfTopBar();syncProfSubBar();sync();});
  sync();
  if(!configured)views.open('workspaceSettings',toggle,{focus:false});
 }

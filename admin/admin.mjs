@@ -180,7 +180,7 @@ const copy = {
     addMaorifUnder: '+ Маорифи нав',
     addSchoolUnder: '+ Мактаби нав',
     unlinkedOrgs: 'Муассисаҳои бе волид',
-    rolesHint: 'Ҳамаи корбарон ва логинҳо ин ҷо нишон дода мешаванд. Барои додани ҳуқуқ ва дастрасӣ (ҳатто бе пардохт — барои санҷишгарон ва таҳия), ба логини корбар пахш кунед — дигар логину парол пурсида намешавад.',
+    rolesHint: 'Ҳамаи корбарон ва логинҳо ин ҷо нишон дода мешаванд. Барои кушодани равзанаи танзими ҳуқуқ ва дастрасӣ (ҳатто бе пардохт) ба логин ё «Танзим» пахш кунед, ё барои корбари нав тугмаи «+ Корбари нав»-ро интихоб намоед.',
     searchByLoginLabel: 'Ҷустуҷӯ аз рӯи логин, телефон, ном ё мактаб',
     findUserBtn: '🔍 Ҷустуҷӯ',
     clearSearchBtn: 'Тоза кардан',
@@ -197,6 +197,7 @@ const copy = {
     switchToNewUser: '+ Сохтани корбари нав',
     grantBoxTitle: 'Додани дастрасӣ ва имтиёзҳо (кор мекунад бе пардохт низ — барои тест ва идора)',
     testerPresetBtn: '⚡ Ҳамаи дастрасӣ барои тест (1 сол + Алия + Pro)',
+    testerPresetApplied: 'Дастрасиҳои санҷишӣ (1 сол + Алия + Pro) интихоб шуданд — тугмаи «Захира кардан»-ро пахш кунед.',
     grantFreeAccessLabel: 'Додани дастрасии пурра / обунаи бе пардохт (фаъол кардан)',
     grantDurationLabel: 'Муҳлати дастрасӣ',
     grantDays30: '30 рӯз (1 моҳ)',
@@ -216,6 +217,14 @@ const copy = {
     proStoragePill: '💾 Pro +50',
     selectUserHint: 'Шумо метавонед тариқи пахши логин корбарро интихоб кунед ё «+ Корбари нав»-ро пахш намоед.',
     savedUserPerms: 'Ҳуқуқ ва дастрасӣ барои «{login}» бо муваффақият сабт шуд ✓',
+    modalEditTitle: 'Танзими ҳуқуқ ва дастрасӣ: {login}',
+    modalCreateTitle: 'Сохтани корбари нав ва додани дастрасӣ',
+    cancelBtn: 'Бекор кардан',
+    deleteUserAccount: '🗑 Нест кардани ҳисоб (пурра)',
+    deleteUserShort: 'Нест кардан',
+    confirmDeleteUserTitle: 'Нест кардани ҳисоби корбар',
+    confirmDeleteUserMsg: 'Ҳисоби «{login}»-ро пурра ва бебозгашт нест мекунед?\n\nҲамаи пайвастшавиҳо ба муассисаҳо, профил, папкаҳо ва лоиҳаҳои ҳуҷҷатҳо, дастгоҳҳо, чекҳо, дархостҳо ва сабти корбарӣ аз пойгоҳи додаҳо тоза карда мешаванд.',
+    deletedUserOk: 'Ҳисоби «{login}» ва ҳамаи маълумоти он пурра нест карда шуданд ✓',
     licensesHint: 'Иҷозатнома муҳлати дастрасии муассиса, давраи имтиёзии офлайн (30 рӯз) ва шумораи умумии логинҳоро барои як мактаб муайян мекунад.',
     plansHint: 'Нархи инфиродӣ барои ҳар як вазифа (асосӣ ва иловагӣ), шумораи дастгоҳҳо ва иҷозати гирифтани логину пароли алоҳидаро ин ҷо муқаррар намоед.',
     orgName: 'Номи муассиса',
@@ -448,7 +457,7 @@ const copy = {
     addMaorifUnder: '+ Добавить Маориф',
     addSchoolUnder: '+ Добавить школу',
     unlinkedOrgs: 'Организации без привязки',
-    rolesHint: 'Здесь отображаются все пользователи и их логины. Нажмите на логин или «Настроить» и задайте права и доступ (даже без оплаты — для тестировщиков и разработки), без повторного запроса логина и пароля.',
+    rolesHint: 'Здесь отображаются все пользователи и их логины. Нажмите на логин или «Настроить», чтобы открыть окно прав и доступа (в том числе без оплаты), либо нажмите «+ Новый пользователь» для создания аккаунта.',
     searchByLoginLabel: 'Поиск по логину, телефону, ФИО или школе',
     findUserBtn: '🔍 Найти',
     clearSearchBtn: 'Сбросить',
@@ -465,6 +474,7 @@ const copy = {
     switchToNewUser: '+ Создать нового пользователя',
     grantBoxTitle: 'Права доступа и модули (выдаётся и без оплаты — для тестировщиков и разработки)',
     testerPresetBtn: '⚡ Открыть всё для тестирования (1 год + Алия + Pro)',
+    testerPresetApplied: 'Отмечены тестовые права (1 год + Алия + Pro) — нажмите «Сохранить права и доступ».',
     grantFreeAccessLabel: 'Выдать доступ / подписку без оплаты (активировать)',
     grantDurationLabel: 'Срок доступа',
     grantDays30: '30 дней (1 мес.)',
@@ -484,6 +494,14 @@ const copy = {
     proStoragePill: '💾 Pro +50',
     selectUserHint: 'Нажмите на логин нужного пользователя в списке или выберите «+ Новый пользователь».',
     savedUserPerms: 'Права и доступ для «{login}» успешно сохранены ✓',
+    modalEditTitle: 'Настройка прав и доступа: {login}',
+    modalCreateTitle: 'Создание нового пользователя',
+    cancelBtn: 'Отмена',
+    deleteUserAccount: '🗑 Удалить аккаунт полностью',
+    deleteUserShort: 'Удалить',
+    confirmDeleteUserTitle: 'Удаление аккаунта',
+    confirmDeleteUserMsg: 'Удалить аккаунт «{login}» полностью и безвозвратно?\n\nВсе привязки к организациям, профиль, личные папки, черновики документов, устройства, чеки, заявки и учётная запись будут безвозвратно удалены из базы данных.',
+    deletedUserOk: 'Аккаунт «{login}» и все связанные данные полностью удалены ✓',
     licensesHint: 'Лицензия задаёт срок доступа организации, льготный офлайн-период (30 дней) и квоту — сколько всего отдельных логинов и должностей разрешено этой школе.',
     plansHint: 'Настройте индивидуальную цену (основную и как дополнительная должность), срок действия, лимит устройств и право получения отдельного логина для каждой из 24 должностей.',
     orgName: 'Название организации',
@@ -665,6 +683,7 @@ let selectedExtraSet = new Set();
 let selectedMgrPerms = new Set(['orgs', 'verifications']);
 let editingMgrUserId = null;
 let selectedRoleUser = null;
+let currentAdminUserId = null;
 let roleUserSearchQuery = '';
 let roleUserStatusFilter = 'all';
 let docsPanel = null;
@@ -1082,9 +1101,9 @@ async function refreshAll() {
         const refreshedMem = memberships.find(mm => mm.user_id === stillExists.id && (!selectedRoleUser.orgId || mm.organization_id === selectedRoleUser.orgId))
           || memberships.find(mm => mm.user_id === stillExists.id)
           || null;
-        selectUserForPermissions(stillExists, refreshedMem, { scroll: false });
+        selectUserForPermissions(stillExists, refreshedMem, { openModal: false });
       } else {
-        resetRoleFormToCreateMode();
+        resetRoleFormToCreateMode({ openModal: false });
       }
     } else {
       syncRoleEditorModeUi();
@@ -1162,7 +1181,12 @@ function renderOrgSelects() {
   const roleSel = $('roleOrg');
   const prevRole = roleSel.value;
   roleSel.replaceChildren(...roleOrgCandidates.map(o => new Option(formatOrgOptionLabel(o), o.id)));
-  if (roleOrgCandidates.some(o => o.id === prevRole)) roleSel.value = prevRole;
+  if (roleOrgCandidates.some(o => o.id === prevRole)) {
+    roleSel.value = prevRole;
+  } else {
+    const preferredSchool = roleOrgCandidates.find(o => orgTypeKey(o) === 'school') || roleOrgCandidates[0];
+    if (preferredSchool) roleSel.value = preferredSchool.id;
+  }
 
   const licRegion = $('licRegionFilter').value;
   const licCandidates = orgs.filter(o => !licRegion || o.region_name === licRegion);
@@ -1277,6 +1301,33 @@ function syncGrantDaysVisibility() {
   if (wrap) wrap.style.opacity = grantCb.checked ? '1' : '0.6';
 }
 
+function setRoleFormStatus(msg, kind = '') {
+  const el = $('roleFormStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `adm-status adm-wide${kind ? ` ${kind}` : ''}`;
+  el.hidden = !msg;
+}
+
+function openRoleEditorModal({ focusId = '' } = {}) {
+  const modal = $('roleEditorModal');
+  if (!modal) return;
+  setRoleFormStatus('');
+  modal.hidden = false;
+  syncRoleEditorModeUi();
+  if (focusId) {
+    setTimeout(() => $(focusId)?.focus(), 10);
+  }
+}
+
+function closeRoleEditorModal() {
+  const modal = $('roleEditorModal');
+  if (modal) modal.hidden = true;
+  setRoleFormStatus('');
+  selectedRoleUser = null;
+  renderTables();
+}
+
 function syncRoleEditorModeUi() {
   const selectedCard = $('roleSelectedCard');
   const newAccBox = $('roleNewAccountBox');
@@ -1284,12 +1335,28 @@ function syncRoleEditorModeUi() {
   const submitBtn = $('roleSubmitBtn');
   const subBadge = $('roleSelectedSubBadge');
   const subHint = $('roleCurrentSubHint');
+  const modalTitle = $('roleModalTitle');
+  const resetPassBtn = $('roleModalResetPassBtn');
+  const resetDevBtn = $('roleModalResetDevBtn');
+  const deleteUserBtn = $('roleDeleteUserBtn');
 
   if (selectedRoleUser) {
     if (selectedCard) selectedCard.hidden = false;
-    if (newAccBox) newAccBox.hidden = true;
+    if (newAccBox) {
+      newAccBox.hidden = true;
+      for (const ctrl of newAccBox.querySelectorAll('input, select')) {
+        ctrl.disabled = true;
+      }
+    }
     if (loginInput) loginInput.required = false;
     if (submitBtn) submitBtn.textContent = t('savePermissionsOnly');
+    if (modalTitle) {
+      modalTitle.textContent = t('modalEditTitle').replace('{login}', selectedRoleUser.loginName || '—');
+    }
+    const isSelfAdmin = Boolean(currentAdminUserId && selectedRoleUser.userId === currentAdminUserId);
+    if (resetPassBtn) resetPassBtn.hidden = false;
+    if (resetDevBtn) resetDevBtn.hidden = !selectedRoleUser.orgId;
+    if (deleteUserBtn) deleteUserBtn.hidden = isSelfAdmin;
 
     const mem = selectedRoleUser.membershipId
       ? memberships.find(mm => mm.id === selectedRoleUser.membershipId)
@@ -1306,8 +1373,8 @@ function syncRoleEditorModeUi() {
     if (subHint) {
       if (!mem) {
         subHint.textContent = lang === 'ru'
-          ? 'Пользователь ещё не привязан к школе. Выберите школу, должность и при необходимости отметьте выдачу доступа без оплаты.'
-          : 'Корбар ҳанӯз ба мактаб пайваст нест. Мактаб, вазифа ва дастрасии бе пардохтро интихоб кунед.';
+          ? 'Пользователь ещё не привязан к школе. Выберите школу, должность и срок доступа (по умолчанию выставлен 1 год без оплаты).'
+          : 'Корбар ҳанӯз ба мактаб пайваст нест. Мактаб, вазифа ва муҳлати дастрасиро интихоб кунед.';
       } else if (paid) {
         subHint.textContent = lang === 'ru'
           ? `Подписка активна до ${String(mem.subscription_expires_at).slice(0, 10)}. Оставьте галочку снятой, чтобы не менять срок, или выберите новый срок.`
@@ -1320,15 +1387,24 @@ function syncRoleEditorModeUi() {
     }
   } else {
     if (selectedCard) selectedCard.hidden = true;
-    if (newAccBox) newAccBox.hidden = false;
+    if (newAccBox) {
+      newAccBox.hidden = false;
+      for (const ctrl of newAccBox.querySelectorAll('input, select')) {
+        ctrl.disabled = false;
+      }
+    }
     if (loginInput) loginInput.required = true;
     if (submitBtn) submitBtn.textContent = t('assignRole');
+    if (modalTitle) modalTitle.textContent = t('modalCreateTitle');
+    if (resetPassBtn) resetPassBtn.hidden = true;
+    if (resetDevBtn) resetDevBtn.hidden = true;
+    if (deleteUserBtn) deleteUserBtn.hidden = true;
     if (subHint) subHint.textContent = t('selectUserHint');
   }
   syncGrantDaysVisibility();
 }
 
-function selectUserForPermissions(userObj, m = null, { scroll = true } = {}) {
+function selectUserForPermissions(userObj, m = null, { openModal = true } = {}) {
   if (!userObj) return;
   const loginName = displayLoginOfUser(userObj);
   selectedRoleUser = {
@@ -1344,7 +1420,7 @@ function selectUserForPermissions(userObj, m = null, { scroll = true } = {}) {
   if ($('roleSelectedLoginText')) {
     $('roleSelectedLoginText').textContent = `${loginName}${userObj.full_name ? ` · ${userObj.full_name}` : ''}`;
   }
-  $('roleUserPick').value = userObj.id;
+  if ($('roleUserPick')) $('roleUserPick').value = userObj.id;
   $('roleUserId').value = loginName;
   $('roleFullName').value = userObj.full_name || '';
   $('roleTempPassword').value = '';
@@ -1354,8 +1430,12 @@ function selectUserForPermissions(userObj, m = null, { scroll = true } = {}) {
   renderOrgSelects();
   if (m?.organization_id && [...$('roleOrg').options].some(o => o.value === m.organization_id)) {
     $('roleOrg').value = m.organization_id;
-  } else if ($('roleOrg').options.length > 0 && !$('roleOrg').value) {
-    $('roleOrg').selectedIndex = 0;
+  } else {
+    const preferredOpt = [...$('roleOrg').options].find(o => {
+      const org = orgById(o.value);
+      return org && orgTypeKey(org) === 'school';
+    }) || $('roleOrg').options[0];
+    if (preferredOpt) $('roleOrg').value = preferredOpt.value;
   }
   renderOrgQuotaBanner();
 
@@ -1371,37 +1451,83 @@ function selectUserForPermissions(userObj, m = null, { scroll = true } = {}) {
   $('roleAccountActive').checked = m ? m.account_active !== false : true;
   if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = m?.aliya_enabled === true;
   if ($('roleProStorageEnabled')) $('roleProStorageEnabled').checked = isProStorageActive(m);
-  if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = false;
+  if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = m === null;
   if ($('roleGrantDays')) $('roleGrantDays').value = '365';
 
-  syncRoleEditorModeUi();
-  if (scroll) {
-    renderTables();
-    $('roleForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (openModal) {
+    openRoleEditorModal({ focusId: 'roleOrg' });
+  } else {
+    syncRoleEditorModeUi();
   }
+  renderTables();
 }
 
-function resetRoleFormToCreateMode() {
+function resetRoleFormToCreateMode({ openModal = false } = {}) {
   selectedRoleUser = null;
-  $('roleUserPick').value = '';
+  if ($('roleUserPick')) $('roleUserPick').value = '';
   $('roleUserId').value = '';
   $('roleFullName').value = '';
   $('roleTempPassword').value = '';
   $('roleResetPass').checked = false;
+  $('roleRegionFilter').value = '';
+  renderOrgSelects();
   $('roleAccountActive').checked = true;
   if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = false;
   if ($('roleProStorageEnabled')) $('roleProStorageEnabled').checked = false;
-  if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = false;
+  if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = true;
   if ($('roleGrantDays')) $('roleGrantDays').value = '365';
   selectedExtraSet = new Set();
   renderPositionControls();
-  syncRoleEditorModeUi();
+  const firstPos = $('rolePrimaryPos').value;
+  if (firstPos) $('roleName').value = getRoleForPosition(firstPos);
+  if (openModal) {
+    openRoleEditorModal({ focusId: 'roleUserId' });
+  } else {
+    syncRoleEditorModeUi();
+  }
   renderTables();
+}
+
+async function confirmAndDeleteUser(userObj) {
+  if (!userObj?.id) return;
+  if (currentAdminUserId && userObj.id === currentAdminUserId) {
+    setStatus(lang === 'ru' ? 'Нельзя удалить собственную учётную запись администратора.' : 'Ҳисоби худи маъмурро нест кардан мумкин нест.', 'error');
+    return;
+  }
+  const loginLabel = displayLoginOfUser(userObj);
+  const ok = await smConfirm({
+    title: t('confirmDeleteUserTitle'),
+    message: t('confirmDeleteUserMsg').replace('{login}', loginLabel),
+    confirmLabel: t('deleteUserAccount'),
+    cancelLabel: t('cancelBtn'),
+    danger: true,
+  });
+  if (!ok) return;
+
+  try {
+    await client.adminDeleteUser(userObj.id);
+    authUsers = authUsers.filter(u => u.id !== userObj.id);
+    memberships = memberships.filter(m => m.user_id !== userObj.id);
+    if (selectedRoleUser?.userId === userObj.id) {
+      closeRoleEditorModal();
+    } else {
+      renderTables();
+    }
+    setStatus(t('deletedUserOk').replace('{login}', loginLabel));
+    await refreshAll();
+  } catch (err) {
+    const raw = String(err?.message || '');
+    const msg = raw.includes('cannot_delete_super_admin')
+      ? (lang === 'ru' ? 'Главного администратора-разработчика удалить нельзя.' : 'Маъмури асосиро нест кардан мумкин нест.')
+      : (raw || 'Delete failed');
+    setRoleFormStatus(msg, 'error');
+    setStatus(msg, 'error');
+  }
 }
 
 function loadMembershipIntoForm(m) {
   const u = userById(m.user_id) || { id: m.user_id, email: '', login_name: '', full_name: '' };
-  selectUserForPermissions(u, m, { scroll: true });
+  selectUserForPermissions(u, m, { openModal: true });
 }
 
 function buildUnifiedRoleDirectoryRows() {
@@ -1890,7 +2016,7 @@ function renderTables() {
     editUserBtn.type = 'button';
     editUserBtn.className = 'btn sm';
     editUserBtn.textContent = t('editUser');
-    editUserBtn.addEventListener('click', () => selectUserForPermissions(u, m, { scroll: true }));
+    editUserBtn.addEventListener('click', () => selectUserForPermissions(u, m, { openModal: true }));
     wrap.append(editUserBtn);
 
     if (m) {
@@ -1952,6 +2078,16 @@ function renderTables() {
         }
       });
       wrap.append(resetDevBtn, resetBtn, rm);
+    }
+
+    if (!currentAdminUserId || u.id !== currentAdminUserId) {
+      const delUserBtn = document.createElement('button');
+      delUserBtn.type = 'button';
+      delUserBtn.className = 'btn danger sm';
+      delUserBtn.textContent = t('deleteUserShort');
+      delUserBtn.title = t('deleteUserAccount');
+      delUserBtn.addEventListener('click', () => confirmAndDeleteUser(u));
+      wrap.append(delUserBtn);
     }
 
     td4.append(wrap);
@@ -2358,6 +2494,8 @@ $('tariffSearch').addEventListener('input', renderTables);
 $('roleRegionFilter').addEventListener('change', () => {
   renderOrgSelects();
   renderPositionControls();
+  const firstPos = $('rolePrimaryPos').value;
+  if (firstPos) $('roleName').value = getRoleForPosition(firstPos);
 });
 $('licRegionFilter').addEventListener('change', renderOrgSelects);
 
@@ -2379,11 +2517,11 @@ $('rolePrimaryPos').addEventListener('change', () => {
 $('roleUserPick').addEventListener('change', e => {
   const u = userById(e.target.value);
   if (!u) {
-    resetRoleFormToCreateMode();
+    resetRoleFormToCreateMode({ openModal: false });
     return;
   }
   const m = memberships.find(mm => mm.user_id === u.id) || null;
-  selectUserForPermissions(u, m, { scroll: false });
+  selectUserForPermissions(u, m, { openModal: false });
 });
 
 const applyRoleUserSearch = () => {
@@ -2409,13 +2547,76 @@ $('roleUserStatusFilter')?.addEventListener('change', e => {
   renderTables();
 });
 $('roleNewUserBtn')?.addEventListener('click', () => {
-  resetRoleFormToCreateMode();
-  $('roleForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  $('roleUserId')?.focus();
+  resetRoleFormToCreateMode({ openModal: true });
 });
 $('roleSwitchToCreateBtn')?.addEventListener('click', () => {
-  resetRoleFormToCreateMode();
-  $('roleUserId')?.focus();
+  resetRoleFormToCreateMode({ openModal: true });
+});
+$('roleModalCloseBtn')?.addEventListener('click', closeRoleEditorModal);
+$('roleModalCancelBtn')?.addEventListener('click', closeRoleEditorModal);
+$('roleEditorModal')?.addEventListener('click', e => {
+  if (e.target === $('roleEditorModal')) closeRoleEditorModal();
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('roleEditorModal') && !$('roleEditorModal').hidden && !document.querySelector('.sm-dlg-backdrop')) {
+    closeRoleEditorModal();
+  }
+});
+$('roleModalResetPassBtn')?.addEventListener('click', async () => {
+  if (!selectedRoleUser?.userId) return;
+  const btn = $('roleModalResetPassBtn');
+  if (btn) btn.disabled = true;
+  setRoleFormStatus('');
+  try {
+    const res = await client.adminUsers({ action: 'reset_password', user_id: selectedRoleUser.userId });
+    showIssuedCredentials({
+      ...res,
+      organization_id: selectedRoleUser.orgId || $('roleOrg').value,
+      primary_position: $('rolePrimaryPos').value,
+      extra_positions: [...selectedExtraSet],
+      max_devices: Number($('roleMaxDevices').value || 2),
+    });
+    setStatus(t('saved'));
+    setRoleFormStatus(t('saved'));
+  } catch (err) {
+    const msg = err?.message || 'Reset password failed';
+    setRoleFormStatus(msg, 'error');
+    setStatus(msg, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+$('roleModalResetDevBtn')?.addEventListener('click', async () => {
+  if (!selectedRoleUser?.userId || !selectedRoleUser?.orgId) return;
+  const btn = $('roleModalResetDevBtn');
+  if (btn) btn.disabled = true;
+  setRoleFormStatus('');
+  try {
+    await client.adminResetUserDevices({
+      p_user_id: selectedRoleUser.userId,
+      p_org_id: selectedRoleUser.orgId,
+      p_device_id: null,
+    });
+    setStatus(t('saved'));
+    setRoleFormStatus(t('saved'));
+    await refreshAll();
+  } catch (err) {
+    const msg = err?.message || 'Reset devices failed';
+    setRoleFormStatus(msg, 'error');
+    setStatus(msg, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+});
+$('roleDeleteUserBtn')?.addEventListener('click', () => {
+  if (!selectedRoleUser?.userId) return;
+  const u = userById(selectedRoleUser.userId) || {
+    id: selectedRoleUser.userId,
+    email: selectedRoleUser.email,
+    login_name: selectedRoleUser.loginName,
+    full_name: selectedRoleUser.fullName,
+  };
+  confirmAndDeleteUser(u);
 });
 $('roleGrantFreeAccess')?.addEventListener('change', syncGrantDaysVisibility);
 $('roleTesterPresetBtn')?.addEventListener('click', () => {
@@ -2428,6 +2629,7 @@ $('roleTesterPresetBtn')?.addEventListener('click', () => {
     $('roleMaxDevices').value = '2';
   }
   syncGrantDaysVisibility();
+  setRoleFormStatus(t('testerPresetApplied'));
 });
 
 $('orgGenCode').addEventListener('click', () => {
@@ -2452,6 +2654,7 @@ function applyWorkspaceAuthContext(ctx) {
   const isSuper = Boolean(ctx?.is_super_admin);
   const isMgr = Boolean(ctx?.is_admin_manager && perms.length > 0);
   if (!isSuper && !isMgr) return false;
+  currentAdminUserId = ctx?.user_id || client.session?.user?.id || null;
   adminAccess = {
     isSuperAdmin: isSuper,
     isManager: isMgr,
@@ -2491,7 +2694,9 @@ $('admLoginForm').addEventListener('submit', async e => {
 
 $('signOutBtn').addEventListener('click', async () => {
   await client.signOut();
+  currentAdminUserId = null;
   adminAccess = { isSuperAdmin: false, isManager: false, permissions: [], regionScope: null };
+  closeRoleEditorModal();
   $('admLoginCard').hidden = false;
   $('admWorkspace').hidden = true;
   $('signOutBtn').hidden = true;
@@ -2592,11 +2797,20 @@ $('orgForm').addEventListener('submit', async e => {
 
 $('roleForm').addEventListener('submit', async e => {
   e.preventDefault();
+  setRoleFormStatus('');
   const isSelectedMode = Boolean(selectedRoleUser?.userId);
   const loginValue = isSelectedMode ? selectedRoleUser.loginName : $('roleUserId').value.trim();
   const orgId = $('roleOrg').value;
   const primaryPos = $('rolePrimaryPos').value;
   const role = $('roleName').value;
+  if (!orgId) {
+    setRoleFormStatus(lang === 'ru' ? 'Выберите организацию/школу' : 'Ташкилот/мактабро интихоб кунед', 'error');
+    return;
+  }
+  if (!primaryPos) {
+    setRoleFormStatus(lang === 'ru' ? 'Выберите должность' : 'Вазифаро интихоб кунед', 'error');
+    return;
+  }
   const extraPositions = [...selectedExtraSet].filter(c => c !== primaryPos);
   const maxExtra = Math.max(extraPositions.length, Number($('roleMaxExtra').value || 0));
   const maxDevices = Math.max(1, Number($('roleMaxDevices').value || 2));
@@ -2617,8 +2831,9 @@ $('roleForm').addEventListener('submit', async e => {
   try {
     const res = await client.adminUsers({
       action: 'assign_or_create',
-      ...(isSelectedMode ? { user_id: selectedRoleUser.userId } : {}),
-      ...(loginValue ? { login: loginValue } : {}),
+      ...(isSelectedMode
+        ? { user_id: selectedRoleUser.userId }
+        : (loginValue ? { login: loginValue } : {})),
       org_id: orgId,
       role,
       primary_position: primaryPos,
@@ -2639,17 +2854,16 @@ $('roleForm').addEventListener('submit', async e => {
     } else {
       $('issuedAccessCard').hidden = true;
     }
-    if (selectedRoleUser) {
-      selectedRoleUser.orgId = orgId;
-      selectedRoleUser.membershipId = res?.membership_id || selectedRoleUser.membershipId;
-    }
     $('roleTempPassword').value = '';
     $('roleResetPass').checked = false;
     const savedLabel = res?.login_name || loginValue || fullName || '—';
+    closeRoleEditorModal();
     setStatus(t('savedUserPerms').replace('{login}', savedLabel));
     await refreshAll();
   } catch (err) {
-    setStatus(err.message, 'error');
+    const msg = err?.message || 'Error';
+    setRoleFormStatus(msg, 'error');
+    setStatus(msg, 'error');
   } finally {
     if (submitBtn) submitBtn.disabled = false;
   }

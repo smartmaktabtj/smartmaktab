@@ -238,6 +238,8 @@ export function createCloudClient({
     adminAssignMembership: args => rpc('admin_assign_membership', args),
     adminRemoveMembership: id => rpc('admin_remove_membership', { p_membership_id: id }),
     adminResetUserDevices: args => rpc('admin_reset_user_devices', args),
+    adminDeleteUser: userId => invokeFunction('admin-users', { action: 'delete_user', user_id: userId }),
+    deleteMyAccount: () => invokeFunction('admin-users', { action: 'delete_my_account' }),
     adminSetLicense: args => rpc('admin_set_license', args),
     adminReviewPayment: args => rpc('admin_review_payment', args),
     adminUpsertSubscriptionPlan: args => rpc('admin_upsert_subscription_plan', args),
