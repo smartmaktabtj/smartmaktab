@@ -78,12 +78,30 @@ test('Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll,
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       buffer: Buffer.from(docxBytes),
     });
+    // 1) Selecting file immediately displays editable student rows in the table before saving
+    await page.locator('#smStuSaveBtn').waitFor();
+    assert.equal(await page.locator('[data-stu-field="full_name"]').count(), 2);
+    assert.equal(await page.locator('[data-stu-field="full_name"]').first().inputValue(), 'Алиев Беҳрӯз');
+    // Inline edit before saving
+    await page.locator('[data-stu-field="full_name"]').first().fill('Алиев Беҳрӯз Рустамович');
+    // 2) Clicking Save saves & automatically sends the request
+    await page.locator('#smStuSaveBtn').click();
     await page.waitForFunction(() => /дархост|заявк/i.test(document.getElementById('smStuStatus')?.textContent || ''));
+    // 3) After sending, the student list stays right there in the table, ready to edit at any time, with Интизор + Бекор кардан
+    assert.equal(await page.locator('[data-stu-field="full_name"]').count(), 2);
+    assert.equal(await page.locator('[data-stu-field="full_name"]').first().inputValue(), 'Алиев Беҳрӯз Рустамович');
+    assert.ok((await page.locator('[data-stu-cancel-all-req]').count()) >= 1);
+    assert.ok((await page.locator('[data-stu-cancel-req]').count()) >= 2);
+    // 4) Check Requests subtab also shows the request + Бекор кардан next to Интизор, then cancel an accidental row or verify card
     await page.locator('[data-stu-tab="requests"]').click();
     await page.locator('.sm-req-card').first().waitFor();
     const reqText = await page.locator('#smStudentsPanel').innerText();
-    assert.match(reqText, /Алиев Беҳрӯз \(14\.05\.2013\)/);
+    assert.match(reqText, /Алиев Беҳрӯз Рустамович \(14\.05\.2013\)/);
     assert.match(reqText, /Маҳмудова Нигина/);
+    assert.ok((await page.locator('.sm-req-card [data-stu-cancel-all-req]').count()) >= 1);
+    // Test canceling erroneous pending request via Бекор кардан button right next to Интизор
+    await page.locator('.sm-req-card [data-stu-cancel-all-req]').first().click();
+    await page.waitForFunction(() => /Бекор шуд|Отменено/i.test(document.getElementById('smStudentsPanel')?.textContent || ''));
 
     // Return home & open Teacher Workload panel -> save 27h Higher category
     await homeView(page);

@@ -688,19 +688,62 @@ export async function loadStudentUpdateRequests(ctx) {
   return rows;
 }
 
-export async function submitStudentUpdateRequest(ctx, { classCode = '', actionType = 'import', replaceClass = false, rowsPayload = [], summaryText = '' }) {
+export async function submitStudentUpdateRequest(ctx, { requestId = '', classCode = '', actionType = 'import', replaceClass = false, rowsPayload = [], summaryText = '' }) {
   const c = resolvePhase2Context(ctx);
   const cleanRows = (Array.isArray(rowsPayload) ? rowsPayload : []).slice(0, 1500);
   if (!cleanRows.length) throw new Error('rows_payload_required');
 
+  const key = studentReqStoreKey(c.orgId);
+  const existingId = String(requestId || '').trim();
+  const cleanClass = String(classCode || '').trim().toUpperCase().slice(0, 24);
+  const cleanAction = ['import', 'add', 'update', 'delete'].includes(actionType) ? actionType : 'import';
+  const cleanSummary = String(summaryText || '').trim().slice(0, 400);
+
+  if (existingId) {
+    let updatedOnline = false;
+    if (c.isOnline) {
+      try {
+        const remoteId = await cloudRpc('update_pending_student_request', {
+          p_request_id: existingId,
+          p_class_code: cleanClass,
+          p_action_type: cleanAction,
+          p_replace_class: Boolean(replaceClass),
+          p_rows_payload: cleanRows,
+          p_summary_text: cleanSummary,
+        });
+        if (remoteId) updatedOnline = true;
+      } catch {}
+    }
+    const list = readJsonStore(key, []);
+    const idx = list.findIndex(r => r.id === existingId && r.status === 'pending');
+    if (idx >= 0) {
+      const updatedRec = {
+        ...list[idx],
+        class_code: cleanClass,
+        action_type: cleanAction,
+        replace_class: Boolean(replaceClass),
+        rows_payload: cleanRows,
+        summary_text: cleanSummary,
+        created_at: new Date().toISOString(),
+      };
+      list[idx] = updatedRec;
+      writeJsonStore(key, list);
+      return updatedRec;
+    }
+    if (updatedOnline) {
+      const refreshed = await loadStudentUpdateRequests(c);
+      return refreshed.find(r => r.id === existingId) || refreshed[0] || null;
+    }
+  }
+
   const rec = {
     id: makeUuid(),
     organization_id: c.orgId,
-    class_code: String(classCode || '').trim().toUpperCase().slice(0, 24),
-    action_type: ['import', 'add', 'update', 'delete'].includes(actionType) ? actionType : 'import',
+    class_code: cleanClass,
+    action_type: cleanAction,
     replace_class: Boolean(replaceClass),
     rows_payload: cleanRows,
-    summary_text: String(summaryText || '').trim().slice(0, 400),
+    summary_text: cleanSummary,
     requested_by: c.userId,
     requested_by_name: c.actorName || 'Корманд',
     requested_by_position: c.positionTitle || '',
@@ -727,10 +770,42 @@ export async function submitStudentUpdateRequest(ctx, { classCode = '', actionTy
     } catch {}
   }
 
-  const list = readJsonStore(studentReqStoreKey(c.orgId), []);
+  const list = readJsonStore(key, []);
   list.unshift(rec);
-  writeJsonStore(studentReqStoreKey(c.orgId), list);
+  writeJsonStore(key, list);
   return rec;
+}
+
+export async function cancelStudentUpdateRequest(ctx, requestId, note = '') {
+  const c = resolvePhase2Context(ctx);
+  const cleanId = String(requestId || '').trim();
+  if (!cleanId) return [];
+  const key = studentReqStoreKey(c.orgId);
+
+  if (c.isOnline) {
+    try {
+      await cloudRpc('cancel_student_update_request', {
+        p_request_id: cleanId,
+        p_note: String(note || ''),
+      });
+      const remoteList = await loadStudentUpdateRequests(c);
+      return remoteList;
+    } catch {}
+  }
+
+  const list = readJsonStore(key, []);
+  const idx = list.findIndex(r => r.id === cleanId);
+  if (idx >= 0 && list[idx].status === 'pending') {
+    list[idx] = {
+      ...list[idx],
+      status: 'cancelled',
+      reviewed_by_name: c.actorName || '',
+      review_note: String(note || 'Бекор карда шуд'),
+      reviewed_at: new Date().toISOString(),
+    };
+    writeJsonStore(key, list);
+  }
+  return list;
 }
 
 export async function reviewStudentUpdateRequest(ctx, requestId, decision, note = '') {

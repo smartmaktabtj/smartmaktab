@@ -221,6 +221,7 @@ before(async () => {
     '../supabase/migrations/20261202000100_aliya_school_context_and_audit.sql',
     '../supabase/migrations/20261202000200_admin_grant_user_access.sql',
     '../supabase/migrations/20261202000300_full_user_account_delete_and_assign_fix.sql',
+    '../supabase/migrations/20261203000100_student_requests_edit_and_cancel.sql',
   ]) {
     await db.exec(await read(m));
   }
@@ -356,6 +357,30 @@ test('Stage 4 DB: admin_managers scoped permissions, student birth_date + update
   const addedByReq = await as(5, () => q("select full_name, birth_date::text as bd from public.school_students where organization_id=$1 and full_name='Сафаров Рустам'", [schoolAId]));
   assert.equal(addedByReq.length, 1);
   assert.equal(addedByReq[0].bd, '2013-09-21');
+
+  // Requester can edit a pending student update request in-place and cancel an erroneous pending request
+  const cancelTestReqId = (await as(5, () => q(
+    "select public.submit_student_update_request($1,'6А','import',false,$2::jsonb,'Лоиҳаи иштибоҳӣ','','') as id",
+    [schoolAId, JSON.stringify([{ class_code: '6А', full_name: 'Хатоев Хато', birth_date: '2013-01-01', gender: 'male' }])],
+  )))[0].id;
+  await denied(as(6, () => q(
+    "select public.update_pending_student_request($1,'6А','import',false,$2::jsonb,'Таҳрир')",
+    [cancelTestReqId, JSON.stringify([{ class_code: '6А', full_name: 'Ислоҳшуда Хонанда', birth_date: '2013-02-02', gender: 'male' }])],
+  )));
+  await as(5, () => q(
+    "select public.update_pending_student_request($1,'6А','import',false,$2::jsonb,'Таҳрир шуд')",
+    [cancelTestReqId, JSON.stringify([{ class_code: '6А', full_name: 'Ислоҳшуда Хонанда', birth_date: '2013-02-02', gender: 'male' }])],
+  ));
+  const editedPending = (await as(5, () => q('select rows_payload, summary_text, status from public.student_update_requests where id=$1', [cancelTestReqId])))[0];
+  assert.equal(editedPending.status, 'pending');
+  assert.equal(editedPending.summary_text, 'Таҳрир шуд');
+  assert.equal(editedPending.rows_payload[0].full_name, 'Ислоҳшуда Хонанда');
+
+  await denied(as(6, () => q("select public.cancel_student_update_request($1,'no')", [cancelTestReqId])));
+  const cancelRes = (await as(5, () => q("select public.cancel_student_update_request($1,'Бекор карда шуд') as res", [cancelTestReqId])))[0].res;
+  assert.equal(cancelRes.status, 'cancelled');
+  const cancelledRow = (await as(5, () => q('select status from public.student_update_requests where id=$1', [cancelTestReqId])))[0];
+  assert.equal(cancelledRow.status, 'cancelled');
 
   // 4) Colleagues directory accessible to ordinary verified staff (uid 5), denied for school B (uid 6)
   const colleagues = (await as(5, () => q('select public.get_school_colleagues_directory($1) as list', [schoolAId])))[0].list;
