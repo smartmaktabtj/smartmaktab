@@ -682,19 +682,21 @@ test('Phase 2 browser: Роҳбари синф (class-teacher) adds/imports stud
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       buffer: Buffer.from(docxBytes),
     });
-    await page.waitForFunction(() => (document.getElementById('smGradesPanel')?.textContent || '').includes('Каримов Фирдавс'));
+    await page.waitForFunction(() => {
+      const inp = document.querySelector('#smGradesPanel input[data-roh-name="0"]');
+      return inp && inp.value.includes('Каримов Фирдавс');
+    });
 
     // Enter quarter grades directly in the inline subject matrix & save without approval
-    const firstCell = page.locator('#smGradesPanel input[data-roh-cell]').first();
+    const firstCell = page.locator('#smGradesPanel input[data-roh-cell="0::0"]');
     await firstCell.fill('9');
     await page.locator('#smRohSaveMatrixBtn').click();
-    await page.waitForFunction(() => /сабт шуд|сохранен/i.test(document.getElementById('smGradesStatus')?.textContent || ''));
+    await page.waitForFunction(() => /сабт|сохран/i.test(document.getElementById('smGrStatus')?.textContent || ''));
 
     // Also switch to single-student card view & verify saved grade persists
-    const stuVal = await page.locator('#smRohStudentSel option').nth(1).getAttribute('value');
-    await page.locator('#smRohStudentSel').selectOption(stuVal);
-    await page.locator('#smRohSaveStuBtn').waitFor();
-    assert.equal(await page.locator('#smGradesPanel input[data-roh-edit-idx="0"]').inputValue(), '9');
+    await page.locator('#smGradesPanel button[data-roh-edit-idx="0"]').click();
+    await page.locator('#smRohSaveStudentBtn').waitFor();
+    assert.equal(await page.locator('#smGradesPanel input[data-roh-sidx="0"]').inputValue(), '9');
 
     assert.deepEqual(errors, []);
   } finally {
