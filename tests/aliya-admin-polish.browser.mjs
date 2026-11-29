@@ -621,3 +621,148 @@ test('Cabinet settings: user self-deletes account with double confirm, wipes loc
     await browser.close();
   }
 });
+
+test('Step 3 registration: sequential birth date auto-formats DD.MM.YYYY, omits Фанни асосӣ / Давраи кор, and advances cleanly', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await mockSupabaseRoutes(page, { isSuperAdmin: false, aliyaEnabled: false });
+
+    await page.goto(`${base}/index.html?register=1`);
+    await page.locator('#primaryChoices input[value="school-teacher"]').check();
+    await page.locator('#toExtras').click();
+    await page.locator('#toProfile').click();
+
+    const step3Text = await page.locator('[data-step="3"]').innerText();
+    assert.equal(step3Text.includes('Фанни асосӣ'), false);
+    assert.equal(step3Text.includes('Давраи кор'), false);
+    assert.equal(await page.locator('#primaryRoleFields [data-setup-field="work-1"], #primaryRoleFields [data-setup-field="period"]').count(), 0);
+
+    await page.locator('#firstName').fill('Парвиз');
+    await page.locator('#lastName').fill('Шарипов');
+    await page.locator('#birthYear').click();
+    await page.locator('#birthYear').pressSequentially('15051985');
+    assert.equal(await page.locator('#birthYear').inputValue(), '15.05.1985');
+
+    await page.locator('#genderSelect').selectOption('male');
+    await page.locator('#specialtyInput').fill('Омӯзгор');
+    await page.locator('#eduYearsInput').fill('5');
+    await page.locator('#educationSelect').selectOption('higher');
+    await page.locator('#institutionTypeSelect').selectOption('school');
+    await page.locator('#institutionShiftsSelect').selectOption('two');
+
+    // Also test selecting class + subject without clicking Add button (auto-applies cleanly)
+    await page.locator('#primaryRoleFields [data-setup-field="instructionLanguage"]').selectOption('tg');
+    await page.locator('#primaryRoleFields [data-class-grade]').selectOption('5');
+    await page.locator('#primaryRoleFields [data-teaching-subject]').selectOption({ index: 1 });
+
+    await page.locator('#regLogin').fill('111111');
+    await page.locator('#regPassword').fill('111111');
+    await page.locator('#regPassword2').fill('111111');
+    await page.locator('#toSchoolStep').click();
+
+    assert.equal((await page.locator('#primaryError').innerText()).trim(), '');
+    await page.locator('[data-step="4"]').waitFor({ state: 'visible' });
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Admin Managers: creates manager with 6-char password, shows local form status & issued card, and passes user_id on edit', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+
+    const mgrList = [];
+    const managerCalls = [];
+    await page.route('https://*.supabase.co/**', async route => {
+      const url = route.request().url();
+      const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (url.includes('/rpc/get_my_workspace_context')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({
+            user_id: '03702b73-a307-4aca-b28f-680f4f453726',
+            is_super_admin: true,
+            is_admin_manager: false,
+            admin_permissions: ['orgs', 'verifications', 'roles', 'licenses', 'plans', 'payments', 'documents', 'managers'],
+            memberships: [],
+          }),
+        });
+      }
+      if (url.includes('/rpc/admin_list_admin_managers')) {
+        return route.fulfill({ status: 200, headers, body: JSON.stringify(mgrList) });
+      }
+      if (url.includes('/functions/v1/admin-users')) {
+        const body = JSON.parse(route.request().postData() || '{}');
+        if (body.action === 'list_users') {
+          return route.fulfill({ status: 200, headers, body: JSON.stringify({ users: [] }) });
+        }
+        if (body.action === 'create_or_update_admin_manager') {
+          managerCalls.push(body);
+          const uid = body.user_id || '99999999-9999-4999-8999-999999999001';
+          const idx = mgrList.findIndex(m => m.user_id === uid);
+          const rec = {
+            user_id: uid,
+            login_name: body.login || 'mgr_sughd',
+            full_name: body.full_name,
+            permissions: body.permissions,
+            region_scope: body.region_scope || '',
+            is_active: body.is_active !== false,
+            notes: body.notes || '',
+          };
+          if (idx >= 0) mgrList[idx] = rec;
+          else mgrList.unshift(rec);
+          return route.fulfill({
+            status: 200,
+            headers,
+            body: JSON.stringify({ ...rec, created: idx < 0, temporary_password: body.password || null }),
+          });
+        }
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({}) });
+      }
+      return route.fulfill({ status: 200, headers, body: '[]' });
+    });
+
+    await page.addInitScript(() => {
+      localStorage.setItem('smartmaktab.admin.session.v1', JSON.stringify({ access_token: 'tok', user: { id: '03702b73-a307-4aca-b28f-680f4f453726' } }));
+    });
+    await page.goto(`${base}/admin/index.html`);
+    await page.locator('#admWorkspace').waitFor({ state: 'visible' });
+    await page.locator('.adm-tabs button[data-tab="managers"]').click();
+
+    // 1. Create with 6-character password (previously blocked by minlength="8")
+    await page.locator('#mgrLogin').fill('mgr_sughd');
+    await page.locator('#mgrFullName').fill('Менеджер Суғд');
+    await page.locator('#mgrPassword').fill('111111');
+    await page.locator('#mgrRegionScope').selectOption('Суғд');
+    await page.locator('#mgrSaveBtn').click();
+
+    await page.locator('#mgrFormStatus').waitFor({ state: 'visible' });
+    assert.equal(managerCalls.length, 1);
+    assert.equal(managerCalls[0].login, 'mgr_sughd');
+    assert.equal(managerCalls[0].password, '111111');
+    assert.equal(await page.locator('#mgrIssuedCard').isVisible(), true);
+    assert.match(await page.locator('#mgrIssuedText').innerText(), /mgr_sughd[\s\S]*111111/);
+    assert.equal(await page.locator('#managersTbody tr', { hasText: 'Менеджер Суғд' }).count(), 1);
+
+    // 2. Edit manager passes user_id
+    await page.locator('#managersTbody tr', { hasText: 'Менеджер Суғд' }).locator('button', { hasText: /Таҳрир|Изменить/ }).click();
+    await page.locator('#mgrFullName').fill('Менеджер Суғд Нав');
+    await page.locator('#mgrSaveBtn').click();
+
+    await page.waitForFunction(() => document.querySelectorAll('#managersTbody tr').length === 1 && document.querySelector('#managersTbody').innerText.includes('Менеджер Суғд Нав'));
+    assert.equal(managerCalls.length, 2);
+    assert.equal(managerCalls[1].user_id, '99999999-9999-4999-8999-999999999001');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

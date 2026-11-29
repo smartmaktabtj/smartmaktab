@@ -100,6 +100,11 @@ const copy={
  aliyaYes:['+ Алия (30 сомони)','+ Алия (30 сомонӣ)'],
  selectedMain:['Основная должность: ','Вазифаи асосӣ: '],
  invalidProfile:['Заполните все обязательные поля анкеты (ФИО, дата рождения ДД.ММ.ГГГГ, пол, специальность, стаж, образование, тип учреждения и смены).','Ҳамаи майдонҳои ҳатмии варақаро пур кунед (Ном, насаб, санаи таваллуд рр.мм.сссс, ҷинс, ихтисос, собиқа, маълумот, навъи муассиса ва баст).'],
+ invalidFieldMissing:['Заполните или исправьте поле: ','Майдони зеринро дуруст пур кунед: '],
+ invalidBirthHint:['Укажите корректную дату рождения (ДД.ММ.ГГГГ, например 15.05.1985).','Санаи таваллудро дуруст ворид кунед (рр.мм.сссс, масалан 15.05.1985).'],
+ invalidExpHint:['Укажите стаж работы в образовании числом от 0 до 70.','Собиқаи корро бо рақам аз 0 то 70 ворид кунед.'],
+ invalidPassShort:['Пароль должен содержать минимум 6 символов (латиницей или цифрами).','Парол бояд на кам аз 6 аломат дошта бошад.'],
+ invalidPassMismatch:['Пароли в обоих полях не совпадают.','Паролҳо дар ҳар ду майдон якхела нестанд.'],
  invalidMethodGroups:['Укажите название и хотя бы один предмет для каждого методического объединения (от 1 до 5 групп).','Номи ҳар як иттиҳодияи методӣ ва ҳадди ақал як фанни онро интихоб кунед (аз 1 то 5 гурӯҳ).'],
  invalidMethodName:['Укажите название вашего методического объединения.','Номи иттиҳодияи методии худро ворид кунед.'],
  invalidOtherLang:['Укажите другой язык.','Забони дигарро нависед.'],
@@ -136,13 +141,27 @@ const hasCyrillic=value=>/[\u0400-\u04FF]/.test(String(value||''));
 
 function parseBirthDateValue(raw){
  const s=clean(raw);
- const m=s.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
- if(!m)return {valid:false};
- const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]);
- if(y<1940||y>2015||mo<1||mo>12||d<1||d>31)return {valid:false};
+ if(!s)return {valid:false};
+ let d=0,mo=0,y=0;
+ let m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+ if(m){
+  d=Number(m[1]);mo=Number(m[2]);y=Number(m[3]);
+ }else if((m=s.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/))){
+  y=Number(m[1]);mo=Number(m[2]);d=Number(m[3]);
+ }else{
+  const digits=s.replace(/\D+/g,'');
+  if(/^\d{8}$/.test(digits)){
+   d=Number(digits.slice(0,2));mo=Number(digits.slice(2,4));y=Number(digits.slice(4,8));
+  }else{
+   return {valid:false};
+  }
+ }
+ const maxYear=Math.max(2015,new Date().getFullYear()-14);
+ if(y<1935||y>maxYear||mo<1||mo>12||d<1||d>31)return {valid:false};
  const dt=new Date(y,mo-1,d);
  if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return {valid:false};
- return {valid:true,birthDate:`${m[1]}.${m[2]}.${m[3]}`,birthYear:m[3]};
+ const dd=String(d).padStart(2,'0'),mm=String(mo).padStart(2,'0'),yyyy=String(y);
+ return {valid:true,birthDate:`${dd}.${mm}.${yyyy}`,birthYear:yyyy};
 }
 
 function updateLatinWarnings(){
@@ -884,14 +903,26 @@ bindInput('lastName',v=>{state.person.last=v;});
 bindInput('middleName',v=>{state.person.middle=v;});
 $('birthYear')?.addEventListener('input',ev=>{
  const elInp=ev.target;
- const raw=elInp.value;
- if(ev.inputType!=='deleteContentBackward'&&/^\d{1,8}$/.test(raw)){
-  if(raw.length>=3&&raw.length<=4)elInp.value=`${raw.slice(0,2)}.${raw.slice(2)}`;
-  else if(raw.length>=5)elInp.value=`${raw.slice(0,2)}.${raw.slice(2,4)}.${raw.slice(4,8)}`;
+ const raw=String(elInp.value||'');
+ const digits=raw.replace(/\D+/g,'').slice(0,8);
+ if(ev.inputType!=='deleteContentBackward'){
+  if(digits.length>=5)elInp.value=`${digits.slice(0,2)}.${digits.slice(2,4)}.${digits.slice(4)}`;
+  else if(digits.length>=3)elInp.value=`${digits.slice(0,2)}.${digits.slice(2)}`;
+  else elInp.value=digits;
  }
  state.person.birthDate=elInp.value;
  const parsed=parseBirthDateValue(elInp.value);
  if(parsed.valid)state.person.birthYear=parsed.birthYear;
+});
+$('birthYear')?.addEventListener('blur',()=>{
+ const elInp=$('birthYear');
+ if(!elInp)return;
+ const parsed=parseBirthDateValue(elInp.value);
+ if(parsed.valid){
+  elInp.value=parsed.birthDate;
+  state.person.birthDate=parsed.birthDate;
+  state.person.birthYear=parsed.birthYear;
+ }
 });
 bindChange('genderSelect',v=>{state.person.gender=v;});
 bindInput('specialtyInput',v=>{state.person.specialty=v;});
@@ -911,6 +942,14 @@ $('langChoices').addEventListener('change',()=>{
  $('otherLangWrap').hidden=!checked.includes('other');
 });
 
+function focusStep3Error(node,message){
+ $('primaryError').textContent=message;
+ if(node&&typeof node.focus==='function'){
+  try{node.scrollIntoView({behavior:'smooth',block:'center'});}catch{}
+  node.focus({preventScroll:true});
+ }
+}
+
 $('toSchoolStep').addEventListener('click',()=>{
  const p=state.person;
  p.first=clean($('firstName').value);
@@ -920,39 +959,62 @@ $('toSchoolStep').addEventListener('click',()=>{
  const birthParsed=parseBirthDateValue(birthRaw);
  p.gender=$('genderSelect').value;
  p.specialty=clean($('specialtyInput').value);
- p.eduYears=clean($('eduYearsInput').value);
+ p.eduYears=clean($('eduYearsInput').value).replace(',','.');
  p.education=$('educationSelect').value;
  p.institutionType=$('institutionTypeSelect').value;
  p.institutionShifts=$('institutionShiftsSelect').value;
  state.customMethodName=clean($('customMethodNameInput').value);
  p.otherLanguage=clean($('otherLangInput').value);
 
- const exp=Number(p.eduYears);
- if(!p.first||!p.last||!birthParsed.valid||!p.gender||!p.specialty||!p.education||!p.institutionType||!p.institutionShifts||!Number.isFinite(exp)||exp<0||exp>70){
-  $('primaryError').textContent=t('invalidProfile');return;
- }
+ const fieldLabel=elNode=>{
+  const sp=elNode?.closest('label')?.querySelector('span');
+  return sp?clean(lang==='tg'?(sp.dataset.tg||sp.textContent):sp.textContent):'';
+ };
+ if(!p.first){focusStep3Error($('firstName'),`${t('invalidFieldMissing')}«${fieldLabel($('firstName'))}»`);return;}
+ if(!p.last){focusStep3Error($('lastName'),`${t('invalidFieldMissing')}«${fieldLabel($('lastName'))}»`);return;}
+ if(!birthParsed.valid){focusStep3Error($('birthYear'),t('invalidBirthHint'));return;}
+ $('birthYear').value=birthParsed.birthDate;
  p.birthDate=birthParsed.birthDate;
  p.birthYear=birthParsed.birthYear;
+ if(!p.gender){focusStep3Error($('genderSelect'),`${t('invalidFieldMissing')}«${fieldLabel($('genderSelect'))}»`);return;}
+ if(!p.specialty){focusStep3Error($('specialtyInput'),`${t('invalidFieldMissing')}«${fieldLabel($('specialtyInput'))}»`);return;}
+ const exp=p.eduYears===''?NaN:Number(p.eduYears);
+ if(!Number.isFinite(exp)||exp<0||exp>70){focusStep3Error($('eduYearsInput'),t('invalidExpHint'));return;}
+ if(!p.education){focusStep3Error($('educationSelect'),`${t('invalidFieldMissing')}«${fieldLabel($('educationSelect'))}»`);return;}
+ if(!p.institutionType){focusStep3Error($('institutionTypeSelect'),`${t('invalidFieldMissing')}«${fieldLabel($('institutionTypeSelect'))}»`);return;}
+ if(!p.institutionShifts){focusStep3Error($('institutionShiftsSelect'),`${t('invalidFieldMissing')}«${fieldLabel($('institutionShiftsSelect'))}»`);return;}
+
  if(hasMethodGroupsRole()&&!state.customMethodName){
-  $('primaryError').textContent=t('invalidMethodName');$('customMethodNameInput').focus();return;
+  focusStep3Error($('customMethodNameInput'),t('invalidMethodName'));return;
  }
  if(p.languages.includes('other')&&!p.otherLanguage){
-  $('primaryError').textContent=t('invalidOtherLang');$('otherLangInput').focus();return;
+  focusStep3Error($('otherLangInput'),t('invalidOtherLang'));return;
  }
  const loginVal=clean($('regLogin').value);
  const pass1=$('regPassword').value;
  const pass2=$('regPassword2').value;
  if(!useFileViewer){
   const parsed=normalizeLoginIdentifier(loginVal);
-  if(!loginVal||!parsed.valid||pass1.length<6||pass1!==pass2){
-   $('primaryError').textContent=t('invalidCreds');return;
+  if(!loginVal||!parsed.valid){
+   focusStep3Error($('regLogin'),t('invalidCreds'));return;
+  }
+  if(pass1.length<6){
+   focusStep3Error($('regPassword'),t('invalidPassShort'));return;
+  }
+  if(pass1!==pass2){
+   focusStep3Error($('regPassword2'),t('invalidPassMismatch'));return;
   }
   state.credentials={login:loginVal,password:pass1,password2:pass2};
  }else{
   state.credentials={login:'',password:'',password2:''};
  }
  const roleErr=checkRoleFields($('primaryRoleFields'));
- if(roleErr){$('primaryError').textContent=roleErr;return;}
+ if(roleErr){
+  const msg=typeof roleErr==='string'?roleErr:roleErr.message;
+  const focusNode=typeof roleErr==='object'&&roleErr?roleErr.target:null;
+  focusStep3Error(focusNode,msg);
+  return;
+ }
  $('primaryError').textContent='';
  setStep(4);
 });

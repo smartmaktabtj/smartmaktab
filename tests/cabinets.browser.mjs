@@ -14,7 +14,8 @@ test('three physically separate synthetic workspaces work in Chromium',async()=>
     await page.goto(`${host}/cabinets/school/teacher.html?lang=tg`);
     assert.match(new URL(page.url()).pathname,/cabinets\/school\/teacher.html$/);
     assert.equal(await page.locator('#institutionPicker').isVisible(),false);
-    for(const [key,value] of Object.entries({first:'Демо',last:'Озмоиш', 'work-1':'Информатика'}))await page.locator(`[data-intake-field=${key}]`).fill(value);
+    assert.equal(await page.locator('[data-intake-field="work-1"], [data-intake-field="period"]').count(),0);
+    for(const [key,value] of Object.entries({first:'Демо',last:'Озмоиш'}))await page.locator(`[data-intake-field=${key}]`).fill(value);
     await page.locator('#saveRoleIntake').click();
     await page.locator('#institutionChoice').selectOption('demo-a');
     await page.locator('#confirmInstitution').click();

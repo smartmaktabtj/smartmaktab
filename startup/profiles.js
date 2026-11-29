@@ -78,13 +78,20 @@ function cloneControl(original,parent,fields,key,validators){
  input.value=typeof fields[key]==='string'?fields[key]:'';
  input.addEventListener('input',()=>{fields[key]=input.value;});
  input.addEventListener('change',()=>{fields[key]=input.value;});
- if(input.required)validators.push(()=>!input.value.trim()?fp('required'):null);
+ if(input.required)validators.push(()=>{
+  if(input.value.trim())return null;
+  const caption=label.querySelector('span')?.textContent?.trim();
+  return {message:caption?`${fp('required')} («${caption}»)`:fp('required'),target:input};
+ });
  localize(label);parent.append(label);return input;
 }
 function addClassControls(parent,fields,key,multiple,caption,validators,required=true){
  const area=el('div',undefined,'class-field'),title=el('strong',caption),host=el('div');host.dataset.setupClass=key;area.append(title,host);parent.append(area);
  const picker=mountClassPicker(host,{multiple,value:fields[key]??[],onChange:values=>{fields[key]=values;}});
- if(required)validators.push(()=>picker.read().length?null:fp('required'));
+ if(required)validators.push(()=>{
+  if(picker.read().length)return null;
+  return {message:caption?`${fp('required')} («${caption}»)`:fp('required'),target:host.querySelector('select,input,button')};
+ });
 }
 function addCheckGroup(parent,group,fields,key,validators,required=false){
  if(!group)return;
@@ -98,7 +105,11 @@ function addCheckGroup(parent,group,fields,key,validators,required=false){
   input.addEventListener('change',()=>{if(input.checked)values.add(input.value);else values.delete(input.value);fields[key]=[...values];});
   localize(node);items.append(node);
  }
- if(required)validators.push(()=>values.size?null:fp('required'));
+ if(required)validators.push(()=>{
+  if(values.size)return null;
+  const caption=title.textContent?.trim();
+  return {message:caption?`${fp('required')} («${caption}»)`:fp('required'),target:items.querySelector('input')};
+ });
 }
 function fillProfileFields(id,container,doc){
  const fields=dataForRole(id),validators=[],grid=el('div',undefined,'inputs'),groups=el('div',undefined,'profile-groups');
@@ -106,11 +117,11 @@ function fillProfileFields(id,container,doc){
  const original=doc.querySelector(id==='school-director'?'#directorPersonnelForm':'#roleIntakeForm');
  if(!original){container.dataset.roleReady='no';return;}
  if(id==='school-director'){
-  cloneControl(doc.getElementById('directorLeadYears'),grid,fields,'directorLeadYears',validators);
+  const leadInp=cloneControl(doc.getElementById('directorLeadYears'),grid,fields,'directorLeadYears',validators);
   cloneControl(doc.getElementById('directorUniversity'),grid,fields,'directorUniversity',validators);
   cloneControl(doc.getElementById('directorCategory'),grid,fields,'directorCategory',validators);
   validators.push(()=>{
-   if(Number(fields.directorLeadYears||0)>Number(state.person.eduYears||0))return fp('experience');
+   if(Number(fields.directorLeadYears||0)>Number(state.person.eduYears||0))return {message:fp('experience'),target:leadInp};
    return null;
   });
  }else{
@@ -136,7 +147,14 @@ function fillProfileFields(id,container,doc){
  if(id==='school-teacher'){
   const area=el('div',undefined,'class-field'),host=el('div');host.dataset.setupClass='teacherClasses';area.append(el('strong',fp('class')),host);groups.append(area);
   const editor=mountTeachingEditor(host,{value:fields.teacherTeaching,legacy:fields.teacherClasses,onChange:rows=>{fields.teacherTeaching=rows;}});
-  validators.push(()=>editor.read().length&&!editor.missing().length?null:fp('required'));
+  validators.push(()=>{
+   if(!editor.read().length){
+    const addBtn=host.querySelector('[data-add-class]');
+    if(addBtn&&!addBtn.disabled)addBtn.click();
+   }
+   if(editor.read().length&&!editor.missing().length)return null;
+   return {message:`${fp('required')} («${fp('class')}»)`,target:host.querySelector('[data-class-grade],select,button')};
+  });
   cloneControl(doc.getElementById('instructionLanguage'),grid,fields,'instructionLanguage',validators);
  }
  if(id==='school-library-head'){
