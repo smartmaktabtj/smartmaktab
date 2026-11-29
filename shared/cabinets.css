@@ -719,7 +719,7 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
 
   .sm-kitobkhona-hub{background:var(--paper,#fff);border:1px solid var(--line);border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:8px;min-height:190px;max-height:420px;flex:1 1 0;overflow:hidden;box-shadow:var(--sm-shadow-xs)}
   [data-theme="dark"] .sm-kitobkhona-hub{background:#1b2a24;border-color:var(--line)}
-  .sm-home-dual-grid .sm-kitobkhona-hub{max-height:none;height:100%}
+  .sm-home-dual-grid .sm-kitobkhona-hub{min-height:0;max-height:none;height:100%}
   .sm-hub-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
   .sm-hub-header h2{margin:0;font-size:1.02rem;font-weight:750;letter-spacing:-.02em;display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
   .sm-hub-header h2 .sm-ico{color:var(--brand)}

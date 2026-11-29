@@ -176,8 +176,14 @@ function ensureModalStyles() {
     .sm-workspace-shell>.sm-aliya-iframe-dialog.is-expanded[open]{position:absolute;inset:0;width:100%;height:100%;border-radius:0;display:flex;z-index:25;box-shadow:none;}
     .sm-aliya-iframe-dialog.is-reader[open],
     body>.sm-aliya-iframe-dialog.is-reader[open]{position:fixed !important;inset:0 !important;width:100vw !important;height:100dvh !important;margin:0 !important;border-radius:0 !important;border:0 !important;display:flex !important;z-index:1500 !important;box-shadow:none !important;background:#ffffff !important;}
-    .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-bar{display:none !important;}
-    .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-frame{background:#ffffff !important;}
+    .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-shell{position:relative;}
+    .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-bar{position:absolute !important;top:10px !important;right:12px !important;z-index:10 !important;background:transparent !important;border:0 !important;padding:0 !important;pointer-events:none !important;}
+    .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-bar>strong{display:none !important;}
+    .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-bar [data-close-reader]{pointer-events:auto !important;min-height:30px !important;padding:4px 9px !important;font-size:.76rem !important;background:rgba(255,255,255,.92) !important;color:#152e24 !important;border:1px solid rgba(15,46,34,.18) !important;box-shadow:0 4px 14px rgba(0,0,0,.12) !important;backdrop-filter:blur(8px);}
+    @media (max-width:820px){
+      .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-bar{top:auto !important;bottom:64px !important;right:10px !important;}
+    }
+    .sm-aliya-iframe-dialog.is-reader .sm-aliya-iframe-frame{width:100% !important;height:100% !important;background:#ffffff !important;}
     html.sm-reading-book header.top{display:none !important;}
 
     /* Modal fallback when outside .sm-workspace-shell (e.g., Admin portal) */
