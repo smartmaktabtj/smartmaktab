@@ -16,7 +16,7 @@
   <header class="ra-head">
     <a class="ra-back" id="raBack" href="../reader.html" aria-label="Бозгашт ба китоб">‹</a>
     <div class="ra-title"><b><span id="raEmb"></span>Алия</b><small id="raLabel">Китоб боргузорӣ мешавад…</small></div>
-    <button class="ra-notes" id="raNotesBtn" type="button" title="Ёддоштҳои ин китоб" aria-label="Ёддоштҳо">🔖 <span id="raNotesCount">0</span></button>
+    <button class="ra-notes" id="raNotesBtn" type="button" title="Ёддоштҳои ин китоб" aria-label="Ёддоштҳо" style="display:inline-flex;align-items:center;gap:5px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg><span id="raNotesCount">0</span></button>
   </header>
 
   <div class="ra-scroll" id="raScroll">
@@ -196,7 +196,7 @@
 
   // Ёддоштҳои ин китоб — дар варақаи поёнӣ
   $('raNotesBtn').addEventListener('click', function () {
-    var sh = AT.openSheet('<h3>🔖 Ёддоштҳо</h3><div id="raNotesList"></div>');
+    var sh = AT.openSheet('<h3 style="display:inline-flex;align-items:center;gap:7px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg><span>Ёддоштҳо</span></h3><div id="raNotesList"></div>');
     AT.renderNotesList(sh.querySelector('#raNotesList'), {
       book: bookUrl, onChange: updateCount,
       onGo: function (page) { if (host) { AT.closeSheet(); host.__kkReaderGoPage(page); } else location.href = readerHref(page); }

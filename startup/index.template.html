@@ -1,89 +1,305 @@
 <!doctype html>
-<html lang="tg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="theme-color" content="#123d30"><meta name="author" content="Парвиз Шарипов"><title>SmartMaktab</title><link rel="icon" type="image/png" href="./shared/brand-icon.png"><link rel="manifest" href="./manifest.webmanifest">
+<html lang="tg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><meta name="theme-color" content="#0f6248"><meta name="author" content="Парвиз Шарипов"><title>SmartMaktab</title><link rel="icon" type="image/png" href="./shared/brand-icon.png"><link rel="manifest" href="./manifest.webmanifest">
 <style>
-:root{font:16px/1.5 system-ui,sans-serif;color:#18372c;background:#eef5f0;--green:#135940;--line:#c9ded1;--muted:#4a6358;--paper:#fff;--page:#eef5f0;color-scheme:light}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}a{color:var(--green)}:focus-visible{outline:3px solid #257b5a;outline-offset:3px}
+:root{
+ font:16px/1.5 'Inter',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+ color:#152e24;
+ background:#eef5f0;
+ --green:#0f6248;
+ --green-hover:#0b4e39;
+ --green-soft:#e6f4ed;
+ --gold:#c9962c;
+ --line:#c8ddd1;
+ --line-strong:#9ec2af;
+ --muted:#4b6459;
+ --paper:#ffffff;
+ --surface-alt:#f6faf7;
+ --page:#eef5f0;
+ --danger:#dc2626;
+ --danger-soft:#fef2f2;
+ --danger-line:#fecaca;
+ --radius-ctrl:10px;
+ --radius-card:16px;
+ --shadow-xs:0 1px 2px rgba(15,46,34,.05);
+ --shadow-sm:0 2px 8px rgba(15,46,34,.07),0 1px 2px rgba(15,46,34,.04);
+ --shadow-md:0 14px 36px rgba(15,46,34,.09),0 3px 10px rgba(15,46,34,.04);
+ --shadow-btn:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(15,98,72,.22);
+ color-scheme:light;
+}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}h1,h2,h3,p{margin:0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}a{color:var(--green)}:focus-visible{outline:2.5px solid #25855a;outline-offset:2px}
+.sm-ico{display:inline-block;vertical-align:middle;flex-shrink:0}
+.sm-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@keyframes sm-spin{to{transform:rotate(360deg)}}
+
 .top,.foot,.statusbar,.role-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
-.brand{display:flex;gap:10px;align-items:center;color:#123d30;font-weight:800;text-decoration:none;font-size:1.2rem}
-.logo{background:#164a38;color:#e1f9e9;display:grid;place-items:center;width:34px;height:34px;border-radius:9px}
-.brand-logo{width:34px;height:34px;border-radius:9px;object-fit:cover;flex-shrink:0;display:block}
+.brand{display:inline-flex;gap:10px;align-items:center;color:#0f3d2e;font-weight:800;text-decoration:none;font-size:1.14rem;letter-spacing:-.02em}
+.brand-badge{font-size:.72rem;font-weight:650;padding:2px 8px;border-radius:999px;background:var(--green-soft);color:var(--green);border:1px solid #bbe0cb;letter-spacing:0}
+.logo{background:#164a38;color:#e1f9e9;display:grid;place-items:center;width:34px;height:34px;border-radius:10px}
+.brand-logo{width:34px;height:34px;border-radius:10px;object-fit:cover;flex-shrink:0;display:block;box-shadow:0 2px 6px rgba(15,46,34,.14)}
 .startup-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.theme-toggle,.language{font:inherit;font-size:.85rem;font-weight:650;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:var(--paper);color:inherit}
-.theme-toggle:hover{border-color:#54a781}
+
+.theme-toggle,.language{
+ font:inherit;font-size:.84rem;font-weight:650;
+ min-height:36px;padding:6px 11px;
+ border:1px solid var(--line);border-radius:var(--radius-ctrl);
+ background:var(--paper);color:inherit;
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ box-shadow:var(--shadow-xs);
+ transition:background .16s ease,border-color .16s ease,transform .14s ease,box-shadow .16s ease;
+}
+#themeToggle{width:36px;padding:0}
+.theme-toggle:hover{border-color:var(--line-strong);background:var(--surface-alt);box-shadow:var(--shadow-sm)}
+.theme-toggle:active{transform:translateY(1px)}
+
 .sm-upd-menu{position:relative}
-.sm-upd-menu summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;position:relative}
+.sm-upd-menu summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;position:relative;user-select:none}
 .sm-upd-menu summary::-webkit-details-marker{display:none}
-.sm-upd-badge{width:9px;height:9px;border-radius:50%;background:#e05246;display:inline-block;box-shadow:0 0 0 2px var(--paper)}
-.sm-upd-menu[open]>div{position:absolute;z-index:120;inset-inline-end:0;inset-block-start:calc(100% + 6px);display:flex;flex-direction:column;gap:6px;min-width:240px;width:max-content;max-width:calc(100vw - 20px);padding:8px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 26px #0004}
-.sm-upd-menu[open]>div button{width:100%;text-align:left;white-space:normal}
-.progress{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.progress li{font-size:.78rem;padding:6px 3px 4px;border-top:3px solid #c4d9cc;color:var(--muted);overflow-wrap:anywhere;transition:border-color .2s,color .2s}
-.progress [aria-current]{color:#123d30;border-color:#16734f;font-weight:800}
-.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,4vw,25px)}
-.panel h2{font-size:1.35rem;line-height:1.2;margin-bottom:6px}
-.intro{color:var(--muted);margin-bottom:12px;font-size:.93rem}
-.auth-card{max-width:520px;margin:14px auto;background:var(--page);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3.5vw,28px);display:grid;gap:14px}
-.auth-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.82rem;margin:2px 0}
+.sm-upd-badge{width:8px;height:8px;border-radius:50%;background:#e05246;display:inline-block;box-shadow:0 0 0 2px var(--paper)}
+.sm-upd-menu[open]>div{
+ position:absolute;z-index:400;inset-inline-end:0;inset-block-start:calc(100% + 7px);
+ display:flex;flex-direction:column;gap:6px;min-width:252px;width:max-content;max-width:calc(100vw - 20px);
+ padding:8px;background:var(--paper);border:1px solid var(--line);border-radius:14px;
+ box-shadow:var(--shadow-md);
+}
+.sm-upd-menu[open]>div button{width:100%;justify-content:flex-start;text-align:left;white-space:normal}
+
+.progress{
+ counter-reset:sm-step;
+ list-style:none;padding:0;margin:0;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
+}
+.progress li{
+ counter-increment:sm-step;
+ font-size:.78rem;font-weight:600;
+ padding:7px 8px 6px;
+ border-radius:10px;
+ border:1px solid var(--line);
+ background:var(--paper);
+ color:var(--muted);
+ display:flex;align-items:center;gap:7px;
+ min-width:0;overflow-wrap:anywhere;
+ transition:border-color .2s,background .2s,color .2s,box-shadow .2s;
+}
+.progress li::before{
+ content:counter(sm-step);
+ flex:0 0 21px;width:21px;height:21px;border-radius:999px;
+ background:var(--surface-alt);border:1px solid var(--line);
+ color:var(--muted);font-size:.72rem;font-weight:800;
+ display:grid;place-items:center;
+ transition:background .2s,color .2s,border-color .2s;
+}
+.progress [aria-current]{
+ color:var(--green);border-color:var(--green);
+ background:var(--green-soft);font-weight:750;
+ box-shadow:0 1px 4px rgba(15,98,72,.1);
+}
+.progress [aria-current]::before{
+ background:var(--green);border-color:var(--green);color:#fff;
+}
+
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-card);padding:clamp(14px,4vw,25px)}
+.panel h2{font-size:1.35rem;line-height:1.22;margin-bottom:6px;letter-spacing:-.02em}
+.intro{color:var(--muted);margin-bottom:12px;font-size:.92rem}
+
+#startupShell[data-screen="0"] .setup-step-body{
+ display:flex;flex-direction:column;justify-content:safe center;
+ background:
+  radial-gradient(640px 320px at 18% 12%,rgba(15,98,72,.08),transparent 70%),
+  radial-gradient(560px 300px at 85% 88%,rgba(201,150,44,.08),transparent 70%),
+  var(--paper);
+}
+.auth-card{
+ width:100%;max-width:480px;margin:12px auto;
+ background:var(--paper);
+ border:1px solid var(--line);
+ border-radius:20px;
+ padding:clamp(20px,3.6vw,30px);
+ display:grid;gap:14px;
+ box-shadow:var(--shadow-md);
+ position:relative;
+}
+.auth-card-head{display:flex;align-items:flex-start;gap:12px}
+.auth-emblem{
+ flex:0 0 42px;width:42px;height:42px;border-radius:12px;
+ background:linear-gradient(135deg,#0f6248,#1d8361);
+ color:#fff;display:grid;place-items:center;
+ box-shadow:0 4px 12px rgba(15,98,72,.24);
+}
+.auth-divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.8rem;font-weight:600;margin:4px 0 10px}
 .auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--line)}
-.inputs,.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.role{padding:10px 12px;text-align:left;border-radius:10px;border:1px solid var(--line);background:#f4faf6;min-width:0;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:space-between;gap:10px;transition:background .18s ease,border .18s ease,transform .18s ease}
-.role:hover{background:#e5f4eb;border-color:#72a78c;transform:translateY(-1px)}
-.role:has(input:checked){background:#dff3e7;border-color:#16734f}
-.role-main{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
-.role input{margin:0;accent-color:var(--green);flex:none}
+.auth-actions-stack{display:grid;gap:8px}
+
+.inputs,.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.role{
+ padding:11px 13px;text-align:left;border-radius:12px;
+ border:1px solid var(--line);background:var(--surface-alt);
+ min-width:0;overflow-wrap:anywhere;
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ transition:background .18s ease,border-color .18s ease,transform .16s ease,box-shadow .18s ease;
+}
+.role:hover{background:var(--green-soft);border-color:#72a78c;transform:translateY(-1px);box-shadow:var(--shadow-xs)}
+.role:has(input:checked){background:#dff3e7;border-color:var(--green);box-shadow:0 0 0 1px var(--green)}
+.role-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.role input{margin:0;width:17px;height:17px;accent-color:var(--green);flex:none}
 .role:has(input:disabled){opacity:.6}
-.role strong{display:block;color:#18372c;font-size:.95rem;line-height:1.25}
-.price-pill{flex:none;font-size:.8rem;font-weight:750;padding:3px 9px;border-radius:99px;background:#e4f4ea;color:#124d36;border:1px solid #b5dac3;white-space:nowrap}
-.aliya-card{margin-top:12px;padding:12px 14px;border-radius:12px;border:1.5px solid #2b825f;background:#eaf7f0;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.role strong{display:block;color:#152e24;font-size:.94rem;line-height:1.28}
+.price-pill{flex:none;font-size:.79rem;font-weight:750;padding:3px 9px;border-radius:99px;background:#e4f4ea;color:#114c35;border:1px solid #b5dac3;white-space:nowrap}
+
+.aliya-card{
+ margin-top:12px;padding:13px 15px;border-radius:14px;
+ border:1.5px solid rgba(201,150,44,.55);
+ background:linear-gradient(135deg,rgba(232,201,109,.14),rgba(15,98,72,.06));
+ display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;
+}
 .aliya-card label{display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;min-width:0}
 .aliya-card input{width:18px;height:18px;accent-color:var(--green);flex:none}
-.total-bar{margin-top:12px;padding:10px 14px;border-radius:11px;border:1px solid var(--line);background:#f7fbf8;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.total-bar{
+ margin-top:12px;padding:11px 15px;border-radius:12px;
+ border:1px solid var(--line);background:var(--surface-alt);
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+}
 .total-bar .total-val{font-size:1.05rem;font-weight:800;color:var(--green)}
-.field{display:grid;min-width:0;gap:4px;font-size:.88rem;font-weight:650}
-.field input,.field select{min-width:0;width:100%;background:var(--paper);border:1px solid #95b9a6;border-radius:8px;padding:8px 10px}
-.row{background:#f6faf7;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
-.row h3{margin:0;font-size:1.02rem;overflow-wrap:anywhere}
+
+.field{display:grid;min-width:0;gap:5px;font-size:.86rem;font-weight:650}
+.field input,.field select{
+ min-width:0;width:100%;min-height:40px;
+ background:var(--paper);border:1px solid #9ec0ae;border-radius:var(--radius-ctrl);
+ padding:8px 11px;
+ transition:border-color .15s ease,box-shadow .15s ease;
+}
+.field input:focus,.field select:focus{
+ outline:none;border-color:var(--green);
+ box-shadow:0 0 0 3px rgba(15,98,72,.14);
+}
+.input-icon-wrap{position:relative;display:flex;align-items:center}
+.input-icon-wrap .input-lead-ico{
+ position:absolute;left:11px;color:var(--muted);pointer-events:none;
+ display:inline-flex;align-items:center;justify-content:center;
+}
+.input-icon-wrap input{padding-left:36px}
+
+.row{background:var(--surface-alt);border:1px solid var(--line);border-radius:13px;padding:13px;margin-top:10px}
+.row h3{margin:0;font-size:1.01rem;overflow-wrap:anywhere}
 .row .inputs{margin-top:10px}
-.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:9px;background:var(--green);border:1px solid var(--green);color:white;text-decoration:none;font-weight:700;transition:background .18s ease,transform .18s ease}
-.button.alt{background:var(--paper);color:var(--green);border-color:var(--line)}
+
+.button{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ min-height:40px;padding:8px 15px;
+ border-radius:var(--radius-ctrl);
+ background:var(--green);border:1px solid var(--green);color:#fff;
+ box-shadow:var(--shadow-btn);
+ text-decoration:none;font-weight:700;font-size:.92rem;line-height:1.25;
+ transition:background .16s ease,border-color .16s ease,transform .14s ease,box-shadow .16s ease;
+}
+.button:hover:not(:disabled){background:var(--green-hover);border-color:var(--green-hover);transform:translateY(-.5px)}
+.button.alt{
+ background:var(--paper);color:var(--green);border-color:var(--line);
+ box-shadow:var(--shadow-xs);
+}
+.button.alt:hover:not(:disabled){background:var(--green-soft);border-color:var(--line-strong)}
+.button.danger{
+ background:var(--danger);border-color:var(--danger);color:#fff;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 5px rgba(220,38,38,.2);
+}
+.button.danger:hover:not(:disabled){background:#b91c1c;border-color:#b91c1c}
 .button.full{width:100%}
-.button:disabled{opacity:.55;cursor:not-allowed}
-.button:active{transform:translateY(1px)}
-.count{font-weight:800;background:#e7f4eb;padding:4px 9px;border-radius:7px;font-size:.86rem}
+.button:disabled{opacity:.58;cursor:not-allowed;transform:none;box-shadow:none}
+.button:active:not(:disabled){transform:translateY(1px) scale(.99)}
+.button.is-loading::before{
+ content:'';width:15px;height:15px;border-radius:50%;
+ border:2px solid currentColor;border-right-color:transparent;
+ animation:sm-spin .65s linear infinite;flex-shrink:0;
+}
+
+.count{font-weight:800;background:var(--green-soft);color:var(--green);padding:4px 10px;border-radius:8px;font-size:.85rem}
 .note,.small{font-size:.84rem;color:var(--muted)}
-.error{color:#892b21;font-weight:650;margin-top:6px;font-size:.9rem}
-.profile-fields{margin-top:14px}.profile-groups{display:grid;gap:12px;margin-top:10px}.choice-set{margin:0;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
-.choice-set legend,.choice-set summary{font-size:.9rem;font-weight:700;cursor:pointer}
-.checkboxes,.class-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
-.checkboxes label{font-size:.85rem;display:flex;gap:5px;align-items:center;background:var(--paper);padding:4px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.error{color:#b91c1c;font-weight:650;margin-top:4px;font-size:.88rem}
+.error:empty{display:none}
+.device-limit-box{margin-top:8px;padding:12px;border:1px solid var(--danger-line);background:var(--danger-soft);border-radius:12px;display:grid;gap:8px}
+.device-limit-title{font-weight:700;font-size:.86rem;color:#991b1b}
+.device-limit-list{display:grid;gap:7px}
+.device-limit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--paper);border:1px solid var(--danger-line);border-radius:9px;font-size:.82rem}
+.device-limit-info{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere}
+
+.profile-fields{margin-top:14px}.profile-groups{display:grid;gap:12px;margin-top:10px}.choice-set{margin:0;border:1px solid var(--line);border-radius:12px;padding:11px;min-width:0}
+.choice-set legend,.choice-set summary{font-size:.89rem;font-weight:700;cursor:pointer}
+.checkboxes,.class-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.checkboxes label{font-size:.85rem;display:flex;gap:6px;align-items:center;background:var(--paper);padding:5px 9px;border:1px solid var(--line);border-radius:8px;cursor:pointer;transition:border-color .14s,background .14s}
+.checkboxes label:has(input:checked){background:var(--green-soft);border-color:var(--line-strong)}
+.checkboxes input{accent-color:var(--green)}
 .class-selector-controls{display:flex;align-items:end;flex-wrap:wrap;gap:7px}.class-selector-controls .field{flex:1;min-width:106px}.class-field>strong{display:block;margin-bottom:5px;font-size:.87rem}.class-tags:empty{display:none}
 .teaching-entry{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:10px;align-items:end}.teaching-list{list-style:none;padding:0}.teaching-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0}.teaching-list li b{flex:1 1 12rem}
 #offlineDeck{background:var(--page);position:fixed;inset:0;display:flex;flex-direction:column;min-height:0}#offlineDeckHeader{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:46px;padding:5px 10px;border-bottom:1px solid var(--line);background:var(--paper)}#offlineFrameSlot{flex:1;min-height:0}#offlineFrameSlot iframe{width:100%;height:100%;border:0;display:block}#offlineNavStatus{flex-basis:100%;margin:0}#offlineNavStatus:empty{display:none}
-.ownership-notice{font-size:.76rem;text-align:center;color:var(--muted);padding:4px 12px;background:var(--page)}
+.ownership-notice{font-size:.75rem;text-align:center;color:var(--muted);padding:5px 12px;background:var(--page);border-top:1px solid var(--line)}
+
 #startupShell:not([hidden]){width:100%;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--paper)}
-#startupShell .top{min-height:52px;padding:8px clamp(12px,2.2vw,32px);background:var(--page);border-bottom:1px solid var(--line);flex:none}
-#startupShell .progress{padding:8px clamp(12px,2.3vw,36px) 2px;background:var(--page);border-bottom:1px solid var(--line);flex:none}
+#startupShell .top{min-height:54px;padding:8px clamp(12px,2.2vw,32px);background:var(--page);border-bottom:1px solid var(--line);flex:none}
+#startupShell .progress{padding:8px clamp(12px,2.3vw,36px);background:var(--page);border-bottom:1px solid var(--line);flex:none}
 #wizard{display:flex;flex:1 1 auto;min-height:0;padding:0;border:0;border-radius:0;background:transparent;overflow:hidden}
 #wizard>section{display:flex;flex-direction:column;width:100%;min-height:0}
-#wizard h2{padding:14px clamp(15px,2.6vw,42px) 6px;margin:0;flex:none;font-size:clamp(1.08rem,1.65vw,1.4rem);letter-spacing:-.02em}
-.setup-step-body{overflow:auto;min-height:0;padding:4px clamp(14px,2.6vw,42px) 14px;flex:1;scrollbar-gutter:stable;overscroll-behavior:contain}
-#startupShell .foot{flex:none;margin:0;padding:8px clamp(14px,2.6vw,42px);background:var(--page);border-top:1px solid var(--line)}
+#wizard h2{padding:14px clamp(15px,2.6vw,42px) 6px;margin:0;flex:none;font-size:clamp(1.1rem,1.65vw,1.42rem);letter-spacing:-.02em}
+.setup-step-body{overflow:auto;min-height:0;padding:6px clamp(14px,2.6vw,42px) 16px;flex:1;scrollbar-gutter:stable;overscroll-behavior:contain}
+#startupShell .foot{flex:none;margin:0;padding:10px clamp(14px,2.6vw,42px);background:var(--page);border-top:1px solid var(--line)}
 #startupShell .foot .error{flex-basis:100%;margin:0}#startupShell .foot .error:empty{display:none}
 #offlineDeck.reader-active #offlineDeckHeader{display:none}
-:root[data-theme="dark"]{color-scheme:dark;color:#edf6f0;background:#111a17;--page:#111a17;--green:#8eddb4;--line:#456055;--muted:#b7cbc0;--paper:#1b2923}
-[data-theme="dark"] .brand{color:#dbf4e6}[data-theme="dark"] .logo{background:#255e47}[data-theme="dark"] .progress li{border-top-color:#476256}[data-theme="dark"] .progress [aria-current]{color:#e0f8e9;border-color:#72c99d}
-[data-theme="dark"] .role,[data-theme="dark"] .row,[data-theme="dark"] .total-bar{background:#22362d}
-[data-theme="dark"] .role:hover,[data-theme="dark"] .role:has(input:checked){background:#29483a;border-color:#71af92}
+
+:root[data-theme="dark"]{
+ color-scheme:dark;
+ color:#edf6f0;
+ background:#111a17;
+ --page:#111a17;
+ --green:#7ce0ae;
+ --green-hover:#96ecc0;
+ --green-soft:#1d392d;
+ --line:#324c40;
+ --line-strong:#4d7663;
+ --muted:#b3c9bd;
+ --paper:#192822;
+ --surface-alt:#20332b;
+ --danger-soft:#34191b;
+ --danger-line:#6e2a2f;
+ --shadow-md:0 16px 40px rgba(0,0,0,.38),0 3px 10px rgba(0,0,0,.22);
+ --shadow-btn:inset 0 1px 0 rgba(255,255,255,.22),0 2px 6px rgba(0,0,0,.3);
+}
+[data-theme="dark"] .brand{color:#e2f7eb}
+[data-theme="dark"] .brand-badge{background:#1d392d;border-color:#35634e;color:#9ce7c1}
+[data-theme="dark"] .logo{background:#255e47}
+[data-theme="dark"] #startupShell[data-screen="0"] .setup-step-body{
+ background:
+  radial-gradient(640px 320px at 18% 12%,rgba(124,224,174,.07),transparent 70%),
+  radial-gradient(560px 300px at 85% 88%,rgba(232,201,109,.06),transparent 70%),
+  #111a17;
+}
+[data-theme="dark"] .progress li{background:#182620;border-color:#2e473c}
+[data-theme="dark"] .progress li::before{background:#22352d;border-color:#385649;color:#b7cbc0}
+[data-theme="dark"] .progress [aria-current]{color:#dff9ea;border-color:#72c99d;background:#214033}
+[data-theme="dark"] .progress [aria-current]::before{background:#7ce0ae;border-color:#7ce0ae;color:#0d241a}
+[data-theme="dark"] .role,[data-theme="dark"] .row,[data-theme="dark"] .total-bar{background:#20332b}
+[data-theme="dark"] .role:hover,[data-theme="dark"] .role:has(input:checked){background:#274437;border-color:#71af92}
 [data-theme="dark"] .role strong{color:#eef8f2}
-[data-theme="dark"] .price-pill{background:#183a2d;color:#a5ecc7;border-color:#3b755b}
-[data-theme="dark"] .aliya-card{background:#1a3a2c;border-color:#47a47b}
-[data-theme="dark"] .field input,[data-theme="dark"] .field select,[data-theme="dark"] .language{background:#141f1a;border-color:#536e61;color:#eef8f2}
-[data-theme="dark"] .button{color:#10281d}[data-theme="dark"] .button.alt{background:#24382e;color:#a3e6c3}
-[data-theme="dark"] .count{color:#c9f1da;background:#2f4d3e}[data-theme="dark"] .error{color:#ffc7b9}
-[data-step]:not([hidden]){animation:step-in .26s cubic-bezier(.2,.7,.2,1) both}
-@keyframes step-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+[data-theme="dark"] .price-pill{background:#17372a;color:#a5ecc7;border-color:#3b755b}
+[data-theme="dark"] .aliya-card{background:linear-gradient(135deg,rgba(232,201,109,.15),rgba(26,58,44,.65));border-color:rgba(232,201,109,.45)}
+[data-theme="dark"] .field input,[data-theme="dark"] .field select,[data-theme="dark"] .language{background:#131f1a;border-color:#446355;color:#eef8f2}
+[data-theme="dark"] .field input:focus,[data-theme="dark"] .field select:focus{border-color:#7ce0ae;box-shadow:0 0 0 3px rgba(124,224,174,.18)}
+[data-theme="dark"] .button{color:#0e251b}
+[data-theme="dark"] .button.alt{background:#21352c;color:#a6ebc7;border-color:#3a594b}
+[data-theme="dark"] .button.alt:hover:not(:disabled){background:#284237;border-color:#56836e}
+[data-theme="dark"] .button.danger{color:#fff}
+[data-theme="dark"] .count{color:#c9f1da;background:#264536}
+[data-theme="dark"] .error{color:#fca5a5}
+[data-theme="dark"] .device-limit-title{color:#fca5a5}
+
+[data-step]:not([hidden]){animation:step-in .24s cubic-bezier(.2,.7,.2,1) both}
+@keyframes step-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(min-width:1050px){#startupShell .choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:680px){.inputs,.choices,.teaching-entry{grid-template-columns:1fr}.progress li{font-size:.66rem}}
+@media(max-width:680px){
+ .inputs,.choices,.teaching-entry{grid-template-columns:1fr}
+ .brand-badge{display:none}
+ .progress{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .progress li{font-size:.72rem;padding:5px 7px}
+ .theme-toggle,.button{min-height:40px}
+ #themeToggle{width:40px}
+}
 @media(max-height:360px){#startupShell:not([hidden]){height:auto;min-height:100dvh;overflow:visible}#wizard,#wizard>section,.setup-step-body{overflow:visible;height:auto;min-height:auto}}
 @@SPLASH_CSS@@
 </style><style>
@@ -91,19 +307,33 @@ input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear{display:none;}
 .pass-wrap{position:relative;display:flex;align-items:center}
 .pass-wrap input{width:100%;padding-right:42px}
-.pass-eye{position:absolute;right:8px;background:none;border:0;cursor:pointer;font-size:16px;padding:4px;line-height:1}
-.latin-warn{color:#b45309;font-size:.82rem;font-weight:650;margin:0}
-[data-theme="dark"] .latin-warn{color:#fbbf24}
+.pass-wrap.has-lead input{padding-left:36px}
+.pass-eye{
+ position:absolute;right:5px;width:32px;height:32px;border-radius:8px;
+ background:transparent;border:0;cursor:pointer;color:var(--muted);
+ display:inline-grid;place-items:center;padding:0;line-height:1;
+ transition:background .14s,color .14s;
+}
+.pass-eye:hover{background:rgba(15,98,72,.09);color:var(--green)}
+[data-theme="dark"] .pass-eye:hover{background:rgba(124,224,174,.14)}
+.latin-warn{
+ display:flex;align-items:flex-start;gap:7px;
+ padding:7px 10px;border-radius:9px;
+ background:#fffbeb;border:1px solid #fde68a;
+ color:#b45309;font-size:.81rem;font-weight:650;margin:0;line-height:1.35;
+}
+.latin-warn .sm-ico{margin-top:1px;color:#d97706}
+[data-theme="dark"] .latin-warn{background:rgba(245,158,11,.12);border-color:rgba(251,191,36,.35);color:#fbbf24}
 </style>
 </head><body><div class="shell" id="startupShell" data-screen="0">
-<header class="top"><a href="./index.html" class="brand"><img src="./shared/brand-icon.png" alt="" class="brand-logo" width="34" height="34">SmartMaktab</a>
+<header class="top"><a href="./index.html" class="brand"><img src="./shared/brand-icon.png" alt="" class="brand-logo" width="34" height="34"><span>SmartMaktab</span><span class="brand-badge" data-tg="Системаи маориф">Системаи маориф</span></a>
 <div class="startup-actions">
-<details id="startupUpdateMenu" class="sm-upd-menu"><summary class="theme-toggle" id="startupUpdateBtn" title="Навсозӣ"><span aria-hidden="true">↻</span> <span data-tg="Навсозӣ">Навсозӣ</span><span id="startupUpdateDot" class="sm-upd-badge" hidden></span></summary><div>
-<button type="button" id="updAppBtn" class="button alt" data-tg="Навсозии барнома">Навсозии барнома</button>
-<button type="button" id="updWinBtn" class="button alt" data-tg="Боргирӣ барои Windows (.exe)">Боргирӣ барои Windows (.exe)</button>
+<details id="startupUpdateMenu" class="sm-upd-menu"><summary class="theme-toggle" id="startupUpdateBtn" title="Навсозӣ"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span data-tg="Навсозӣ">Навсозӣ</span><span id="startupUpdateDot" class="sm-upd-badge" hidden></span></summary><div>
+<button type="button" id="updAppBtn" class="button alt"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span data-tg="Навсозии барнома">Навсозии барнома</span></button>
+<button type="button" id="updWinBtn" class="button alt"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span data-tg="Боргирӣ барои Windows (.exe)">Боргирӣ барои Windows (.exe)</span></button>
 <p id="updStatusLine" class="small" style="margin:2px 4px 0" hidden></p>
 </div></details>
-<button type="button" id="themeToggle" class="theme-toggle">Реҷаи шабона</button>
+<button type="button" id="themeToggle" class="theme-toggle" aria-label="Реҷаи шабона"></button>
 </div></header>
 
 <ol id="regProgress" class="progress" aria-label="Қадамҳо" hidden>
@@ -120,26 +350,31 @@ input[type="password"]::-ms-clear{display:none;}
 <section data-step="0">
 <div class="setup-step-body">
 <form id="loginForm" class="auth-card" autocomplete="on">
+<div class="auth-card-head">
+<span class="auth-emblem" aria-hidden="true"><svg class="sm-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></span>
 <div>
-<h2 id="loginTitle" style="padding:0;margin-bottom:4px" data-tg="Воридшавӣ ба SmartMaktab">Воридшавӣ ба SmartMaktab</h2>
+<h2 id="loginTitle" style="padding:0;margin-bottom:3px" data-tg="Воридшавӣ ба SmartMaktab">Воридшавӣ ба SmartMaktab</h2>
 <p id="loginSubtitle" class="small" data-tg="Логин, рақами телефон ё Email ва пароли худро ворид кунед.">Логин, рақами телефон ё Email ва пароли худро ворид кунед.</p>
 </div>
-<label class="field"><span data-tg="Логин, телефон ё Email">Логин, телефон ё Email</span><input id="loginIdentifier" type="text" lang="en" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="масалан: sharipov, 907972295 ё email"></label>
-<label class="field"><span data-tg="Парол (Рамз)">Парол (Рамз)</span><div class="pass-wrap"><input id="loginPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password"><button type="button" id="toggleLoginPassword" class="pass-eye" aria-label="Показать пароль">👁️</button></div></label>
-<p class="latin-warn" id="loginLatinWarn" hidden data-tg="⚠️ Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.">⚠️ Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</p>
-<p class="error" id="loginError" role="status"></p>
-<div id="loginDeviceBlock" class="device-limit-box" hidden style="margin-top:10px;padding:12px;border:1px solid #fecaca;background:#fff5f5;border-radius:10px;">
- <div id="loginDeviceTitle" style="font-weight:600;font-size:14px;margin-bottom:8px;color:#991b1b;"></div>
- <div id="loginDeviceList" style="display:flex;flex-direction:column;gap:8px;"></div>
 </div>
-<button type="submit" id="loginSubmit" class="button full" data-tg="Ворид шудан">Ворид шудан</button>
+<label class="field"><span data-tg="Логин, телефон ё Email">Логин, телефон ё Email</span><div class="input-icon-wrap"><span class="input-lead-ico" aria-hidden="true"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span><input id="loginIdentifier" type="text" lang="en" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" placeholder="масалан: sharipov, 907972295 ё email"></div></label>
+<label class="field"><span data-tg="Парол (Рамз)">Парол (Рамз)</span><div class="pass-wrap has-lead input-icon-wrap"><span class="input-lead-ico" aria-hidden="true"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><input id="loginPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password"><button type="button" id="toggleLoginPassword" class="pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+<p class="latin-warn" id="loginLatinWarn" hidden><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span data-tg="Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.">Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</span></p>
+<p class="error" id="loginError" role="status"></p>
+<div id="loginDeviceBlock" class="device-limit-box" hidden>
+ <div id="loginDeviceTitle" class="device-limit-title"></div>
+ <div id="loginDeviceList" class="device-limit-list"></div>
+</div>
+<button type="submit" id="loginSubmit" class="button full"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span data-tg="Ворид шудан">Ворид шудан</span></button>
 <p class="small" style="text-align:center;margin:0" data-tg="Рамзро фаромӯш кардед? Ба роҳбари муассиса (бахши «Корбарон») ё шуъбаи маориф муроҷиат намоед.">Рамзро фаромӯш кардед? Ба роҳбари муассиса (бахши «Корбарон») ё шуъбаи маориф муроҷиат намоед.</p>
 <div id="schoolAuthExtras">
 <div class="auth-divider"><span data-tg="ё">ё</span></div>
-<button type="button" id="goToRegister" class="button alt full" data-tg="Бақайдгирӣ">Бақайдгирӣ</button>
-<button type="button" id="goAuthorityLogin" class="button alt full" style="margin-top:8px" data-tg="Раёсат ва Маориф">Раёсат ва Маориф</button>
+<div class="auth-actions-stack">
+<button type="button" id="goToRegister" class="button alt full"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg><span data-tg="Бақайдгирӣ">Бақайдгирӣ</span></button>
+<button type="button" id="goAuthorityLogin" class="button alt full"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg><span data-tg="Раёсат ва Маориф">Раёсат ва Маориф</span></button>
 </div>
-<button type="button" id="backAuthorityLogin" class="button alt full" hidden data-tg="← Бозгашт барои дохил шудан ба мактаб">← Бозгашт барои дохил шудан ба мактаб</button>
+</div>
+<button type="button" id="backAuthorityLogin" class="button alt full" hidden><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span data-tg="Бозгашт барои дохил шудан ба мактаб">Бозгашт барои дохил шудан ба мактаб</span></button>
 </form>
 </div>
 </section>
@@ -152,8 +387,8 @@ input[type="password"]::-ms-clear{display:none;}
 <div id="primaryChoices" class="choices"></div>
 </div>
 <div class="foot">
-<button type="button" class="button alt" data-back="0" data-tg="Бозгашт">Бозгашт</button>
-<button type="button" class="button" id="toExtras" disabled data-tg="Идома">Идома</button>
+<button type="button" class="button alt" data-back="0"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span data-tg="Бозгашт">Бозгашт</span></button>
+<button type="button" class="button" id="toExtras" disabled><span data-tg="Идома">Идома</span><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
 </div>
 </section>
 
@@ -171,13 +406,13 @@ input[type="password"]::-ms-clear{display:none;}
 <div id="methodGroupsSetupBox" class="row" hidden style="margin-top:12px;border-color:#2b825f">
 <div class="role-head">
 <h3 data-tg="Иттиҳодияҳои методии фаннӣ (аз 1 то 5 гурӯҳ)">Иттиҳодияҳои методии фаннӣ (аз 1 то 5 гурӯҳ)</h3>
-<button type="button" id="addMethodGroupBtn" class="button alt" data-tg="+ Иловаи гурӯҳ">+ Иловаи гурӯҳ</button>
+<button type="button" id="addMethodGroupBtn" class="button alt"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span data-tg="Иловаи гурӯҳ">Иловаи гурӯҳ</span></button>
 </div>
 <p class="small" style="margin-top:4px" data-tg="То 5 иттиҳодияи методиро созед ва барои ҳар кадомаш фанҳоро интихоб кунед.">То 5 иттиҳодияи методиро созед ва барои ҳар кадомаш фанҳоро интихоб кунед.</p>
 <div id="methodGroupsList"></div>
 </div>
 <div class="aliya-card">
-<label><input type="checkbox" id="aliyaAddonToggle"><div><strong data-tg="Функсияи Алия (ёрдамчии интеллектуалӣ)">Функсияи Алия (ёрдамчии интеллектуалӣ)</strong><span class="small" data-tg="Ихтиёрӣ барои ҳамаи вазифаҳо: кӯмак дар ҳуҷҷатҳо ва китобхона">Ихтиёрӣ барои ҳамаи вазифаҳо: кӯмак дар ҳуҷҷатҳо ва китобхона</span></div></label>
+<label><input type="checkbox" id="aliyaAddonToggle"><div><strong data-tg="Функсияи Алия (ёрдамчии интеллектуалӣ)">Функсияи Алия (ёрдамчии интеллектуалӣ)</strong><span class="small" style="display:block" data-tg="Ихтиёрӣ барои ҳамаи вазифаҳо: кӯмак дар ҳуҷҷатҳо ва китобхона">Ихтиёрӣ барои ҳамаи вазифаҳо: кӯмак дар ҳуҷҷатҳо ва китобхона</span></div></label>
 <span class="price-pill">+30 сомонӣ</span>
 </div>
 <div class="total-bar">
@@ -186,8 +421,8 @@ input[type="password"]::-ms-clear{display:none;}
 </div>
 </div>
 <div class="foot">
-<button type="button" class="button alt" data-back="1" data-tg="Бозгашт">Бозгашт</button>
-<button type="button" class="button" id="toProfile" data-tg="Идома">Идома</button>
+<button type="button" class="button alt" data-back="1"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span data-tg="Бозгашт">Бозгашт</span></button>
+<button type="button" class="button" id="toProfile"><span data-tg="Идома">Идома</span><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
 <p class="error" role="status" id="step2Error"></p>
 </div>
 </section>
@@ -230,17 +465,17 @@ input[type="password"]::-ms-clear{display:none;}
 <p class="small" style="margin-top:4px" data-tg="Барои ворид шудан дар ҳамин дастгоҳ ё дастгоҳи дигар логин (бо ҳуруфи лотинӣ a-z, рақами телефон ё Email) ва парол созед.">Барои ворид шудан дар ҳамин дастгоҳ ё дастгоҳи дигар логин (бо ҳуруфи лотинӣ a-z, рақами телефон ё Email) ва парол созед.</p>
 <div class="inputs">
 <label class="field"><span data-tg="Логин (лотинӣ), телефон ё Email *">Логин (лотинӣ), телефон ё Email *</span><input id="regLogin" required maxlength="100" lang="en" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="масалан: sharipov, 907972295 ё email"></label>
-<label class="field"><span data-tg="Парол (ҳадди ақал 6 аломат) *">Парол (ҳадди ақал 6 аломат) *</span><div class="pass-wrap"><input id="regPassword" type="password" required minlength="6" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"><button type="button" id="toggleRegPassword" class="pass-eye" aria-label="Показать пароль">👁️</button></div></label>
-<label class="field"><span data-tg="Тасдиқи парол *">Тасдиқи парол *</span><div class="pass-wrap"><input id="regPassword2" type="password" required minlength="6" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"><button type="button" id="toggleRegPassword2" class="pass-eye" aria-label="Показать пароль">👁️</button></div></label>
+<label class="field"><span data-tg="Парол (ҳадди ақал 6 аломат) *">Парол (ҳадди ақал 6 аломат) *</span><div class="pass-wrap"><input id="regPassword" type="password" required minlength="6" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"><button type="button" id="toggleRegPassword" class="pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+<label class="field"><span data-tg="Тасдиқи парол *">Тасдиқи парол *</span><div class="pass-wrap"><input id="regPassword2" type="password" required minlength="6" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="new-password"><button type="button" id="toggleRegPassword2" class="pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
 </div>
-<p class="latin-warn" id="regLatinWarn" hidden style="margin-top:6px" data-tg="⚠️ Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.">⚠️ Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</p>
+<p class="latin-warn" id="regLatinWarn" hidden style="margin-top:8px"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span data-tg="Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.">Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</span></p>
 </div>
 <p class="note" style="margin-top:8px" data-tg="Барои вазифаҳои иловагӣ маълумоти вазифаи асосӣ худкор гузошта мешавад. Онҳоро баъдтар дар бахши «Профил» тағйир додан мумкин аст.">Барои вазифаҳои иловагӣ маълумоти вазифаи асосӣ худкор гузошта мешавад. Онҳоро баъдтар дар бахши «Профил» тағйир додан мумкин аст.</p>
 </form>
 </div>
 <div class="foot">
-<button type="button" class="button alt" data-back="2" data-tg="Бозгашт">Бозгашт</button>
-<button type="button" class="button" id="toSchoolStep" data-tg="Ба интихоби муассиса">Ба интихоби муассиса</button>
+<button type="button" class="button alt" data-back="2"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span data-tg="Бозгашт">Бозгашт</span></button>
+<button type="button" class="button" id="toSchoolStep"><span data-tg="Ба интихоби муассиса">Ба интихоби муассиса</span><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>
 <p class="error" role="status" id="primaryError"></p>
 </div>
 </section>
@@ -251,13 +486,13 @@ input[type="password"]::-ms-clear{display:none;}
 <div class="setup-step-body">
 <p class="intro" data-tg="Муассисаро аз рӯи рақам ё ном ҷустуҷӯ кунед.">Муассисаро аз рӯи рақам ё ном ҷустуҷӯ кунед.</p>
 <div class="inputs">
-<label class="field"><span data-tg="Ҷустуҷӯи муассиса">Ҷустуҷӯи муассиса</span><input id="schoolSearch" type="search" maxlength="80" placeholder="МТМУ № 88" autocomplete="off"></label>
+<label class="field"><span data-tg="Ҷустуҷӯи муассиса">Ҷустуҷӯи муассиса</span><div class="input-icon-wrap"><span class="input-lead-ico" aria-hidden="true"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span><input id="schoolSearch" type="search" maxlength="80" placeholder="МТМУ № 88" autocomplete="off"></div></label>
 <label class="field"><span data-tg="Муассисаи асосӣ">Муассисаи асосӣ</span><select id="schoolChoice"></select></label>
 </div>
 <p id="schoolNotice" class="small" role="status" style="margin-top:6px"></p>
-<div style="margin-top:6px"><button type="button" class="button alt" id="retryBootstrapBtn" hidden data-tg="Аз нав бор кардани рӯйхати муассисаҳо">Аз нав бор кардани рӯйхати муассисаҳо</button></div>
+<div style="margin-top:6px"><button type="button" class="button alt" id="retryBootstrapBtn" hidden><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span data-tg="Аз нав бор кардани рӯйхати муассисаҳо">Аз нав бор кардани рӯйхати муассисаҳо</span></button></div>
 <div style="margin-top:8px">
-<button type="button" class="button alt" id="toggleNewSchoolBtn" data-tg="Муассисаи мо дар рӯйхат нест — Илова кардан">Муассисаи мо дар рӯйхат нест — Илова кардан</button>
+<button type="button" class="button alt" id="toggleNewSchoolBtn"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span data-tg="Муассисаи мо дар рӯйхат нест — Илова кардан">Муассисаи мо дар рӯйхат нест — Илова кардан</span></button>
 </div>
 <div id="newSchoolForm" class="row" hidden style="margin-top:10px">
 <p class="small" data-tg="Вилоят, шаҳр/ноҳия ва ҷамоатро интихоб карда, деҳа/маҳалла ва номи муассисаатонро ворид кунед:">Вилоят, шаҳр/ноҳия ва ҷамоатро интихоб карда, деҳа/маҳалла ва номи муассисаатонро ворид кунед:</p>
@@ -275,7 +510,7 @@ input[type="password"]::-ms-clear{display:none;}
 <div id="results"></div>
 </div>
 <div class="foot">
-<button type="button" class="button alt" data-back="3" data-tg="Бозгашт ба маълумот">Бозгашт ба маълумот</button>
+<button type="button" class="button alt" data-back="3"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span data-tg="Бозгашт ба маълумот">Бозгашт ба маълумот</span></button>
 <button type="button" class="button" id="begin" disabled>Оғоз</button>
 <p class="error" role="status" id="beginError"></p>
 </div>
@@ -284,7 +519,7 @@ input[type="password"]::-ms-clear{display:none;}
 <footer class="ownership-notice no-print"><span data-tg="© Парвиз Шарипов. Ҳамаи ҳуқуқҳои муаллиф ҳифз шудаанд.">© Парвиз Шарипов. Ҳамаи ҳуқуқҳои муаллиф ҳифз шудаанд.</span></footer>
 <noscript><p class="note">Барои кори SmartMaktab JavaScript-ро фаъол кунед.</p></noscript>
 </div>
-<section id="offlineDeck" hidden aria-label="SmartMaktab"><div id="offlineDeckHeader"><button type="button" class="button alt" id="offlineBack" data-tg="Бозгашт">Бозгашт</button><strong id="offlineTitle">SmartMaktab</strong><p id="offlineNavStatus" class="note" role="status"></p></div><div id="offlineFrameSlot"></div></section>
+<section id="offlineDeck" hidden aria-label="SmartMaktab"><div id="offlineDeckHeader"><button type="button" class="button alt" id="offlineBack"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span data-tg="Бозгашт">Бозгашт</span></button><strong id="offlineTitle">SmartMaktab</strong><p id="offlineNavStatus" class="note" role="status"></p></div><div id="offlineFrameSlot"></div></section>
 <dialog id="brandSplash" class="brand-splash" aria-labelledby="splashTitle" aria-describedby="splashCaption">
 <div class="splash-stage"><svg class="splash-art" aria-hidden="true" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid slice"><ellipse class="splash-orbit" cx="500" cy="304" rx="368" ry="171" transform="rotate(-12 500 304)" pathLength="1"/><ellipse class="splash-orbit secondary" cx="500" cy="310" rx="408" ry="209" transform="rotate(13 500 310)" pathLength="1"/><path class="splash-route" pathLength="1" d="M0 467C163 467 184 229 360 229h83c44 0 58-50 108-50h89c154 0 180-74 360-74"/><path class="splash-route alt" pathLength="1" d="M0 497h103c112 0 111-95 231-95h149c70 0 83-40 150-40h85c143 0 146-30 282-30"/><circle class="splash-spark" cx="184" cy="308" r="4"/><circle class="splash-spark later" cx="769" cy="175" r="3"/><circle class="splash-spark later" cx="720" cy="419" r="2.6"/></svg>
 <div class="splash-content"><p id="splashKind" class="splash-kind"></p><h2 id="splashTitle" class="splash-word" aria-label="SmartMaktab"><span id="splashLetters" class="splash-letters" aria-hidden="true"></span><span id="splashCaret" class="splash-caret" aria-hidden="true"></span></h2><p id="splashCaption" class="splash-caption"></p><p id="splashRole" class="splash-role" hidden></p><div class="splash-meter" aria-hidden="true"></div></div>

@@ -3,6 +3,7 @@ import { DEFAULT_ALIYA_GATEWAY, extractAliyaTopic, gatewayEnabled, generateGatew
 import { readerStore } from './reader-memory.mjs';
 import { examplesForTerms, summarizeReaderText, termsFromText } from './reader-text.mjs';
 import { createAliyaDocxBytes, downloadBytes, safeSlug } from './reader-doc-export.mjs';
+import { smIcon, smIconNode } from './sm-icons.mjs';
 
 const copy = {
   title: ['Алия · Ёвари китобхон', 'Алия · Помощник читателя'],
@@ -93,7 +94,7 @@ function renderRichMarkdown(container, rawText) {
   const { topic, body } = extractAliyaTopic(rawText);
   if (topic) {
     const badge = el('div', 'aliya-topic-badge');
-    badge.textContent = `✦ ${topic}`;
+    badge.append(smIconNode('sparkles', 13), document.createTextNode(` ${topic}`));
     container.append(badge);
   }
   const lines = body.replace(/\r/g, '').split('\n');
@@ -292,7 +293,7 @@ export function makeReaderAliya(host, readContext, onClose) {
       '<svg viewBox="0 0 32 32" fill="currentColor"><path d="M16 4.2c1.1 5.9 3.9 8.7 9.8 9.8-5.9 1.1-8.7 3.9-9.8 9.8-1.1-5.9-3.9-8.7-9.8-9.8 5.9-1.1 8.7-3.9 9.8-9.8Z"/><circle cx="25.7" cy="7.3" r="1.55"/><circle cx="7" cy="24.7" r="1.15"/><path d="M24.3 21.8c.45 2.05 1.45 3.05 3.5 3.5-2.05.45-3.05 1.45-3.5 3.5-.45-2.05-1.45-3.05-3.5-3.5 2.05-.45 3.05-1.45 3.5-3.5Z"/></svg>';
     return i;
   };
-  const taskIcons = { summary: '📝', words: '📖', translate: '🌐', test: '✅', lesson: '🎓', notesTask: '📌', ask: '💬' };
+  const taskIcons = { summary: 'fileText', words: 'bookOpen', translate: 'globe', test: 'checkCircle', lesson: 'graduationCap', notesTask: 'pin', ask: 'messageSquare' };
 
   const notesClose = el('button', 'reader-button aliya-notes-close');
   notesClose.type = 'button';
@@ -564,7 +565,7 @@ export function makeReaderAliya(host, readContext, onClose) {
     close.textContent = '‹';
     close.setAttribute('aria-label', t('close'));
     notesJump.setAttribute('aria-label', t('notes'));
-    notesJump.textContent = `🔖 ${readNotes().length}`;
+    notesJump.innerHTML = `${smIcon('bookmark', 14)}<span>${readNotes().length}</span>`;
     notesClose.textContent = local('Пӯшидан', 'Закрыть');
     subline.textContent = book ? local(`«${book.title}» · саҳ. ${page}${doc ? ` аз ${doc.numPages}` : ''}`, `«${book.title}» · стр. ${page}${doc ? ` из ${doc.numPages}` : ''}`) : '';
     label.textContent = local('КИТОБИ КУШОДА', 'ОТКРЫТАЯ КНИГА');
@@ -575,7 +576,11 @@ export function makeReaderAliya(host, readContext, onClose) {
     progress.value = page;
     progress.setAttribute('aria-label', local('Пешрафти хондан', 'Прогресс чтения'));
     tasksTitle.textContent = local('Бо матни китоб кор кунед', 'Работайте с текстом книги');
-    sheetTitle.textContent = kind ? `${taskIcons[kind] || '✦'} ${kind === 'ask' ? t('askSend') : t(kind)}` : '';
+    if (kind) {
+      sheetTitle.replaceChildren(smIconNode(taskIcons[kind] || 'sparkles', 16), document.createTextNode(` ${kind === 'ask' ? t('askSend') : t(kind)}`));
+    } else {
+      sheetTitle.textContent = '';
+    }
     go.textContent = local('Оғоз', 'Начать');
     leave.textContent = local('Бекор', 'Отмена');
     summary.textContent = `${t('notes')} (${readNotes().length})`;
@@ -610,15 +615,18 @@ export function makeReaderAliya(host, readContext, onClose) {
           `Функсияи «Алия AI» (+30 сомонӣ / моҳ) ба нақшаи шумо дохил нест. Онро дар «Профил → Обуна ва пардохт» фаъол кунед.`,
           `Функция «Алия ИИ» (+30 сомони / мес) не включена в ваш тариф. Подключите её в разделе «Профиль → Подписка и оплата».`
         );
-    cloudBarText.textContent = aliyaAllowed
-      ? local(
-          `✦ Алия AI (Kitobkhona) — ИИ-таҳлил, OCR скан ва содироти Word/PDF`,
-          `✦ Алия ИИ (Kitobkhona) — полный ИИ-разбор, OCR сканов и экспорт Word/PDF`
-        )
-      : local(
-          `🔒 Алия AI (+30 сомонӣ / моҳ) — дар «Профил → Обуна» фаъол нест`,
-          `🔒 Алия ИИ (+30 сомони / мес) — не включена в тарифе (см. Профиль → Подписка)`
-        );
+    cloudBarText.replaceChildren(
+      smIconNode(aliyaAllowed ? 'sparkles' : 'lock', 14),
+      document.createTextNode(aliyaAllowed
+        ? local(
+            ' Алия AI (Kitobkhona) — ИИ-таҳлил, OCR скан ва содироти Word/PDF',
+            ' Алия ИИ (Kitobkhona) — полный ИИ-разбор, OCR сканов и экспорт Word/PDF'
+          )
+        : local(
+            ' Алия AI (+30 сомонӣ / моҳ) — дар «Профил → Обуна» фаъол нест',
+            ' Алия ИИ (+30 сомони / мес) — не включена в тарифе (см. Профиль → Подписка)'
+          )),
+    );
     if (!aliyaAllowed) cloud.checked = cloudBarToggle.checked = false;
     cloud.disabled = cloudBarToggle.disabled = busy || !aliyaAllowed;
     context.textContent = '';
@@ -644,7 +652,7 @@ export function makeReaderAliya(host, readContext, onClose) {
       if (!b.firstChild) {
         b.append(el('span', 'aliya-task-icon'), el('span', 'aliya-task-label'));
         b.firstChild.setAttribute('aria-hidden', 'true');
-        b.firstChild.textContent = taskIcons[k];
+        b.firstChild.innerHTML = smIcon(taskIcons[k] || 'sparkles', 17);
       }
       b.lastChild.textContent = t(k);
       b.disabled = !doc || busy;
@@ -777,7 +785,7 @@ export function makeReaderAliya(host, readContext, onClose) {
     const hdr = el('header');
     const lbl = el('strong');
     const metaEl = el('small');
-    lbl.textContent = `${taskIcons[key] || '✦'} ${key === 'ask' ? t('askSend') : t(key)}`;
+    lbl.append(smIconNode(taskIcons[key] || 'sparkles', 15), document.createTextNode(` ${key === 'ask' ? t('askSend') : t(key)}`));
     metaEl.textContent = local(`саҳ. ${a === b ? a : `${a}–${b}`}`, `стр. ${a === b ? a : `${a}–${b}`}`);
     hdr.append(lbl, metaEl);
     answerBody = el('div');

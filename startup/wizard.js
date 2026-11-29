@@ -316,9 +316,11 @@ function renderMethodGroups(){
   const head=el('div',undefined,'role-head');
   head.append(el('strong',`Гурӯҳи ${idx+1}`));
   if(state.methodGroups.length>1){
-   const rm=el('button','✕','button alt');
+   const rm=el('button',undefined,'button alt');
    rm.type='button';
-   rm.style.padding='4px 9px';
+   rm.style.cssText='padding:4px 8px;min-height:32px';
+   rm.setAttribute('aria-label','Ҳазф');
+   rm.innerHTML=smIcon('x',14);
    rm.addEventListener('click',()=>{
     state.methodGroups.splice(idx,1);
     renderMethodGroups();
@@ -665,18 +667,23 @@ async function showLoginDeviceLimit(accessToken,orgId){
   if(!Array.isArray(rows)||!rows.length){box.hidden=true;return;}
   for(const d of rows){
    const row=document.createElement('div');
-   row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#fff;border:1px solid #fecaca;border-radius:8px;font-size:13px;';
+   row.className='device-limit-row';
    const info=document.createElement('div');
-   const kindTag=d.device_kind==='mobile'?'📱':'💻';
+   info.className='device-limit-info';
+   const icoName=d.device_kind==='mobile'?'smartphone':'monitor';
    const lbl=d.device_label||d.device_id||'Device';
    const dt=d.last_seen_at?new Date(d.last_seen_at).toLocaleDateString():'';
-   info.textContent=`${kindTag} ${lbl}${dt?' · '+dt:''}`;
+   info.innerHTML=smIcon(icoName,15);
+   const txt=document.createElement('span');
+   txt.textContent=`${lbl}${dt?' · '+dt:''}`;
+   info.append(txt);
    const btn=document.createElement('button');
    btn.type='button';
+   btn.className='button danger';
+   btn.style.cssText='padding:4px 10px;min-height:30px;font-size:.78rem;flex-shrink:0';
    btn.textContent=t('deviceUnlinkBtn');
-   btn.style.cssText='padding:4px 10px;border-radius:6px;border:1px solid #dc2626;background:#dc2626;color:#fff;font-size:12px;cursor:pointer;flex-shrink:0;';
    btn.addEventListener('click',async()=>{
-    btn.disabled=true;
+    setBtnLoading(btn,true);
     try{
      const r=await fetch(`${cloudCfg.url}/rest/v1/rpc/revoke_my_device_session`,{
       method:'POST',
@@ -687,8 +694,8 @@ async function showLoginDeviceLimit(accessToken,orgId){
       row.remove();
       $('loginError').textContent=t('deviceUnlinkedOk');
       if(!list.children.length)box.hidden=true;
-     }else{btn.disabled=false;}
-    }catch{btn.disabled=false;}
+     }else{setBtnLoading(btn,false);}
+    }catch{setBtnLoading(btn,false);}
    });
    row.append(info,btn);
    list.append(row);
@@ -702,7 +709,8 @@ function wirePasswordToggle(btnId,inputId){
   if(!inp)return;
   const show=inp.type==='password';
   inp.type=show?'text':'password';
-  $(btnId).textContent=show?'🙈':'👁️';
+  $(btnId).innerHTML=smIcon(show?'eyeOff':'eye',17);
+  $(btnId).setAttribute('aria-label',show?'Скрыть пароль':'Показать пароль');
  });
 }
 wirePasswordToggle('toggleLoginPassword','loginPassword');
@@ -719,7 +727,7 @@ $('loginForm')?.addEventListener('submit',async ev=>{
  if(!rawId||!pass){$('loginError').textContent=t('invalidLoginCreds');return;}
  const parsed=normalizeLoginIdentifier(rawId);
  const email=parsed.valid?parsed.email:rawId;
- $('loginSubmit').disabled=true;
+ setBtnLoading($('loginSubmit'),true);
  $('loginError').textContent=t('loginBusy');
  try{
   const authRes=await fetch(`${cloudCfg.url}/auth/v1/token?grant_type=password`,{
@@ -841,7 +849,7 @@ $('loginForm')?.addEventListener('submit',async ev=>{
  }catch{
   $('loginError').textContent=t('loginNetworkFail');
  }finally{
-  $('loginSubmit').disabled=false;
+  setBtnLoading($('loginSubmit'),false);
  }
 });
 
@@ -1095,7 +1103,7 @@ let enteringCabinet=false;
 $('begin').addEventListener('click',async()=>{
  if(enteringCabinet||step!==4||!state.primary||!canSubmitStep4())return;
  enteringCabinet=true;
- $('begin').disabled=true;
+ setBtnLoading($('begin'),true);
  $('beginError').textContent=t('opening');
 
  try{
@@ -1331,6 +1339,8 @@ $('begin').addEventListener('click',async()=>{
   $('beginError').textContent=t('blocked');
  }finally{
   enteringCabinet=false;
+  $('begin').classList.remove('is-loading');
+  $('begin').removeAttribute('aria-busy');
   $('begin').disabled=!canSubmitStep4();
  }
 });

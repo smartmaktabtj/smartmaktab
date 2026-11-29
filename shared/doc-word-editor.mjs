@@ -14,6 +14,7 @@ import {
   showAliyaPurchaseGateDialog,
 } from './aliya-school-assistant.mjs';
 import { ensureWordAliyaStyles, mountWordAliyaPanel } from './aliya-word-assistant.mjs';
+import { smIcon, setBtnLoading } from './sm-icons.mjs';
 
 const TAJIK_LETTERS = ['Ғ', 'ғ', 'Ӣ', 'ӣ', 'Қ', 'қ', 'Ӯ', 'ӯ', 'Ҳ', 'ҳ', 'Ҷ', 'ҷ'];
 const THEME_STORAGE_KEY = 'smartmaktab.editor.theme';
@@ -42,6 +43,7 @@ const WORD_CSS = `
 .sm-we-topbtn.print:hover{background:#d97706;color:#fff}
 .sm-we-topbtn.theme{background:rgba(15,23,42,.24);border-color:rgba(255,255,255,.32)}
 .sm-we-topbtn:disabled{opacity:.55;cursor:not-allowed}
+.sm-we-topbtn.is-loading::before{content:'';width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sm-spin .65s linear infinite;flex-shrink:0}
 
 .sm-we-tabs-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;background:var(--we-surface);border-bottom:1px solid var(--we-border);font-size:12.5px}
 .sm-we-tabs{display:flex;align-items:center;gap:2px}
@@ -193,8 +195,8 @@ function getEditorTexts() {
     reset: 'Сбросить шаблон',
     print: 'Печать',
     close: 'Закрыть',
-    themeDay: '☀️ День',
-    themeNight: '🌙 Ночь',
+    themeDay: 'День',
+    themeNight: 'Ночь',
     tajikChars: 'Таджикские буквы:',
     insertTag: 'Вставить авто-тег…',
     insertTable: 'Вставить таблицу',
@@ -366,16 +368,16 @@ export function mountWordEditor(container, options = {}) {
         <button type="button" class="sm-we-btn" data-cmd="strikeThrough" title="Зачёркнутый"><s>S</s></button>
         <input type="color" class="sm-we-color" data-color="foreColor" value="#111827" title="Цвет текста">
         <input type="color" class="sm-we-color" data-color="hiliteColor" value="#fef08a" title="Выделение цветом">
-        <button type="button" class="sm-we-btn" data-cmd="removeFormat" title="Очистить формат">🧹</button>
+        <button type="button" class="sm-we-btn" data-cmd="removeFormat" title="Очистить формат">${smIcon('eraser', 15)}</button>
       </div>
       <span class="sm-we-group-label">${escapeHtml(t.grpFont)}</span>
     </div>
     <div class="sm-we-group" data-tab-grp="home">
       <div class="sm-we-group-controls">
-        <button type="button" class="sm-we-btn" data-cmd="justifyLeft" title="По левому краю">⬅</button>
-        <button type="button" class="sm-we-btn" data-cmd="justifyCenter" title="По центру">⬌</button>
-        <button type="button" class="sm-we-btn" data-cmd="justifyRight" title="По правому краю">➡</button>
-        <button type="button" class="sm-we-btn" data-cmd="justifyFull" title="По ширине">☰</button>
+        <button type="button" class="sm-we-btn" data-cmd="justifyLeft" title="По левому краю">${smIcon('alignLeft', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="justifyCenter" title="По центру">${smIcon('alignCenter', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="justifyRight" title="По правому краю">${smIcon('alignRight', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="justifyFull" title="По ширине">${smIcon('alignJustify', 15)}</button>
         <button type="button" class="sm-we-btn" data-cmd="insertUnorderedList" title="Маркированный список">•≡</button>
         <button type="button" class="sm-we-btn" data-cmd="insertOrderedList" title="Нумерованный список">1.</button>
         <button type="button" class="sm-we-btn" data-cmd="outdent" title="Уменьшить отступ">⇤</button>
@@ -420,7 +422,7 @@ export function mountWordEditor(container, options = {}) {
     </div>
     <div class="sm-we-group" data-tab-grp="insert" hidden>
       <div class="sm-we-group-controls">
-        <button type="button" class="sm-we-btn" data-action="pageBreak">✂ ${escapeHtml(t.pageBreak)}</button>
+        <button type="button" class="sm-we-btn" data-action="pageBreak">${smIcon('scissors', 14)}<span>${escapeHtml(t.pageBreak)}</span></button>
       </div>
       <span class="sm-we-group-label">${escapeHtml(t.grpPageBreak)}</span>
     </div>
@@ -525,7 +527,7 @@ export function mountWordEditor(container, options = {}) {
 
   const privacyVeil = document.createElement('div');
   privacyVeil.className = 'sm-we-privacy-veil';
-  privacyVeil.innerHTML = `<strong>🔒 ${escapeHtml(t.privacyTitle)}</strong><p style="opacity:.85;margin-top:8px">${escapeHtml(t.privacySub)}</p>`;
+  privacyVeil.innerHTML = `<strong style="display:inline-flex;align-items:center;gap:6px;">${smIcon('lock', 18)}<span>${escapeHtml(t.privacyTitle)}</span></strong><p style="opacity:.85;margin-top:8px">${escapeHtml(t.privacySub)}</p>`;
   if (mode === 'cabinet') {
     workspace.appendChild(privacyVeil);
   }
@@ -909,6 +911,10 @@ export function openDocumentEditorModal(options = {}) {
     ? `${t.draftsQuota}: ${options.quota.drafts_used ?? 0}/${options.quota.drafts_limit ?? 50}`
     : '';
 
+  const renderWeThemeLabel = (modeName) => modeName === 'night'
+    ? `${smIcon('sun', 14)}<span>${escapeHtml(t.themeDay)}</span>`
+    : `${smIcon('moon', 14)}<span>${escapeHtml(t.themeNight)}</span>`;
+
   topbar.innerHTML = `
     <div class="sm-we-title-wrap">
       <span class="sm-we-app-icon" aria-hidden="true">W</span>
@@ -916,12 +922,12 @@ export function openDocumentEditorModal(options = {}) {
       ${quotaText ? `<span class="sm-we-badge" id="smWeQuotaBadge">${escapeHtml(quotaText)}</span>` : ''}
     </div>
     <div class="sm-we-actions">
-      <button type="button" class="sm-we-topbtn" data-we-aliya style="background:linear-gradient(135deg,#e8c96d,#c89b3b);border-color:#b88939;color:#0f172a;font-weight:700;">✦ Алия AI</button>
-      <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="День / Ночь">${currentTheme === 'night' ? t.themeDay : t.themeNight}</button>
-      ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>💾 ${escapeHtml(t.save)}</button>` : ''}
-      ${options.hasDraft && options.onReset ? `<button type="button" class="sm-we-topbtn" data-we-reset>↺ ${escapeHtml(t.reset)}</button>` : ''}
-      <button type="button" class="sm-we-topbtn print" data-we-print>🖨️ ${escapeHtml(t.print)}</button>
-      <button type="button" class="sm-we-topbtn" data-we-close>✕ ${escapeHtml(t.close)}</button>
+      <button type="button" class="sm-we-topbtn" data-we-aliya style="background:linear-gradient(135deg,#e8c96d,#c89b3b);border-color:#b88939;color:#0f172a;font-weight:700;">${smIcon('sparkles', 14)}<span>Алия AI</span></button>
+      <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="День / Ночь">${renderWeThemeLabel(currentTheme)}</button>
+      ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span></button>` : ''}
+      ${options.hasDraft && options.onReset ? `<button type="button" class="sm-we-topbtn" data-we-reset>${smIcon('refresh', 14)}<span>${escapeHtml(t.reset)}</span></button>` : ''}
+      <button type="button" class="sm-we-topbtn print" data-we-print>${smIcon('printer', 14)}<span>${escapeHtml(t.print)}</span></button>
+      <button type="button" class="sm-we-topbtn" data-we-close>${smIcon('x', 14)}<span>${escapeHtml(t.close)}</span></button>
     </div>
   `;
   modal.appendChild(topbar);
@@ -930,7 +936,7 @@ export function openDocumentEditorModal(options = {}) {
     const block = document.createElement('div');
     block.className = 'sm-we-strict-block';
     block.innerHTML = `
-      <div style="font-size:38px;margin-bottom:8px">🛡️</div>
+      <div style="margin-bottom:10px;color:#185abd;">${smIcon('shieldCheck', 40)}</div>
       <h3 style="margin:0 0 8px">${escapeHtml(t.strictNativeTitle)}</h3>
       <p style="margin:0 0 16px;opacity:.82;line-height:1.45">${escapeHtml(t.strictNativeBody)}</p>
       <button type="button" class="sm-we-topbtn" style="background:#185abd;border-color:#185abd" data-we-close>${escapeHtml(t.close)}</button>
@@ -1003,13 +1009,13 @@ export function openDocumentEditorModal(options = {}) {
     currentTheme = currentTheme === 'night' ? 'day' : 'night';
     modal.classList.toggle('night', currentTheme === 'night');
     editor.setTheme(currentTheme);
-    themeBtn.textContent = currentTheme === 'night' ? t.themeDay : t.themeNight;
+    themeBtn.innerHTML = renderWeThemeLabel(currentTheme);
   });
 
   const onSaveClick = async () => {
     if (!options.onSave) return;
     const btn = topbar.querySelector('[data-we-save]');
-    if (btn) { btn.disabled = true; btn.textContent = t.saving; }
+    if (btn) { setBtnLoading(btn, true); btn.innerHTML = `<span>${escapeHtml(t.saving)}</span>`; }
     try {
       const setup = editor.getPageSetup();
       const payload = compressDocPayload({
@@ -1032,7 +1038,7 @@ export function openDocumentEditorModal(options = {}) {
     } catch (err) {
       showEditorToast(err?.message || 'Ошибка сохранения');
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = `💾 ${t.save}`; }
+      if (btn) { setBtnLoading(btn, false); btn.innerHTML = `${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span>`; }
     }
   };
 
@@ -1185,16 +1191,19 @@ export async function openPdfDocumentModal(options = {}) {
   const topbar = document.createElement('div');
   topbar.className = 'sm-we-topbar';
   const titleText = String(options.title || 'PDF-документ');
+  const renderPdfThemeLabel = (modeName) => modeName === 'night'
+    ? `${smIcon('sun', 14)}<span>${escapeHtml(t.themeDay)}</span>`
+    : `${smIcon('moon', 14)}<span>${escapeHtml(t.themeNight)}</span>`;
   topbar.innerHTML = `
     <div class="sm-we-title-wrap">
       <span class="sm-we-app-icon" aria-hidden="true">PDF</span>
       <h2 class="sm-we-doc-title">${escapeHtml(titleText)}</h2>
-      <span class="sm-we-badge">🔒 ${escapeHtml(t.pdfReadOnlyBadge)}</span>
+      <span class="sm-we-badge" style="display:inline-flex;align-items:center;gap:4px;">${smIcon('lock', 12)}<span>${escapeHtml(t.pdfReadOnlyBadge)}</span></span>
     </div>
     <div class="sm-we-actions">
-      <button type="button" class="sm-we-topbtn theme" data-we-theme>${currentTheme === 'night' ? t.themeDay : t.themeNight}</button>
-      <button type="button" class="sm-we-topbtn print" data-we-print disabled>🖨️ ${escapeHtml(t.print)}</button>
-      <button type="button" class="sm-we-topbtn" data-we-close>✕ ${escapeHtml(t.close)}</button>
+      <button type="button" class="sm-we-topbtn theme" data-we-theme>${renderPdfThemeLabel(currentTheme)}</button>
+      <button type="button" class="sm-we-topbtn print" data-we-print disabled>${smIcon('printer', 14)}<span>${escapeHtml(t.print)}</span></button>
+      <button type="button" class="sm-we-topbtn" data-we-close>${smIcon('x', 14)}<span>${escapeHtml(t.close)}</span></button>
     </div>
   `;
   modal.appendChild(topbar);
@@ -1203,7 +1212,7 @@ export async function openPdfDocumentModal(options = {}) {
     const block = document.createElement('div');
     block.className = 'sm-we-strict-block';
     block.innerHTML = `
-      <div style="font-size:38px;margin-bottom:8px">🛡️</div>
+      <div style="margin-bottom:10px;color:#991b1b;">${smIcon('shieldCheck', 40)}</div>
       <h3 style="margin:0 0 8px">${escapeHtml(t.strictNativeTitle)}</h3>
       <p style="margin:0 0 16px;opacity:.82;line-height:1.45">${escapeHtml(t.strictNativeBody)}</p>
       <button type="button" class="sm-we-topbtn" style="background:#991b1b;border-color:#991b1b" data-we-close>${escapeHtml(t.close)}</button>
@@ -1223,7 +1232,7 @@ export async function openPdfDocumentModal(options = {}) {
 
   const privacyVeil = document.createElement('div');
   privacyVeil.className = 'sm-we-privacy-veil';
-  privacyVeil.innerHTML = `<strong>🔒 ${escapeHtml(t.privacyTitle)}</strong><p style="opacity:.85;margin-top:8px">${escapeHtml(t.privacySub)}</p>`;
+  privacyVeil.innerHTML = `<strong style="display:inline-flex;align-items:center;gap:6px;">${smIcon('lock', 18)}<span>${escapeHtml(t.privacyTitle)}</span></strong><p style="opacity:.85;margin-top:8px">${escapeHtml(t.privacySub)}</p>`;
 
   workspace.append(privacyVeil, pagesEl);
   modal.appendChild(workspace);
@@ -1255,7 +1264,7 @@ export async function openPdfDocumentModal(options = {}) {
     currentTheme = currentTheme === 'night' ? 'day' : 'night';
     modal.classList.toggle('night', currentTheme === 'night');
     setStoredEditorTheme(currentTheme);
-    themeBtn.textContent = currentTheme === 'night' ? t.themeDay : t.themeNight;
+    themeBtn.innerHTML = renderPdfThemeLabel(currentTheme);
   });
 
   async function renderAllPages() {

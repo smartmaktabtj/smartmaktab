@@ -8,6 +8,7 @@ import {
 } from './doc-template-engine.mjs';
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
+import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
 
 const SIDEBAR_CSS = `
 .sm-home-layout{display:grid;grid-template-columns:clamp(325px,26.5vw,370px) minmax(0,1fr);gap:16px;align-items:start}
@@ -111,12 +112,12 @@ function getTexts(lang = 'tg') {
       signInTitle: 'Требуется вход в систему',
       signInHint: 'Войдите в аккаунт системы, чтобы открывать документы, избранное и личные папки.',
       emptyCats: 'Для этой должности пока нет шаблонов документов.',
-      emptyFavs: 'Пока нет избранных документов. Нажмите ★ рядом с файлом.',
+      emptyFavs: 'Пока нет избранных документов. Нажмите звёздочку рядом с файлом.',
       emptyFolders: 'У вас пока нет папок. Создайте первую папку.',
-      emptyFolderFiles: 'Папка пуста. Скопируйте сюда документ кнопкой 📁+.',
+      emptyFolderFiles: 'Папка пуста. Скопируйте сюда документ из категории.',
       quotaLabel: (fU, fL, dU, dL) => `Папки: ${fU}/${fL} · Файлы: ${dU}/${dL}`,
       proBtn: '+10 TJS Pro',
-      mainFoldersTitle: '📁 Мои папки и документы',
+      mainFoldersTitle: 'Мои папки и документы',
       copyModalTitle: 'Сохранить копию в папку',
       copyCreateNew: '+ Новая папка и сохранить туда',
       cancel: 'Отмена',
@@ -145,12 +146,12 @@ function getTexts(lang = 'tg') {
     signInTitle: 'Вуруд ба система зарур аст',
     signInHint: 'Барои дастрасӣ ба китобхонаи ҳуҷҷатҳо, интихобшудаҳо ва папкаҳои система ба ҳисоби худ ворид шавед.',
     emptyCats: 'Барои ин вазифа ҳоло қолаби ҳуҷҷат илова нашудааст.',
-    emptyFavs: 'Ҳоло ҳуҷҷати интихобшуда нест. Тугмаи ★-ро дар назди файл пахш кунед.',
+    emptyFavs: 'Ҳоло ҳуҷҷати интихобшуда нест. Ситорачаро дар назди файл пахш кунед.',
     emptyFolders: 'Шумо ҳоло папка надоред. Папкаи аввалинро созед.',
-    emptyFolderFiles: 'Ин папка холӣ аст. Ҳуҷҷатро бо тугмаи 📁+ ба ин ҷо нусхабардорӣ кунед.',
+    emptyFolderFiles: 'Ин папка холӣ аст. Ҳуҷҷатро аз категория ба ин ҷо нусхабардорӣ кунед.',
     quotaLabel: (fU, fL, dU, dL) => `Папка: ${fU}/${fL} · Лоиҳа: ${dU}/${dL}`,
     proBtn: '+10 смн Pro',
-    mainFoldersTitle: '📁 Папкаҳои ман ва ҳуҷҷатҳо',
+    mainFoldersTitle: 'Папкаҳои ман ва ҳуҷҷатҳо',
     copyModalTitle: 'Нусхабардорӣ ба папка',
     copyCreateNew: '+ Папкаи нав созед ва гузоред',
     cancel: 'Бекор кардан',
@@ -310,7 +311,7 @@ export function setupDocumentSidebar({
       b.type = 'button';
       b.className = 'button alt';
       b.style.justifyContent = 'flex-start';
-      b.textContent = `📁 ${f.name}`;
+      b.innerHTML = `${smIcon('folder', 15)}<span>${escapeHtml(f.name)}</span>`;
       b.addEventListener('click', async () => {
         try {
           await client.copyTemplateToUserFolder(template.id, f.id, '');
@@ -516,8 +517,8 @@ export function setupDocumentSidebar({
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = 'sm-doc-file-open';
-    const icon = tpl.strict_native_only ? '🛡️' : (isPdf ? '📕' : (hasDraft ? '✏️' : '📄'));
-    openBtn.innerHTML = `<span>${icon} ${escapeHtml(title)}</span>${isPdf ? '<span class="sm-doc-fmt-tag">PDF</span>' : ''}`;
+    const iconName = tpl.strict_native_only ? 'shieldCheck' : (isPdf ? 'filePdf' : (hasDraft ? 'edit' : 'fileText'));
+    openBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">${smIcon(iconName, 14)}<span>${escapeHtml(title)}</span></span>${isPdf ? '<span class="sm-doc-fmt-tag">PDF</span>' : ''}`;
     openBtn.title = title;
     openBtn.addEventListener('click', () => openDocumentTemplate(tpl, item || rootItem));
     row.appendChild(openBtn);
@@ -529,8 +530,8 @@ export function setupDocumentSidebar({
       const favBtn = document.createElement('button');
       favBtn.type = 'button';
       favBtn.className = `sm-doc-mini-btn${isFav ? ' fav-on' : ''}`;
-      favBtn.textContent = isFav ? '★' : '☆';
-      favBtn.title = '★';
+      favBtn.innerHTML = `${smIcon(isFav ? 'starFilled' : 'star', 13)}<span class="sm-sr-only">${isFav ? '★' : '☆'}</span>`;
+      favBtn.title = isFav ? 'Избранное' : 'В избранное';
       favBtn.addEventListener('click', async () => {
         const { client } = getCloudSessionAndClient();
         if (!client) return;
@@ -542,7 +543,7 @@ export function setupDocumentSidebar({
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
       copyBtn.className = 'sm-doc-mini-btn';
-      copyBtn.textContent = '📁+';
+      copyBtn.innerHTML = `${smIcon('folderPlus', 13)}<span class="sm-sr-only">📁+</span>`;
       copyBtn.title = '+';
       copyBtn.addEventListener('click', () => openCopyToFolderModal(tpl));
       actions.appendChild(copyBtn);
@@ -550,7 +551,8 @@ export function setupDocumentSidebar({
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'sm-doc-mini-btn';
-      delBtn.textContent = '×';
+      delBtn.innerHTML = smIcon('x', 13);
+      delBtn.setAttribute('aria-label', 'Удалить');
       delBtn.addEventListener('click', async () => {
         const { client } = getCloudSessionAndClient();
         if (!client) return;
@@ -579,8 +581,8 @@ export function setupDocumentSidebar({
     const left = document.createElement('div');
     left.className = 'sm-doc-folder-chips';
     const titleEl = document.createElement('strong');
-    titleEl.style.fontSize = '13.5px';
-    titleEl.textContent = t.mainFoldersTitle;
+    titleEl.style.cssText = 'font-size:13.5px;display:inline-flex;align-items:center;gap:6px;';
+    titleEl.innerHTML = `${smIcon('folder', 15)}<span>${escapeHtml(t.mainFoldersTitle)}</span>`;
     left.appendChild(titleEl);
 
     if (hasSession && library?.folders?.length) {
@@ -588,7 +590,8 @@ export function setupDocumentSidebar({
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'sm-doc-chip';
-        chip.textContent = `📁 ${f.name}`;
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:5px;';
+        chip.innerHTML = `${smIcon('folder', 13)}<span>${escapeHtml(f.name)}</span>`;
         chip.addEventListener('click', () => {
           collapsed = false;
           activeTab = 'folders';
@@ -622,12 +625,13 @@ export function setupDocumentSidebar({
     const head = document.createElement('div');
     head.className = 'sm-doc-head';
     const h2 = document.createElement('h2');
-    h2.textContent = `📚 ${t.docsTitle}`;
+    h2.innerHTML = `${smIcon('library', 17)}<span>${escapeHtml(t.docsTitle)}</span>`;
     const cBtn = document.createElement('button');
     cBtn.type = 'button';
     cBtn.className = 'sm-doc-collapse-btn';
-    cBtn.textContent = collapsed ? '📂' : '◀';
+    cBtn.innerHTML = smIcon(collapsed ? 'panelLeftOpen' : 'panelLeftClose', 16);
     cBtn.title = t.docsTitle;
+    cBtn.setAttribute('aria-label', t.docsTitle);
     cBtn.addEventListener('click', () => {
       collapsed = !collapsed;
       render();
@@ -779,7 +783,8 @@ export function setupDocumentSidebar({
         });
         const sum = document.createElement('summary');
         const cTitle = lang === 'ru' && cat.title_ru ? cat.title_ru : cat.title_tg;
-        sum.textContent = `${cat.icon || '📁'} ${cTitle}`;
+        sum.style.cssText = 'display:flex;align-items:center;gap:6px;';
+        sum.innerHTML = `${smIcon(resolveCategoryIconName(cat.icon), 15)}<span>${escapeHtml(cTitle)}</span>`;
         det.appendChild(sum);
         for (const sb of subBlocks) det.appendChild(sb);
         host.appendChild(det);
@@ -841,9 +846,8 @@ export function setupDocumentSidebar({
       const fHead = document.createElement('div');
       fHead.className = 'sm-doc-folder-head';
       const fName = document.createElement('span');
-      fName.style.fontWeight = '700';
-      fName.style.fontSize = '13px';
-      fName.textContent = `📁 ${f.name}`;
+      fName.style.cssText = 'font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;';
+      fName.innerHTML = `${smIcon('folder', 15)}<span>${escapeHtml(f.name)}</span>`;
 
       const fBtns = document.createElement('div');
       fBtns.style.display = 'flex';
@@ -851,7 +855,9 @@ export function setupDocumentSidebar({
       const renBtn = document.createElement('button');
       renBtn.type = 'button';
       renBtn.className = 'sm-doc-mini-btn';
-      renBtn.textContent = '✏️';
+      renBtn.innerHTML = smIcon('edit', 13);
+      renBtn.title = t.renameTitle;
+      renBtn.setAttribute('aria-label', t.renameTitle);
       renBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -870,7 +876,9 @@ export function setupDocumentSidebar({
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'sm-doc-mini-btn';
-      delBtn.textContent = '🗑️';
+      delBtn.innerHTML = smIcon('trash', 13);
+      delBtn.title = t.deleteFolderTitle;
+      delBtn.setAttribute('aria-label', t.deleteFolderTitle);
       delBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();

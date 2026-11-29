@@ -12,6 +12,7 @@ import {
 } from '../shared/doc-template-engine.mjs';
 import { mountWordEditor, openPdfDocumentModal } from '../shared/doc-word-editor.mjs';
 import { smConfirm } from '../shared/sm-dialog.mjs';
+import { smIcon, resolveCategoryIconName, setBtnLoading } from '../shared/sm-icons.mjs';
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 
@@ -84,22 +85,26 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       const statusEl = $('docTplPdfStatus');
       const metaEl = $('docTplPdfMeta');
       const prevBtn = $('docTplPdfPreviewBtn');
+      const setPdfStatusText = (txt) => {
+        if (!statusEl) return;
+        statusEl.innerHTML = `${smIcon('filePdf', 16)}<span>${escapeHtml(txt)}</span>`;
+      };
       if (pendingPdfBytes) {
-        if (statusEl) statusEl.textContent = `📕 ${pendingPdfFileName || 'document.pdf'}`;
+        setPdfStatusText(pendingPdfFileName || 'document.pdf');
         if (metaEl) metaEl.textContent = lang === 'ru'
           ? `Готов к публикации · ${formatFileSize(pendingPdfBytes.byteLength)} · Только просмотр и печать`
           : `Омода барои нашр · ${formatFileSize(pendingPdfBytes.byteLength)} · Танҳо хондан ва чоп`;
         if (prevBtn) prevBtn.disabled = false;
       } else if (existingPdfStoragePath) {
-        if (statusEl) statusEl.textContent = `📕 PDF (${existingPdfStoragePath.split('/').pop()})`;
+        setPdfStatusText(`PDF (${existingPdfStoragePath.split('/').pop()})`);
         if (metaEl) metaEl.textContent = lang === 'ru'
           ? `Загружен · ${formatFileSize(existingPdfSizeBytes)} · Только просмотр и печать`
           : `Боргузорӣ шудааст · ${formatFileSize(existingPdfSizeBytes)} · Танҳо хондан ва чоп`;
         if (prevBtn) prevBtn.disabled = false;
       } else {
-        if (statusEl) statusEl.textContent = lang === 'ru'
-          ? '📕 PDF / Скан ещё не выбран'
-          : '📕 Файли PDF / Скан ҳанӯз интихоб нашудааст';
+        setPdfStatusText(lang === 'ru'
+          ? 'PDF / Скан ещё не выбран'
+          : 'Файли PDF / Скан ҳанӯз интихоб нашудааст');
         if (metaEl) metaEl.textContent = lang === 'ru'
           ? 'Выберите файл .pdf или скан (до 15 МБ) выше. Пользователи смогут только читать и печатать без редактирования и скачивания.'
           : 'Файли .pdf ё сканро (то 15 МБ) дар боло интихоб кунед. Корбарон танҳо хонда ва чоп карда метавонанд (бе таҳрир ва боргирӣ).';
@@ -157,7 +162,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
 
     const cats = catalog.categories || [];
     const catOpts = cats.map((c) => new Option(
-      `${c.icon || '📁'} ${lang === 'ru' && c.title_ru ? c.title_ru : c.title_tg}`,
+      lang === 'ru' && c.title_ru ? c.title_ru : c.title_tg,
       c.id,
     ));
 
@@ -194,7 +199,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
   function resetCategoryForm() {
     editingCatId = null;
     $('docCatForm')?.reset();
-    $('docCatIcon').value = '📁';
+    $('docCatIcon').value = 'folder';
     $('docCatSort').value = '100';
     $('docCatActive').checked = true;
     setSelectedPositions('docCatPositionsBox', []);
@@ -262,7 +267,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         if (!hasMatchingTpl) continue;
       }
 
-      const catTitle = `${cat.icon || '📁'} ${lang === 'ru' && cat.title_ru ? cat.title_ru : cat.title_tg}`;
+      const catLabelText = lang === 'ru' && cat.title_ru ? cat.title_ru : cat.title_tg;
+      const catIconSvg = smIcon(resolveCategoryIconName(cat.icon), 16);
       const catMatchesSearch = !needle || `${cat.title_tg} ${cat.title_ru}`.toLowerCase().includes(needle);
       const catSubs = subs.filter((s) => s.category_id === cat.id);
 
@@ -272,9 +278,10 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
 
       const sum = document.createElement('summary');
       const left = document.createElement('span');
+      left.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
       const posNames = catPos.slice(0, 3).map((p) => formatPositionTitle(p, lang)).join(', ')
         + (catPos.length > 3 ? ` +${catPos.length - 3}` : '');
-      left.innerHTML = `${escapeHtml(catTitle)} <span class="pill">${escapeHtml(posNames || '—')}</span>`;
+      left.innerHTML = `${catIconSvg}<span>${escapeHtml(catLabelText)}</span> <span class="pill">${escapeHtml(posNames || '—')}</span>`;
       if (!cat.is_active) left.innerHTML += ' <span class="pill warn">off</span>';
 
       const catBtns = document.createElement('span');
@@ -283,14 +290,15 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       const editCatBtn = document.createElement('button');
       editCatBtn.type = 'button';
       editCatBtn.className = 'btn alt sm';
-      editCatBtn.textContent = '✏️';
+      editCatBtn.setAttribute('aria-label', lang === 'ru' ? 'Изменить' : 'Таҳрир');
+      editCatBtn.innerHTML = smIcon('edit', 14);
       editCatBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         editingCatId = cat.id;
         $('docCatTitleTg').value = cat.title_tg || '';
         $('docCatTitleRu').value = cat.title_ru || '';
-        $('docCatIcon').value = cat.icon || '📁';
+        $('docCatIcon').value = cat.icon || 'folder';
         $('docCatSort').value = String(cat.sort_order ?? 100);
         $('docCatActive').checked = cat.is_active !== false;
         setSelectedPositions('docCatPositionsBox', catPos);
@@ -301,7 +309,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       const delCatBtn = document.createElement('button');
       delCatBtn.type = 'button';
       delCatBtn.className = 'btn danger sm';
-      delCatBtn.textContent = '🗑️';
+      delCatBtn.setAttribute('aria-label', lang === 'ru' ? 'Удалить' : 'Нест кардан');
+      delCatBtn.innerHTML = smIcon('trash', 14);
       delCatBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -346,7 +355,11 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         const subHead = document.createElement('div');
         subHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:650;font-size:0.88rem;';
         const subLbl = document.createElement('span');
-        subLbl.textContent = `📂 ${lang === 'ru' && sub.title_ru ? sub.title_ru : sub.title_tg}${sub.is_active ? '' : ' (off)'}`;
+        subLbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+        subLbl.innerHTML = smIcon('folderOpen', 15);
+        const subLblTxt = document.createElement('span');
+        subLblTxt.textContent = `${lang === 'ru' && sub.title_ru ? sub.title_ru : sub.title_tg}${sub.is_active ? '' : ' (off)'}`;
+        subLbl.append(subLblTxt);
         const subBtns = document.createElement('span');
         subBtns.className = 'adm-row';
         subBtns.style.marginTop = '0';
@@ -354,7 +367,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         const editSubBtn = document.createElement('button');
         editSubBtn.type = 'button';
         editSubBtn.className = 'btn alt sm';
-        editSubBtn.textContent = '✏️';
+        editSubBtn.setAttribute('aria-label', lang === 'ru' ? 'Изменить' : 'Таҳрир');
+        editSubBtn.innerHTML = smIcon('edit', 14);
         editSubBtn.addEventListener('click', () => {
           editingSubId = sub.id;
           $('docSubCatSelect').value = sub.category_id;
@@ -369,7 +383,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         const delSubBtn = document.createElement('button');
         delSubBtn.type = 'button';
         delSubBtn.className = 'btn danger sm';
-        delSubBtn.textContent = '🗑️';
+        delSubBtn.setAttribute('aria-label', lang === 'ru' ? 'Удалить' : 'Нест кардан');
+        delSubBtn.innerHTML = smIcon('trash', 14);
         delSubBtn.addEventListener('click', async () => {
           const ok = await smConfirm({
             title: lang === 'ru' ? 'Удалить подкатегорию?' : 'Нест кардани зеркатегория',
@@ -399,15 +414,16 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
           const isPdf = tpl.doc_format === 'pdf';
           const badges = [
             isPdf
-              ? `<span class="pill warn">📕 PDF · ${escapeHtml(formatFileSize(tpl.pdf_size_bytes))}</span>`
+              ? `<span class="pill warn">${smIcon('filePdf', 12)}<span>PDF · ${escapeHtml(formatFileSize(tpl.pdf_size_bytes))}</span></span>`
               : `<span class="pill">${escapeHtml(tpl.page_orientation === 'landscape' ? 'A4-L' : 'A4-P')}</span>`,
             isPdf ? '<span class="pill">read-only</span>' : `<span class="pill">${escapeHtml(tpl.edit_mode)}</span>`,
-            tpl.strict_native_only ? '<span class="pill warn">🛡️ App-Only</span>' : '',
+            tpl.strict_native_only ? `<span class="pill warn">${smIcon('shieldCheck', 12)}<span>App-Only</span></span>` : '',
             tpl.status !== 'published' ? '<span class="pill warn">draft</span>' : '',
           ].filter(Boolean).join(' ');
 
           const info = document.createElement('span');
-          info.innerHTML = `${isPdf ? '📕' : '📄'} <strong>${escapeHtml(tTitle)}</strong> (v${tpl.version || 1}) ${badges}`;
+          info.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
+          info.innerHTML = `${smIcon(isPdf ? 'filePdf' : 'fileText', 15)}<strong>${escapeHtml(tTitle)}</strong><span>(v${tpl.version || 1})</span> ${badges}`;
 
           const leafBtns = document.createElement('span');
           leafBtns.className = 'adm-row';
@@ -416,7 +432,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
           const editTplBtn = document.createElement('button');
           editTplBtn.type = 'button';
           editTplBtn.className = 'btn alt sm';
-          editTplBtn.textContent = '✏️';
+          editTplBtn.setAttribute('aria-label', lang === 'ru' ? 'Изменить' : 'Таҳрир');
+          editTplBtn.innerHTML = smIcon('edit', 14);
           editTplBtn.addEventListener('click', async () => {
             editingTplId = tpl.id;
             editingTplVersion = Number(tpl.version || 1);
@@ -467,7 +484,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
           const delTplBtn = document.createElement('button');
           delTplBtn.type = 'button';
           delTplBtn.className = 'btn danger sm';
-          delTplBtn.textContent = '🗑️';
+          delTplBtn.setAttribute('aria-label', lang === 'ru' ? 'Удалить' : 'Нест кардан');
+          delTplBtn.innerHTML = smIcon('trash', 14);
           delTplBtn.addEventListener('click', async () => {
             const ok = await smConfirm({
               title: lang === 'ru' ? 'Удалить шаблон?' : 'Нест кардани қолаб',
@@ -630,13 +648,15 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       setStatus(getLang() === 'ru' ? 'Выберите хотя бы одну должность' : 'Ақаллан як вазифаро интихоб кунед', 'error');
       return;
     }
+    const saveBtn = $('docCatSaveBtn');
+    setBtnLoading(saveBtn, true);
     try {
       await client.adminUpsertDocumentCategory({
         p_id: editingCatId,
         p_position_codes: posCodes,
         p_title_tg: $('docCatTitleTg').value.trim(),
         p_title_ru: $('docCatTitleRu').value.trim(),
-        p_icon: $('docCatIcon').value.trim() || '📁',
+        p_icon: $('docCatIcon').value.trim() || 'folder',
         p_sort_order: Number($('docCatSort').value || 100),
         p_is_active: Boolean($('docCatActive').checked),
       });
@@ -645,11 +665,15 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       setStatus(getLang() === 'ru' ? 'Категория сохранена' : 'Категория захира шуд');
     } catch (err) {
       setStatus(err.message, 'error');
+    } finally {
+      setBtnLoading(saveBtn, false);
     }
   });
 
   $('docSubForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const saveBtn = $('docSubSaveBtn');
+    setBtnLoading(saveBtn, true);
     try {
       await client.adminUpsertDocumentSubcategory({
         p_id: editingSubId,
@@ -664,6 +688,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       setStatus(getLang() === 'ru' ? 'Подкатегория сохранена' : 'Зеркатегория захира шуд');
     } catch (err) {
       setStatus(err.message, 'error');
+    } finally {
+      setBtnLoading(saveBtn, false);
     }
   });
 
@@ -673,6 +699,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
     const fmt = $('docTplFormat')?.value === 'pdf' ? 'pdf' : 'word';
     const titleTg = $('docTplTitleTg').value.trim();
     const posOverrides = getSelectedPositions('docTplPositionsBox');
+    const saveBtn = $('docTplSaveBtn');
 
     if (fmt === 'pdf') {
       if (!pendingPdfBytes && !existingPdfStoragePath) {
@@ -682,6 +709,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         );
         return;
       }
+      setBtnLoading(saveBtn, true);
       try {
         const targetSize = pendingPdfBytes ? pendingPdfBytes.byteLength : existingPdfSizeBytes;
         const tplId = await client.adminUpsertDocumentTemplate({
@@ -748,6 +776,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         setStatus(lang === 'ru' ? 'PDF-документ опубликован' : 'Ҳуҷҷати PDF нашр шуд');
       } catch (err) {
         setStatus(err?.message || 'PDF save error', 'error');
+      } finally {
+        setBtnLoading(saveBtn, false);
       }
       return;
     }
@@ -755,6 +785,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
     const ed = ensureWordEditor();
     const setup = ed?.getPageSetup() || { pageOrientation: 'portrait', pageMarginsMm: DEFAULT_PAGE_MARGINS_MM };
     const html = ed?.getHtml() || '<p><br></p>';
+    setBtnLoading(saveBtn, true);
     try {
       const tplId = await client.adminUpsertDocumentTemplate({
         p_id: editingTplId,
@@ -829,6 +860,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       setStatus(lang === 'ru' ? 'Шаблон сохранён' : 'Қолаб захира шуд');
     } catch (err) {
       setStatus(err.message, 'error');
+    } finally {
+      setBtnLoading(saveBtn, false);
     }
   });
 

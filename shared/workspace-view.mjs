@@ -1,3 +1,4 @@
+import {smIcon,SM_ICON_PATHS} from './sm-icons.mjs';
 let workspace;
 export const openWorkspaceView=(id,trigger)=>workspace?.open(id,trigger);
 export const closeWorkspaceView=id=>workspace?.close(id);
@@ -15,10 +16,20 @@ export function initWorkspaceViews(article){
  const words=(ru,tg)=>document.documentElement.lang==='tg'?tg:ru;
  const displayTitle=panel=>panel?.querySelector('h2,h3')?.textContent.trim()??'';
  function refresh(){
-  const id=idOf();back.textContent=words('← Назад','← Бозгашт');
+  const id=idOf();
+  back.replaceChildren();
+  const backIco=document.createElement('span');backIco.style.display='inline-flex';backIco.innerHTML=smIcon('arrowLeft',15);
+  const backTxt=document.createElement('span');backTxt.textContent=words('Назад','Бозгашт');
+  back.append(backIco,backTxt);
   nav.setAttribute('aria-label',words('Разделы кабинета','Бахшҳои утоқи корӣ'));
   sectionName.textContent=id?displayTitle(document.getElementById(id)):'';
-  for(const {button,id,ru,tg,icon} of shortcuts){button.textContent=`${icon}  ${words(ru,tg)}`;}
+  for(const {button,ru,tg,icon} of shortcuts){
+   button.replaceChildren();
+   const icoSpan=document.createElement('span');icoSpan.style.display='inline-flex';
+   icoSpan.innerHTML=smIcon(SM_ICON_PATHS[icon]?icon:'clipboard',16);
+   const txtSpan=document.createElement('span');txtSpan.textContent=words(ru,tg);
+   button.append(icoSpan,txtSpan);
+  }
  }
  function show(focus){
   while(stack.length){const target=document.getElementById(idOf());if(target&&!target.closest('[hidden]'))break;stack.pop();}

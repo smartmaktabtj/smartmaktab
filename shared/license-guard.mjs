@@ -1,4 +1,5 @@
 import { formatPositionTitle, isCabinetPermitted } from './position-catalog.mjs';
+import { smIcon, setBtnLoading } from './sm-icons.mjs';
 
 const CACHE_KEY = 'sm:license-cache-v1';
 const DEVICE_KEY = 'smartmaktab.device.id.v1';
@@ -262,8 +263,8 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
     else if (state.reason === 'suspended') p.textContent = t('lockSuspended');
     else if (state.reason === 'device_limit_reached') {
       const kindInfo = tg()
-        ? ` (Фаъол: 📱 ${state.activeMobile ?? 0}/${state.maxPerKind ?? 1} телефон · 🖥 ${state.activeDesktop ?? 0}/${state.maxPerKind ?? 1} компютер)`
-        : ` (Активно: 📱 ${state.activeMobile ?? 0}/${state.maxPerKind ?? 1} тел. · 🖥 ${state.activeDesktop ?? 0}/${state.maxPerKind ?? 1} комп.)`;
+        ? ` (Фаъол: ${state.activeMobile ?? 0}/${state.maxPerKind ?? 1} телефон · ${state.activeDesktop ?? 0}/${state.maxPerKind ?? 1} компютер)`
+        : ` (Активно: ${state.activeMobile ?? 0}/${state.maxPerKind ?? 1} тел. · ${state.activeDesktop ?? 0}/${state.maxPerKind ?? 1} комп.)`;
       p.textContent = `${t('lockDeviceLimit')}${kindInfo}`;
     } else if (state.reason === 'account_disabled') p.textContent = t('lockDisabled');
     else if (state.reason === 'trial_expired') p.textContent = t('lockTrialExpired');
@@ -297,23 +298,27 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
         for (const d of rows) {
           const li = document.createElement('li');
           li.className = 'sm-device-row';
-          const icon = d.device_kind === 'mobile' ? '📱' : '🖥';
+          const icoSvg = smIcon(d.device_kind === 'mobile' ? 'smartphone' : 'monitor', 15);
           const kindText = d.device_kind === 'mobile' ? t('mobileKind') : t('desktopKind');
           const seen = (d.last_seen_at || '').replace('T', ' ').slice(0, 16);
           const lbl = document.createElement('span');
-          lbl.textContent = `${icon} ${d.device_label || 'Web'} (${kindText})${d.device_id === currentDevId ? ` · ${t('currentDeviceBadge')}` : ''}${seen ? ` · ${seen}` : ''}`;
+          lbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+          const txtSpan = document.createElement('span');
+          txtSpan.textContent = `${d.device_label || 'Web'} (${kindText})${d.device_id === currentDevId ? ` · ${t('currentDeviceBadge')}` : ''}${seen ? ` · ${seen}` : ''}`;
+          lbl.innerHTML = icoSvg;
+          lbl.append(txtSpan);
           const unlinkBtn = document.createElement('button');
           unlinkBtn.type = 'button';
           unlinkBtn.className = 'button alt';
           unlinkBtn.dataset.revokeDevice = d.device_id;
           unlinkBtn.textContent = t('unlinkOldDevice');
           unlinkBtn.addEventListener('click', async () => {
-            unlinkBtn.disabled = true;
+            setBtnLoading(unlinkBtn, true);
             try {
               await onRevokeDevice(d.device_id, d.organization_id);
               if (typeof onVerifyOnline === 'function') await onVerifyOnline();
             } catch {
-              unlinkBtn.disabled = false;
+              setBtnLoading(unlinkBtn, false);
             }
           });
           li.append(lbl, unlinkBtn);

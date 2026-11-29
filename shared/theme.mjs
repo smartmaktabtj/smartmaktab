@@ -1,3 +1,4 @@
+import {smIcon} from './sm-icons.mjs';
 const themeStorageKey='smartmaktab.theme.v1';
 export function storedTheme(){
  try{const value=localStorage.getItem(themeStorageKey);if(value==='dark'||value==='light')return value;}catch{}
@@ -12,7 +13,7 @@ export function installTheme(button,{initial,onChange}={}){
   const dark=mode()==='dark',tg=document.documentElement.lang==='tg';
   document.documentElement.dataset.theme=dark?'dark':'light';
   const text=dark?(tg?'Реҷаи рӯзона':'Дневной режим'):(tg?'Реҷаи шабона':'Ночной режим');
-  button.textContent=dark?'☀️':'🌙';
+  button.innerHTML=smIcon(dark?'sun':'moon',17);
   button.title=text;
   button.setAttribute('aria-label',text);
  }

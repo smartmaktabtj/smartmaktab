@@ -28,6 +28,7 @@ import {
 } from './phase2-store.mjs';
 import { persistentStore } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
+import { smIcon } from './sm-icons.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
 import { smConfirm } from './sm-dialog.mjs';
 import {
@@ -182,7 +183,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       : txt('Ҳисоби шумо верификатсия нашудааст', 'Аккаунт не верифицирован');
     return `
       <button type="button" class="sm-verif-wave-btn" data-open-account-verif="1" style="margin-bottom:8px;">
-        <span style="line-height:1.35;">⚠️ ${esc(msg)}</span>
+        <span style="line-height:1.35;display:inline-flex;align-items:center;gap:6px;">${smIcon('alertTriangle', 16)}<span>${esc(msg)}</span></span>
         <span class="sm-verif-pill">${esc(txt('Верификатсия', 'Верификация'))} →</span>
       </button>
     `;
@@ -225,7 +226,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     const spIcon = document.createElement('span');
     spIcon.className = 'sm-mod-icon';
     spIcon.setAttribute('aria-hidden', 'true');
-    spIcon.textContent = icon;
+    spIcon.innerHTML = smIcon(icon, 20);
     const body = document.createElement('span');
     body.className = 'sm-mod-body';
     const st = document.createElement('strong');
@@ -253,7 +254,7 @@ export function setupPhase2Panels(article, docs, school, views) {
   const aliyaIcon = document.createElement('span');
   aliyaIcon.className = 'sm-mod-icon';
   aliyaIcon.setAttribute('aria-hidden', 'true');
-  aliyaIcon.textContent = '✦';
+  aliyaIcon.innerHTML = smIcon('sparkles', 20);
   const aliyaBody = document.createElement('span');
   aliyaBody.className = 'sm-mod-body';
   const aliyaTitleEl = document.createElement('strong');
@@ -271,8 +272,8 @@ export function setupPhase2Panels(article, docs, school, views) {
     });
     aliyaTitleEl.textContent = txt('Алия AI — Ёвари зеҳнӣ', 'Алия ИИ — Умный помощник');
     aliyaDescEl.textContent = access.allowed
-      ? txt('✓ Фаъол · Чат, нақшаи солона/моҳона ва Китобхона', '✓ Активна · Чат, планы, анализ и Китобхона')
-      : txt('🔒 30 сом./моҳ · Чат, таҳлили ҳуҷҷатҳо ва Китобхона', '🔒 30 сом./мес. · Чат, разбор документов и Китобхона');
+      ? txt('Фаъол · Чат, нақшаи солона/моҳона ва Китобхона', 'Активна · Чат, планы, анализ и Китобхона')
+      : txt('30 сом./моҳ · Чат, таҳлили ҳуҷҷатҳо ва Китобхона', '30 сом./мес. · Чат, разбор документов и Китобхона');
     aliyaBadge.textContent = access.allowed ? 'AI' : '30с';
     aliyaBadge.hidden = false;
   };
@@ -307,7 +308,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     const panel = createPanel(article, 'smStudentsPanel');
     registerModule(
       'smStudentsPanel',
-      '👥',
+      'graduationCap',
       'Феҳристи хонандагон',
       'Реестр учеников',
       'Интихоби синф, санаи таваллуд, воридоти рӯйхат ва тасдиқи дархостҳо',
@@ -406,7 +407,7 @@ export function setupPhase2Panels(article, docs, school, views) {
                   <td><span class="tag">${esc(r.class_code)}</span></td>
                   <td>${esc(formatBirthDateDisplay(r.birth_date, r.birth_year) || '—')}</td>
                   <td>${r.gender === 'male' ? txt('Писар', 'М') : (r.gender === 'female' ? txt('Духтар', 'Ж') : '—')}</td>
-                  <td><button type="button" class="button alt" data-del-student="${esc(r.id)}" data-del-name="${esc(r.full_name)}" data-del-cls="${esc(r.class_code)}">✕</button></td>
+                  <td><button type="button" class="button alt" aria-label="${esc(txt('Хориҷ кардан', 'Удалить'))}" data-del-student="${esc(r.id)}" data-del-name="${esc(r.full_name)}" data-del-cls="${esc(r.class_code)}">${smIcon('x', 14)}</button></td>
                 </tr>
               `).join('') : `<tr><td colspan="6" class="small">${esc(txt('Рӯйхат холӣ аст. Синфро интихоб кунед, файл ворид кунед ё дастӣ илова намоед.', 'Список пуст. Выберите класс, импортируйте файл или добавьте ученика вручную.'))}</td></tr>`}
             </tbody>
@@ -433,8 +434,8 @@ export function setupPhase2Panels(article, docs, school, views) {
           return `
             <div class="sm-req-card">
               <div class="sm-req-sender">
-                <div>
-                  <strong>👤 ${esc(req.requested_by_name || txt('Корманд', 'Сотрудник'))}</strong>
+                <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="display:inline-flex;align-items:center;gap:5px;">${smIcon('user', 14)}<span>${esc(req.requested_by_name || txt('Корманд', 'Сотрудник'))}</span></strong>
                   ${req.requested_by_position ? `<span class="tag">${esc(req.requested_by_position)}</span>` : ''}
                 </div>
                 <span class="sm-badge sm-badge-${stCls}">${esc(stTxt)}</span>
@@ -447,8 +448,8 @@ export function setupPhase2Panels(article, docs, school, views) {
               ${req.reviewed_by_name ? `<div class="small">${esc(txt('Баррасӣ кард:', 'Рассмотрел:'))} ${esc(req.reviewed_by_name)}</div>` : ''}
               ${req.status === 'pending' && canApprove ? `
                 <div class="sm-p2-actions" style="margin:4px 0 0">
-                  <button type="button" class="button" data-stu-req-act="approved" data-req-id="${esc(req.id)}">✓ ${esc(txt('Тасдиқ ва татбиқ', 'Одобрить и применить'))}</button>
-                  <button type="button" class="button alt" data-stu-req-act="rejected" data-req-id="${esc(req.id)}">✕ ${esc(txt('Рад кардан', 'Отклонить'))}</button>
+                  <button type="button" class="button" data-stu-req-act="approved" data-req-id="${esc(req.id)}">${smIcon('check', 15)}<span>${esc(txt('Тасдиқ ва татбиқ', 'Одобрить и применить'))}</span></button>
+                  <button type="button" class="button alt" data-stu-req-act="rejected" data-req-id="${esc(req.id)}">${smIcon('x', 15)}<span>${esc(txt('Рад кардан', 'Отклонить'))}</span></button>
                 </div>
               ` : ''}
             </div>
@@ -460,8 +461,8 @@ export function setupPhase2Panels(article, docs, school, views) {
         <h2 tabindex="-1">${esc(txt('Феҳристи хонандагон', 'Реестр учеников'))}</h2>
         ${dbLockBannerHtml()}
         <div class="sm-subtabs">
-          <button type="button" class="sm-subtab ${studentsTabMode === 'list' ? 'is-active' : ''}" data-stu-tab="list">📋 ${esc(txt('Синфҳо ва хонандагон', 'Классы и ученики'))}</button>
-          <button type="button" class="sm-subtab ${studentsTabMode === 'requests' ? 'is-active' : ''}" data-stu-tab="requests">🔔 ${esc(txt('Дархостҳо', 'Заявки'))}${pendingReqs.length ? ` <span class="sm-bell-count">${pendingReqs.length}</span>` : ''}</button>
+          <button type="button" class="sm-subtab ${studentsTabMode === 'list' ? 'is-active' : ''}" data-stu-tab="list">${smIcon('clipboard', 15)}<span>${esc(txt('Синфҳо ва хонандагон', 'Классы и ученики'))}</span></button>
+          <button type="button" class="sm-subtab ${studentsTabMode === 'requests' ? 'is-active' : ''}" data-stu-tab="requests">${smIcon('bell', 15)}<span>${esc(txt('Дархостҳо', 'Заявки'))}</span>${pendingReqs.length ? ` <span class="sm-bell-count">${pendingReqs.length}</span>` : ''}</button>
         </div>
         ${studentsTabMode === 'requests' ? requestsHtml : listHtml}
       `);
@@ -620,7 +621,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     const panel = createPanel(article, 'smTeacherWorkloadPanel');
     registerModule(
       'smTeacherWorkloadPanel',
-      '⏱',
+      'clock',
       'Соатҳои дарсӣ ва дараҷа',
       'Часы нагрузки и категория',
       'Идоракунии сарбории ҳафтаина (ставка) ва дараҷаи аттестатсионӣ',
@@ -702,7 +703,7 @@ export function setupPhase2Panels(article, docs, school, views) {
                   <td>${esc(r.subject || '—')}${Array.isArray(r.class_codes) && r.class_codes.length ? `<div class="small">${esc(r.class_codes.join(', '))}</div>` : ''}</td>
                   <td><strong>${Number(r.weekly_hours).toFixed(1)}</strong> (${(Number(r.weekly_hours) / 18).toFixed(2)})</td>
                   <td>${[r.class_leadership ? txt('Роҳ. синф', 'Кл.рук') : '', r.notebook_check ? txt('Дафтар', 'Тетради') : ''].filter(Boolean).join(', ') || '—'}</td>
-                  <td><button type="button" class="button alt" data-del-wk="${esc(r.id)}">✕</button></td>
+                  <td><button type="button" class="button alt" aria-label="${esc(txt('Хориҷ кардан', 'Удалить'))}" data-del-wk="${esc(r.id)}">${smIcon('x', 14)}</button></td>
                 </tr>
               `).join('') : `<tr><td colspan="6" class="small">${esc(txt('Ҳанӯз сабте нест.', 'Пока нет записей.'))}</td></tr>`}
             </tbody>
@@ -750,7 +751,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     const panel = createPanel(article, 'smPayrollPanel');
     registerModule(
       'smPayrollPanel',
-      '💳',
+      'creditCard',
       'Маош, тарифҳо ва тақвим',
       'Зарплата, тарифы и календарь',
       'Ҳисоби маоши моҳона, меъёрҳои дараҷа ва хориҷкунии рӯзҳои ид/истироҳат',
@@ -921,7 +922,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     const panel = createPanel(article, 'smGradesPanel');
     registerModule(
       'smGradesPanel',
-      '📊',
+      'barChart',
       'Баҳоҳои чорякӣ ва сифат',
       'Четвертные оценки и качество',
       'Таҳлил (10-хола), пешгӯии баҳо, журнали фан ва ҷамъбасти Роҳбари синф',
@@ -965,19 +966,20 @@ export function setupPhase2Panels(article, docs, school, views) {
         return `<div class="notice">${esc(txt('Баҳоҳои ҷорӣ ё контролро ворид кунед (мас.: 8, 9, 10) — натиҷа фавран ҳисоб мешавад.', 'Введите текущие или контрольные оценки (напр.: 8, 9, 10) — итог посчитается сразу.'))}</div>`;
       }
       const cls = gradeTierClass(score.finalGrade);
-      const em = score.finalGrade >= 9 ? '🎉' : (score.finalGrade >= 7 ? '😊' : (score.finalGrade >= 5 ? '😐' : '😟'));
+      const tierIco = score.finalGrade >= 8 ? smIcon('award', 26) : (score.finalGrade >= 5 ? smIcon('trendingUp', 24) : smIcon('alertTriangle', 24));
       return `
         <div class="sm-tahlil-score-card ${cls}">
           <div class="small" style="color:rgba(255,255,255,.85)">${esc(txt('БАҲОИ НИҲОӢ (10-ХОЛА)', 'ИТОГОВАЯ ОЦЕНКА (10-БАЛЛЬНАЯ)'))}</div>
-          <div class="sm-tahlil-score-num">${score.finalGrade} ${em}</div>
+          <div class="sm-tahlil-score-num" style="display:inline-flex;align-items:center;gap:8px;">${score.finalGrade} ${tierIco}</div>
           <div style="font-size:.86rem;opacity:.92">${esc(txt('Ҷорӣ:', 'Текущие:'))} <b>${score.avgCurrent.toFixed(2)}</b> · ${esc(txt('Контролӣ:', 'Контрольные:'))} <b>${score.avgControl.toFixed(2)}</b> · ${esc(txt('Миёна:', 'Среднее:'))} <b>${score.exactAvg.toFixed(2)} → ${score.finalGrade}</b></div>
         </div>
         ${score.prognosis ? `
-          <div class="notice" style="margin-top:8px">
-            💡 ${esc(txt(
+          <div class="notice" style="margin-top:8px;display:flex;align-items:flex-start;gap:7px;">
+            ${smIcon('lightbulb', 16)}
+            <span>${esc(txt(
               `Барои гирифтани баҳои ${score.prognosis.targetGrade} боз 1 баҳои ${score.prognosis.neededScore} лозим аст.`,
               `Для получения оценки ${score.prognosis.targetGrade} нужен ещё 1 балл ${score.prognosis.neededScore}.`,
-            ))}
+            ))}</span>
           </div>
         ` : ''}
       `;
@@ -1073,7 +1075,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       const calcViewHtml = `
         <div class="sm-tahlil-grid">
           <div class="section" style="margin:0">
-            <h3>🧮 ${esc(txt('Калкулятори фаврии 10-хола', 'Быстрый 10-балльный калькулятор'))}</h3>
+            <h3 style="display:flex;align-items:center;gap:7px;">${smIcon('calculator', 18)}<span>${esc(txt('Калкулятори фаврии 10-хола', 'Быстрый 10-балльный калькулятор'))}</span></h3>
             <p class="small">${esc(txt('Формула: round((Миёнаи ҷорӣ + Миёнаи контролӣ) ÷ 2)', 'Формула: round((Средний текущий + Средний контрольный) ÷ 2)'))}</p>
             <label class="field" style="margin-top:8px"><span>${esc(txt('Баҳоҳои ҷорӣ (бо вергул ё фосила)', 'Текущие оценки (через запятую или пробел)'))}</span>
               <input id="smTahCur" type="text" value="${esc(state.calcCur)}" placeholder="8, 9, 7, 10">
@@ -1092,7 +1094,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             ` : ''}
           </div>
           <div class="section" style="margin:0">
-            <h3>📅 ${esc(txt('Ҳисоби ҷамъбасти чоряк ва нимсола', 'Расчёт итогов четверти / полугодия'))}</h3>
+            <h3 style="display:flex;align-items:center;gap:7px;">${smIcon('calendar', 18)}<span>${esc(txt('Ҳисоби ҷамъбасти чоряк ва нимсола', 'Расчёт итогов четверти / полугодия'))}</span></h3>
             <div style="display:grid;gap:6px;margin:8px 0">
               ${state.calcPeriods.map((p, idx) => `
                 <div style="display:flex;align-items:center;gap:8px">
@@ -1136,7 +1138,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         <div class="sm-p2-actions">
           <button type="button" class="button" id="smGrSaveBtn">${esc(txt('Сабти баҳоҳо', 'Сохранить оценки'))}</button>
           <button type="button" class="button alt" id="smGrAddStudent">${esc(txt('+ Сатри хонанда', '+ Добавить строку'))}</button>
-          <button type="button" class="button alt" id="smGrPrintBtn">🖨️ ${esc(txt('Чоп кардан', 'Печать'))}</button>
+          <button type="button" class="button alt" id="smGrPrintBtn">${smIcon('printer', 15)}<span>${esc(txt('Чоп кардан', 'Печать'))}</span></button>
           <span id="smGrStatus" class="small" role="status">${esc(state.statusMsg)}</span>
         </div>
         <div class="table-scroll">
@@ -1181,7 +1183,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         </div>
         <div class="sm-tahlil-grid">
           <div class="section" style="margin:0">
-            <h3>📊 ${esc(txt('Тақсимоти баҳоҳо (1–10)', 'Распределение оценок (1–10)'))}</h3>
+            <h3 style="display:flex;align-items:center;gap:7px;">${smIcon('barChart', 18)}<span>${esc(txt('Тақсимоти баҳоҳо (1–10)', 'Распределение оценок (1–10)'))}</span></h3>
             ${rankedSubject.length ? [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(g => {
               const cnt = distCounts[g] || 0;
               const pct = Math.round((cnt / maxDist) * 100);
@@ -1195,22 +1197,28 @@ export function setupPhase2Panels(article, docs, school, views) {
             }).join('') : `<p class="small">${esc(txt('Баҳоҳо ҳанӯз ворид нашудаанд.', 'Оценки ещё не введены.'))}</p>`}
           </div>
           <div class="section" style="margin:0">
-            <h3>🏆 ${esc(txt('Беҳтарин хонандагон ва диққатталабон', 'Лучшие и требующие внимания'))}</h3>
+            <h3 style="display:flex;align-items:center;gap:7px;">${smIcon('award', 18)}<span>${esc(txt('Беҳтарин хонандагон ва диққатталабон', 'Лучшие и требующие внимания'))}</span></h3>
             ${rankedSubject.length ? `
               <div style="display:grid;gap:6px;margin-bottom:10px">
-                ${rankedSubject.slice(0, 5).map((s, idx) => `
+                ${rankedSubject.slice(0, 5).map((s, idx) => {
+                  const rankColors = ['#d97706', '#64748b', '#b45309'];
+                  const rankBadge = idx < 3
+                    ? `<span style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:999px;background:${rankColors[idx]};color:#fff;font-size:.72rem;font-weight:800;">${idx + 1}</span>`
+                    : `<span style="display:inline-block;width:22px;text-align:center;font-weight:700;color:var(--muted);">${idx + 1}.</span>`;
+                  return `
                   <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border:1px solid var(--line);border-radius:8px">
-                    <span>${idx < 3 ? ['🥇', '🥈', '🥉'][idx] : `${idx + 1}.`} <strong>${esc(s.name)}</strong></span>
+                    <span style="display:inline-flex;align-items:center;gap:7px;">${rankBadge}<strong>${esc(s.name)}</strong></span>
                     <span class="sm-tahlil-chip ${gradeTierClass(s.grade)}">${s.grade}</span>
                   </div>
-                `).join('')}
+                `;
+                }).join('')}
               </div>
               ${lowRisk.length ? `
-                <strong class="small" style="color:#dc2626">⚠️ ${esc(txt('Диққат лозим (< 5 балл):', 'Требуют внимания (< 5 баллов):'))}</strong>
+                <strong class="small" style="color:#dc2626;display:inline-flex;align-items:center;gap:5px;">${smIcon('alertTriangle', 14)}<span>${esc(txt('Диққат лозим (< 5 балл):', 'Требуют внимания (< 5 баллов):'))}</span></strong>
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
                   ${lowRisk.map(s => `<span class="sm-badge sm-badge-rejected">${esc(s.name)} (${s.grade})</span>`).join('')}
                 </div>
-              ` : `<p class="small" style="color:#16a34a">✓ ${esc(txt('Хонандагони баҳояшон паст нестанд.', 'Отстающих учеников нет.'))}</p>`}
+              ` : `<p class="small" style="color:#16a34a;display:inline-flex;align-items:center;gap:5px;">${smIcon('checkCircle', 14)}<span>${esc(txt('Хонандагони баҳояшон паст нестанд.', 'Отстающих учеников нет.'))}</span></p>`}
             ` : `<p class="small">${esc(txt('Маълумот нест.', 'Нет данных.'))}</p>`}
           </div>
         </div>
@@ -1273,8 +1281,8 @@ export function setupPhase2Panels(article, docs, school, views) {
         ${state.rohEditing && focusStudent ? `
           <div class="section" style="margin:10px 0">
             <div class="sm-req-sender">
-              <h3>👤 ${esc(focusStudent.name)} (${state.rohFocusIdx + 1}/${rohSummaryRows.length})</h3>
-              <button type="button" class="button alt" id="smRohBackTableBtn">← ${esc(txt('Ба ҷадвали умумӣ', 'К общей таблице'))}</button>
+              <h3 style="display:inline-flex;align-items:center;gap:6px;">${smIcon('user', 17)}<span>${esc(focusStudent.name)} (${state.rohFocusIdx + 1}/${rohSummaryRows.length})</span></h3>
+              <button type="button" class="button alt" id="smRohBackTableBtn">${smIcon('arrowLeft', 15)}<span>${esc(txt('Ба ҷадвали умумӣ', 'К общей таблице'))}</span></button>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:10px 0">
               ${state.rohSubjects.map((sub, sIdx) => `
@@ -1286,12 +1294,12 @@ export function setupPhase2Panels(article, docs, school, views) {
             </div>
             <div class="sm-p2-actions">
               <button type="button" class="button" id="smRohSaveStudentBtn">${esc(txt('Сабт ва хонандаи навбатӣ →', 'Сохранить и следующий →'))}</button>
-              <button type="button" class="button alt" id="smRohPrintStudentBtn">🖨️ ${esc(txt('Чопи табели хонанда', 'Печать табеля'))}</button>
+              <button type="button" class="button alt" id="smRohPrintStudentBtn">${smIcon('printer', 15)}<span>${esc(txt('Чопи табели хонанда', 'Печать табеля'))}</span></button>
             </div>
           </div>
         ` : `
           <div class="sm-p2-actions">
-            <button type="button" class="button alt" id="smRohPrintBtn">🖨️ ${esc(txt('Чопи ҷадвали умумӣ', 'Печать сводной таблицы'))}</button>
+            <button type="button" class="button alt" id="smRohPrintBtn">${smIcon('printer', 15)}<span>${esc(txt('Чопи ҷадвали умумӣ', 'Печать сводной таблицы'))}</span></button>
             <span id="smGrStatus" class="small" role="status">${esc(state.statusMsg)}</span>
           </div>
           <div class="table-scroll">
@@ -1328,9 +1336,9 @@ export function setupPhase2Panels(article, docs, school, views) {
         <h2 tabindex="-1">${esc(txt('Баҳоҳои чорякӣ ва Таҳлил (10-хола)', 'Четвертные оценки и Аналитика (Тахлил)'))}</h2>
         ${dbLockBannerHtml()}
         <div class="sm-subtabs">
-          <button type="button" class="sm-subtab ${state.subtab === 'calc' ? 'is-active' : ''}" data-gr-tab="calc">🧮 ${esc(txt('Калкулятор (Таҳлил)', 'Калькулятор (Тахлил)'))}</button>
-          <button type="button" class="sm-subtab ${state.subtab === 'journal' ? 'is-active' : ''}" data-gr-tab="journal">📋 ${esc(txt('Журнал ва таҳлили фан', 'Журнал и аналитика'))}</button>
-          <button type="button" class="sm-subtab ${state.subtab === 'roh' ? 'is-active' : ''}" data-gr-tab="roh">🏫 ${esc(txt('Роҳбари синф', 'Рохбари синф'))}</button>
+          <button type="button" class="sm-subtab ${state.subtab === 'calc' ? 'is-active' : ''}" data-gr-tab="calc">${smIcon('calculator', 15)}<span>${esc(txt('Калкулятор (Таҳлил)', 'Калькулятор (Тахлил)'))}</span></button>
+          <button type="button" class="sm-subtab ${state.subtab === 'journal' ? 'is-active' : ''}" data-gr-tab="journal">${smIcon('clipboard', 15)}<span>${esc(txt('Журнал ва таҳлили фан', 'Журнал и аналитика'))}</span></button>
+          <button type="button" class="sm-subtab ${state.subtab === 'roh' ? 'is-active' : ''}" data-gr-tab="roh">${smIcon('school', 15)}<span>${esc(txt('Роҳбари синф', 'Рохбари синф'))}</span></button>
         </div>
         ${state.subtab === 'calc' ? calcViewHtml : (state.subtab === 'roh' ? rohViewHtml : journalViewHtml)}
       `);
@@ -1546,7 +1554,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     const panel = createPanel(article, 'smAnalyticsPanel');
     registerModule(
       'smAnalyticsPanel',
-      '📈',
+      'trendingUp',
       isAuthority ? 'Мониторинги мактабҳо ва сифат' : 'Диаграммаҳои сифат ва маълумот',
       isAuthority ? 'Мониторинг школ и качества' : 'Диаграммы качества и статистика',
       'Нақшаҳои аниматсионӣ барои мактаб, бахши сифат ва маориф/раёсат',
@@ -1585,7 +1593,7 @@ export function setupPhase2Panels(article, docs, school, views) {
   if (canUsers) {
     registerModule(
       'smUsersPanel',
-      '👤',
+      'users',
       'Корбарон',
       'Пользователи',
       'Кормандон, дастгоҳҳои ман ва тасдиқи бақайдгирии нав',
@@ -1650,15 +1658,15 @@ export function setupPhase2Panels(article, docs, school, views) {
 
       const myDevicesSectionHtml = `
         <section class="section" style="margin-bottom:14px">
-          <h3>📱 ${esc(txt('Дастгоҳҳои ман', 'Мои устройства'))}</h3>
+          <h3 style="display:flex;align-items:center;gap:7px;">${smIcon('smartphone', 18)}<span>${esc(txt('Дастгоҳҳои ман', 'Мои устройства'))}</span></h3>
           ${state.myDevices.length ? `
             <ul class="sm-device-list">
               ${state.myDevices.map(d => {
-                const icon = d.device_kind === 'mobile' ? '📱' : '🖥';
+                const icon = smIcon(d.device_kind === 'mobile' ? 'smartphone' : 'monitor', 16);
                 const seen = (d.last_seen_at || '').replace('T', ' ').slice(0, 16);
                 return `
                   <li class="sm-device-row">
-                    <span>${icon} <strong>${esc(d.device_label || 'Web')}</strong>${seen ? ` · <span class="small">${esc(seen)}</span>` : ''}</span>
+                    <span style="display:inline-flex;align-items:center;gap:7px;">${icon}<strong>${esc(d.device_label || 'Web')}</strong>${seen ? ` · <span class="small">${esc(seen)}</span>` : ''}</span>
                     <button type="button" class="button alt" data-my-dev-revoke="${esc(d.device_id)}" data-org="${esc(d.organization_id || c.orgId)}">${esc(txt('Қатъ кардан', 'Отвязать'))}</button>
                   </li>
                 `;
@@ -1680,7 +1688,7 @@ export function setupPhase2Panels(article, docs, school, views) {
           <h2 tabindex="-1">${esc(txt('Корбарон ва дастгоҳҳои ман', 'Коллеги и мои устройства'))}</h2>
           ${myDevicesSectionHtml}
           <section class="section">
-            <h3>👥 ${esc(txt('Ҳамкорони муассиса', 'Сотрудники учреждения'))} (${state.colleagues.length})</h3>
+            <h3 style="display:flex;align-items:center;gap:7px;">${smIcon('users', 18)}<span>${esc(txt('Ҳамкорони муассиса', 'Сотрудники учреждения'))} (${state.colleagues.length})</span></h3>
             <div class="sm-p2-grid">
               <label class="field"><span>${esc(txt('Ҷустуҷӯ (ном, вазифа)', 'Поиск (ФИО, должность)'))}</span>
                 <input id="smUsrSearch" type="search" value="${esc(state.search)}" placeholder="${esc(txt('Ном ё вазифаро нависед', 'Введите имя или должность'))}">
@@ -1769,7 +1777,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         <p class="small">${esc(hierarchyNote)}</p>
         ${pendingCount > 0 ? `
           <div class="notice" style="border-left:4px solid #dc2626">
-            <strong>🔔 ${esc(txt(`Дархостҳои нави бақайдгирӣ (${pendingCount})`, `Новые заявки на регистрацию (${pendingCount})`))}</strong>
+            <strong style="display:inline-flex;align-items:center;gap:6px;">${smIcon('bell', 16)}<span>${esc(txt(`Дархостҳои нави бақайдгирӣ (${pendingCount})`, `Новые заявки на регистрацию (${pendingCount})`))}</span></strong>
             <p class="small">${esc(txt('Барои он ки шахсони бегона ба мактаб ворид нашаванд, бақайдгириҳои навро тафтиш ва тасдиқ ё рад кунед.', 'Проверьте новые заявки, чтобы посторонние не попали в школу — подтвердите или отклоните каждую.'))}</p>
           </div>
         ` : ''}
@@ -1853,8 +1861,8 @@ export function setupPhase2Panels(article, docs, school, views) {
                         <div class="sm-user-dev-list">
                           ${devs.map(d => `
                             <span class="sm-user-dev-chip">
-                              ${d.device_kind === 'mobile' ? '📱' : '🖥'} ${esc(d.device_label || 'Web')}
-                              <button type="button" title="${esc(txt('Ҷудо кардани дастгоҳ', 'Отвязать устройство'))}" data-usr-unlink="${esc(d.device_id)}" data-mem="${esc(u.membership_id)}">✕</button>
+                              ${smIcon(d.device_kind === 'mobile' ? 'smartphone' : 'monitor', 13)} <span>${esc(d.device_label || 'Web')}</span>
+                              <button type="button" title="${esc(txt('Ҷудо кардани дастгоҳ', 'Отвязать устройство'))}" aria-label="${esc(txt('Ҷудо кардани дастгоҳ', 'Отвязать устройство'))}" data-usr-unlink="${esc(d.device_id)}" data-mem="${esc(u.membership_id)}">${smIcon('x', 12)}</button>
                             </span>
                           `).join('')}
                         </div>
@@ -2063,7 +2071,7 @@ export function setupPhase2Panels(article, docs, school, views) {
   // ============================================================================
   const ROLE_WORKSPACE_CONFIGS = {
     'school-academic-deputy': {
-      icon: '📋',
+      icon: 'clipboard',
       tg: 'Назорати дохилимактабӣ ва иштирок дар дарсҳо',
       ru: 'Внутришкольный контроль и посещение уроков',
       descTg: 'Сабти санҷишҳо, дарсҳои кушод ва тавсияҳо',
@@ -2076,7 +2084,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-primary-deputy': {
-      icon: '🎒',
+      icon: 'bookOpen',
       tg: 'Назорати синфҳои ибтидоӣ (1–4)',
       ru: 'Контроль начальных классов (1–4)',
       descTg: 'Ташхиси хониш, хат ва иштирок дар дарсҳо',
@@ -2089,7 +2097,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-education-quality': {
-      icon: '🎯',
+      icon: 'target',
       tg: 'Мониторинги сифати таҳсилот',
       ru: 'Мониторинг качества образования',
       descTg: 'Таҳлили тестҳо, корҳои хаттӣ ва олимпиадаҳо',
@@ -2102,7 +2110,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-upbringing-deputy': {
-      icon: '🌱',
+      icon: 'sprout',
       tg: 'Дафтари корҳои тарбиявӣ',
       ru: 'Журнал воспитательной работы',
       descTg: 'Чорабиниҳо, вохӯриҳо ва пешгирии қонуншиканӣ',
@@ -2115,7 +2123,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-sozmon': {
-      icon: '🚩',
+      icon: 'flag',
       tg: 'Фаъолияти Созмони талабагон',
       ru: 'Работа ученической организации (Созмон)',
       descTg: 'Ҷаласаҳо, ташаббусҳо ва чорабиниҳои талабагон',
@@ -2128,7 +2136,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-military-preparation-deputy': {
-      icon: '🛡️',
+      icon: 'shieldCheck',
       tg: 'Омодагии дифои ҳарбӣ (ОДҲ)',
       ru: 'Начальная военная подготовка (НВП)',
       descTg: 'Тамринҳо, мусобиқаҳо ва қайди даъватшавандагон',
@@ -2141,7 +2149,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-girls-council-chair': {
-      icon: '🌸',
+      icon: 'heart',
       tg: 'Шӯрои духтарон ва кор бо хонандагон',
       ru: 'Совет девушек и профилактическая работа',
       descTg: 'Вохӯриҳо, маҳфилҳо ва корҳои фаҳмондадиҳӣ',
@@ -2154,7 +2162,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-psychologist': {
-      icon: '🧠',
+      icon: 'brain',
       tg: 'Дафтари машваратҳои психологӣ',
       ru: 'Журнал психологических консультаций',
       descTg: 'Муроҷиатҳо, ташхис ва тавсияҳои инфиродӣ',
@@ -2167,7 +2175,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-facilities-head': {
-      icon: '🔧',
+      icon: 'wrench',
       tg: 'Баҳисобгирии амвол ва дархостҳои таъмир',
       ru: 'Инвентарный учёт и заявки на ремонт',
       descTg: 'Назорати синфхонаҳо, таҷҳизот ва таъмири ҷорӣ',
@@ -2180,7 +2188,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-canteen-head': {
-      icon: '🍽️',
+      icon: 'utensils',
       tg: 'Таомномаи рӯзона ва назорати ошхона',
       ru: 'Ежедневное меню и контроль столовой',
       descTg: 'Бақайдгирии ғизои гарм, фарогирӣ ва санитария',
@@ -2193,7 +2201,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-records-clerk': {
-      icon: '🗂️',
+      icon: 'folderOpen',
       tg: 'Дафтари мукотибот ва фармонҳо',
       ru: 'Журнал корреспонденции и приказов',
       descTg: 'Қайди ҳуҷҷатҳои воридотӣ, содиротӣ ва фармонҳо',
@@ -2206,7 +2214,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-upper-class-method-group': {
-      icon: '📐',
+      icon: 'compass',
       tg: 'Кори иттиҳодияи методии синфҳои болоӣ',
       ru: 'Работа МО старших классов',
       descTg: 'Ҷаласаҳо, дарсҳои кушод ва табодули таҷриба',
@@ -2219,7 +2227,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-lower-class-method-group': {
-      icon: '✏️',
+      icon: 'edit',
       tg: 'Кори иттиҳодияи методии синфҳои ибтидоӣ',
       ru: 'Работа МО начальных классов',
       descTg: 'Методикаи таълим, дарсҳои кушод ва нақшаҳо',
@@ -2232,7 +2240,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-five-method-groups': {
-      icon: '🔬',
+      icon: 'microscope',
       tg: 'Кори иттиҳодияи методии фаннӣ',
       ru: 'Работа предметного методического объединения',
       descTg: 'Нақшаи фаннӣ, олимпиадаҳо ва маҳорати омӯзгорон',
@@ -2245,7 +2253,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-subject-room-head': {
-      icon: '🖥️',
+      icon: 'monitor',
       tg: 'Шиноснома ва таҷҳизоти кабинети фаннӣ',
       ru: 'Паспорт и оснащение предметного кабинета',
       descTg: 'Таҷҳизот, воситаҳои аёнӣ ва бехатарӣ',
@@ -2258,7 +2266,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'school-class-teacher': {
-      icon: '📓',
+      icon: 'fileText',
       tg: 'Дафтари роҳбари синф',
       ru: 'Журнал классного руководителя',
       descTg: 'Соатҳои тарбиявӣ, кор бо волидайн ва давомот',
@@ -2271,7 +2279,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'office-head': {
-      icon: '🏛️',
+      icon: 'landmark',
       tg: 'Назорати супоришҳо ва муассисаҳо (Маориф)',
       ru: 'Контроль поручений и учреждений (Маориф)',
       descTg: 'Иҷрои супоришҳо, санҷиши мактабҳо ва маҷлисҳо',
@@ -2284,7 +2292,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'office-clerk': {
-      icon: '📑',
+      icon: 'layers',
       tg: 'Коргузории шуъбаи маориф',
       ru: 'Делопроизводство отдела образования',
       descTg: 'Қайди мактубҳо, фармонҳо ва назорати иҷро',
@@ -2297,7 +2305,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'raesat-head': {
-      icon: '🏢',
+      icon: 'building',
       tg: 'Идоракунии минтақавӣ ва назорати Раёсат',
       ru: 'Региональное управление и контроль Раёсата',
       descTg: 'Супоришҳо ба шуъбаҳои маориф ва мониторинги вилоят',
@@ -2310,7 +2318,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       ],
     },
     'raesat-clerk': {
-      icon: '🗃️',
+      icon: 'archive',
       tg: 'Коргузорӣ ва бойгонии Раёсат',
       ru: 'Делопроизводство и архив Раёсата',
       descTg: 'Мукотибот бо шаҳру ноҳияҳо ва назорати муҳлатҳо',
@@ -2348,7 +2356,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       const today = new Date().toISOString().slice(0, 10);
       rwPanel.innerHTML = `
         <div class="sm-card-head">
-          <h3>${esc(roleCfg.icon)} ${esc(txt(roleCfg.tg, roleCfg.ru))}</h3>
+          <h3 style="display:flex;align-items:center;gap:8px;">${smIcon(roleCfg.icon, 20)}<span>${esc(txt(roleCfg.tg, roleCfg.ru))}</span></h3>
           <p class="small">${esc(txt(roleCfg.descTg, roleCfg.descRu))}</p>
         </div>
         <form class="sm-grid-form" id="smRwForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;">
@@ -2389,7 +2397,7 @@ export function setupPhase2Panels(article, docs, school, views) {
                     </button>
                   </td>
                   <td>
-                    <button type="button" class="button alt sm-rw-del" data-idx="${idx}" style="padding:3px 8px;font-size:12px;">✕</button>
+                    <button type="button" class="button alt sm-rw-del" aria-label="${esc(txt('Хориҷ кардан', 'Удалить'))}" data-idx="${idx}" style="padding:3px 8px;font-size:12px;">${smIcon('x', 13)}</button>
                   </td>
                 </tr>
               `).join('') : `<tr><td colspan="${roleCfg.fields.length + 2}" class="small">${esc(txt('Ҳанӯз сабт нест.', 'Записей пока нет.'))}</td></tr>`}

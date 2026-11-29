@@ -259,7 +259,7 @@
 
     ov.innerHTML =
       '<div class="sm-aliya-gate-card">' +
-        '<div class="sm-aliya-gate-badge">✦ SMARTMAKTAB · АЛИЯ AI</div>' +
+        '<div class="sm-aliya-gate-badge" style="display:inline-flex;align-items:center;gap:6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1.2 5.2 3.6 7.6 8.8 8.8-5.2 1.2-7.6 3.6-8.8 8.8-1.2-5.2-3.6-7.6-8.8-8.8C8.4 10.6 10.8 8.2 12 3Z"/><path d="M19 3v4M21 5h-4"/></svg><span>SMARTMAKTAB · АЛИЯ AI</span></div>' +
         '<h2>' + title + '</h2>' +
         '<p>' + desc + '</p>' +
         '<div class="sm-aliya-gate-actions">' +

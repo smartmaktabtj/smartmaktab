@@ -27,18 +27,48 @@
   /* ------------------------------------------------------------------ */
   /*  Тавсифи амалҳо                                                     */
   /* ------------------------------------------------------------------ */
+  var AT_SVG_PATHS = {
+    summary: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/>',
+    bookOpen: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    graduationCap: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+    pin: '<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>',
+    bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    alertTriangle: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+    sparkles: '<path d="M12 3c1.2 5.2 3.6 7.6 8.8 8.8-5.2 1.2-7.6 3.6-8.8 8.8-1.2-5.2-3.6-7.6-8.8-8.8C8.4 10.6 10.8 8.2 12 3Z"/><path d="M19 3v4M21 5h-4"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    messageSquare: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    library: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+    x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>'
+  };
+  function atSvg(name, sz) {
+    var s = sz || 15;
+    var p = AT_SVG_PATHS[name] || AT_SVG_PATHS.summary;
+    return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.18em;flex-shrink:0;">' + p + '</svg>';
+  }
+
   var TASKS = {
-    summary:   { ic: '📝', label: 'Хулосаи мавзӯъ',        short: 'Хулоса',     fields: ['range'],
+    summary:   { ic: atSvg('summary', 16), label: 'Хулосаи мавзӯъ',        short: 'Хулоса',     fields: ['range'],
                  steps: ['Ба хондан шурӯъ кардам', 'Мехонам', 'Омода менамоям'], read: 2 },
-    words:     { ic: '📖', label: 'Калимаҳо ва истилоҳот', short: 'Калимаҳо',   fields: ['page'],
+    words:     { ic: atSvg('bookOpen', 16), label: 'Калимаҳо ва истилоҳот', short: 'Калимаҳо',   fields: ['page'],
                  steps: ['Калимаҳоро меҷӯям', 'Маънои калимаҳоро омода месозам', 'Омода шуда истодаанд'], read: 1, fin: 'Омода шуд' },
-    translate: { ic: '🌐', label: 'Тарҷума',               short: 'Тарҷума',    fields: ['lang', 'range'],
+    translate: { ic: atSvg('globe', 16), label: 'Тарҷума',               short: 'Тарҷума',    fields: ['lang', 'range'],
                  steps: ['Мехонам', 'Тарҷума мекунам'], read: 1 },
-    test:      { ic: '✅', label: 'Санҷиш ва тест',        short: 'Тест',       fields: ['range', 'material', 'auto'],
+    test:      { ic: atSvg('checkCircle', 16), label: 'Санҷиш ва тест',        short: 'Тест',       fields: ['range', 'material', 'auto'],
                  steps: ['Мехонам', 'Тест омода мекунам'], read: 1, fin: 'Тест омода шуд' },
-    lesson:    { ic: '🎓', label: 'Нақшаи дарс',           short: 'Нақшаи дарс', fields: ['range', 'auto'],
+    lesson:    { ic: atSvg('graduationCap', 16), label: 'Нақшаи дарс',           short: 'Нақшаи дарс', fields: ['range', 'auto'],
                  steps: ['Мавзӯъро мехонам', 'Конспект омода мекунам', 'Конспект омода мешавад'], read: 1 },
-    notes:     { ic: '📌', label: 'Сабт дар ёддошт',       short: 'Ёддошт',     fields: ['range'],
+    notes:     { ic: atSvg('pin', 16), label: 'Сабт дар ёддошт',       short: 'Ёддошт',     fields: ['range'],
                  steps: ['Мехонам', 'Фикрҳои асосиро омода мекунам'], read: 1 }
   };
   var ORDER = ['summary', 'words', 'translate', 'test', 'lesson', 'notes'];
@@ -170,7 +200,7 @@
       if (!s.trim()) { closeList(); return; }
       if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(s)) { closeList(); html.push('<hr>'); return; }
       if ((m = s.match(/^\s*#{1,6}\s+(.*)$/))) { closeList(); html.push('<h4>' + inline(m[1]) + '</h4>'); return; }
-      if (RX_KEY.test(s)) { closeList(); html.push('<div class="at-key">🔑 ' + inline(s.trim().replace(/^🔑\s*/, '')) + '</div>'); return; }
+      if (RX_KEY.test(s)) { closeList(); html.push('<div class="at-key">' + atSvg('key', 14) + ' ' + inline(s.trim().replace(/^🔑\s*/, '')) + '</div>'); return; }
       if ((m = s.match(RX_Q))) { closeList(); html.push('<div class="at-q">' + m[1] + '. ' + inline(m[2]) + '</div>'); return; }
       if ((m = s.match(RX_OPT))) {
         closeList();
@@ -995,7 +1025,7 @@
       }
       if (f === 'page') {
         if (ctx.fixedPage) {
-          h += '<div class="at-auto">📄 <span>Саҳифаи ҷорӣ: <b>' + esc(ctx.curPage) + '</b> · забон худкор муайян мешавад</span></div>';
+          h += '<div class="at-auto">' + atSvg('summary', 15) + ' <span>Саҳифаи ҷорӣ: <b>' + esc(ctx.curPage) + '</b> · забон худкор муайян мешавад</span></div>';
         } else {
           h += '<div class="at-fld"><label>Саҳифа</label><input class="at-inp" type="number" inputmode="numeric" data-f="page" min="1"' + (total ? ' max="' + total + '"' : '') + ' value="' + esc(st.page) + '"><div class="at-hint">Забон худкор муайян мешавад.</div></div>';
         }
@@ -1011,9 +1041,9 @@
         }).join('') + '</div></div>';
         if (st.material === 'test') {
           h += '<div class="at-fld"><label>Шакли тест</label><div class="at-seg" style="grid-template-columns:1fr 1fr">' +
-            '<button type="button" data-fmt="ans" class="' + (st.fmt === 'ans' ? 'on' : '') + '">✔ Бо ҷавоб</button>' +
-            '<button type="button" data-fmt="key" class="' + (st.fmt === 'key' ? 'on' : '') + '">🔑 Бо калид</button></div>' +
-            '<div class="at-hint">' + (st.fmt === 'ans' ? 'Варианти дуруст (А, Б, В) бо ✔ қайд мешавад.' : 'Ҷавобҳо дар охир ҳамчун калид меоянд.') + '</div></div>';
+            '<button type="button" data-fmt="ans" class="' + (st.fmt === 'ans' ? 'on' : '') + '">' + atSvg('check', 14) + ' Бо ҷавоб</button>' +
+            '<button type="button" data-fmt="key" class="' + (st.fmt === 'key' ? 'on' : '') + '">' + atSvg('key', 14) + ' Бо калид</button></div>' +
+            '<div class="at-hint">' + (st.fmt === 'ans' ? 'Варианти дуруст (А, Б, В) ишора мешавад.' : 'Ҷавобҳо дар охир ҳамчун калид меоянд.') + '</div></div>';
           h += '<div class="at-fld"><label>Шумораи саволҳо</label><div class="at-stepper"><button type="button" data-s="-1" aria-label="Кам">−</button>' +
             '<input class="at-inp" data-f="count" type="number" inputmode="numeric" min="1" max="50" value="' + esc(st.count) + '" aria-label="Шумораи саволҳо">' +
             '<button type="button" data-s="1" aria-label="Зиёд">＋</button></div><div class="at-hint">Рақамро худатон нависед (1–50).</div></div>';
@@ -1021,7 +1051,7 @@
       }
       if (f === 'auto') {
         var g = ctx.grade ? 'синфи ' + ctx.grade : 'аз рӯи матн';
-        h += '<div class="at-auto">⚙️ <span>' + (ctx.gradeAuto === false ? 'Синф: ' : 'Худкор: ') + '<b>' + esc(g) + '</b>' +
+        h += '<div class="at-auto">' + atSvg('settings', 15) + ' <span>' + (ctx.gradeAuto === false ? 'Синф: ' : 'Худкор: ') + '<b>' + esc(g) + '</b>' +
           (task === 'lesson' ? ' · забон ва қолаб (тоҷикӣ / русӣ) аз рӯи матн' : '') + '</span></div>';
       }
     });
@@ -1469,7 +1499,7 @@
         if (task === 'lesson') {
           o.docLang = bookLang === 'ru' ? 'ru' : 'tg';
           title = taskTitle(task, o);
-          var hb = card.querySelector('.at-head b'); if (hb) hb.textContent = d.ic + ' ' + title;
+          var hb = card.querySelector('.at-head b'); if (hb) hb.innerHTML = d.ic + ' ' + esc(title);
         }
         genPhase();
         var pr = buildPrompt(task, o, cfg.bookName);
@@ -1513,7 +1543,7 @@
         ACTIVE_RUNS.delete(handle);
         if (think.isConnected) think.remove();
         var showErr = budgetExpired ? new Error('Вақти интизорӣ ба анҷом расид. Савол ё саҳифаҳои камтарро санҷед.') : err;
-        body.innerHTML = '<div class="at-errbox"><span>⚠️ ' + esc(friendlyError(showErr)) + '</span><button type="button">↻ Дубора</button></div>';
+        body.innerHTML = '<div class="at-errbox"><span>' + atSvg('alertTriangle', 15) + ' ' + esc(friendlyError(showErr)) + '</span><button type="button">↻ Дубора</button></div>';
         body.querySelector('button').onclick = function () { run(cfg); };
         return;
       }
@@ -1661,10 +1691,10 @@
     var bar = document.createElement('div');
     var canSave = cfg.saveNotes !== false;
     bar.className = 'at-tools' + (canSave ? '' : ' no-save');
-    bar.innerHTML = '<button type="button" class="at-tool" data-a="copy">📋 Нусха</button>' +
-      '<button type="button" class="at-tool" data-a="docx">📄 Word</button>' +
-      '<button type="button" class="at-tool" data-a="pdf">⬇ PDF</button>' +
-      (canSave ? '<button type="button" class="at-tool save" data-a="save" title="Ба ёддоштҳо" aria-label="Ба ёддоштҳо">🔖</button>' : '');
+    bar.innerHTML = '<button type="button" class="at-tool" data-a="copy">' + atSvg('copy', 14) + ' Нусха</button>' +
+      '<button type="button" class="at-tool" data-a="docx">' + atSvg('summary', 14) + ' Word</button>' +
+      '<button type="button" class="at-tool" data-a="pdf">' + atSvg('download', 14) + ' PDF</button>' +
+      (canSave ? '<button type="button" class="at-tool save" data-a="save" title="Ба ёддоштҳо" aria-label="Ба ёддоштҳо">' + atSvg('bookmark', 14) + '</button>' : '');
     card.appendChild(bar);
     var lang = o.docLang || 'tg', pagesTxt = rangeLabel(o.from, o.to);
     var book = prettyBookName(cfg.bookName, cfg.bookUrl, lang);
@@ -1680,17 +1710,13 @@
       var b = e.target.closest('button'); if (!b || b.disabled) return;
       var a = b.getAttribute('data-a');
       if (a === 'copy') {
-        copyText(text).then(function () { toast('✓ Матн нусхабардорӣ шуд'); }, function () { toast('Нусхабардорӣ нашуд. Матнро дастӣ интихоб кунед.'); });
+        copyText(text).then(function () { toast('Матн нусхабардорӣ шуд'); }, function () { toast('Нусхабардорӣ нашуд. Матнро дастӣ интихоб кунед.'); });
       } else if (a === 'docx' || a === 'pdf') {
-        var idle = b.innerHTML; b.disabled = true; b.textContent = '⏳';
+        var idle = b.innerHTML; b.disabled = true; b.textContent = '…';
         exportDoc(a, docTitle, text, meta).then(function (res) {
-          // v178: тост бояд аниқ гӯяд, ки файл дар куҷо сабт шуд.
-          // Пеш аз ин ҳамон «✓ PDF сабт шуд» мешуд, ҳатто агар файл бе
-          // пурсиш ба «Загрузки» рафта буд — корбар намедонист куҷо рафтааст.
           var kind = a === 'pdf' ? 'PDF' : 'Word';
-          toast('✓ ' + kind + ' сабт шуд: ' + savedWhere(res, kind), 4200);
+          toast(kind + ' сабт шуд: ' + savedWhere(res, kind), 4200);
         }, function (err) {
-          // v177: корбар агар интихоби файлро қатъ карда бошад — ин хато нест.
           if (err && (err.abortedByUser || err.name === 'AbortError')) {
             toast('Сабти файл бекор шуд.', 2600);
           } else {
@@ -1701,8 +1727,8 @@
         if (b.classList.contains('done')) { toast('Аллакай дар ёддоштҳо ҳаст'); return; }
         try {
           Notes.add(cfg.bookUrl || '', { page: o.from, pages: rangeLabel(o.from, o.to), task: cfg.task, title: title, book: cfg.bookName, text: text });
-          b.classList.add('done'); b.textContent = '✓';
-          toast('🔖 Ба ёддоштҳо илова шуд');
+          b.classList.add('done'); b.innerHTML = atSvg('check', 14);
+          toast('Ба ёддоштҳо илова шуд');
           if (cfg.onSaved) cfg.onSaved();
         } catch (err) { toast(friendlyError(err), 3200); }
       }
@@ -1742,17 +1768,17 @@
     var shown = items.filter(function (it) { return filter === 'all' || it.n.task === filter; });
     var html = items.length ? '<div class="at-nt-filter">' + chips + '</div>' : '';
     if (!shown.length) {
-      html += '<div class="at-nt-empty">🔖<br>Ҳоло ёддошт нест.<br>Дар Алия зери ҷавоб тугмаи 🔖-ро пахш кунед.</div>';
+      html += '<div class="at-nt-empty">' + atSvg('bookmark', 22) + '<br>Ҳоло ёддошт нест.<br>Дар Алия зери ҷавоб тугмаи ёддоштро пахш кунед.</div>';
     } else {
       html += shown.map(function (it, i) {
         var n = it.n, d = TASKS[n.task] || TASKS.notes;
         return '<div class="at-nt-card" data-i="' + i + '"><div class="at-nt-meta"><span class="at-nt-type">' + d.ic + ' ' + esc(n.title || d.short) + '</span>' +
           (n.pages ? '<span>саҳ. ' + esc(n.pages) + '</span>' : '') + '<span class="d">' + fmtDate(n.ts) + '</span></div>' +
-          (cfg.allBooks && n.book ? '<div class="at-nt-book">📘 ' + esc(n.book) + '</div>' : '') +
+          (cfg.allBooks && n.book ? '<div class="at-nt-book">' + atSvg('bookOpen', 14) + ' ' + esc(n.book) + '</div>' : '') +
           '<div class="at-nt-text at-body">' + md(n.text) + '</div>' +
-          '<div class="at-nt-act"><button type="button" data-a="open">Пурра</button><button type="button" data-a="copy">📋 Нусха</button>' +
-          (cfg.onGo && n.page ? '<button type="button" data-a="go">📖 Ба саҳифа</button>' : '') +
-          '<button type="button" class="del" data-a="del" aria-label="Нест кардан">🗑</button></div></div>';
+          '<div class="at-nt-act"><button type="button" data-a="open">Пурра</button><button type="button" data-a="copy">' + atSvg('copy', 13) + ' Нусха</button>' +
+          (cfg.onGo && n.page ? '<button type="button" data-a="go">' + atSvg('bookOpen', 13) + ' Ба саҳифа</button>' : '') +
+          '<button type="button" class="del" data-a="del" aria-label="Нест кардан">' + atSvg('trash', 13) + '</button></div></div>';
       }).join('');
     }
     html += '<div class="at-nt-local">Ёддоштҳо танҳо дар ҳамин дастгоҳ нигоҳ дошта мешаванд.</div>';
@@ -1802,7 +1828,7 @@
   window.AliyaTasks = {
     version: '160',
     GATEWAY: GATEWAY, TASKS: TASKS, ORDER: ORDER, LANGS: LANGS, MATERIALS: MATERIALS, MAX_PAGES: MAX_PAGES,
-    esc: esc, md: md, plain: plain, emblem: emblem, injectStyles: injectStyles,
+    esc: esc, md: md, plain: plain, emblem: emblem, svg: atSvg, injectStyles: injectStyles,
     toast: toast, openSheet: openSheet, closeSheet: closeSheet, confirm: confirmDialog, prompt: promptDialog,
     bookKey: bookKey, detectGrade: detectGrade, detectLang: detectLang,
     notes: Notes, renderNotesList: renderNotesList, renderTaskGrid: renderTaskGrid,
