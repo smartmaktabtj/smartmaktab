@@ -102,6 +102,37 @@ export async function installMockSupabase(target,opts={}){
    cloudStudentRequests.unshift(rec);
    return json(rec.id);
   }
+  if(url.pathname.endsWith('/rest/v1/rpc/update_pending_student_request')&&req.method()==='POST'){
+   const body=req.postDataJSON()||{};
+   const idx=cloudStudentRequests.findIndex(r=>r.id===body.p_request_id&&r.status==='pending');
+   if(idx>=0){
+    cloudStudentRequests[idx]={
+     ...cloudStudentRequests[idx],
+     class_code:body.p_class_code||'',
+     action_type:body.p_action_type||'import',
+     replace_class:Boolean(body.p_replace_class),
+     rows_payload:body.p_rows_payload||[],
+     summary_text:body.p_summary_text||'',
+     created_at:new Date().toISOString(),
+    };
+    return json(cloudStudentRequests[idx].id);
+   }
+   return json(null,404);
+  }
+  if(url.pathname.endsWith('/rest/v1/rpc/cancel_student_update_request')&&req.method()==='POST'){
+   const body=req.postDataJSON()||{};
+   const idx=cloudStudentRequests.findIndex(r=>r.id===body.p_request_id&&r.status==='pending');
+   if(idx>=0){
+    cloudStudentRequests[idx]={
+     ...cloudStudentRequests[idx],
+     status:'cancelled',
+     review_note:body.p_note||'Бекор карда шуд',
+     reviewed_at:new Date().toISOString(),
+    };
+    return json({request_id:cloudStudentRequests[idx].id,status:'cancelled'});
+   }
+   return json({error:'not_found'},404);
+  }
   if(url.pathname.endsWith('/rest/v1/student_update_requests')&&req.method()==='GET'){
    return json(cloudStudentRequests);
   }

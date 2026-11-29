@@ -12,6 +12,7 @@ import {
   deleteStudent,
   loadStudentUpdateRequests,
   submitStudentUpdateRequest,
+  cancelStudentUpdateRequest,
   reviewStudentUpdateRequest,
   loadColleaguesDirectory,
   loadWorkloads,
@@ -315,11 +316,99 @@ export function setupPhase2Panels(article, docs, school, views) {
       'Выбор класса, дата рождения, импорт списков и согласование заявок',
     );
 
-    let state = { rows: [], requests: [], classFilter: '', statusMsg: '', defaultClass: '5А' };
+    let state = {
+      rows: [],
+      requests: [],
+      workingRows: [],
+      hasUnsavedChanges: false,
+      draftReplaceClass: '',
+      draftImportFormat: '',
+      draftTargetReqId: '',
+      classFilter: '',
+      statusMsg: '',
+      defaultClass: '5А',
+    };
     let stuSeq = 0;
     let stuInFlight = 0;
+    let stuLocalUidSeq = 0;
+    const nextStuUid = () => `stu-row-${++stuLocalUidSeq}`;
 
-    renderStudents = async ({ refresh = true } = {}) => {
+    const normalizeWorkingRow = (r, extra = {}) => {
+      const bDate = r.birth_date ? String(r.birth_date).slice(0, 10) : '';
+      const bYear = r.birth_year || (bDate ? Number(bDate.slice(0, 4)) : null);
+      return {
+        _uid: extra._uid || r._uid || r.id || nextStuUid(),
+        id: r.id || '',
+        full_name: String(r.full_name || '').trim(),
+        class_code: String(r.class_code || extra.fallbackClass || state.defaultClass || '5А').trim().toUpperCase(),
+        birth_date: bDate,
+        birth_year: bYear,
+        gender: r.gender === 'male' || r.gender === 'female' ? r.gender : '',
+        guardian_phone: r.guardian_phone || '',
+        student_code: r.student_code || '',
+        _source: extra._source || r._source || 'approved',
+        _pendingReqId: extra._pendingReqId ?? r._pendingReqId ?? '',
+        _pendingRowIdx: extra._pendingRowIdx ?? r._pendingRowIdx ?? -1,
+        _dirty: Boolean(extra._dirty ?? r._dirty ?? false),
+      };
+    };
+
+    const toCleanRowPayload = r => ({
+      ...(r.id ? { id: r.id } : {}),
+      full_name: String(r.full_name || '').trim(),
+      class_code: String(r.class_code || state.defaultClass || '5А').trim().toUpperCase(),
+      birth_date: r.birth_date ? String(r.birth_date).slice(0, 10) : null,
+      birth_year: r.birth_date ? Number(String(r.birth_date).slice(0, 4)) : (r.birth_year || null),
+      gender: r.gender === 'male' || r.gender === 'female' ? r.gender : '',
+      ...(r.guardian_phone ? { guardian_phone: r.guardian_phone } : {}),
+      ...(r.student_code ? { student_code: r.student_code } : {}),
+    });
+
+    const syncWorkingRowsFromStore = () => {
+      let list = state.rows.map(r => normalizeWorkingRow(r, { _source: 'approved', _pendingReqId: '', _dirty: false }));
+      const chronologicalPending = [...state.requests.filter(r => r.status === 'pending')].reverse();
+      for (const req of chronologicalPending) {
+        const payload = Array.isArray(req.rows_payload) ? req.rows_payload : [];
+        if (req.action_type === 'delete') {
+          for (let idx = 0; idx < payload.length; idx++) {
+            const item = payload[idx];
+            const matchIdx = list.findIndex(x => (item.id && x.id === item.id) || (x.full_name === item.full_name && x.class_code === String(item.class_code || req.class_code || '').toUpperCase()));
+            if (matchIdx >= 0) {
+              list[matchIdx] = { ...list[matchIdx], _source: 'pending_delete', _pendingReqId: req.id, _pendingRowIdx: idx };
+            }
+          }
+          continue;
+        }
+        if (req.replace_class && req.class_code) {
+          const targetCls = String(req.class_code).toUpperCase();
+          list = list.filter(x => x.class_code !== targetCls);
+        }
+        for (let idx = 0; idx < payload.length; idx++) {
+          const item = payload[idx];
+          const itemCls = String(item.class_code || req.class_code || state.defaultClass || '5А').trim().toUpperCase();
+          const matchIdx = list.findIndex(x => (item.id && x.id === item.id) || (req.action_type === 'update' && x.full_name === item.full_name && x.class_code === itemCls));
+          const merged = normalizeWorkingRow(
+            { ...item, class_code: itemCls },
+            {
+              _uid: matchIdx >= 0 ? list[matchIdx]._uid : nextStuUid(),
+              _source: 'pending',
+              _pendingReqId: req.id,
+              _pendingRowIdx: idx,
+              _dirty: false,
+            },
+          );
+          if (matchIdx >= 0) list[matchIdx] = merged;
+          else list.push(merged);
+        }
+      }
+      state.workingRows = list;
+      state.hasUnsavedChanges = false;
+      state.draftReplaceClass = '';
+      state.draftImportFormat = '';
+      state.draftTargetReqId = '';
+    };
+
+    renderStudents = async ({ refresh = true, preserveWorking = false } = {}) => {
       if (!refresh && stuInFlight > 0) return;
       if (refresh) {
         const mySeq = ++stuSeq;
@@ -329,6 +418,9 @@ export function setupPhase2Panels(article, docs, school, views) {
           if (mySeq !== stuSeq) return;
           state.rows = loaded;
           state.requests = Array.isArray(reqs) ? reqs : [];
+          if (!preserveWorking && !state.hasUnsavedChanges) {
+            syncWorkingRowsFromStore();
+          }
         } finally {
           stuInFlight = Math.max(0, stuInFlight - 1);
         }
@@ -340,12 +432,56 @@ export function setupPhase2Panels(article, docs, school, views) {
       setModuleBadge('smStudentsPanel', canApprove ? pendingReqs.length : 0);
       emitNotificationsSnapshot({ studentRequests: canApprove ? pendingReqs : [] });
 
-      const classes = [...new Set(state.rows.map(r => String(r.class_code || '').toUpperCase()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const activeList = state.workingRows;
+      const classes = [...new Set(activeList.map(r => String(r.class_code || '').toUpperCase()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      if (state.classFilter && !classes.includes(state.classFilter)) {
+        state.classFilter = '';
+      }
       const filtered = state.classFilter
-        ? state.rows.filter(r => String(r.class_code || '').toUpperCase() === state.classFilter)
-        : state.rows;
+        ? activeList.filter(r => String(r.class_code || '').toUpperCase() === state.classFilter)
+        : activeList;
       const boys = filtered.filter(r => r.gender === 'male').length;
       const girls = filtered.filter(r => r.gender === 'female').length;
+
+      const actionLabel = act => ({
+        import: txt('Воридоти рӯйхат', 'Импорт списка'),
+        add: txt('Иловаи хонанда', 'Добавление ученика'),
+        update: txt('Тағйири маълумот', 'Изменение данных'),
+        delete: txt('Хориҷ кардани хонанда', 'Удаление ученика'),
+      }[act] || act);
+
+      const pendingStripsHtml = pendingReqs.map(req => {
+        const rowsArr = Array.isArray(req.rows_payload) ? req.rows_payload : [];
+        return `
+          <div class="sm-stu-pending-strip" data-pending-strip="${esc(req.id)}">
+            <span>
+              <strong>${esc(actionLabel(req.action_type))}</strong>
+              ${req.class_code ? ` · ${esc(txt('Синф:', 'Класс:'))} <b>${esc(req.class_code)}</b>` : ''}
+              · ${esc(txt('Сабтҳо:', 'Записей:'))} <b>${rowsArr.length}</b>
+            </span>
+            <span class="sm-stu-status-group">
+              <span class="sm-badge sm-badge-pending">${esc(txt('Интизор', 'Ожидает'))}</span>
+              <button type="button" class="sm-stu-cancel-btn" data-stu-cancel-all-req="${esc(req.id)}">${esc(txt('Бекор кардан', 'Отменить'))}</button>
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      const editorBarHtml = (activeList.length || state.hasUnsavedChanges) ? `
+        <div id="smStuEditorBar" class="sm-stu-editor-bar ${state.hasUnsavedChanges ? 'is-dirty' : ''}">
+          <div class="small" id="smStuEditorHint">
+            ${state.hasUnsavedChanges
+              ? `<strong>${esc(txt('Лоиҳа барои таҳрир омода аст:', 'Список готов к проверке и редактированию:'))}</strong> ${esc(canApprove
+                  ? txt('Маълумотро санҷед ва «Захира кардан»-ро пахш кунед.', 'Проверьте данные и нажмите «Сохранить».')
+                  : txt('Маълумотро таҳрир кунед ва «Захира кардан»-ро пахш намоед — худкорона барои тасдиқ фиристода мешавад.', 'Отредактируйте данные и нажмите «Сохранить» — заявка отправится автоматически.'))}`
+              : esc(txt('Рӯйхат дар дилхоҳ вақт барои таҳрир омода аст — пас аз тағйирот «Захира кардан»-ро пахш кунед.', 'Список в любое время готов к редактированию — после правок нажмите «Сохранить».'))}
+          </div>
+          <div class="sm-stu-editor-actions">
+            ${state.hasUnsavedChanges ? `<button type="button" class="button alt" id="smStuDiscardDraftBtn">${esc(txt('Бекор кардани лоиҳа', 'Сбросить черновик'))}</button>` : ''}
+            <button type="button" class="button" id="smStuSaveBtn">${smIcon('check', 15)}<span>${esc(txt('Захира кардан', 'Сохранить'))}</span></button>
+          </div>
+        </div>
+      ` : '';
 
       const listHtml = `
         <div class="sm-p2-kpis">
@@ -357,9 +493,9 @@ export function setupPhase2Panels(article, docs, school, views) {
         <div>
           <strong class="small">${esc(txt('Интихоби синф:', 'Выбор класса:'))}</strong>
           <div class="sm-class-pills" id="smStuClassPills">
-            <button type="button" class="sm-class-pill ${state.classFilter === '' ? 'is-active' : ''}" data-cls-pick="">${esc(txt('Ҳамаи синфҳо', 'Все классы'))} (${state.rows.length})</button>
+            <button type="button" class="sm-class-pill ${state.classFilter === '' ? 'is-active' : ''}" data-cls-pick="">${esc(txt('Ҳамаи синфҳо', 'Все классы'))} (${activeList.length})</button>
             ${classes.map(cls => {
-              const cnt = state.rows.filter(r => String(r.class_code || '').toUpperCase() === cls).length;
+              const cnt = activeList.filter(r => String(r.class_code || '').toUpperCase() === cls).length;
               return `<button type="button" class="sm-class-pill ${state.classFilter === cls ? 'is-active' : ''}" data-cls-pick="${esc(cls)}">${esc(cls)} (${cnt})</button>`;
             }).join('')}
           </div>
@@ -372,10 +508,10 @@ export function setupPhase2Panels(article, docs, school, views) {
             <input id="smStuFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt">
           </label>
           <label class="field" style="justify-content:end">
-            <span style="display:flex;align-items:center;gap:6px"><input id="smStuReplace" type="checkbox" style="width:auto"> ${esc(txt('Иваз кардани синфи интихобшуда', 'Заменить выбранный класс'))}</span>
+            <span style="display:flex;align-items:center;gap:6px"><input id="smStuReplace" type="checkbox" style="width:auto" ${state.draftReplaceClass ? 'checked' : ''}> ${esc(txt('Иваз кардани синфи интихобшуда', 'Заменить выбранный класс'))}</span>
           </label>
         </div>
-        ${!canApprove ? `<div class="notice">${esc(txt('Шумо дар вазифаи худ метавонед тағйиротро ҳамчун дархости расмӣ бо ному вазифаатон фиристед — пас аз тасдиқи роҳбарият ё роҳбари синф ба феҳрист ворид мешавад.', 'Ваша должность отправляет изменения как именную заявку на утверждение руководству или классному руководителю.'))}</div>` : ''}
+        ${!canApprove ? `<div class="notice">${esc(txt('Ҳангоми интихоби файл рӯйхати хонандагон фавран барои дидан ва таҳрир кушода мешавад. Вақте «Захира кардан»-ро пахш мекунед — маълумот захира ва худкорона ба роҳбарият фиристода мешавад.', 'При выборе файла список учеников сразу открывается для просмотра и редактирования. При нажатии «Сохранить» изменения сохраняются и автоматически отправляются руководству.'))}</div>` : ''}
         <form id="smStuAddForm" class="sm-p2-grid" autocomplete="off">
           <label class="field"><span>${esc(txt('Ному насаби хонанда', 'ФИО ученика'))}</span><input id="smStuName" type="text" required maxlength="180" placeholder="${esc(txt('Алиев Беҳрӯз Рустамович', 'Алиев Бехруз Рустамович'))}"></label>
           <label class="field"><span>${esc(txt('Синф', 'Класс'))}</span><input id="smStuCls" type="text" required maxlength="12" value="${esc(state.classFilter || state.defaultClass)}" placeholder="5А"></label>
@@ -396,39 +532,90 @@ export function setupPhase2Panels(article, docs, school, views) {
           <button type="button" class="button alt" id="smStuExportDocx">${esc(txt('Боргирии Word (.docx)', 'Скачать Word (.docx)'))}</button>
           <span id="smStuStatus" class="small" role="status">${esc(state.statusMsg)}</span>
         </div>
+        ${pendingStripsHtml}
+        ${editorBarHtml}
         <div class="table-scroll">
           <table>
-            <thead><tr><th>№</th><th>${esc(txt('Ному насаб', 'ФИО'))}</th><th>${esc(txt('Синф', 'Класс'))}</th><th>${esc(txt('Санаи таваллуд', 'Дата рождения'))}</th><th>${esc(txt('Ҷинс', 'Пол'))}</th><th></th></tr></thead>
+            <thead>
+              <tr>
+                <th>№</th>
+                <th>${esc(txt('Ному насаб', 'ФИО'))}</th>
+                <th>${esc(txt('Синф', 'Класс'))}</th>
+                <th>${esc(txt('Санаи таваллуд', 'Дата рождения'))}</th>
+                <th>${esc(txt('Ҷинс', 'Пол'))}</th>
+                <th>${esc(txt('Ҳолат', 'Статус'))}</th>
+                <th></th>
+              </tr>
+            </thead>
             <tbody>
-              ${filtered.length ? filtered.map((r, i) => `
-                <tr>
-                  <td>${i + 1}</td>
-                  <td><strong>${esc(r.full_name)}</strong>${r.guardian_phone ? `<div class="small">${esc(r.guardian_phone)}</div>` : ''}</td>
-                  <td><span class="tag">${esc(r.class_code)}</span></td>
-                  <td>${esc(formatBirthDateDisplay(r.birth_date, r.birth_year) || '—')}</td>
-                  <td>${r.gender === 'male' ? txt('Писар', 'М') : (r.gender === 'female' ? txt('Духтар', 'Ж') : '—')}</td>
-                  <td><button type="button" class="button alt" aria-label="${esc(txt('Хориҷ кардан', 'Удалить'))}" data-del-student="${esc(r.id)}" data-del-name="${esc(r.full_name)}" data-del-cls="${esc(r.class_code)}">${smIcon('x', 14)}</button></td>
-                </tr>
-              `).join('') : `<tr><td colspan="6" class="small">${esc(txt('Рӯйхат холӣ аст. Синфро интихоб кунед, файл ворид кунед ё дастӣ илова намоед.', 'Список пуст. Выберите класс, импортируйте файл или добавьте ученика вручную.'))}</td></tr>`}
+              ${filtered.length ? filtered.map((r, i) => {
+                const isDelPending = r._source === 'pending_delete';
+                const rowCls = r._source === 'draft' || r._dirty
+                  ? 'sm-stu-row-draft'
+                  : (r._source === 'pending' ? 'sm-stu-row-pending' : (isDelPending ? 'sm-stu-row-delpending' : ''));
+                let statusCellHtml = `<span class="sm-badge sm-badge-approved">${esc(txt('Дар феҳрист', 'В реестре'))}</span>`;
+                if (r._source === 'draft' || r._dirty) {
+                  statusCellHtml = `<span class="sm-badge sm-badge-draft" data-stu-row-badge="${esc(r._uid)}">${esc(txt('Лоиҳа', 'Черновик'))}</span>`;
+                } else if (r._source === 'pending' || isDelPending) {
+                  statusCellHtml = `
+                    <span class="sm-stu-status-group" data-stu-row-badge="${esc(r._uid)}">
+                      <span class="sm-badge sm-badge-pending">${esc(isDelPending ? txt('Интизор (ҳазф)', 'Ожидает (удал.)') : txt('Интизор', 'Ожидает'))}</span>
+                      <button type="button" class="sm-stu-cancel-btn" data-stu-cancel-req="${esc(r._pendingReqId)}" data-stu-cancel-uid="${esc(r._uid)}">${esc(txt('Бекор кардан', 'Отменить'))}</button>
+                    </span>
+                  `;
+                } else {
+                  statusCellHtml = `<span class="sm-badge sm-badge-approved" data-stu-row-badge="${esc(r._uid)}">${esc(txt('Дар феҳрист', 'В реестре'))}</span>`;
+                }
+                return `
+                  <tr class="${rowCls}" data-stu-tr="${esc(r._uid)}">
+                    <td>${i + 1}</td>
+                    <td>
+                      <input type="text" class="sm-stu-cell-input" data-stu-uid="${esc(r._uid)}" data-stu-field="full_name" maxlength="180" value="${esc(r.full_name)}" ${isDelPending ? 'disabled' : ''} aria-label="${esc(txt('Ному насаб', 'ФИО'))}">
+                      <span class="sm-sr-only" data-stu-mirror-name="${esc(r._uid)}">${esc(r.full_name)}</span>
+                      ${r.guardian_phone ? `<div class="small">${esc(r.guardian_phone)}</div>` : ''}
+                    </td>
+                    <td>
+                      <input type="text" class="sm-stu-cell-input sm-stu-cell-cls" data-stu-uid="${esc(r._uid)}" data-stu-field="class_code" maxlength="12" value="${esc(r.class_code)}" ${isDelPending ? 'disabled' : ''} aria-label="${esc(txt('Синф', 'Класс'))}">
+                      <span class="sm-sr-only" data-stu-mirror-cls="${esc(r._uid)}">${esc(r.class_code)}</span>
+                    </td>
+                    <td>
+                      <div class="sm-stu-date-wrap">
+                        <input type="date" class="sm-stu-cell-input sm-stu-cell-date" data-stu-uid="${esc(r._uid)}" data-stu-field="birth_date" min="1995-01-01" max="2026-12-31" value="${esc(r.birth_date || '')}" ${isDelPending ? 'disabled' : ''} aria-label="${esc(txt('Санаи таваллуд', 'Дата рождения'))}">
+                        <span class="sm-stu-date-fmt" data-stu-mirror-date="${esc(r._uid)}">${esc(formatBirthDateDisplay(r.birth_date, r.birth_year) || '—')}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <select class="sm-stu-cell-select" data-stu-uid="${esc(r._uid)}" data-stu-field="gender" ${isDelPending ? 'disabled' : ''} aria-label="${esc(txt('Ҷинс', 'Пол'))}">
+                        <option value="" ${!r.gender ? 'selected' : ''}>—</option>
+                        <option value="male" ${r.gender === 'male' ? 'selected' : ''}>${esc(txt('Писар', 'Мужской'))}</option>
+                        <option value="female" ${r.gender === 'female' ? 'selected' : ''}>${esc(txt('Духтар', 'Женский'))}</option>
+                      </select>
+                    </td>
+                    <td>${statusCellHtml}</td>
+                    <td>
+                      ${isDelPending ? '' : `<button type="button" class="button alt" aria-label="${esc(txt('Хориҷ кардан', 'Удалить'))}" data-del-row-uid="${esc(r._uid)}" data-del-student="${esc(r.id)}" data-del-name="${esc(r.full_name)}" data-del-cls="${esc(r.class_code)}">${smIcon('x', 14)}</button>`}
+                    </td>
+                  </tr>
+                `;
+              }).join('') : `<tr><td colspan="7" class="small">${esc(txt('Рӯйхат холӣ аст. Синфро интихоб кунед, файл ворид кунед ё дастӣ илова намоед.', 'Список пуст. Выберите класс, импортируйте файл или добавьте ученика вручную.'))}</td></tr>`}
             </tbody>
           </table>
         </div>
       `;
-
-      const actionLabel = act => ({
-        import: txt('Воридоти рӯйхат', 'Импорт списка'),
-        add: txt('Иловаи хонанда', 'Добавление ученика'),
-        update: txt('Тағйири маълумот', 'Изменение данных'),
-        delete: txt('Хориҷ кардани хонанда', 'Удаление ученика'),
-      }[act] || act);
 
       const requestsHtml = `
         <p class="small">${esc(txt('Дар ин бахш дархостҳои воридшуда бо ному насаб ва вазифаи фиристонанда намоиш дода мешаванд.', 'Здесь показаны входящие заявки с ФИО и должностью отправителя.'))}</p>
         <p id="smStuReqStatus" class="small" role="status">${esc(state.statusMsg)}</p>
         ${state.requests.length ? state.requests.map(req => {
           const rowsArr = Array.isArray(req.rows_payload) ? req.rows_payload : [];
-          const stCls = req.status === 'approved' ? 'approved' : (req.status === 'rejected' ? 'rejected' : 'pending');
-          const stTxt = req.status === 'approved' ? txt('Тасдиқ шуд', 'Одобрено') : (req.status === 'rejected' ? txt('Рад шуд', 'Отклонено') : txt('Интизор', 'Ожидает'));
+          const stCls = req.status === 'approved'
+            ? 'approved'
+            : (req.status === 'rejected' ? 'rejected' : (req.status === 'cancelled' ? 'cancelled' : 'pending'));
+          const stTxt = req.status === 'approved'
+            ? txt('Тасдиқ шуд', 'Одобрено')
+            : (req.status === 'rejected'
+              ? txt('Рад шуд', 'Отклонено')
+              : (req.status === 'cancelled' ? txt('Бекор шуд', 'Отменено') : txt('Интизор', 'Ожидает')));
           const previewNames = rowsArr.slice(0, 5).map(x => `${x.full_name || ''}${x.birth_date ? ` (${formatBirthDateDisplay(x.birth_date, x.birth_year)})` : ''}`).filter(Boolean).join(', ');
           const dtStr = (req.created_at || '').replace('T', ' ').slice(0, 16);
           return `
@@ -438,7 +625,10 @@ export function setupPhase2Panels(article, docs, school, views) {
                   <strong style="display:inline-flex;align-items:center;gap:5px;">${smIcon('user', 14)}<span>${esc(req.requested_by_name || txt('Корманд', 'Сотрудник'))}</span></strong>
                   ${req.requested_by_position ? `<span class="tag">${esc(req.requested_by_position)}</span>` : ''}
                 </div>
-                <span class="sm-badge sm-badge-${stCls}">${esc(stTxt)}</span>
+                <span class="sm-stu-status-group">
+                  <span class="sm-badge sm-badge-${stCls}">${esc(stTxt)}</span>
+                  ${req.status === 'pending' ? `<button type="button" class="sm-stu-cancel-btn" data-stu-cancel-all-req="${esc(req.id)}">${esc(txt('Бекор кардан', 'Отменить'))}</button>` : ''}
+                </span>
               </div>
               <div class="small">
                 <strong>${esc(actionLabel(req.action_type))}</strong> · ${esc(txt('Синф:', 'Класс:'))} <b>${esc(req.class_code || '—')}</b> · ${esc(txt('Сабтҳо:', 'Записей:'))} ${rowsArr.length}${dtStr ? ` · ${esc(dtStr)}` : ''}
@@ -470,56 +660,295 @@ export function setupPhase2Panels(article, docs, school, views) {
       panel.querySelectorAll('[data-stu-tab]').forEach(btn => {
         btn.addEventListener('click', () => {
           studentsTabMode = btn.dataset.stuTab || 'list';
-          renderStudents({ refresh: false });
+          renderStudents({ refresh: false, preserveWorking: true });
         });
       });
       panel.querySelectorAll('[data-cls-pick]').forEach(btn => {
         btn.addEventListener('click', () => {
           state.classFilter = btn.dataset.clsPick || '';
           if (state.classFilter) state.defaultClass = state.classFilter;
-          renderStudents({ refresh: false });
+          renderStudents({ refresh: false, preserveWorking: true });
         });
       });
       panel.querySelector('#smStuImportClass')?.addEventListener('input', ev => {
         state.defaultClass = ev.target.value.trim().toUpperCase() || '5А';
       });
+
+      // Live inline editing inside table without losing cursor focus
+      const handleInlineEdit = ev => {
+        const el = ev.target;
+        const uid = el?.dataset?.stuUid;
+        const field = el?.dataset?.stuField;
+        if (!uid || !field) return;
+        const row = state.workingRows.find(x => x._uid === uid);
+        if (!row) return;
+        if (field === 'full_name') {
+          row.full_name = el.value;
+          const m = panel.querySelector(`[data-stu-mirror-name="${escapeIdSelector(uid)}"]`);
+          if (m) m.textContent = el.value;
+        } else if (field === 'class_code') {
+          row.class_code = el.value.trim().toUpperCase();
+          const m = panel.querySelector(`[data-stu-mirror-cls="${escapeIdSelector(uid)}"]`);
+          if (m) m.textContent = row.class_code;
+        } else if (field === 'birth_date') {
+          row.birth_date = el.value.trim();
+          row.birth_year = row.birth_date ? Number(row.birth_date.slice(0, 4)) : null;
+          const m = panel.querySelector(`[data-stu-mirror-date="${escapeIdSelector(uid)}"]`);
+          if (m) m.textContent = formatBirthDateDisplay(row.birth_date, row.birth_year) || '—';
+        } else if (field === 'gender') {
+          row.gender = el.value === 'male' || el.value === 'female' ? el.value : '';
+        }
+        row._dirty = true;
+        state.hasUnsavedChanges = true;
+        const tr = panel.querySelector(`[data-stu-tr="${escapeIdSelector(uid)}"]`);
+        if (tr) {
+          tr.classList.add('sm-stu-row-draft');
+          tr.classList.remove('sm-stu-row-pending');
+        }
+        const badge = panel.querySelector(`[data-stu-row-badge="${escapeIdSelector(uid)}"]`);
+        if (badge) {
+          badge.className = 'sm-badge sm-badge-draft';
+          badge.textContent = txt('Лоиҳа', 'Черновик');
+        }
+        const bar = panel.querySelector('#smStuEditorBar');
+        if (bar) bar.classList.add('is-dirty');
+      };
+      panel.querySelectorAll('[data-stu-field]').forEach(el => {
+        el.addEventListener('input', handleInlineEdit);
+        el.addEventListener('change', handleInlineEdit);
+      });
+
+      // File selection -> immediately display editable student list on screen (Save sends/commits)
       panel.querySelector('#smStuFile')?.addEventListener('change', async ev => {
         const file = ev.target.files?.[0];
         if (!file) return;
         try {
           ++stuSeq;
           const buf = await file.arrayBuffer();
-          const parsed = parseStudentImportFile(buf, file.name, state.defaultClass);
+          ev.target.value = '';
+          const fallbackCls = (panel.querySelector('#smStuImportClass')?.value || state.defaultClass || '5А').trim().toUpperCase() || '5А';
+          state.defaultClass = fallbackCls;
+          const parsed = parseStudentImportFile(buf, file.name, fallbackCls);
           if (!parsed.rows.length) {
             state.statusMsg = txt('Дар файл сатрҳои хонанда ёфт нашуд.', 'В файле не найдено строк учеников.');
-            renderStudents({ refresh: false });
+            renderStudents({ refresh: false, preserveWorking: true });
             return;
           }
-          const replaceCls = panel.querySelector('#smStuReplace')?.checked ? state.defaultClass : '';
-          if (canApprove) {
-            state.rows = await upsertStudents(ctx(), parsed.rows, { replaceClass: replaceCls });
-            state.statusMsg = l === 'ru'
-              ? `Импортировано из ${parsed.format.toUpperCase()}: ${parsed.rows.length} уч.`
-              : `Аз ${parsed.format.toUpperCase()} ворид шуд: ${parsed.rows.length} хонанда.`;
+          const replaceChecked = Boolean(panel.querySelector('#smStuReplace')?.checked);
+          const importedRows = parsed.rows.map(r => normalizeWorkingRow(r, {
+            fallbackClass: fallbackCls,
+            _source: 'draft',
+            _pendingReqId: '',
+            _dirty: true,
+          }));
+          const importedClasses = [...new Set(importedRows.map(r => r.class_code).filter(Boolean))];
+          const targetCls = importedClasses.length === 1 ? importedClasses[0] : fallbackCls;
+          state.defaultClass = targetCls;
+
+          const existingPending = state.requests.find(
+            r => r.status === 'pending' && r.action_type === 'import' && (!targetCls || r.class_code === targetCls),
+          );
+          state.draftTargetReqId = existingPending?.id || '';
+          state.draftImportFormat = parsed.format.toUpperCase();
+
+          if (replaceChecked && targetCls) {
+            state.draftReplaceClass = targetCls;
+            state.workingRows = [
+              ...state.workingRows.filter(x => x.class_code !== targetCls),
+              ...importedRows,
+            ];
           } else {
-            await submitStudentUpdateRequest(ctx(), {
-              classCode: state.defaultClass,
-              actionType: 'import',
-              replaceClass: Boolean(replaceCls),
-              rowsPayload: parsed.rows,
-              summaryText: `${txt('Воридот аз файл', 'Импорт из файла')} (${parsed.format.toUpperCase()}): ${parsed.rows.length}`,
-            });
-            state.requests = await loadStudentUpdateRequests(ctx());
-            state.statusMsg = txt('Дархости воридот бо ному вазифаи шумо барои тасдиқ фиристода шуд.', 'Заявка на импорт с вашим ФИО и должностью отправлена на согласование.');
+            state.draftReplaceClass = '';
+            const merged = [...state.workingRows];
+            for (const imp of importedRows) {
+              const dupIdx = merged.findIndex(x => x.full_name.toLowerCase() === imp.full_name.toLowerCase() && x.class_code === imp.class_code);
+              if (dupIdx >= 0) merged[dupIdx] = { ...merged[dupIdx], ...imp, _uid: merged[dupIdx]._uid, _source: 'draft', _dirty: true };
+              else merged.push(imp);
+            }
+            state.workingRows = merged;
           }
-          await renderStudents({ refresh: false });
+          state.hasUnsavedChanges = true;
+          studentsTabMode = 'list';
+          if (state.classFilter && !importedClasses.includes(state.classFilter)) {
+            state.classFilter = importedClasses.length === 1 ? importedClasses[0] : '';
+          }
+          state.statusMsg = l === 'ru'
+            ? `Загружено из ${parsed.format.toUpperCase()}: ${parsed.rows.length} уч. Проверьте список и нажмите «Сохранить».`
+            : `Аз ${parsed.format.toUpperCase()} бор шуд: ${parsed.rows.length} хонанда. Рӯйхатро санҷед ва «Захира кардан»-ро пахш кунед.`;
+          await renderStudents({ refresh: false, preserveWorking: true });
+        } catch (err) {
+          state.statusMsg = `${txt('Хатои воридот:', 'Ошибка импорта:')} ${err.message || err}`;
+          renderStudents({ refresh: false, preserveWorking: true });
+        }
+      });
+
+      // Discard unsaved draft changes
+      panel.querySelector('#smStuDiscardDraftBtn')?.addEventListener('click', () => {
+        syncWorkingRowsFromStore();
+        state.statusMsg = txt('Лоиҳаи захиранашуда бекор карда шуд.', 'Несохранённый черновик отменён.');
+        renderStudents({ refresh: false, preserveWorking: true });
+      });
+
+      // Save button -> save edits AND automatically send request (for !canApprove) or commit directly (for canApprove), keeping list visible & editable
+      panel.querySelector('#smStuSaveBtn')?.addEventListener('click', async ev => {
+        const btn = ev.currentTarget;
+        if (btn) btn.disabled = true;
+        try {
+          ++stuSeq;
+          const validRows = state.workingRows.filter(r => r._source !== 'pending_delete' && String(r.full_name || '').trim().length > 0);
+          if (!validRows.length) {
+            state.statusMsg = txt('Ному насаби ҳадди ақал як хонандаро ворид кунед.', 'Введите ФИО хотя бы одного ученика.');
+            renderStudents({ refresh: false, preserveWorking: true });
+            return;
+          }
+
+          if (canApprove) {
+            const changedRows = validRows.filter(r => r._source === 'draft' || r._dirty);
+            const rowsToCommit = state.draftReplaceClass
+              ? validRows.filter(r => r.class_code === state.draftReplaceClass || r._source === 'draft' || r._dirty)
+              : (changedRows.length ? changedRows : validRows);
+            state.rows = await upsertStudents(ctx(), rowsToCommit.map(toCleanRowPayload), {
+              replaceClass: state.draftReplaceClass || '',
+            });
+            syncWorkingRowsFromStore();
+            state.statusMsg = l === 'ru'
+              ? `Список учеников сохранён (${rowsToCommit.length} уч.).`
+              : `Рӯйхати хонандагон захира шуд (${rowsToCommit.length} хонанда).`;
+          } else {
+            const draftRows = validRows.filter(r => r._source === 'draft');
+            const dirtyPendingRows = validRows.filter(r => r._source === 'pending' && r._dirty && r._pendingReqId);
+            const dirtyApprovedRows = validRows.filter(r => r._source === 'approved' && r._dirty);
+
+            if (draftRows.length || state.draftTargetReqId || dirtyPendingRows.length) {
+              const targetReqId = state.draftTargetReqId || dirtyPendingRows[0]?._pendingReqId || '';
+              const targetReq = targetReqId ? state.requests.find(r => r.id === targetReqId && r.status === 'pending') : null;
+              let batchRows = [];
+              if (targetReqId) {
+                batchRows = validRows.filter(r => r._pendingReqId === targetReqId || r._source === 'draft');
+              } else if (state.draftReplaceClass) {
+                batchRows = validRows.filter(r => r.class_code === state.draftReplaceClass || r._source === 'draft');
+              } else {
+                batchRows = draftRows;
+              }
+              const payload = batchRows.map(toCleanRowPayload);
+              const classesInPayload = [...new Set(payload.map(x => x.class_code).filter(Boolean))];
+              const clsCode = classesInPayload.length === 1 ? classesInPayload[0] : (targetReq?.class_code || state.defaultClass || '5А');
+              const fmtTag = state.draftImportFormat ? ` (${state.draftImportFormat})` : '';
+              await submitStudentUpdateRequest(ctx(), {
+                requestId: targetReq ? targetReq.id : '',
+                classCode: clsCode,
+                actionType: targetReq?.action_type || (draftRows.length ? 'import' : 'update'),
+                replaceClass: Boolean(state.draftReplaceClass || targetReq?.replace_class),
+                rowsPayload: payload,
+                summaryText: `${txt('Рӯйхати хонандагон', 'Список учеников')}${fmtTag}: ${payload.length}`,
+              });
+            }
+
+            if (dirtyApprovedRows.length) {
+              const payload = dirtyApprovedRows.map(toCleanRowPayload);
+              const classesInPayload = [...new Set(payload.map(x => x.class_code).filter(Boolean))];
+              const clsCode = classesInPayload.length === 1 ? classesInPayload[0] : (state.defaultClass || '5А');
+              await submitStudentUpdateRequest(ctx(), {
+                classCode: clsCode,
+                actionType: 'update',
+                replaceClass: false,
+                rowsPayload: payload,
+                summaryText: `${txt('Таҳрири маълумоти хонандагон', 'Редактирование данных учеников')}: ${payload.length}`,
+              });
+            }
+
+            if (!draftRows.length && !state.draftTargetReqId && !dirtyPendingRows.length && !dirtyApprovedRows.length) {
+              const firstPending = state.requests.find(r => r.status === 'pending');
+              if (firstPending) {
+                const payload = validRows.filter(r => r._pendingReqId === firstPending.id).map(toCleanRowPayload);
+                if (payload.length) {
+                  await submitStudentUpdateRequest(ctx(), {
+                    requestId: firstPending.id,
+                    classCode: firstPending.class_code || state.defaultClass,
+                    actionType: firstPending.action_type || 'import',
+                    replaceClass: Boolean(firstPending.replace_class),
+                    rowsPayload: payload,
+                    summaryText: firstPending.summary_text || `${txt('Рӯйхати хонандагон', 'Список учеников')}: ${payload.length}`,
+                  });
+                }
+              }
+            }
+
+            state.requests = await loadStudentUpdateRequests(ctx());
+            syncWorkingRowsFromStore();
+            state.statusMsg = txt(
+              'Захира шуд ва дархост бо ному вазифаи шумо худкорона барои тасдиқ фиристода шуд.',
+              'Сохранено и заявка с вашим ФИО и должностью автоматически отправлена на согласование.',
+            );
+          }
+          await renderStudents({ refresh: false, preserveWorking: true });
           if (canGrades) await renderGrades({ refresh: true });
           if (canAnalytics) await renderAnalytics();
         } catch (err) {
-          state.statusMsg = `${txt('Хатои воридот:', 'Ошибка импорта:')} ${err.message || err}`;
-          renderStudents({ refresh: false });
+          state.statusMsg = `${txt('Хато:', 'Ошибка:')} ${err.message || err}`;
+          renderStudents({ refresh: false, preserveWorking: true });
         }
       });
+
+      // Cancel entire pending request (from strip next to Интизор or from Дархостҳо card)
+      panel.querySelectorAll('[data-stu-cancel-all-req]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          const reqId = btn.dataset.stuCancelAllReq;
+          if (!reqId) return;
+          try {
+            ++stuSeq;
+            state.requests = await cancelStudentUpdateRequest(ctx(), reqId, txt('Бекор карда шуд', 'Отменено отправителем'));
+            state.rows = await loadStudents(ctx());
+            syncWorkingRowsFromStore();
+            state.statusMsg = txt('Дархост бекор карда шуд.', 'Заявка отменена.');
+            await renderStudents({ refresh: false, preserveWorking: true });
+          } catch (err) {
+            state.statusMsg = err?.message || 'Error';
+            renderStudents({ refresh: false, preserveWorking: true });
+          }
+        });
+      });
+
+      // Cancel single pending row right next to Интизор in the student table
+      const cancelPendingRowByUid = async (reqId, uid) => {
+        if (!reqId) return;
+        ++stuSeq;
+        const req = state.requests.find(r => r.id === reqId && r.status === 'pending');
+        const remainingRows = state.workingRows
+          .filter(x => x._pendingReqId === reqId && x._uid !== uid && x._source !== 'pending_delete')
+          .map(toCleanRowPayload);
+        if (!req || req.action_type === 'delete' || remainingRows.length === 0) {
+          state.requests = await cancelStudentUpdateRequest(ctx(), reqId, txt('Бекор карда шуд', 'Отменено отправителем'));
+        } else {
+          await submitStudentUpdateRequest(ctx(), {
+            requestId: reqId,
+            classCode: req.class_code || state.defaultClass,
+            actionType: req.action_type || 'import',
+            replaceClass: Boolean(req.replace_class),
+            rowsPayload: remainingRows,
+            summaryText: `${txt('Рӯйхати хонандагон', 'Список учеников')}: ${remainingRows.length}`,
+          });
+          state.requests = await loadStudentUpdateRequests(ctx());
+        }
+        state.rows = await loadStudents(ctx());
+        syncWorkingRowsFromStore();
+        state.statusMsg = txt('Сабти интизор бекор карда шуд.', 'Ожидающая запись отменена.');
+        await renderStudents({ refresh: false, preserveWorking: true });
+      };
+
+      panel.querySelectorAll('[data-stu-cancel-req]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          try {
+            await cancelPendingRowByUid(btn.dataset.stuCancelReq, btn.dataset.stuCancelUid);
+          } catch (err) {
+            state.statusMsg = err?.message || 'Error';
+            renderStudents({ refresh: false, preserveWorking: true });
+          }
+        });
+      });
+
       panel.querySelector('#smStuAddForm')?.addEventListener('submit', async ev => {
         ev.preventDefault();
         const fullName = panel.querySelector('#smStuName')?.value.trim();
@@ -536,8 +965,17 @@ export function setupPhase2Panels(article, docs, school, views) {
           birth_year: birthYear,
           gender,
         };
+        if (state.hasUnsavedChanges) {
+          state.workingRows.push(normalizeWorkingRow(payloadRow, { _source: 'draft', _dirty: true }));
+          state.defaultClass = cls;
+          state.classFilter = cls;
+          state.statusMsg = txt('Хонанда ба рӯйхат илова шуд. Барои фиристодан «Захира кардан»-ро пахш кунед.', 'Ученик добавлен в список. Нажмите «Сохранить» для отправки.');
+          await renderStudents({ refresh: false, preserveWorking: true });
+          return;
+        }
         if (canApprove) {
           state.rows = await upsertStudents(ctx(), [payloadRow]);
+          syncWorkingRowsFromStore();
           state.statusMsg = txt(`Хонанда илова шуд (${cls}).`, `Ученик добавлен (${cls}).`);
         } else {
           await submitStudentUpdateRequest(ctx(), {
@@ -548,22 +986,40 @@ export function setupPhase2Panels(article, docs, school, views) {
             summaryText: `${txt('Иловаи хонанда', 'Добавление ученика')}: ${fullName} (${cls})`,
           });
           state.requests = await loadStudentUpdateRequests(ctx());
+          syncWorkingRowsFromStore();
           state.statusMsg = txt('Дархост барои тасдиқ фиристода шуд.', 'Заявка отправлена на подтверждение.');
         }
         state.defaultClass = cls;
         state.classFilter = cls;
-        await renderStudents({ refresh: false });
+        await renderStudents({ refresh: false, preserveWorking: true });
         if (canGrades) await renderGrades({ refresh: true });
         if (canAnalytics) await renderAnalytics();
       });
-      panel.querySelectorAll('[data-del-student]').forEach(btn => {
+
+      panel.querySelectorAll('[data-del-row-uid]').forEach(btn => {
         btn.addEventListener('click', async () => {
+          const uid = btn.dataset.delRowUid;
+          const row = state.workingRows.find(x => x._uid === uid);
+          if (!row) return;
+          if (row._source === 'draft') {
+            state.workingRows = state.workingRows.filter(x => x._uid !== uid);
+            state.hasUnsavedChanges = state.workingRows.some(x => x._source === 'draft' || x._dirty);
+            state.statusMsg = txt('Сатр аз лоиҳа хориҷ шуд.', 'Строка удалена из черновика.');
+            renderStudents({ refresh: false, preserveWorking: true });
+            return;
+          }
+          if (row._source === 'pending' && row._pendingReqId) {
+            btn.disabled = true;
+            await cancelPendingRowByUid(row._pendingReqId, uid);
+            return;
+          }
           ++stuSeq;
-          const sid = btn.dataset.delStudent;
-          const sname = btn.dataset.delName || '';
-          const scls = btn.dataset.delCls || state.defaultClass;
+          const sid = btn.dataset.delStudent || row.id;
+          const sname = btn.dataset.delName || row.full_name || '';
+          const scls = btn.dataset.delCls || row.class_code || state.defaultClass;
           if (canApprove) {
             state.rows = await deleteStudent(ctx(), sid);
+            syncWorkingRowsFromStore();
             state.statusMsg = txt('Хонанда хориҷ шуд.', 'Ученик удалён.');
           } else {
             await submitStudentUpdateRequest(ctx(), {
@@ -574,11 +1030,13 @@ export function setupPhase2Panels(article, docs, school, views) {
               summaryText: `${txt('Дархости хориҷ кардан', 'Запрос на удаление')}: ${sname}`,
             });
             state.requests = await loadStudentUpdateRequests(ctx());
+            syncWorkingRowsFromStore();
             state.statusMsg = txt('Дархости хориҷ кардан бо ному вазифаи шумо фиристода шуд.', 'Запрос на удаление с вашим ФИО и должностью отправлен.');
           }
-          await renderStudents({ refresh: false });
+          await renderStudents({ refresh: false, preserveWorking: true });
         });
       });
+
       panel.querySelectorAll('[data-stu-req-act]').forEach(btn => {
         btn.addEventListener('click', async () => {
           btn.disabled = true;
@@ -587,15 +1045,16 @@ export function setupPhase2Panels(article, docs, school, views) {
           try {
             state.requests = await reviewStudentUpdateRequest(ctx(), reqId, dec, '');
             state.rows = await loadStudents(ctx());
+            syncWorkingRowsFromStore();
             state.statusMsg = dec === 'approved'
               ? txt('Дархост тасдиқ ва ба феҳрист ворид шуд.', 'Заявка одобрена и применена к списку.')
               : txt('Дархост рад карда шуд.', 'Заявка отклонена.');
-            await renderStudents({ refresh: false });
+            await renderStudents({ refresh: false, preserveWorking: true });
             if (canGrades) await renderGrades({ refresh: true });
             if (canAnalytics) await renderAnalytics();
           } catch (err) {
             state.statusMsg = err?.message || 'Error';
-            renderStudents({ refresh: false });
+            renderStudents({ refresh: false, preserveWorking: true });
           }
         });
       });
