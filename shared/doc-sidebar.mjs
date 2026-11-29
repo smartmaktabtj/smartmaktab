@@ -153,8 +153,8 @@ const SIDEBAR_CSS = `
 [data-theme="dark"] .sm-doc-dialog{background:#1b2a24;color:#f1f5f9;border-color:#355044}
 
 @media(max-width:960px){
-  .sm-doc-sidebar{position:fixed;inset:0 auto 0 0;width:min(88vw,350px) !important;height:100dvh;z-index:1200;transform:translateX(-104%);transition:transform .24s cubic-bezier(.2,.8,.2,1);box-shadow:0 20px 50px rgba(0,0,0,.32)}
-  .sm-workspace-shell.sm-doc-mobile-open .sm-doc-sidebar{transform:translateX(0)}
+  .sm-doc-sidebar{position:fixed;inset:0 auto 0 0;width:min(88vw,350px) !important;height:100dvh;z-index:1200;transform:translateX(-104%);visibility:hidden;pointer-events:none;transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s linear .24s;box-shadow:0 20px 50px rgba(0,0,0,.32)}
+  .sm-workspace-shell.sm-doc-mobile-open .sm-doc-sidebar{transform:translateX(0);visibility:visible;pointer-events:auto;transition:transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s}
   .sm-workspace-shell.sm-doc-collapsed .sm-doc-sidebar{width:min(88vw,350px) !important}
   .sm-workspace-shell.sm-doc-collapsed .sm-doc-sidebar-body,
   .sm-workspace-shell.sm-doc-collapsed .sm-doc-head h2,
@@ -282,7 +282,7 @@ function getTexts(lang = 'tg') {
     errorTitle: 'Хато',
     expandDocs: 'Кушодани ҳуҷҷатҳо',
     collapseDocs: 'Пӯшидани паҳлӯпанел',
-    closeDrawer: 'Пӯшидан',
+    closeDrawer: 'Пӯшидани паҳлӯпанел',
   };
 }
 
