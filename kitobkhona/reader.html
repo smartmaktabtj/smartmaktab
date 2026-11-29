@@ -14,6 +14,10 @@
 <script src="./aliya/aliya-tasks.js?v=184" defer></script>
 
 <link rel="stylesheet" href="assets/css/reader.css?v=clean-2">
+<style>
+  html[data-sm-embed="1"] #topBar .btn-back{display:none!important}
+  html[data-sm-embed="1"] #topBar #bookTitle{opacity:.82;font-weight:600;font-size:13px}
+</style>
 <script src="reader-curl.js?v=clean-1"></script>
 <script src="reader-gestures.js?v=clean-1"></script>
 </head>
@@ -911,8 +915,16 @@
     t = READER_THEMES.includes(t) ? t : 'light';
     syncReaderTheme(t);
   }
-  const initialReaderTheme = READER_THEMES.includes(localStorage.getItem('kk_reader_theme')) ? localStorage.getItem('kk_reader_theme') : 'light';
+  const initialReaderTheme = READER_THEMES.includes(qs.get('smTheme'))
+    ? qs.get('smTheme')
+    : (READER_THEMES.includes(localStorage.getItem('kk_reader_theme')) ? localStorage.getItem('kk_reader_theme') : 'light');
+  if (qs.get('embed') === '1') document.documentElement.dataset.smEmbed = '1';
   setTheme(initialReaderTheme);
+  window.addEventListener('message', function(ev) {
+    if (ev && ev.data && ev.data.type === 'sm-theme' && READER_THEMES.includes(ev.data.theme)) {
+      setTheme(ev.data.theme);
+    }
+  });
 
   function clampZoom(z) { return Math.max(Z_MIN, Math.min(Z_MAX, Math.round(z * 100) / 100)); }
   function syncZoomUI() {

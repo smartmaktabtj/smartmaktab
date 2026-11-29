@@ -2,6 +2,7 @@ import {smIcon,SM_ICON_PATHS} from './sm-icons.mjs';
 let workspace;
 export const openWorkspaceView=(id,trigger)=>workspace?.open(id,trigger);
 export const closeWorkspaceView=id=>workspace?.close(id);
+export const closeAllWorkspaceViews=()=>workspace?.closeAll();
 export const addWorkspaceShortcut=(id,ru,tg,icon)=>workspace?.shortcut(id,ru,tg,icon);
 
 export function initWorkspaceViews(article){
@@ -59,6 +60,11 @@ export function initWorkspaceViews(article){
   if(trigger?.isConnected&&trigger.getClientRects().length)trigger.focus({preventScroll:true});else (stack.length?back:(document.querySelector('#smMainModules button')??nav.querySelector('button')))?.focus({preventScroll:true});
   return true;
  }
+ function closeAll(){
+  if(!stack.length)return false;
+  stack=[];show(false);
+  return true;
+ }
  function shortcut(id,ru,tg,icon='▤'){
   const target=document.getElementById(id);if(!target||!article.contains(target))return;
   target.classList.add('sm-screen');
@@ -75,5 +81,5 @@ export function initWorkspaceViews(article){
  new MutationObserver(()=>{const id=idOf();if(id){const target=document.getElementById(id);if(!target||target.closest('[hidden]'))close(id);}}).observe(article,{subtree:true,attributes:true,attributeFilter:['hidden'],childList:true});
  document.addEventListener('cabinet:language',refresh);
  article.closest('.layout').classList.add('sm-app-layout');
- workspace={open,close,shortcut,refresh,current:idOf};show(false);return workspace;
+ workspace={open,close,closeAll,shortcut,refresh,current:idOf};show(false);return workspace;
 }

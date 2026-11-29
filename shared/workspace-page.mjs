@@ -5,12 +5,12 @@ import {setupSchoolForms} from './school-forms.mjs';
 import {setupCloudWorkspace} from './cloud-workspace-ui.mjs';
 import {setupPhase2Panels} from './phase2-panels.mjs';
 import {setupDocumentSidebar} from './doc-sidebar.mjs';
-import {mountAliyaHeaderTrigger} from './aliya-school-assistant.mjs';
+import {mountAliyaHeaderTrigger,openAliyaSchoolModal} from './aliya-school-assistant.mjs';
 import {createCloudClient} from './cloud-client.mjs';
 import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
-import {cabinetFormAction,clearActiveResume,appRoot,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
+import {clearActiveResume,appRoot,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -29,9 +29,31 @@ function writeJsonStore(key,obj){
  tabStorage.setItem(key,str);
 }
 
-function createProfileManager(cabinetId,tg,label){
+function computeProfileCompleteness(prof,schoolObj){
+ const p=prof?.person||{};
+ const checks=[
+  Boolean((p.first||'').trim()||(prof?.fullName||'').trim()),
+  Boolean((p.last||'').trim()||(prof?.fullName||'').trim()),
+  Boolean((p.birthDate||p.birthYear||'').toString().trim()),
+  Boolean((p.specialty||'').trim()),
+  Boolean((p.education||'').trim()),
+  Boolean((p.eduYears||'').toString().trim()),
+  Boolean((schoolObj?.name||prof?.organizationName||'').trim()),
+ ];
+ const filled=checks.filter(Boolean).length;
+ return {filled,total:checks.length,pct:Math.round((filled/checks.length)*100)};
+}
+
+function computeInitials(name){
+ const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
+ if(!parts.length)return 'SM';
+ if(parts.length===1)return parts[0].slice(0,2).toUpperCase();
+ return (parts[0][0]+parts[1][0]).toUpperCase();
+}
+
+function createProfileManager(cabinetId,tg,label,onSaved){
  const card=document.createElement('section');
- card.className='section no-print';
+ card.className='section no-print sm-prof-card-inner';
  card.id='smUnifiedProfileCard';
 
  const head=document.createElement('div');
@@ -39,8 +61,7 @@ function createProfileManager(cabinetId,tg,label){
  head.style.justifyContent='space-between';
  const title=document.createElement('h3');
  const cloudHost=document.createElement('div');
- cloudHost.className='control';
- cloudHost.style.cssText='margin:6px 0 8px 0;display:flex;gap:8px;flex-wrap:wrap;';
+ cloudHost.className='control sm-prof-cloud-host';
  head.append(title);
 
  const posRow=document.createElement('div');
@@ -56,9 +77,7 @@ function createProfileManager(cabinetId,tg,label){
  inheritWrap.className='field';
  inheritWrap.style.justifyContent='end';
  const inheritBox=document.createElement('div');
- inheritBox.style.display='flex';
- inheritBox.style.alignItems='center';
- inheritBox.style.gap='8px';
+ inheritBox.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 0;';
  const inheritCb=document.createElement('input');
  inheritCb.type='checkbox';
  inheritCb.style.width='18px';
@@ -190,7 +209,7 @@ function createProfileManager(cabinetId,tg,label){
   fEdu.sp.textContent=label('Образование','Маълумот');
   fMethod.sp.textContent=label('Название методического объединения','Номи иттиҳодияи методӣ');
   fLangs.sp.textContent=label('Языки','Забонҳо');
-  saveBtn.textContent=label('Сохранить анкету профиля','Сабти маълумоти профил');
+  saveBtn.innerHTML=`${smIcon('checkCircle',15)}<span>${label('Сохранить анкету','Сабти маълумоти шахсӣ')}</span>`;
   refreshOptions();
  }
  loadData();
@@ -235,7 +254,6 @@ function createProfileManager(cabinetId,tg,label){
   }
   writeJsonStore(profileKey,prof);
 
-  // Sync to Supabase if signed in
   try{
    const rawSess=persistentStore.getItem(cloudSessionKey);
    if(rawSess){
@@ -252,19 +270,228 @@ function createProfileManager(cabinetId,tg,label){
    }
   }catch{}
   statusEl.textContent=label('Профиль сохранён.','Профил сабт шуд.');
+  onSaved?.();
  });
 
  return {card,cloudHost,syncLabels,loadData};
 }
 
+function setupQuickSearchCommandPalette({label,views,cabinetId,school,setSettings}){
+ const dlg=document.createElement('dialog');
+ dlg.id='smQuickSearchDialog';
+ dlg.className='sm-cmd-dialog no-print';
+ dlg.innerHTML=`
+  <div class="sm-cmd-box">
+   <div class="sm-cmd-head">
+    <span class="sm-cmd-ico">${smIcon('search',17)}</span>
+    <input type="search" id="smCmdInput" class="sm-cmd-input" autocomplete="off" />
+    <button type="button" class="sm-cmd-esc" data-cmd-close>ESC</button>
+   </div>
+   <div class="sm-cmd-list" id="smCmdList" role="listbox"></div>
+  </div>
+ `;
+ document.body.append(dlg);
+
+ const inputEl=dlg.querySelector('#smCmdInput');
+ const listEl=dlg.querySelector('#smCmdList');
+ let activeIdx=0;
+ let currentItems=[];
+
+ function closeCmd(){
+  if(dlg.open){
+   try{dlg.close();}catch{}
+  }
+ }
+
+ function collectItems(query){
+  const q=String(query||'').trim().toLowerCase();
+  const items=[];
+
+  // 1. Cabinet Modules & Shortcuts
+  document.querySelectorAll('#smMainModules button, .sm-shortcuts button, #roleFormsBar button[data-open-form]').forEach(btn=>{
+   if(btn.hidden||btn.closest('[hidden]'))return;
+   const text=(btn.textContent||'').replace(/\s+/g,' ').trim();
+   if(!text)return;
+   items.push({
+    group:label('Разделы и модули','Модулҳо ва бахшҳо'),
+    icon:'grid',
+    title:text,
+    subtitle:label('Перейти в раздел','Гузариш ба бахш'),
+    run:()=>{
+     closeCmd();
+     views.closeAll?.();
+     btn.click();
+    },
+   });
+  });
+
+  items.push({
+   group:label('Разделы и модули','Модулҳо ва бахшҳо'),
+   icon:'sparkles',
+   title:label('Алия ИИ — Помощник школы','Алия AI — Ёвари мактаб'),
+   subtitle:label('Чат, конспекты, анализ документов','Чат, конспект ва таҳлили ҳуҷҷатҳо'),
+   run:()=>{
+    closeCmd();
+    void openAliyaSchoolModal({orgId:school?.()?.id||'',activePosition:cabinetId});
+   },
+  });
+
+  items.push({
+   group:label('Разделы и модули','Модулҳо ва бахшҳо'),
+   icon:'sliders',
+   title:label('Настройки и анкета кабинета','Танзимот ва маълумоти утоқ'),
+   subtitle:label('Личные данные, учреждение, подписка','Маълумоти шахсӣ, муассиса, обуна'),
+   run:()=>{
+    closeCmd();
+    setSettings(true);
+   },
+  });
+
+  // 2. Document templates & personal drafts
+  const docItems=window.__smDocSidebarApi?.getCatalogItems?.()||[];
+  for(const doc of docItems){
+   const title=doc.title||'';
+   if(!title)continue;
+   items.push({
+    group:label('Шаблоны и документы','Ҳуҷҷатҳо ва қолабҳо'),
+    icon:doc.type==='personal'?'fileCheck':'fileText',
+    title,
+    subtitle:doc.category||(doc.type==='personal'?label('Личный черновик','Ҳуҷҷати шахсӣ'):label('Шаблон документа','Қолаби ҳуҷҷат')),
+    run:()=>{
+     closeCmd();
+     if(doc.type==='personal')window.__smDocSidebarApi?.openPersonalById?.(doc.id);
+     else window.__smDocSidebarApi?.openTemplateById?.(doc.id);
+    },
+   });
+  }
+
+  // 3. Books on page (Teacher shelf)
+  document.querySelectorAll('#teacherBooks > li').forEach(card=>{
+   const openBtn=card.querySelector('[data-kitobkhona-reader], [data-reader-launch]');
+   const title=(card.querySelector('.teacher-book-name a')?.textContent||'').trim();
+   if(!openBtn||!title)return;
+   items.push({
+    group:label('Учебники','Китобҳои дарсӣ'),
+    icon:'bookOpen',
+    title,
+    subtitle:(card.querySelector('.teacher-book-name small')?.textContent||'').trim()||label('Открыть учебник','Кушодани китоб'),
+    run:()=>{
+     closeCmd();
+     views.open('teacherBookPanel');
+     openBtn.click();
+    },
+   });
+  });
+
+  if(!q)return items.slice(0,28);
+  return items.filter(it=>`${it.title} ${it.subtitle} ${it.group}`.toLowerCase().includes(q)).slice(0,36);
+ }
+
+ function renderList(){
+  currentItems=collectItems(inputEl.value);
+  if(activeIdx>=currentItems.length)activeIdx=0;
+  listEl.replaceChildren();
+  if(!currentItems.length){
+   const empty=document.createElement('div');
+   empty.className='sm-cmd-empty';
+   empty.textContent=label('Ничего не найдено','Чизе ёфт нашуд');
+   listEl.append(empty);
+   return;
+  }
+  let lastGroup='';
+  currentItems.forEach((item,idx)=>{
+   if(item.group!==lastGroup){
+    lastGroup=item.group;
+    const g=document.createElement('div');
+    g.className='sm-cmd-group';
+    g.textContent=item.group;
+    listEl.append(g);
+   }
+   const row=document.createElement('button');
+   row.type='button';
+   row.className=`sm-cmd-item${idx===activeIdx?' is-active':''}`;
+   row.setAttribute('role','option');
+   row.innerHTML=`
+    <span class="sm-cmd-item-ico">${smIcon(item.icon,16)}</span>
+    <span class="sm-cmd-item-text">
+     <strong></strong>
+     <small></small>
+    </span>
+   `;
+   row.querySelector('strong').textContent=item.title;
+   row.querySelector('small').textContent=item.subtitle||'';
+   row.addEventListener('mouseenter',()=>{
+    activeIdx=idx;
+    listEl.querySelectorAll('.sm-cmd-item').forEach((el,i)=>el.classList.toggle('is-active',i===activeIdx));
+   });
+   row.addEventListener('click',()=>item.run());
+   listEl.append(row);
+  });
+ }
+
+ function openCmd(){
+  inputEl.placeholder=label('Поиск документов, разделов, учебников…','Ҷустуҷӯи ҳуҷҷатҳо, бахшҳо, китобҳо…');
+  inputEl.value='';
+  activeIdx=0;
+  renderList();
+  if(!dlg.open)dlg.showModal();
+  requestAnimationFrame(()=>inputEl.focus());
+ }
+
+ inputEl.addEventListener('input',()=>{activeIdx=0;renderList();});
+ inputEl.addEventListener('keydown',ev=>{
+  if(ev.key==='ArrowDown'){
+   ev.preventDefault();
+   if(currentItems.length){activeIdx=(activeIdx+1)%currentItems.length;renderList();}
+  }else if(ev.key==='ArrowUp'){
+   ev.preventDefault();
+   if(currentItems.length){activeIdx=(activeIdx-1+currentItems.length)%currentItems.length;renderList();}
+  }else if(ev.key==='Enter'){
+   if(currentItems[activeIdx]){
+    ev.preventDefault();
+    currentItems[activeIdx].run();
+   }
+  }
+ });
+
+ dlg.querySelector('[data-cmd-close]').addEventListener('click',closeCmd);
+ dlg.addEventListener('click',ev=>{if(ev.target===dlg)closeCmd();});
+
+ document.addEventListener('keydown',ev=>{
+  if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'){
+   ev.preventDefault();
+   if(dlg.open)closeCmd();else openCmd();
+  }
+ });
+
+ return {openCmd,closeCmd};
+}
+
 export function setupWorkspace({configured,school}){
  const article=document.querySelector('article[data-cabinet-id]');if(!article)return;
  const cabinetId=article.dataset.cabinetId;
+ const mainFrame=article.closest('main');
+
+ // Wrap main#cabinetHome inside a full-height 3-column adaptive workspace shell
+ const workspaceShell=document.createElement('div');
+ workspaceShell.id='smWorkspaceShell';
+ workspaceShell.className='sm-workspace-shell';
+ const docSidebarHost=document.createElement('aside');
+ docSidebarHost.id='smDocSidebar';
+ docSidebarHost.className='sm-doc-sidebar no-print';
+ const workspaceCenter=document.createElement('div');
+ workspaceCenter.className='sm-workspace-center';
+ if(mainFrame){
+  mainFrame.before(workspaceShell);
+  workspaceCenter.append(mainFrame);
+  workspaceShell.append(docSidebarHost,workspaceCenter);
+ }
+
  const toggle=document.createElement('button');toggle.type='button';toggle.id='workspaceSettingsToggle';toggle.className='theme-toggle';
  toggle.setAttribute('aria-controls','workspaceSettings');
  const drawer=document.createElement('section');drawer.className='section no-print workspace-settings';drawer.id='workspaceSettings';
  const heading=document.createElement('h2');heading.id='workspaceSettingsTitle';heading.tabIndex=-1;drawer.setAttribute('aria-labelledby',heading.id);
- const settingsHeader=document.createElement('div');settingsHeader.className='pill-row';
+ const settingsHeader=document.createElement('div');settingsHeader.className='pill-row sm-prof-page-head';
  const close=document.createElement('button');close.type='button';close.className='button alt';close.id='closeWorkspaceSettings';
  const switchRole=document.createElement('button');switchRole.type='button';switchRole.className='button alt';switchRole.id='switchWorkspaceRole';
  const signOutApp=document.createElement('button');signOutApp.type='button';signOutApp.className='button alt';signOutApp.id='signOutWorkspaceBtn';
@@ -273,27 +500,71 @@ export function setupWorkspace({configured,school}){
  const tg=()=>document.documentElement.lang==='tg';
  const label=(ru,tj)=>tg()?tj:ru;
 
+ // Profile Hero Card + Completeness Progress Indicator
  const profTopBar=document.createElement('div');
- profTopBar.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:8px 0;border-radius:10px;border:1px solid var(--line,#d1d5db);background:rgba(255,255,255,0.03);';
+ profTopBar.className='sm-prof-hero';
+ const profHeroMain=document.createElement('div');
+ profHeroMain.className='sm-prof-hero-main';
+ const profAvatar=document.createElement('div');
+ profAvatar.className='sm-prof-avatar';
+ const profMeta=document.createElement('div');
+ profMeta.className='sm-prof-meta';
  const profNameEl=document.createElement('strong');
- profNameEl.style.fontSize='15px';
+ profNameEl.className='sm-prof-name';
+ const profRoleSub=document.createElement('span');
+ profRoleSub.className='sm-prof-subline';
+ profMeta.append(profNameEl,profRoleSub);
  const profVerifEl=document.createElement('span');
+ profVerifEl.className='sm-prof-verif';
+ profHeroMain.append(profAvatar,profMeta,profVerifEl);
+
+ const profProgressWrap=document.createElement('div');
+ profProgressWrap.className='sm-prof-completeness';
+ const profProgLabels=document.createElement('div');
+ profProgLabels.className='sm-prof-comp-row';
+ const profProgText=document.createElement('span');
+ const profProgPct=document.createElement('strong');
+ profProgLabels.append(profProgText,profProgPct);
+ const profProgTrack=document.createElement('div');
+ profProgTrack.className='sm-prof-comp-track';
+ const profProgFill=document.createElement('div');
+ profProgFill.className='sm-prof-comp-fill';
+ profProgTrack.append(profProgFill);
+ profProgressWrap.append(profProgLabels,profProgTrack);
+
+ profTopBar.append(profHeroMain,profProgressWrap);
+ drawer.append(profTopBar);
+
  function syncProfTopBar(){
   let p=null;
-  try{p=JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null');}catch{}
-  profNameEl.textContent=(p?.fullName||[p?.person?.last,p?.person?.first].filter(Boolean).join(' ')||label('Пользователь','Корбар')).trim();
+  try{p=JSON.parse(persistentStore.getItem(profileKey)||'null');}catch{}
+  const fullName=(p?.fullName||[p?.person?.last,p?.person?.first].filter(Boolean).join(' ')||label('Пользователь','Корбар')).trim();
+  profNameEl.textContent=fullName;
+  profAvatar.textContent=computeInitials(fullName);
+  const roleTitle=(document.querySelector('header.top h1.crumb')?.textContent||'').trim();
+  const schoolName=(school?.()?.name||p?.organizationName||label('Учреждение не выбрано','Муассиса интихоб нашудааст')).trim();
+  profRoleSub.textContent=[roleTitle,schoolName].filter(Boolean).join(' · ');
+
+  const comp=computeProfileCompleteness(p,school?.());
+  profProgText.textContent=label(
+   'Готовность данных для автозаполнения шаблонов',
+   'Омодагии маълумот барои пуркунии худкори ҳуҷҷатҳо',
+  );
+  profProgPct.textContent=`${comp.pct}%`;
+  profProgFill.style.width=`${comp.pct}%`;
+  profProgressWrap.classList.toggle('is-complete',comp.pct>=100);
+
   const isVer=p?.verificationStatus==='verified';
   profVerifEl.replaceChildren();
   if(isVer){
    const ok=document.createElement('span');
-   ok.style.cssText='color:#16a34a;font-weight:650;font-size:13px;display:inline-flex;align-items:center;gap:5px;';
+   ok.className='sm-prof-verified-pill';
    ok.innerHTML=`${smIcon('checkCircle',15)}<span>${label('Подтверждён','Тасдиқшуда')}</span>`;
    profVerifEl.append(ok);
   }else{
    const vb=document.createElement('button');
    vb.type='button';
-   vb.className='button danger';
-   vb.style.cssText='padding:5px 12px;min-height:32px;font-size:13px;';
+   vb.className='button danger sm-prof-verify-btn';
    vb.innerHTML=`${smIcon('shieldCheck',14)}<span>${label('Верификация','Верификатсия')}</span>`;
    vb.addEventListener('click',()=>{
     document.dispatchEvent(new CustomEvent('sm:open-account-verification'));
@@ -301,16 +572,16 @@ export function setupWorkspace({configured,school}){
    profVerifEl.append(vb);
   }
  }
- profTopBar.append(profNameEl,profVerifEl);
- drawer.append(profTopBar);
 
+ // Subscription & Services Card
  const profSubBar=document.createElement('button');
  profSubBar.type='button';
  profSubBar.id='smProfSubBtn';
- profSubBar.style.cssText='width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:0 0 8px 0;border-radius:10px;border:1px solid var(--line,#d1d5db);background:rgba(255,255,255,0.03);color:inherit;text-align:left;font-size:13px;';
+ profSubBar.className='sm-prof-sub-card';
+ profSubBar.dataset.profGroup='account';
  function syncProfSubBar(){
   let p=null;
-  try{p=JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null');}catch{}
+  try{p=JSON.parse(persistentStore.getItem(profileKey)||'null');}catch{}
   const orgId=p?.organizationId||school()?.id||persistentStore.getItem('smartmaktab.cloud.last_org.v1')||'';
   const lic=readCachedLicense(orgId,persistentStore);
   const exp=lic?.expires_at||lic?.trial_ends_at||'';
@@ -318,24 +589,21 @@ export function setupWorkspace({configured,school}){
   const isPaid=Boolean(lic?.is_paid||(lic?.status==='active'&&lic?.plan_code&&lic?.plan_code!=='trial'));
   profSubBar.replaceChildren();
   const left=document.createElement('strong');
-  left.textContent=label('Услуги','Хизматрасонӣ');
+  left.className='sm-prof-sub-left';
+  left.innerHTML=`${smIcon('sparkles',16)}<span>${label('Услуги и подписка','Хизматрасонӣ ва обуна')}</span>`;
   const right=document.createElement('span');
+  right.className='sm-prof-sub-status';
   if(isPaid){
-   right.style.cssText='color:#16a34a;font-weight:600;';
+   right.dataset.tone='ok';
    right.textContent=expStr?label(`Активна · Следующая оплата: ${expStr} · +Pro`,`Обуна фаъол · Пардохти навбатӣ: ${expStr} · +Pro`):label('Оплата активна · +Pro','Обуна фаъол · +Pro');
-   profSubBar.style.cursor='pointer';
-   profSubBar.disabled=false;
   }else if(lic?.status==='expired'||lic?.status==='suspended'||(exp&&Date.parse(exp)<Date.now())){
-   right.style.cssText='color:#dc2626;font-weight:600;';
+   right.dataset.tone='danger';
    right.textContent=label('Срок истёк · Оплатить →','Муҳлати дастрасӣ ба охир расид · Пардохт →');
-   profSubBar.style.cursor='pointer';
-   profSubBar.disabled=false;
   }else{
-   right.style.cssText='color:#d97706;font-weight:600;';
+   right.dataset.tone='warn';
    right.textContent=expStr?label(`Пробный период до ${expStr} →`,`Давраи санҷишӣ то ${expStr} →`):label('Пробный период · Оплатить →','Давраи санҷишӣ · Пардохт →');
-   profSubBar.style.cursor='pointer';
-   profSubBar.disabled=false;
   }
+  profSubBar.disabled=false;
   profSubBar.append(left,right);
  }
  profSubBar.addEventListener('click',()=>{
@@ -345,57 +613,107 @@ export function setupWorkspace({configured,school}){
  syncProfSubBar();
  drawer.append(profSubBar);
 
- const profCard=createProfileManager(cabinetId,tg,label);
+ // Category Filter Bar (default 'all' keeps all sections visible for immediate access)
+ const filterBar=document.createElement('div');
+ filterBar.className='sm-prof-tabs no-print';
+ filterBar.setAttribute('role','tablist');
+ let activeFilter='all';
+ const filterDefs=[
+  {id:'all',icon:'grid',ru:'Все разделы',tj:'Ҳамаи бахшҳо'},
+  {id:'personal',icon:'user',ru:'Личные данные',tj:'Маълумоти шахсӣ'},
+  {id:'school',icon:'building',ru:'Учреждение',tj:'Муассиса ва вазифа'},
+  {id:'account',icon:'shieldCheck',ru:'Аккаунт и доступ',tj:'Ҳисоб ва дастрасӣ'},
+ ];
+ function applyProfFilter(nextFilter){
+  activeFilter=nextFilter;
+  filterBar.querySelectorAll('[data-prof-filter]').forEach(btn=>{
+   const on=btn.dataset.profFilter===activeFilter;
+   btn.classList.toggle('active',on);
+   btn.setAttribute('aria-selected',String(on));
+  });
+  drawer.querySelectorAll('[data-prof-group]').forEach(sec=>{
+   if(sec.id==='smProfileDangerZone'&&sec.dataset.canShow==='false'){sec.hidden=true;return;}
+   sec.hidden=activeFilter!=='all'&&sec.dataset.profGroup!==activeFilter;
+  });
+ }
+ function syncFilterBar(){
+  filterBar.replaceChildren();
+  for(const def of filterDefs){
+   const b=document.createElement('button');
+   b.type='button';
+   b.className=`sm-prof-tab${def.id===activeFilter?' active':''}`;
+   b.dataset.profFilter=def.id;
+   b.setAttribute('role','tab');
+   b.setAttribute('aria-selected',String(def.id===activeFilter));
+   b.innerHTML=`${smIcon(def.icon,14)}<span>${label(def.ru,def.tj)}</span>`;
+   b.addEventListener('click',()=>applyProfFilter(def.id));
+   filterBar.append(b);
+  }
+ }
+ drawer.append(filterBar);
+
+ const profCard=createProfileManager(cabinetId,tg,label,()=>syncProfTopBar());
+ profCard.cloudHost.dataset.profGroup='account';
  drawer.append(profCard.cloudHost);
- function wrapAccordion(el,customTitle,defaultOpen=false){
+
+ function wrapAccordion(el,customTitle,defaultOpen=false,group='school'){
   if(!el)return null;
   const det=document.createElement('details');
   det.className='sm-prof-accordion';
+  det.dataset.profGroup=group;
   det.open=Boolean(defaultOpen);
-  det.style.cssText='margin:8px 0;border:1px solid var(--line,#d1d5db);border-radius:10px;padding:8px 12px;';
   const titleEl=el.querySelector('h2,h3,h4,.eyebrow');
   const sum=document.createElement('summary');
-  sum.style.cssText='cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;align-items:center;justify-content:space-between;';
-  sum.textContent=(customTitle||titleEl?.textContent||el.id).trim();
-  const arrow=document.createElement('span');arrow.style.cssText='opacity:0.65;display:inline-flex;';arrow.innerHTML=smIcon('chevronDown',16);
-  sum.append(arrow);
+  sum.className='sm-prof-acc-summary';
+  const sumTxt=document.createElement('span');
+  sumTxt.textContent=(customTitle||titleEl?.textContent||el.id).trim();
+  const arrow=document.createElement('span');
+  arrow.className='sm-prof-acc-chevron';
+  arrow.innerHTML=smIcon('chevronDown',16);
+  sum.append(sumTxt,arrow);
   det.append(sum,el);
   return det;
  }
- drawer.append(wrapAccordion(profCard.card,label('Личные данные и профиль','Маълумоти шахсӣ ва профил'),true));
+
+ drawer.append(wrapAccordion(profCard.card,label('Личные данные и анкета','Маълумоти шахсӣ ва анкета'),true,'personal'));
+ const personalSectionIds=new Set(['directorPersonnel','directorCourses','directorProfilePanel','teacherProfilePanel','libraryProfilePanel']);
  const ids=['directorPersonnel','institutionPicker','roleIntake','directorInstitution','directorCourses','directorProfilePanel','teacherWorkplaceScope','teacherWorkplaces','teacherProfilePanel','libraryWorkplaceScope','libraryProfilePanel'];
  const openByDefault=new Set(['directorPersonnel','directorCourses','institutionPicker','roleIntake','directorProfilePanel','teacherWorkplaceScope','teacherWorkplaces','teacherProfilePanel','libraryWorkplaceScope','libraryProfilePanel']);
  for(const id of ids){
   const element=$(id);
-  if(element)drawer.append(wrapAccordion(element,null,openByDefault.has(id)));
+  if(element)drawer.append(wrapAccordion(element,null,openByDefault.has(id),personalSectionIds.has(id)?'personal':'school'));
  }
+
  const homeLayout=document.createElement('div');homeLayout.id='smHomeLayout';homeLayout.className='sm-home-layout no-print';
- const docSidebarHost=document.createElement('aside');docSidebarHost.id='smDocSidebar';docSidebarHost.className='sm-doc-sidebar';
  const homeMain=document.createElement('div');homeMain.id='smHomeMain';homeMain.className='sm-home-main';
  const mainModules=document.createElement('section');mainModules.id='smMainModules';mainModules.className='sm-module-grid no-print';
  const homeFolderBarHost=document.createElement('div');homeFolderBarHost.id='smHomeFolderBarHost';
  const formsBar=document.createElement('section');formsBar.id='roleFormsBar';formsBar.className='role-forms-bar no-print';
  homeMain.append(mainModules,homeFolderBarHost,formsBar);
- homeLayout.append(docSidebarHost,homeMain);
+ homeLayout.append(homeMain);
+ if(!mainFrame)homeLayout.prepend(docSidebarHost);
  article.prepend(drawer,homeLayout);
- const teacher=!!$('teacherSubjects');if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,true));
+
+ const teacher=!!$('teacherSubjects');
+ if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,true,'personal'));
+
  const settingsFooter=document.createElement('div');
- settingsFooter.className='control';
- settingsFooter.style.cssText='margin-top:16px;padding-top:12px;border-top:1px solid var(--line,#d1d5db);display:flex;gap:10px;flex-wrap:wrap;';
+ settingsFooter.className='control sm-prof-footer';
+ settingsFooter.dataset.profGroup='account';
  settingsFooter.append(switchRole,signOutApp);
  drawer.append(settingsFooter);
 
  const dangerZone=document.createElement('div');
  dangerZone.id='smProfileDangerZone';
- dangerZone.style.cssText='margin-top:14px;padding:12px 14px;border:1px solid rgba(220,38,38,0.35);border-radius:12px;background:rgba(220,38,38,0.05);display:grid;gap:8px;';
+ dangerZone.className='sm-prof-danger-zone';
+ dangerZone.dataset.profGroup='account';
  const dangerInfo=document.createElement('div');
  dangerInfo.className='small';
  dangerInfo.style.margin='0';
  const deleteAccountBtn=document.createElement('button');
  deleteAccountBtn.type='button';
  deleteAccountBtn.id='deleteMyAccountBtn';
- deleteAccountBtn.className='button alt';
- deleteAccountBtn.style.cssText='border-color:#dc2626;color:#dc2626;justify-self:start;';
+ deleteAccountBtn.className='button alt sm-prof-delete-btn';
  const deleteAccountStatus=document.createElement('p');
  deleteAccountStatus.id='deleteMyAccountStatus';
  deleteAccountStatus.className='small';
@@ -406,6 +724,21 @@ export function setupWorkspace({configured,school}){
  if($('teacherBookPanel'))article.append($('teacherBookPanel'));
 
  const actionsEl=document.querySelector('header.top .actions');
+
+ // Tablet/Mobile Document Drawer Button & Quick Search Trigger
+ const docsMobileToggle=document.createElement('button');
+ docsMobileToggle.type='button';
+ docsMobileToggle.id='smDocsDrawerToggle';
+ docsMobileToggle.className='theme-toggle sm-docs-drawer-btn';
+ docsMobileToggle.addEventListener('click',()=>{
+  document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar'));
+ });
+
+ const quickSearchBtn=document.createElement('button');
+ quickSearchBtn.type='button';
+ quickSearchBtn.id='smQuickSearchBtn';
+ quickSearchBtn.className='theme-toggle sm-quick-search-btn';
+
  const bellWrap=document.createElement('div');
  bellWrap.className='sm-bell-wrap';
  const bellBtn=document.createElement('button');
@@ -521,7 +854,8 @@ export function setupWorkspace({configured,school}){
  renderBell();
 
  const themeEl=$('themeToggle');
- if(themeEl)themeEl.before(bellWrap,toggle); else actionsEl?.append(bellWrap,toggle);
+ if(themeEl)themeEl.before(docsMobileToggle,quickSearchBtn,bellWrap,toggle);
+ else actionsEl?.append(docsMobileToggle,quickSearchBtn,bellWrap,toggle);
  mountAliyaHeaderTrigger(actionsEl,()=>({orgId:school?.()?.id||'',activePosition:cabinetId}));
 
  setupSchoolForms(article,formsBar,school);setupCloudWorkspace(article,profCard.cloudHost,school);
@@ -534,6 +868,7 @@ export function setupWorkspace({configured,school}){
  for(const [id,values] of Object.entries(entries))views.shortcut(id,...values);
  setupPhase2Panels(article,mainModules,school,views);
  setupDocumentSidebar({
+  shellHost:workspaceShell,
   layoutHost:homeLayout,
   sidebarHost:docSidebarHost,
   homeFolderBarHost,
@@ -542,10 +877,97 @@ export function setupWorkspace({configured,school}){
   persistentStore,
  });
 
+ function setSettings(open){
+  if(open){
+   applyProfFilter('all');
+   views.open('workspaceSettings',toggle);
+  }else{
+   views.close('workspaceSettings');
+  }
+  sync();
+ }
+
+ const cmdPalette=setupQuickSearchCommandPalette({label,views,cabinetId,school,setSettings});
+ quickSearchBtn.addEventListener('click',()=>cmdPalette.openCmd());
+
+ // Smartphone 4-Tab Bottom Navigation Bar (< 820px)
+ // Note: 4th tab intentionally avoids matching /Профил/ so strict header button locators remain unambiguous.
+ const mobileBar=document.createElement('nav');
+ mobileBar.id='smMobileBottomBar';
+ mobileBar.className='sm-mobile-bottom-bar no-print';
+ const mobHomeBtn=document.createElement('button');mobHomeBtn.type='button';mobHomeBtn.className='sm-mob-tab';mobHomeBtn.dataset.mobTab='home';
+ const mobDocsBtn=document.createElement('button');mobDocsBtn.type='button';mobDocsBtn.className='sm-mob-tab';mobDocsBtn.dataset.mobTab='docs';
+ const mobAliyaBtn=document.createElement('button');mobAliyaBtn.type='button';mobAliyaBtn.className='sm-mob-tab';mobAliyaBtn.dataset.mobTab='aliya';
+ const mobSettingsBtn=document.createElement('button');mobSettingsBtn.type='button';mobSettingsBtn.className='sm-mob-tab';mobSettingsBtn.dataset.mobTab='settings';
+ mobileBar.append(mobHomeBtn,mobDocsBtn,mobAliyaBtn,mobSettingsBtn);
+ workspaceShell.after(mobileBar);
+
+ let docDrawerOpen=false;
+ let aliyaPanelOpen=false;
+
+ function syncMobileBarState(){
+  const curScreen=views.current();
+  const activeTab=aliyaPanelOpen
+   ? 'aliya'
+   : docDrawerOpen
+    ? 'docs'
+    : curScreen==='workspaceSettings'
+     ? 'settings'
+     : 'home';
+  for(const btn of [mobHomeBtn,mobDocsBtn,mobAliyaBtn,mobSettingsBtn]){
+   btn.classList.toggle('is-active',btn.dataset.mobTab===activeTab);
+  }
+ }
+
+ mobHomeBtn.addEventListener('click',()=>{
+  document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
+  document.querySelector('dialog.sm-aliya-iframe-dialog[open] [data-close-iframe], dialog.sm-aliya-iframe-dialog[open] [data-close-reader]')?.click();
+  views.closeAll?.();
+  syncMobileBarState();
+ });
+ mobDocsBtn.addEventListener('click',()=>{
+  document.querySelector('dialog.sm-aliya-iframe-dialog[open] [data-close-iframe]')?.click();
+  document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar'));
+ });
+ mobAliyaBtn.addEventListener('click',()=>{
+  document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
+  void openAliyaSchoolModal({orgId:school?.()?.id||'',activePosition:cabinetId,trigger:mobAliyaBtn});
+ });
+ mobSettingsBtn.addEventListener('click',()=>{
+  document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
+  document.querySelector('dialog.sm-aliya-iframe-dialog[open] [data-close-iframe]')?.click();
+  setSettings(views.current()!=='workspaceSettings');
+ });
+
+ document.addEventListener('sm:doc-sidebar-state',ev=>{
+  docDrawerOpen=Boolean(ev?.detail?.mobileOpen);
+  syncMobileBarState();
+ });
+ document.addEventListener('sm:aliya-state',ev=>{
+  aliyaPanelOpen=Boolean(ev?.detail?.open);
+  syncMobileBarState();
+ });
+
  function sync(){
   const title=label('Профиль','Профил');
   toggle.innerHTML=`${smIcon('user',15)}<span>${title}</span>`;toggle.setAttribute('aria-label',title);
   toggle.setAttribute('aria-expanded',String(views.current()==='workspaceSettings'));
+
+  const docsLbl=label('Документы','Ҳуҷҷатҳо');
+  docsMobileToggle.innerHTML=`${smIcon('folder',15)}<span>${docsLbl}</span>`;
+  docsMobileToggle.setAttribute('aria-label',docsLbl);
+
+  const searchLbl=label('Быстрый поиск (Ctrl+K)','Ҷустуҷӯи зуд (Ctrl+K)');
+  quickSearchBtn.innerHTML=`${smIcon('search',15)}<kbd class="sm-kbd-hint">Ctrl K</kbd>`;
+  quickSearchBtn.setAttribute('aria-label',searchLbl);
+  quickSearchBtn.title=searchLbl;
+
+  mobileBar.setAttribute('aria-label',label('Нижняя навигация','Паймоиши поёнӣ'));
+  mobHomeBtn.innerHTML=`${smIcon('home',18)}<span>${label('Главная','Асосӣ')}</span>`;
+  mobDocsBtn.innerHTML=`${smIcon('folder',18)}<span>${label('Документы','Ҳуҷҷатҳо')}</span>`;
+  mobAliyaBtn.innerHTML=`${smIcon('sparkles',18)}<span>${label('Алия ИИ','Алия AI')}</span>`;
+  mobSettingsBtn.innerHTML=`${smIcon('sliders',18)}<span>${label('Настройки','Танзимот')}</span>`;
+
   heading.textContent=label('Профиль и настройки','Профил ва танзимот');
   close.innerHTML=`${smIcon('x',15)}<span>${label('Закрыть','Пӯшидан')}</span>`;
   switchRole.innerHTML=`${smIcon('users',15)}<span>${label('Сменить должность','Иваз кардани вазифа')}</span>`;
@@ -553,7 +975,9 @@ export function setupWorkspace({configured,school}){
   const syncDangerZone=()=>{
    const hasCloudSession=Boolean(readJsonStore(cloudSessionKey)?.access_token);
    const isSuperAdmin=readJsonStore(profileKey)?.isSuperAdmin===true;
-   dangerZone.hidden=!hasCloudSession||isSuperAdmin;
+   const shouldShow=hasCloudSession&&!isSuperAdmin&&(activeFilter==='all'||activeFilter==='account');
+   dangerZone.hidden=!shouldShow;
+   dangerZone.dataset.canShow=String(hasCloudSession&&!isSuperAdmin);
    dangerInfo.textContent=label(
     'Удаление аккаунта навсегда сотрёт вашу учётную запись, привязки, личные папки, черновики документов, чеки и устройства.',
     'Нест кардани ҳисоб сабти корбарӣ, пайвастшавиҳо, папкаҳои шахсӣ, лоиҳаҳои ҳуҷҷатҳо, чекҳо ва дастгоҳҳои шуморо бебозгашт пок мекунад.',
@@ -562,6 +986,7 @@ export function setupWorkspace({configured,school}){
     deleteAccountBtn.innerHTML=`${smIcon('trash',15)}<span>${label('Удалить аккаунт навсегда','Нест кардани ҳисоб (пурра)')}</span>`;
    }
   };
+  syncFilterBar();
   syncDangerZone();
   const badge=$('workspaceSchool');
   if(badge)badge.textContent=school()?.name??label('Не выбрано','Интихоб нашудааст');
@@ -570,8 +995,8 @@ export function setupWorkspace({configured,school}){
   syncProfSubBar();
   renderBell();
   views.refresh();
+  syncMobileBarState();
  }
- function setSettings(open){if(open)views.open('workspaceSettings',toggle);else views.close('workspaceSettings');sync();}
  toggle.addEventListener('click',()=>setSettings(views.current()!=='workspaceSettings'));
  close.addEventListener('click',()=>setSettings(false));
  switchRole.addEventListener('click',()=>{
@@ -632,6 +1057,7 @@ export function setupWorkspace({configured,school}){
      if(!storeObj)continue;
      for(const key of Object.keys(storeObj)){
       if(key.startsWith('smartmaktab.')||key.startsWith('sm:')){
+       try{storeObj.removeItem(key);}catch{}
        persistentStore.removeItem(key);
        tabStorage.removeItem(key);
       }

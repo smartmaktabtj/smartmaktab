@@ -864,6 +864,13 @@ $('primaryChoices').addEventListener('change',ev=>{
  $('toExtras').disabled=false;
 });
 
+$('primaryRoleSearch')?.addEventListener('input',ev=>{
+ const q=String(ev.target.value||'').trim().toLowerCase();
+ document.querySelectorAll('#primaryChoices .role').forEach(card=>{
+  card.hidden=Boolean(q)&&!(card.textContent||'').toLowerCase().includes(q);
+ });
+});
+
 $('extraChoices').addEventListener('change',ev=>{
  const id=ev.target.value;
  if(!canCombinePositions(state.primary,id))return;

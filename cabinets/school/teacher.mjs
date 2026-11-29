@@ -1,3 +1,4 @@
+import {smIcon} from '../../shared/sm-icons.mjs';
 import {openWorkspaceView,closeWorkspaceView} from '../../shared/workspace-view.mjs';
 import {readableSize} from '../../shared/book-transfer.mjs';
 import {makePdfReader} from '../../shared/pdf-reader.mjs';
@@ -31,16 +32,33 @@ function fillInputs(){editor.set(profile?.teaching??[],profile?.classes??[]);$('
 function showBooks(row,trigger){pdfReader?.close();activeBook=row;renderBooks();openWorkspaceView('teacherBookPanel',trigger);}
 function bookControls(li,book,home=false){
  if(!pdfReader)return;
- const open=document.createElement('button');open.type='button';open.className='button alt';open.textContent=pdfReader.buttonText();
- if(home)open.dataset.homeRead='';else open.dataset.readerLaunch='';
- open.addEventListener('click',()=>pdfReader.open(book,{trigger:open}));li.append(open);
- if(isHttpRuntime()){
-  const kkhBtn=document.createElement('button');kkhBtn.type='button';kkhBtn.className='button alt';kkhBtn.dataset.kitobkhonaReader='';
-  kkhBtn.textContent=text('Китобхона + Алия','Китобхона + Алия');
-  kkhBtn.addEventListener('click',()=>openKitobkhonaBookModal(book,{orgId:school?.id||'',activePosition:'school-teacher',trigger:kkhBtn}));
-  li.append(kkhBtn);
+ const http=isHttpRuntime();
+ const actWrap=document.createElement('div');
+ actWrap.className='teacher-book-actions';
+ const open=document.createElement('button');open.type='button';open.className='button';
+ open.innerHTML=`${smIcon('bookOpen',14)}<span>${pdfReader.buttonText()}</span>`;
+ if(home)open.dataset.homeRead='';
+ if(http)open.dataset.kitobkhonaReader='';
+ else if(!home)open.dataset.readerLaunch='';
+ open.addEventListener('click',()=>{
+  if(http)openKitobkhonaBookModal(book,{orgId:school?.id||'',activePosition:'school-teacher',trigger:open});
+  else pdfReader.open(book,{trigger:open});
+ });
+ actWrap.append(open);
+ if(!home){
+  if(http){
+   const quickPdf=document.createElement('button');quickPdf.type='button';quickPdf.className='button alt sm-icon-only';quickPdf.dataset.readerLaunch='';
+   const qLbl=text('Пешнамоиши офлайн PDF','Быстрый офлайн-просмотр PDF');
+   quickPdf.title=qLbl;quickPdf.setAttribute('aria-label',qLbl);quickPdf.innerHTML=smIcon('filePdf',15);
+   quickPdf.addEventListener('click',()=>pdfReader.open(book,{trigger:quickPdf}));
+   actWrap.append(quickPdf);
+  }
+  const save=document.createElement('button');save.type='button';save.className='button alt';save.dataset.bookDownload='';
+  save.innerHTML=`${smIcon('download',14)}<span>${pdfReader.downloadText()}</span>`;
+  save.addEventListener('click',()=>pdfReader.open(book,{download:true,trigger:save}));
+  actWrap.append(save);
  }
- if(!home){const save=document.createElement('button');save.type='button';save.className='button alt';save.dataset.bookDownload='';save.textContent=pdfReader.downloadText();save.addEventListener('click',()=>pdfReader.open(book,{download:true,trigger:save}));li.append(save);}
+ li.append(actWrap);
 }
 function bookLink(book){const link=document.createElement('a');link.target='_blank';link.rel='noopener noreferrer';link.href=book.url;link.textContent=book.title;return link;}
 function contextLabel(rows){
