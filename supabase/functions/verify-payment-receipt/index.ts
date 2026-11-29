@@ -1,10 +1,15 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-
-const corsHeaders = {
+const corsHeaders: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
 
 function normalizeRecipient(raw: string): string | null {
   const digits = (raw || '').replace(/\D/g, '');
@@ -27,7 +32,7 @@ function parseReceiptText(text: string) {
     /(?:сумма\s+операции|сумма\s+списания|сумма\s+перевода|сумма\s+оплаты|сумма|маблағ\w*)\s*:+\s*(\d{1,6}(?:[.,]\d{1,2})?)/i,
   );
   const currencyMatches = [...normalized.matchAll(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:сомон[иӣ]?|tjs|смн|с\.|руб|usd)/gi)];
-  const amounts = currencyMatches.map(m => Number(m[1].replace(',', '.'))).filter(n => Number.isFinite(n) && n > 0);
+  const amounts = currencyMatches.map((m) => Number(m[1].replace(',', '.'))).filter((n) => Number.isFinite(n) && n > 0);
   const labeledVal = labeledAmount ? Number(labeledAmount[1].replace(',', '.')) : null;
   const detected_amount = (labeledVal !== null && Number.isFinite(labeledVal) && labeledVal > 0)
     ? labeledVal
@@ -59,22 +64,16 @@ function parseReceiptText(text: string) {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'method_not_allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return json(405, { error: 'method_not_allowed' });
   }
 
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
-      return new Response(JSON.stringify({ error: 'unauthorized' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const authHeader = (req.headers.get('Authorization') ?? '').trim();
+    if (!authHeader || !/^Bearer\s+\S+/i.test(authHeader)) {
+      return json(401, { error: 'unauthorized' });
     }
 
-    const body = await req.json();
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const orgId = typeof body?.organization_id === 'string' ? body.organization_id : '';
     const receiptHash = typeof body?.receipt_hash === 'string' ? body.receipt_hash.trim().toLowerCase() : '';
     const requestedProvider = typeof body?.provider_code === 'string' ? body.provider_code.trim().toLowerCase() : 'manual';
@@ -96,10 +95,7 @@ Deno.serve(async (req: Request) => {
     let ocrConfidence = typeof body?.ocr_confidence === 'number' ? body.ocr_confidence : null;
 
     if (!/^[0-9a-f-]{36}$/i.test(orgId) || !/^[a-f0-9]{64}$/.test(receiptHash)) {
-      return new Response(JSON.stringify({ error: 'invalid_parameters' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+      return json(400, { error: 'invalid_parameters' });
     }
 
     // Optional server-side OCR.space extraction when OCR_SPACE_API_KEY secret is present.
@@ -139,49 +135,66 @@ Deno.serve(async (req: Request) => {
     const recipient = parsed.detected_recipient || normalizeRecipient(typeof body?.recipient_account === 'string' ? body.recipient_account : '');
     const statusConfirmed = parsed.status_confirmed || body?.status_confirmed === true;
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
-    const { data, error } = await userClient.rpc('submit_payment_receipt', {
-      p_org_id: orgId,
-      p_receipt_hash: receiptHash,
-      p_provider_code: providerCode,
-      p_amount_declared: amountDeclared,
-      p_currency: currency,
-      p_ocr_text: ocrText.slice(0, 8000),
-      p_ocr_confidence: ocrConfidence,
-      p_ocr_payload: { source: ocrSource, ...parsed },
-      p_transaction_id: txId,
-      p_recipient_account: recipient,
-      p_status_confirmed: statusConfirmed,
-      p_plan_code: planCode,
-      p_primary_position: primaryPosition,
-      p_extra_positions: extraPositions,
-      p_include_aliya: includeAliya,
-      p_months: months,
-      p_storage_pack_count: storagePackCount,
-    });
-
-    if (error) {
-      const status = error.code === '23505' ? 409 : error.code === '42501' ? 403 : 400;
-      return new Response(JSON.stringify({ error: error.code === '23505' ? 'duplicate_receipt' : error.message }), {
-        status,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
+    const supabaseUrl = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '');
+    const publicKey = Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_SECRET_KEY') || '';
+    if (!supabaseUrl || !publicKey) {
+      return json(500, { error: 'missing_supabase_env' });
     }
 
-    return new Response(JSON.stringify({ submission_id: data, ocr_source: ocrSource, parsed }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/submit_payment_receipt`, {
+      method: 'POST',
+      headers: {
+        apikey: publicKey,
+        Authorization: authHeader,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        p_org_id: orgId,
+        p_receipt_hash: receiptHash,
+        p_provider_code: providerCode,
+        p_amount_declared: amountDeclared,
+        p_currency: currency,
+        p_ocr_text: ocrText.slice(0, 8000),
+        p_ocr_confidence: ocrConfidence,
+        p_ocr_payload: { source: ocrSource, ...parsed },
+        p_transaction_id: txId,
+        p_recipient_account: recipient,
+        p_status_confirmed: statusConfirmed,
+        p_plan_code: planCode,
+        p_primary_position: primaryPosition,
+        p_extra_positions: extraPositions,
+        p_include_aliya: includeAliya,
+        p_months: months,
+        p_storage_pack_count: storagePackCount,
+      }),
     });
+
+    const text = await rpcRes.text().catch(() => '');
+    let rpcData: unknown = null;
+    if (text) {
+      try {
+        rpcData = JSON.parse(text);
+      } catch {
+        rpcData = null;
+      }
+    }
+
+    if (!rpcRes.ok) {
+      const errObj = rpcData && typeof rpcData === 'object' ? (rpcData as Record<string, unknown>) : null;
+      const errCode = String(errObj?.code || '');
+      const errMsg = String(errObj?.message || errObj?.error || 'submit_receipt_failed');
+      const status = rpcRes.status === 401
+        ? 401
+        : errCode === '23505'
+          ? 409
+          : errCode === '42501'
+            ? 403
+            : 400;
+      return json(status, { error: errCode === '23505' ? 'duplicate_receipt' : errMsg });
+    }
+
+    return json(200, { submission_id: rpcData, ocr_source: ocrSource, parsed });
   } catch (err) {
-    return new Response(JSON.stringify({ error: err instanceof Error ? err.message : 'internal_error' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    return json(500, { error: err instanceof Error ? err.message : 'internal_error' });
   }
 });

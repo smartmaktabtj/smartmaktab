@@ -766,3 +766,156 @@ test('Admin Managers: creates manager with 6-char password, shows local form sta
     await browser.close();
   }
 });
+
+test('Admin: auto-refreshes expired token on 401 when saving manager and user Aliya/Pro permissions, and formats network failure cleanly', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+
+    const userId = '047617a0-4ce0-40d8-9a4b-0cf27b559dbd';
+    const orgId = 'f36681e9-693f-4d9d-9dff-44ad8eb6676e';
+    let tokenVersion = 1;
+    const savedCalls = [];
+    let forceNetworkError = false;
+
+    await page.route('https://*.supabase.co/**', async route => {
+      const url = route.request().url();
+      const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (url.endsWith('/auth/v1/token?grant_type=refresh_token')) {
+        tokenVersion = 2;
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({
+            access_token: 'fresh-tok',
+            refresh_token: 'fresh-ref',
+            expires_at: Math.floor(Date.now() / 1000) + 3600,
+          }),
+        });
+      }
+      if (url.includes('/rpc/get_my_workspace_context')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({
+            user_id: '03702b73-a307-4aca-b28f-680f4f453726',
+            is_super_admin: true,
+            is_admin_manager: false,
+            admin_permissions: ['orgs', 'verifications', 'roles', 'licenses', 'plans', 'payments', 'documents', 'managers'],
+            memberships: [],
+          }),
+        });
+      }
+      if (url.includes('/rest/v1/organizations')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([{ id: orgId, name: 'МТМУ 45', kind: 'school', region_name: 'Хатлон', district_name: 'Кӯлоб' }]),
+        });
+      }
+      if (url.includes('/rest/v1/school_memberships')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([{
+            id: 'mem-1',
+            user_id: userId,
+            organization_id: orgId,
+            role: 'teacher',
+            primary_position: 'school-teacher',
+            extra_positions: [],
+            max_extra_positions: 0,
+            max_devices: 2,
+            account_active: true,
+            aliya_enabled: false,
+            storage_pack_count: 0,
+            subscription_status: 'trial',
+            subscription_expires_at: '2026-12-29T11:38:32Z',
+          }]),
+        });
+      }
+      if (url.includes('/rpc/admin_list_admin_managers')) {
+        return route.fulfill({ status: 200, headers, body: '[]' });
+      }
+      if (url.includes('/functions/v1/admin-users')) {
+        if (forceNetworkError) {
+          return route.abort('failed');
+        }
+        const authHdr = route.request().headers()['authorization'] || '';
+        const body = JSON.parse(route.request().postData() || '{}');
+        if (body.action === 'list_users') {
+          return route.fulfill({
+            status: 200,
+            headers,
+            body: JSON.stringify({ users: [{ id: userId, email: 'teacher777@login.smartmaktab.tj', login_name: 'teacher777', full_name: 'Омӯзгор 777' }] }),
+          });
+        }
+        if (authHdr !== 'Bearer fresh-tok') {
+          return route.fulfill({ status: 401, headers, body: JSON.stringify({ error: 'unauthorized' }) });
+        }
+        savedCalls.push(body);
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ user_id: userId, login_name: body.login || 'teacher777', created: body.action === 'create_or_update_admin_manager' }),
+        });
+      }
+      return route.fulfill({ status: 200, headers, body: '[]' });
+    });
+
+    await page.addInitScript(() => {
+      localStorage.setItem('smartmaktab.admin.session.v1', JSON.stringify({
+        access_token: 'stale-tok',
+        refresh_token: 'ref-1',
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: '03702b73-a307-4aca-b28f-680f4f453726' },
+      }));
+    });
+    await page.goto(`${base}/admin/index.html`);
+    await page.locator('#admWorkspace').waitFor({ state: 'visible' });
+
+    // 1. Save Admin Manager after 401 -> refreshes token and succeeds
+    await page.locator('.adm-tabs button[data-tab="managers"]').click();
+    await page.locator('#mgrLogin').fill('davlatzoda');
+    await page.locator('#mgrFullName').fill('Давлатзода Дилмурод');
+    await page.locator('#mgrSaveBtn').click();
+    await page.locator('#mgrFormStatus').waitFor({ state: 'visible' });
+    assert.equal(tokenVersion, 2);
+    assert.equal(savedCalls.length, 1);
+    assert.equal(savedCalls[0].action, 'create_or_update_admin_manager');
+    assert.equal(savedCalls[0].login, 'davlatzoda');
+
+    // 2. Save user Aliya + Pro Storage + 365 days in role modal
+    await page.locator('.adm-tabs button[data-tab="roles"]').click();
+    await page.locator('#rolesTbody tr', { hasText: 'teacher777' }).locator('button').first().click();
+    await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
+    await page.locator('#roleGrantFreeAccess').check();
+    await page.locator('#roleAliyaEnabled').check();
+    await page.locator('#roleProStorageEnabled').check();
+    await page.locator('#roleSubmitBtn').click();
+
+    await page.locator('#roleEditorModal').waitFor({ state: 'hidden' });
+    assert.equal(savedCalls.length, 2);
+    assert.equal(savedCalls[1].action, 'assign_or_create');
+    assert.equal(savedCalls[1].user_id, userId);
+    assert.equal(savedCalls[1].aliya_enabled, true);
+    assert.equal(savedCalls[1].storage_pack_count, 1);
+    assert.equal(savedCalls[1].grant_days, 365);
+
+    // 3. Simulated network failure shows clear localized message containing Failed to fetch
+    forceNetworkError = true;
+    await page.locator('.adm-tabs button[data-tab="managers"]').click();
+    await page.locator('#mgrLogin').fill('netfail_mgr');
+    await page.locator('#mgrFullName').fill('Test Fail');
+    await page.locator('#mgrSaveBtn').click();
+    await page.locator('#mgrFormStatus').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#mgrFormStatus').innerText(), /Failed to fetch/);
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

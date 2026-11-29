@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import {
   evaluateLicenseState,
   cacheVerifiedLicense,
@@ -346,4 +347,76 @@ test('position catalog covers all 24 positions, tariff calculation, and anti-sha
   assert.ok(Boolean(subjectLabels.informatics?.[0]));
   assert.equal(detectDeviceKind('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)'), 'mobile');
   assert.equal(detectDeviceKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'), 'desktop');
+});
+
+test('cloud client reads JWT exp without expires_at, deduplicates concurrent refresh calls, and keeps session on network error', async () => {
+  const makeJwt = expSec => {
+    const header = Buffer.from(JSON.stringify({ alg: 'ES256', typ: 'JWT' })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ sub: 'u-1', exp: expSec })).toString('base64url');
+    return `${header}.${payload}.sig`;
+  };
+  const expiredJwt = makeJwt(Math.floor(Date.now() / 1000) - 30);
+  const freshJwt = makeJwt(Math.floor(Date.now() / 1000) + 3600);
+
+  const storage = makeMemoryStorage();
+  storage.setItem('dedup.session', JSON.stringify({ access_token: expiredJwt, refresh_token: 'ref-old' }));
+
+  let refreshCalls = 0;
+  const authHeadersSeen = [];
+  const client = createCloudClient({
+    config: { url: 'https://example.supabase.co', publishableKey: 'sb_publishable_demo' },
+    storage,
+    storageKey: 'dedup.session',
+    fetchImpl: async (url, init) => {
+      if (url.endsWith('/auth/v1/token?grant_type=refresh_token')) {
+        refreshCalls += 1;
+        await new Promise(r => setTimeout(r, 15));
+        return new Response(JSON.stringify({
+          access_token: freshJwt,
+          refresh_token: 'ref-new',
+          expires_at: Math.floor(Date.now() / 1000) + 3600,
+        }), { status: 200 });
+      }
+      authHeadersSeen.push(init?.headers?.Authorization);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    },
+  });
+
+  await Promise.all([
+    client.adminUsers({ action: 'list_users' }),
+    client.adminUsers({ action: 'create_or_update_admin_manager' }),
+    client.adminUsers({ action: 'assign_or_create' }),
+  ]);
+
+  assert.equal(refreshCalls, 1);
+  assert.deepEqual(authHeadersSeen, [`Bearer ${freshJwt}`, `Bearer ${freshJwt}`, `Bearer ${freshJwt}`]);
+  assert.equal(client.session.refresh_token, 'ref-new');
+
+  // Transient network failure during refresh must NOT clear stored session
+  const storageNet = makeMemoryStorage();
+  storageNet.setItem('net.session', JSON.stringify({ access_token: expiredJwt, refresh_token: 'ref-keep' }));
+  const clientNet = createCloudClient({
+    config: { url: 'https://example.supabase.co', publishableKey: 'sb_publishable_demo' },
+    storage: storageNet,
+    storageKey: 'net.session',
+    fetchImpl: async url => {
+      if (url.endsWith('/auth/v1/token?grant_type=refresh_token')) {
+        throw new TypeError('Failed to fetch');
+      }
+      return new Response(JSON.stringify({ users: [] }), { status: 200 });
+    },
+  });
+  await clientNet.adminUsers({ action: 'list_users' });
+  assert.equal(clientNet.session?.refresh_token, 'ref-keep');
+});
+
+test('all Edge Functions are zero-import with CORS headers and config.toml sets verify_jwt=false', async () => {
+  const cfg = await readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8');
+  for (const slug of ['register-user', 'admin-users', 'doc-storage', 'verify-payment-receipt']) {
+    const src = await readFile(new URL(`../supabase/functions/${slug}/index.ts`, import.meta.url), 'utf8');
+    assert.equal(/esm\.sh|@supabase\/supabase-js/i.test(src), false, `${slug} must be zero-import without esm.sh`);
+    assert.match(src, /Access-Control-Allow-Origin/, `${slug} must emit CORS headers`);
+    assert.match(src, /SUPABASE_PUBLISHABLE_KEY|SUPABASE_SECRET_KEY/, `${slug} must support new publishable/secret env vars`);
+    assert.match(cfg, new RegExp(`\\[functions\\.${slug}\\]\\s*\\nverify_jwt\\s*=\\s*false`), `config.toml missing verify_jwt=false for ${slug}`);
+  }
 });
