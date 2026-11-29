@@ -101,15 +101,15 @@ const SIDEBAR_CSS = `
 .sm-doc-sub-details[open]>summary::after{content:'▾';opacity:1}
 .sm-doc-sub-list{padding-top:2px}
 
-.sm-doc-file{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:9px;margin:2px 0;border:1px solid transparent;transition:background .12s,border-color .12s}
-.sm-doc-file:hover{background:var(--tint,#e6f4ed);border-color:var(--line,#c8ddd1)}
-[data-theme="dark"] .sm-doc-file:hover{background:rgba(156,226,189,.08);border-color:rgba(156,226,189,.2)}
-.sm-doc-file-open{border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;flex:1;min-width:0;font-size:12.8px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 0;line-height:1.32}
-.sm-doc-file-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-doc-file,.sm-doc-recent-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;border-radius:9px;margin:2px 0;border:1px solid transparent;transition:background .12s,border-color .12s}
+.sm-doc-file:hover,.sm-doc-recent-item:hover{background:var(--tint,#e6f4ed);border-color:var(--line,#c8ddd1)}
+[data-theme="dark"] .sm-doc-file:hover,[data-theme="dark"] .sm-doc-recent-item:hover{background:rgba(156,226,189,.08);border-color:rgba(156,226,189,.2)}
+.sm-doc-file-open,.sm-doc-recent-open{border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;flex:1;min-width:0;font-size:12.8px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 0;line-height:1.32}
+.sm-doc-file-open span,.sm-doc-recent-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-doc-fmt-tag{font-size:10px;font-weight:750;padding:1px 5px;border-radius:4px;background:#fee2e2;color:#991b1b;flex-shrink:0;text-transform:uppercase}
 [data-theme="dark"] .sm-doc-fmt-tag{background:#451a1a;color:#fca5a5}
 .sm-doc-file-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;transition:opacity .12s}
-.sm-doc-file:hover .sm-doc-file-actions{opacity:1}
+.sm-doc-file:hover .sm-doc-file-actions,.sm-doc-recent-item:hover .sm-doc-file-actions{opacity:1}
 .sm-doc-mini-btn{border:1px solid var(--line,#c8ddd1);background:var(--paper,#fff);color:var(--muted,#4b6358);border-radius:7px;min-width:27px;height:27px;padding:0 5px;font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap;transition:background .12s,border-color .12s,color .12s}
 [data-theme="dark"] .sm-doc-mini-btn{background:#15221d;border-color:var(--line,#355044);color:var(--muted,#9cb7a9)}
 .sm-doc-mini-btn:hover{background:var(--tint,#e6f4ed);border-color:var(--brand,#0f6248);color:var(--brand,#0f6248)}
@@ -708,11 +708,11 @@ export function setupDocumentSidebar({
     const isPdf = tpl.doc_format === 'pdf';
 
     const row = document.createElement('div');
-    row.className = 'sm-doc-file';
+    row.className = isRecent ? 'sm-doc-recent-item' : 'sm-doc-file';
 
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
-    openBtn.className = 'sm-doc-file-open';
+    openBtn.className = isRecent ? 'sm-doc-recent-open' : 'sm-doc-file-open';
     const iconName = isRecent ? 'history' : (tpl.strict_native_only ? 'shieldCheck' : (isPdf ? 'filePdf' : (hasDraft ? 'edit' : 'fileText')));
     openBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">${smIcon(iconName, 14)}<span>${escapeHtml(title)}</span></span>${isPdf ? '<span class="sm-doc-fmt-tag">PDF</span>' : ''}`;
     openBtn.title = title;
