@@ -324,3 +324,212 @@ test('Aliya AI fail-closed gate, PDF overpayment warning, Kitobkhona reader ifra
     await browser.close();
   }
 });
+
+test('Admin Users tab: lists all logins including unpaid, search by login, click login hides password & grants unpaid tester access', async () => {
+  await mkdir(SHOT_DIR, { recursive: true });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+
+    const orgId = 'aa000000-0000-4000-8000-000000000001';
+    const testerId = 'cc000000-0000-4000-8000-000000000011';
+    const trialId = 'cc000000-0000-4000-8000-000000000012';
+    const paidId = 'cc000000-0000-4000-8000-000000000013';
+
+    let membershipsState = [
+      {
+        id: 'mem-trial',
+        user_id: trialId,
+        organization_id: orgId,
+        role: 'teacher',
+        primary_position: 'school-teacher',
+        extra_positions: [],
+        max_extra_positions: 0,
+        max_devices: 2,
+        account_active: true,
+        aliya_enabled: false,
+        aliya_expires_at: null,
+        storage_pack_count: 0,
+        storage_pack_expires_at: null,
+        verification_status: 'pending',
+        subscription_status: 'trial',
+        subscription_expires_at: new Date(Date.now() - 86400_000).toISOString(),
+        created_at: '2026-11-20T10:00:00Z',
+      },
+      {
+        id: 'mem-paid',
+        user_id: paidId,
+        organization_id: orgId,
+        role: 'director',
+        primary_position: 'school-director',
+        extra_positions: [],
+        max_extra_positions: 0,
+        max_devices: 2,
+        account_active: true,
+        aliya_enabled: true,
+        aliya_expires_at: new Date(Date.now() + 90 * 86400_000).toISOString(),
+        storage_pack_count: 0,
+        storage_pack_expires_at: null,
+        verification_status: 'verified',
+        subscription_status: 'active',
+        subscription_expires_at: new Date(Date.now() + 90 * 86400_000).toISOString(),
+        created_at: '2026-11-18T10:00:00Z',
+      },
+    ];
+    const authUsersList = [
+      { id: testerId, email: 'tester_no_pay@login.smartmaktab.tj', login_name: 'tester_no_pay', full_name: 'Тестировщик Али', preferred_lang: 'ru', created_at: '2026-11-24T12:00:00Z' },
+      { id: trialId, email: 'trial_user@login.smartmaktab.tj', login_name: 'trial_user', full_name: 'Неоплаченный Учитель', preferred_lang: 'tg', created_at: '2026-11-20T10:00:00Z' },
+      { id: paidId, email: 'paid_director@login.smartmaktab.tj', login_name: 'paid_director', full_name: 'Оплаченный Директор', preferred_lang: 'tg', created_at: '2026-11-18T10:00:00Z' },
+    ];
+    const capturedAssignCalls = [];
+
+    await page.route('https://*.supabase.co/**', async route => {
+      const url = route.request().url();
+      const method = route.request().method();
+      const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+      if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
+
+      if (url.includes('/rpc/get_my_workspace_context')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ is_super_admin: true, is_admin_manager: false, user_id: paidId, login_name: 'super_admin' }),
+        });
+      }
+      if (url.includes('/rest/v1/organizations')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([{ id: orgId, name: 'МТМУ № 88', kind: 'school', region_name: 'Суғд', district_name: 'Хуҷанд', school_code: 'SM-088' }]),
+        });
+      }
+      if (url.includes('/rest/v1/school_memberships')) {
+        return route.fulfill({ status: 200, headers, body: JSON.stringify(membershipsState) });
+      }
+      if (url.includes('/rest/v1/school_licenses')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([{ id: 'lic-1', organization_id: orgId, status: 'active', plan_code: 'std', expires_at: '2027-01-01T00:00:00Z', grace_days: 30, max_accounts: 20, max_positions_per_account: 3, default_max_devices: 2 }]),
+        });
+      }
+      if (url.includes('/functions/v1/admin-users')) {
+        const body = JSON.parse(route.request().postData() || '{}');
+        if (body.action === 'list_users') {
+          return route.fulfill({ status: 200, headers, body: JSON.stringify({ users: authUsersList }) });
+        }
+        if (body.action === 'assign_or_create') {
+          capturedAssignCalls.push(body);
+          const nextExpires = body.grant_days > 0
+            ? new Date(Date.now() + body.grant_days * 86400_000).toISOString()
+            : new Date(Date.now() - 60_000).toISOString();
+          membershipsState = [
+            {
+              id: 'mem-tester-granted',
+              user_id: body.user_id,
+              organization_id: body.org_id,
+              role: body.role,
+              primary_position: body.primary_position,
+              extra_positions: body.extra_positions || [],
+              max_extra_positions: body.max_extra_positions ?? 0,
+              max_devices: body.max_devices ?? 2,
+              account_active: body.account_active !== false,
+              aliya_enabled: body.aliya_enabled === true,
+              aliya_expires_at: body.aliya_enabled ? nextExpires : null,
+              storage_pack_count: body.storage_pack_count ?? 0,
+              storage_pack_expires_at: (body.storage_pack_count ?? 0) > 0 ? nextExpires : null,
+              verification_status: 'verified',
+              subscription_status: body.grant_days === 0 ? 'expired' : 'active',
+              subscription_expires_at: nextExpires,
+              created_at: '2026-11-24T12:00:00Z',
+            },
+            ...membershipsState,
+          ];
+          return route.fulfill({
+            status: 200,
+            headers,
+            body: JSON.stringify({
+              user_id: body.user_id,
+              login_name: body.login || 'tester_no_pay',
+              membership_id: 'mem-tester-granted',
+              created: false,
+              temporary_password: null,
+            }),
+          });
+        }
+      }
+      if (url.includes('/rpc/get_role_tariffs')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([
+            { position_code: 'school-teacher', title_tg: 'Омӯзгор', title_ru: 'Учитель', base_price_tjs: 15, extra_price_tjs: 5, default_max_devices: 2, can_receive_login: true },
+            { position_code: 'school-director', title_tg: 'Директор', title_ru: 'Директор', base_price_tjs: 25, extra_price_tjs: 10, default_max_devices: 2, can_receive_login: true },
+          ]),
+        });
+      }
+      return route.fulfill({ status: 200, headers, body: JSON.stringify([]) });
+    });
+
+    await page.addInitScript(() => {
+      localStorage.setItem('smartmaktab.admin.lang', 'ru');
+    });
+    await page.goto(`${base}/admin/index.html#access_token=mock_admin_token&refresh_token=mock_ref`);
+    await page.locator('#admWorkspace').waitFor({ state: 'visible' });
+    await page.locator('[data-tab="roles"]').click();
+    await page.locator('section[data-pane="roles"]').waitFor({ state: 'visible' });
+
+    // 1) All 3 users (including unpaid & unassigned tester_no_pay) appear in #rolesTbody
+    await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#rolesTbody tr').count(), 3);
+
+    // 2) Search by login using the search input & search button
+    await page.locator('#roleUserSearch').fill('tester_no');
+    await page.locator('#roleUserSearchBtn').click();
+    assert.equal(await page.locator('#rolesTbody tr').count(), 1);
+    await page.locator('#roleUserSearchClearBtn').click();
+    assert.equal(await page.locator('#rolesTbody tr').count(), 3);
+
+    // 3) Click on login -> populates selected user banner, HIDES new-account login/password inputs
+    await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).click();
+    await page.locator('#roleSelectedCard').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#roleSelectedLoginText').innerText(), /tester_no_pay/);
+    assert.equal(await page.locator('#roleNewAccountBox').isHidden(), true);
+    assert.equal(await page.locator('#roleUserId').evaluate(el => el.required), false);
+
+    // 4) Click 1-button tester preset (365 days + Aliya + Pro Storage) and save WITHOUT entering password
+    await page.locator('#roleTesterPresetBtn').click();
+    assert.equal(await page.locator('#roleGrantFreeAccess').isChecked(), true);
+    assert.equal(await page.locator('#roleAliyaEnabled').isChecked(), true);
+    assert.equal(await page.locator('#roleProStorageEnabled').isChecked(), true);
+    await page.screenshot({ path: `${SHOT_DIR}/admin-roles-grant-tester.png` });
+
+    await page.locator('#roleSubmitBtn').click();
+    await page.waitForTimeout(200);
+    assert.equal(capturedAssignCalls.length, 1);
+    assert.equal(capturedAssignCalls[0].user_id, testerId);
+    assert.equal(capturedAssignCalls[0].grant_days, 365);
+    assert.equal(capturedAssignCalls[0].aliya_enabled, true);
+    assert.equal(capturedAssignCalls[0].storage_pack_count, 1);
+    assert.equal(capturedAssignCalls[0].password, undefined);
+    assert.equal(capturedAssignCalls[0].reset_password, false);
+
+    // Row now shows active paid/granted status, Aliya badge, and Pro badge; issued password card remains hidden
+    assert.equal(await page.locator('#issuedAccessCard').isHidden(), true);
+    const testerRowText = await page.locator('#rolesTbody tr', { hasText: 'tester_no_pay' }).innerText();
+    assert.ok(testerRowText.includes('Доступ до'));
+    assert.ok(testerRowText.includes('✦ Алия'));
+    assert.ok(testerRowText.includes('💾 Pro +50'));
+
+    // 5) Clicking "+ Новый пользователь" restores the login/password creation inputs cleanly
+    await page.locator('#roleNewUserBtn').click();
+    assert.equal(await page.locator('#roleNewAccountBox').isVisible(), true);
+    assert.equal(await page.locator('#roleUserId').evaluate(el => el.required), true);
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

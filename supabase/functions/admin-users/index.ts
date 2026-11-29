@@ -382,6 +382,12 @@ Deno.serve(async (req) => {
       const accountActive = body?.account_active !== false;
       const aliyaEnabled = body?.aliya_enabled === true;
       const customMethodName = typeof body?.custom_method_name === 'string' ? body.custom_method_name.trim().slice(0, 120) : '';
+      const grantDays = body?.grant_days !== undefined && body?.grant_days !== null && Number.isFinite(Number(body.grant_days))
+        ? Math.max(0, Math.min(3650, Math.trunc(Number(body.grant_days))))
+        : null;
+      const storagePackCount = body?.storage_pack_count !== undefined && body?.storage_pack_count !== null && Number.isFinite(Number(body.storage_pack_count))
+        ? Math.max(0, Math.min(20, Math.trunc(Number(body.storage_pack_count))))
+        : null;
       const fullName = typeof body?.full_name === 'string' ? body.full_name.trim().slice(0, 160) : '';
       const preferredLang = body?.preferred_lang === 'ru' ? 'ru' : 'tg';
       const customPassword = typeof body?.password === 'string' ? body.password.trim() : '';
@@ -491,6 +497,8 @@ Deno.serve(async (req) => {
         p_account_active: accountActive,
         p_aliya_enabled: aliyaEnabled,
         p_custom_method_name: customMethodName,
+        p_grant_days: grantDays,
+        p_storage_pack_count: storagePackCount,
       });
       if (rpcErr) {
         return json(400, { error: rpcErr.message || 'assign_membership_failed' });
@@ -510,6 +518,8 @@ Deno.serve(async (req) => {
         max_devices: maxDevices,
         account_active: accountActive,
         aliya_enabled: aliyaEnabled,
+        grant_days: grantDays,
+        storage_pack_count: storagePackCount,
         created,
         temporary_password: temporaryPassword,
       });

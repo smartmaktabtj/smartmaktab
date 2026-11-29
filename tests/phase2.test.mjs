@@ -219,10 +219,11 @@ before(async () => {
     '../supabase/migrations/20261130000200_stage3_pdf_templates_support.sql',
     '../supabase/migrations/20261201000100_stage4_admin_managers_students_tahlil.sql',
     '../supabase/migrations/20261202000100_aliya_school_context_and_audit.sql',
+    '../supabase/migrations/20261202000200_admin_grant_user_access.sql',
   ]) {
     await db.exec(await read(m));
   }
-  for (const [i, name] of ['super_admin', 'raesat_head', 'maorif_head', 'director_a', 'teacher_a', 'teacher_b', 'mgr_sughd', 'class_teacher_a'].entries()) {
+  for (const [i, name] of ['super_admin', 'raesat_head', 'maorif_head', 'director_a', 'teacher_a', 'teacher_b', 'mgr_sughd', 'class_teacher_a', 'tester_unpaid'].entries()) {
     await q('insert into auth.users values ($1,$2,now())', [uid(i + 1), `${name}@example.test`]);
   }
   await q('insert into smartmaktab_private.platform_developers(user_id) values ($1)', [uid(1)]);
@@ -413,7 +414,7 @@ test('Stage 5 DB: Aliya role-scoped context enforces purchase gate & teacher sal
   assert.ok(teacherCtx.school.total_students >= 2);
   assert.ok(teacherCtx.self.my_workloads.some(w => w.subject === 'Математика' && w.weekly_hours === 20));
 
-  // 4) Paid director: gets full payroll config & staff workloads with gross/net TJS
+  // 4) Director gets full payroll config & staff workloads with gross/net TJS
   const directorCtx = (await as(4, () => q('select public.get_aliya_school_context($1,$2) as res', [schoolAId, 'school-director'])))[0].res;
   assert.equal(directorCtx.allowed, true);
   assert.equal(directorCtx.scope, 'director');
@@ -421,4 +422,39 @@ test('Stage 5 DB: Aliya role-scoped context enforces purchase gate & teacher sal
   assert.ok(directorCtx.staff_workloads.length >= 1);
   assert.ok(directorCtx.staff_workloads[0].gross_tjs > 0);
 });
+
+test('Stage 5 DB: Admin grants unpaid tester full access + Aliya + Pro Storage without payment', async () => {
+  // Set schoolB license to expired so personal grant alone must unlock tester access
+  await as(1, () => q("select public.admin_set_license($1,'expired','std',now() - interval '2 days',0,'',10,2,2)", [schoolBId]));
+
+  // Tester starts with an expired/unpaid membership & pending verification request
+  await as(1, () => q("select public.admin_assign_membership($1,$2,'teacher','school-teacher',array[]::text[],0,2,true,false,'',0,0)", [uid(9), schoolBId]));
+  const beforeLic = (await as(9, () => q('select public.get_license_status($1) as lic', [schoolBId])))[0].lic;
+  assert.equal(beforeLic.access_allowed, false);
+  const beforeMem = (await as(9, () => q('select verification_status, subscription_status, aliya_enabled, storage_pack_count from public.school_memberships where user_id=$1 and organization_id=$2', [uid(9), schoolBId])))[0];
+  assert.equal(beforeMem.aliya_enabled, false);
+  assert.equal(beforeMem.storage_pack_count, 0);
+
+  // Admin clicks login and grants 365 days + Aliya + Pro Storage without payment
+  await as(1, () => q("select public.admin_assign_membership($1,$2,'teacher','school-teacher',array['school-librarian']::text[],1,4,true,true,'',365,1)", [uid(9), schoolBId]));
+  const afterLic = (await as(9, () => q('select public.get_license_status($1) as lic', [schoolBId])))[0].lic;
+  assert.equal(afterLic.access_allowed, true);
+  assert.equal(afterLic.status, 'active');
+
+  const afterCtx = (await as(9, () => q('select public.get_my_workspace_context() as ctx')))[0].ctx;
+  const ctxRole = afterCtx.memberships.find(r => r.organization_id === schoolBId);
+  assert.equal(ctxRole.verification_status, 'verified');
+  assert.equal(ctxRole.subscription_status, 'active');
+  assert.equal(ctxRole.aliya_enabled, true);
+  assert.equal(ctxRole.storage_pack_count, 1);
+
+  const testerAliyaCtx = (await as(9, () => q('select public.get_aliya_school_context($1,$2) as res', [schoolBId, 'school-teacher'])))[0].res;
+  assert.equal(testerAliyaCtx.allowed, true);
+
+  // Admin can also revoke free access back to expired (grant_days = 0)
+  await as(1, () => q("select public.admin_assign_membership($1,$2,'teacher','school-teacher',array[]::text[],0,2,true,false,'',0,0)", [uid(9), schoolBId]));
+  const revokedLic = (await as(9, () => q('select public.get_license_status($1) as lic', [schoolBId])))[0].lic;
+  assert.equal(revokedLic.access_allowed, false);
+});
+
 
