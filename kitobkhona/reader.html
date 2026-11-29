@@ -21,11 +21,11 @@
 <div class="reader-wrapper">
   
   <div class="reader-top-bar" id="topBar">
-    <button class="btn-back" onclick="goBack()" aria-label="Бозгашт">←</button>
+    <button class="btn-back" onclick="goBack()" aria-label="Бозгашт"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
     <div id="bookTitle" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:14px;padding:0 8px;"></div>
-    <button class="top-btn" onclick="toggleSearch()" aria-label="Ҷустуҷӯ">⌕</button>
-    <button class="top-btn notes-btn" id="notesBtn" onclick="toggleNotes()" aria-label="Ёддоштҳо" title="Ёддоштҳо">🔖<span class="notes-badge" id="notesBadge" hidden>0</span></button>
-    <button class="top-btn pc-fullscreen-btn" id="readerFullscreenBtn" onclick="toggleReaderFullscreen()" title="Экрани пурра (F)" aria-label="Экрани пурра">⛶</button>
+    <button class="top-btn" onclick="toggleSearch()" aria-label="Ҷустуҷӯ"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+    <button class="top-btn notes-btn" id="notesBtn" onclick="toggleNotes()" aria-label="Ёддоштҳо" title="Ёддоштҳо"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg><span class="notes-badge" id="notesBadge" hidden>0</span></button>
+    <button class="top-btn pc-fullscreen-btn" id="readerFullscreenBtn" onclick="toggleReaderFullscreen()" title="Экрани пурра (F)" aria-label="Экрани пурра"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
     <div class="size-control" aria-label="Андоза"><button onclick="adjustZoom(-10)" aria-label="Кам кардани андоза">−</button><button class="zoom-exact" id="zoomExactBtn" onclick="promptExactZoom()" aria-label="Фоизи дақиқи андоза">100%</button><button onclick="adjustZoom(10)" aria-label="Зиёд кардани андоза">＋</button></div>
   </div>
 
@@ -47,39 +47,39 @@
   <div class="reader-bottom-bar" id="bottomBar">
     <div class="reader-action-nav">
       <label class="reader-nav-item page-entry"><span class="page-entry-box"><input id="quickPageInput" type="number" inputmode="numeric" min="1" placeholder="1/1" onfocus="prepareQuickPage()" onkeydown="if(event.key==='Enter'){event.preventDefault();quickGoPage();this.blur()}" onblur="quickGoPage()"><span id="quickPagePct">0%</span></span><small>Саҳифа</small></label>
-      <button class="reader-nav-item" type="button" onclick="toggleReaderTheme()"><span class="ico" id="readerThemeIcon">☀</span><small>Мавзӯъ</small></button>
+      <button class="reader-nav-item" type="button" onclick="toggleReaderTheme()"><span class="ico" id="readerThemeIcon"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><small>Мавзӯъ</small></button>
       <button class="reader-nav-item center brightness-dial" id="brightnessDial" type="button" aria-label="Дурахшонӣ"><span class="ico"><span id="brightnessDialValue">100%</span><span class="paper-color-dot" id="paperColorDot" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();cyclePaperColor()" title="Ранги саҳифа"></span></span><small>Дурахшонӣ</small></button>
-      <button class="reader-nav-item" type="button" onclick="shareCurrent()"><span class="ico">↗</span><small>Мубодила</small></button>
-      <button class="reader-nav-item" type="button" onclick="downloadCurrent()"><span class="ico">⇩</span><small>Зеркашӣ</small></button>
+      <button class="reader-nav-item" type="button" onclick="shareCurrent()"><span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span><small>Мубодила</small></button>
+      <button class="reader-nav-item" type="button" onclick="downloadCurrent()"><span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><small>Зеркашӣ</small></button>
     </div>
   </div>
 
   <div class="panel settings-panel" id="settingsPanel">
     <div class="settings-header">
-      <div class="panel-title">⚙️ Танзимот</div>
-      <button class="close-panel" onclick="toggleSettings(false)">✕</button>
+      <div class="panel-title" style="display:inline-flex;align-items:center;gap:6px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Танзимот</span></div>
+      <button class="close-panel" onclick="toggleSettings(false)" aria-label="Пӯшидан"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div class="settings-group">
       <div class="settings-group-title">Намуди хондан</div>
       <div class="setting-item">
-        <div class="setting-label">🌓 Мавзӯъ</div>
+        <div class="setting-label">Мавзӯъ</div>
         <div class="row">
-          <button class="pill" onclick="setTheme('light')">☀️ Рӯз</button>
-          <button class="pill active" onclick="setTheme('dark')">🌙 Шаб</button>
+          <button class="pill" onclick="setTheme('light')" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><span>Рӯз</span></button>
+          <button class="pill active" onclick="setTheme('dark')" style="display:inline-flex;align-items:center;gap:5px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><span>Шаб</span></button>
         </div>
       </div>
     </div>
     <div class="settings-group">
       <div class="settings-group-title">Дурахшонӣ</div>
       <div class="setting-item" style="display:block">
-        <div class="setting-label">💡 Танзими дурахшонӣ</div>
+        <div class="setting-label">Танзими дурахшонӣ</div>
         <input class="range" id="brightnessRange" type="range" min="45" max="120" value="100" oninput="setBrightness(this.value)">
       </div>
     </div>
     <div class="settings-group">
       <div class="settings-group-title">Андоза</div>
       <div class="setting-item" style="display:block">
-        <div class="setting-label">🔍 Калонсозӣ</div>
+        <div class="setting-label">Калонсозӣ</div>
         <input class="range" type="range" min="50" max="400" value="100" oninput="setZoom(this.value)">
         <div id="zoomText" style="text-align:center;color:var(--gold2);font-weight:900">100%</div>
       </div>
@@ -87,8 +87,8 @@
     <div class="settings-group">
       <div class="settings-group-title">Имконот</div>
       <div class="setting-item" onclick="downloadCurrent()">
-        <div class="setting-label">⬇ Зеркашӣ кардан</div>
-        <div>📥</div>
+        <div class="setting-label">Зеркашӣ кардан</div>
+        <div><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
       </div>
     </div>
   </div>
@@ -96,8 +96,8 @@
   
   <div class="panel search-panel" id="searchPanel">
     <div class="settings-header">
-      <div class="panel-title">🔍 Ҷустуҷӯ</div>
-      <button class="close-panel" onclick="toggleSearch(false)">✕</button>
+      <div class="panel-title" style="display:inline-flex;align-items:center;gap:6px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Ҷустуҷӯ</span></div>
+      <button class="close-panel" onclick="toggleSearch(false)" aria-label="Пӯшидан"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <form onsubmit="event.preventDefault();findText()" class="row">
       <input id="findInput" style="flex:1;min-width:170px;border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--text);border-radius:12px;padding:10px;outline:none" placeholder="Калима...">
@@ -115,8 +115,8 @@
   <!-- v159: Ёддоштҳо -->
   <div class="panel search-panel notes-panel at-navy" id="notesPanel" role="dialog" aria-label="Ёддоштҳо">
     <div class="settings-header">
-      <div class="panel-title">🔖 Ёддоштҳо</div>
-      <button class="close-panel" onclick="toggleNotes(false)" aria-label="Пӯшидан">✕</button>
+      <div class="panel-title" style="display:inline-flex;align-items:center;gap:6px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg><span>Ёддоштҳо</span></div>
+      <button class="close-panel" onclick="toggleNotes(false)" aria-label="Пӯшидан"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div id="notesList"></div>
   </div>
@@ -290,7 +290,7 @@
 
   async function saveReaction(reaction) {
     const token = localStorage.getItem('kk_token');
-    if (!token) { toast('👤 Аввал ба профил ворид шавед', 3200); return; }
+    if (!token) { toast('Аввал ба профил ворид шавед', 3200); return; }
     const bookId = getBookId();
     if (!bookId) return;
     try {
@@ -328,7 +328,7 @@
 
   async function saveRating(rating) {
     const token = localStorage.getItem('kk_token');
-    if (!token) { toast('👤 Аввал ба профил ворид шавед', 3200); return; }
+    if (!token) { toast('Аввал ба профил ворид шавед', 3200); return; }
     const bookId = getBookId();
     if (!bookId) return;
     try {
@@ -351,7 +351,7 @@
         }));
       } catch(e) {}
       try { window.invalidateBookStats && window.invalidateBookStats(getBookId()); } catch(e) {}
-      toast('Баҳо сабт шуд (⭐ ' + rating + '/10)');
+      toast('Баҳо сабт шуд (' + rating + '/10)');
     } catch(e) {
       console.error('Save rating error:', e);
       toast('Хатогӣ: ' + e.message);
@@ -901,7 +901,9 @@
     });
     const mt = document.querySelector('meta[name="theme-color"]');
     if (mt) mt.setAttribute('content', window.KKH_THEMES?.[t]?.bg || (light ? '#FFFFFF' : '#0C0C0C'));
-    if ($('readerThemeIcon')) $('readerThemeIcon').textContent = light ? '☀' : '🌙';
+    if ($('readerThemeIcon')) $('readerThemeIcon').innerHTML = light
+      ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
+      : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
     // холст теперь всегда белый, тема меняется CSS-фильтром — перерисовка не нужна (нет мерцания)
   }
   function setTheme(t) {
@@ -1652,7 +1654,7 @@
     box.className = 'book-scroll';
     box.innerHTML =
       '<div class="doc-hero">' +
-      '<div class="doc-ico">📄</div>' +
+      '<div class="doc-ico"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg></div>' +
       '<div class="doc-title">' + escapeHtml(name || 'Китоб') + '</div>' +
       '<div class="doc-sub">Формат: DOC (Microsoft Word 97–2003)</div>' +
       '<div class="doc-note">Ин файл баъди боркунӣ дар барномаи мо <b>намоиш дода намешавад</b> — онро бояд бо барномаи дигари дар дастгоҳи шумо (Microsoft Word, WPS Office ё Google Docs) кушоед.</div>' +

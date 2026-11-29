@@ -14,9 +14,9 @@
   window.APP_VERSION = APP_VERSION;
 
   var KKH_THEMES = {
-    dark: { label: 'Шаб', icon: '🌙', bg: '#101C2B', bg2: '#22354A', card: '#19283B', card2: '#22354A', text: '#F2EAD9', cream: '#F2EAD9', muted: '#B5C1D1', gold: '#E6BD70', gold2: '#E6BD70', line: '#304054', red: '#E48A85', green: '#7AC79D' },
-    light: { label: 'Рӯз', icon: '☀️', bg: '#F5F6F0', bg2: '#E6EDDD', card: '#FFFFFF', card2: '#E6EDDD', text: '#203B34', cream: '#203B34', muted: '#53685F', gold: '#25634E', gold2: '#25634E', line: '#DCE4DA', red: '#B94A43', green: '#2F7855' },
-    minimal: { label: 'Минимализм', icon: '◻', bg: '#F4F7FB', bg2: '#E9EFFB', card: '#FFFFFF', card2: '#E9EFFB', text: '#1E304C', cream: '#1E304C', muted: '#52647B', gold: '#315DCC', gold2: '#315DCC', line: '#DCE4EF', red: '#B94A43', green: '#2F7855' }
+    dark: { label: 'Шаб', icon: '', bg: '#101C2B', bg2: '#22354A', card: '#19283B', card2: '#22354A', text: '#F2EAD9', cream: '#F2EAD9', muted: '#B5C1D1', gold: '#E6BD70', gold2: '#E6BD70', line: '#304054', red: '#E48A85', green: '#7AC79D' },
+    light: { label: 'Рӯз', icon: '', bg: '#F5F6F0', bg2: '#E6EDDD', card: '#FFFFFF', card2: '#E6EDDD', text: '#203B34', cream: '#203B34', muted: '#53685F', gold: '#25634E', gold2: '#25634E', line: '#DCE4DA', red: '#B94A43', green: '#2F7855' },
+    minimal: { label: 'Минимализм', icon: '', bg: '#F4F7FB', bg2: '#E9EFFB', card: '#FFFFFF', card2: '#E9EFFB', text: '#1E304C', cream: '#1E304C', muted: '#52647B', gold: '#315DCC', gold2: '#315DCC', line: '#DCE4EF', red: '#B94A43', green: '#2F7855' }
   };
   window.KKH_THEMES = KKH_THEMES;
   window.KKH_THEME_ORDER = ['dark', 'light', 'minimal'];

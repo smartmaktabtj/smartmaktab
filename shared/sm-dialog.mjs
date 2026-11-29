@@ -1,5 +1,7 @@
 // Centered, accessible in-app dialog modals (replaces native browser prompt/confirm/alert so site URL never leaks).
 
+import { smIcon } from './sm-icons.mjs';
+
 let stylesInjected = false;
 
 function ensureStyles() {
@@ -15,30 +17,31 @@ function ensureStyles() {
   display: grid;
   place-items: center;
   padding: 18px;
-  background: rgba(15, 23, 42, 0.56);
-  backdrop-filter: blur(4px);
-  font-family: 'Segoe UI', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  background: rgba(12, 26, 20, 0.56);
+  backdrop-filter: blur(5px);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 .sm-dlg-card {
   width: min(440px, calc(100vw - 32px));
   background: #ffffff;
-  color: #0f172a;
+  color: #152e24;
   border-radius: 16px;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.34);
+  border: 1px solid #c7ddd0;
+  box-shadow: 0 24px 64px rgba(12, 32, 24, 0.28), 0 4px 14px rgba(12, 32, 24, 0.08);
   padding: 20px 22px 18px;
   display: grid;
   gap: 12px;
-  animation: smDlgIn 0.14s ease-out;
+  animation: smDlgIn 0.16s cubic-bezier(.2,.75,.2,1);
 }
 @keyframes smDlgIn {
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .sm-dlg-card.night {
-  background: #1e293b;
-  color: #f1f5f9;
-  border-color: #334155;
+  background: #192822;
+  color: #edf6f0;
+  border-color: #324c40;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 .sm-dlg-head {
   display: flex;
@@ -48,71 +51,80 @@ function ensureStyles() {
 }
 .sm-dlg-title {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1.02rem;
+  font-weight: 750;
   line-height: 1.3;
+  letter-spacing: -0.01em;
   color: inherit;
 }
 .sm-dlg-x {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
-  color: #64748b;
-  font-size: 1.15rem;
+  color: #537063;
   line-height: 1;
   cursor: pointer;
   display: inline-grid;
   place-items: center;
+  transition: background-color 0.14s, color 0.14s;
 }
-.sm-dlg-x:hover { background: rgba(100, 116, 139, 0.14); color: inherit; }
+.sm-dlg-x:hover { background: rgba(15, 98, 72, 0.1); color: inherit; }
+.sm-dlg-card.night .sm-dlg-x { color: #9eb9ab; }
+.sm-dlg-card.night .sm-dlg-x:hover { background: rgba(124, 224, 174, 0.14); color: #edf6f0; }
 .sm-dlg-msg {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.91rem;
   line-height: 1.5;
-  color: #334155;
+  color: #385448;
   white-space: pre-line;
 }
-.sm-dlg-card.night .sm-dlg-msg { color: #cbd5e1; }
+.sm-dlg-card.night .sm-dlg-msg { color: #c4d8ce; }
 .sm-dlg-field {
   display: grid;
   gap: 6px;
 }
 .sm-dlg-field label {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #475569;
+  font-size: 0.83rem;
+  font-weight: 650;
+  color: #466356;
 }
-.sm-dlg-card.night .sm-dlg-field label { color: #94a3b8; }
+.sm-dlg-card.night .sm-dlg-field label { color: #a8c2b5; }
 .sm-dlg-input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #9ec0ae;
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 0.94rem;
-  color: #0f172a;
-  background: #f8fafc;
+  color: #152e24;
+  background: #f6faf7;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
 }
 .sm-dlg-input:focus {
-  border-color: #2563eb;
+  border-color: #0f6248;
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 3px rgba(15, 98, 72, 0.16);
 }
 .sm-dlg-card.night .sm-dlg-input {
-  background: #0f172a;
-  color: #f8fafc;
-  border-color: #475569;
+  background: #131f1a;
+  color: #edf6f0;
+  border-color: #446355;
+}
+.sm-dlg-card.night .sm-dlg-input:focus {
+  border-color: #7ce0ae;
+  box-shadow: 0 0 0 3px rgba(124, 224, 174, 0.18);
 }
 .sm-dlg-err {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.81rem;
+  font-weight: 600;
   color: #dc2626;
   min-height: 1em;
 }
+.sm-dlg-card.night .sm-dlg-err { color: #fca5a5; }
 .sm-dlg-actions {
   display: flex;
   justify-content: flex-end;
@@ -121,36 +133,51 @@ function ensureStyles() {
   margin-top: 4px;
 }
 .sm-dlg-btn {
-  min-height: 36px;
+  min-height: 38px;
   padding: 7px 16px;
   border-radius: 10px;
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #c7ddd0;
   background: #ffffff;
-  color: #0f172a;
-  transition: background-color 0.12s, border-color 0.12s;
+  color: #152e24;
+  box-shadow: 0 1px 2px rgba(15, 46, 34, 0.05);
+  transition: background-color 0.14s, border-color 0.14s, transform 0.12s;
 }
-.sm-dlg-btn:hover { background: #f1f5f9; }
+.sm-dlg-btn:hover { background: #eef6f1; border-color: #9dc2af; }
+.sm-dlg-btn:active { transform: translateY(1px); }
 .sm-dlg-card.night .sm-dlg-btn {
-  background: #334155;
-  border-color: #475569;
-  color: #f8fafc;
+  background: #21352c;
+  border-color: #3a594b;
+  color: #d7f2e3;
 }
-.sm-dlg-card.night .sm-dlg-btn:hover { background: #475569; }
+.sm-dlg-card.night .sm-dlg-btn:hover { background: #294237; border-color: #547e6a; }
 .sm-dlg-btn.primary {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  background: #0f6248;
+  border-color: #0f6248;
   color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(15,98,72,0.24);
 }
-.sm-dlg-btn.primary:hover { background: #1e40af; }
+.sm-dlg-btn.primary:hover { background: #0b4e39; border-color: #0b4e39; }
+.sm-dlg-card.night .sm-dlg-btn.primary {
+  background: #7ce0ae;
+  border-color: #7ce0ae;
+  color: #0e251b;
+}
+.sm-dlg-card.night .sm-dlg-btn.primary:hover { background: #96ecc0; border-color: #96ecc0; }
 .sm-dlg-btn.danger {
   background: #dc2626;
   border-color: #dc2626;
   color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(220,38,38,0.22);
 }
-.sm-dlg-btn.danger:hover { background: #b91c1c; }
+.sm-dlg-btn.danger:hover { background: #b91c1c; border-color: #b91c1c; }
+.sm-dlg-card.night .sm-dlg-btn.danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
 @media print {
   .sm-dlg-backdrop { display: none !important; }
 }
@@ -185,7 +212,7 @@ function buildDialog({ title, message, night }) {
   closeX.type = 'button';
   closeX.className = 'sm-dlg-x';
   closeX.setAttribute('aria-label', 'Закрыть');
-  closeX.textContent = '×';
+  closeX.innerHTML = smIcon('x', 16);
   head.append(h, closeX);
   card.appendChild(head);
 

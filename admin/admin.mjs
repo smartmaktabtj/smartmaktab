@@ -3,6 +3,7 @@ import { getCloudConfig } from '../shared/cloud-config.mjs';
 import { evaluateLicenseState } from '../shared/license-guard.mjs';
 import { FALLBACK_TAJIKISTAN_LOCATIONS } from '../shared/tajikistan-locations.mjs';
 import { smConfirm } from '../shared/sm-dialog.mjs';
+import { smIcon, setBtnLoading } from '../shared/sm-icons.mjs';
 import { setupAdminDocumentsPanel } from './admin-documents.mjs';
 import {
   POSITION_CATALOG,
@@ -113,7 +114,7 @@ const copy = {
     mgrColScope: 'Вилоят',
     mgrSuperLabel: 'Супер-админ',
     mgrRoleLabel: 'Менеҷери админка',
-    mgrSaved: 'Менеҷер сабт шуд ✓',
+    mgrSaved: 'Менеҷер сабт шуд',
     mgrErrNoPerms: 'Ақаллан як бахши дастрасиро интихоб кунед.',
     mgrErrInvalidLogin: 'Логин бояд бо ҳуруфи лотинӣ (a-z, 0-9, ., _, -, на кам аз 3 аломат), рақами телефон ё Email бошад.',
     mgrErrPassShort: 'Рамз бояд на кам аз 6 аломат дошта бошад (ё холи гузоред барои худсозӣ).',
@@ -177,7 +178,7 @@ const copy = {
     docStatus: 'Ҳолат',
     docStatusPublished: 'Нашршуда (ба корбарон намоён)',
     docStatusDraft: 'Лоиҳа (пинҳон)',
-    docStrictNative: '🛡️ Танҳо дар барномаи Windows / Android кушода шавад',
+    docStrictNative: 'Танҳо дар барномаи Windows / Android кушода шавад',
     docTplPosHint: 'Вазифаҳои хос барои ин қолаб (агар холӣ монад, аз категория гирифта мешавад):',
     docImportFileLabel: 'Вориди файли омода (.docx, .txt ё .pdf / скан то 15 МБ):',
     docCatalogTreeTitle: 'Дарахти қолабҳои мавҷуда (Категория → Зеркатегория → Файлҳо)',
@@ -188,13 +189,13 @@ const copy = {
     unlinkedOrgs: 'Муассисаҳои бе волид',
     rolesHint: 'Ҳамаи корбарон ва логинҳо ин ҷо нишон дода мешаванд. Барои кушодани равзанаи танзими ҳуқуқ ва дастрасӣ (ҳатто бе пардохт) ба логин ё «Танзим» пахш кунед, ё барои корбари нав тугмаи «+ Корбари нав»-ро интихоб намоед.',
     searchByLoginLabel: 'Ҷустуҷӯ аз рӯи логин, телефон, ном ё мактаб',
-    findUserBtn: '🔍 Ҷустуҷӯ',
+    findUserBtn: 'Ҷустуҷӯ',
     clearSearchBtn: 'Тоза кардан',
     filterUserStatus: 'Филтри ҳолати пардохт / дастрасӣ',
     userFilterAll: 'Ҳамаи корбарон',
     userFilterUnpaid: 'Бе пардохт (Trial / Муҳлат гузашта / Нотасдиқ)',
     userFilterActive: 'Бо дастрасии фаъол',
-    userFilterAliya: 'Бо ✦ Алия AI',
+    userFilterAliya: 'Бо Алия AI',
     userFilterUnassigned: 'Бе мактаб (навсабтшуда)',
     newUserModeBtn: '+ Корбари нав',
     colUserLogin: 'Логин / Корбар',
@@ -202,7 +203,7 @@ const copy = {
     selectedUserBadge: 'Корбари интихобшуда:',
     switchToNewUser: '+ Сохтани корбари нав',
     grantBoxTitle: 'Додани дастрасӣ ва имтиёзҳо (кор мекунад бе пардохт низ — барои тест ва идора)',
-    testerPresetBtn: '⚡ Ҳамаи дастрасӣ барои тест (1 сол + Алия + Pro)',
+    testerPresetBtn: 'Ҳамаи дастрасӣ барои тест (1 сол + Алия + Pro)',
     testerPresetApplied: 'Дастрасиҳои санҷишӣ (1 сол + Алия + Pro) интихоб шуданд — тугмаи «Захира кардан»-ро пахш кунед.',
     grantFreeAccessLabel: 'Додани дастрасии пурра / обунаи бе пардохт (фаъол кардан)',
     grantDurationLabel: 'Муҳлати дастрасӣ',
@@ -212,25 +213,25 @@ const copy = {
     grantDays365: '365 рӯз (1 сол)',
     grantDays3650: '3650 рӯз (10 сол / барои таҳия)',
     grantDaysRevoke: 'Бекор кардани обунаи ройгон (Муҳлат гузашта)',
-    grantAliyaLabel: '✦ Алия AI (+30 TJS — дастрасии бе пардохт)',
-    grantProStorageLabel: '💾 Pro Storage +50 ҳуҷҷат (+10 TJS — бе пардохт)',
+    grantAliyaLabel: 'Алия AI (+30 TJS — дастрасии бе пардохт)',
+    grantProStorageLabel: 'Pro Storage +50 ҳуҷҷат (+10 TJS — бе пардохт)',
     savePermissionsOnly: 'Захира кардани ҳуқуқ ва дастрасӣ',
     usersShowingCount: 'Нишон дода шуд: {shown} аз {total} (барои танзим ба логин пахш кунед)',
     unpaidPill: 'Бе пардохт',
     paidActivePill: 'Дастрасӣ то {date}',
     unassignedPill: 'Бе мактаб / бе ҳуқуқ',
-    aliyaActivePill: '✦ Алия ✓',
-    proStoragePill: '💾 Pro +50',
+    aliyaActivePill: 'Алия',
+    proStoragePill: 'Pro +50',
     selectUserHint: 'Шумо метавонед тариқи пахши логин корбарро интихоб кунед ё «+ Корбари нав»-ро пахш намоед.',
-    savedUserPerms: 'Ҳуқуқ ва дастрасӣ барои «{login}» бо муваффақият сабт шуд ✓',
+    savedUserPerms: 'Ҳуқуқ ва дастрасӣ барои «{login}» бо муваффақият сабт шуд',
     modalEditTitle: 'Танзими ҳуқуқ ва дастрасӣ: {login}',
     modalCreateTitle: 'Сохтани корбари нав ва додани дастрасӣ',
     cancelBtn: 'Бекор кардан',
-    deleteUserAccount: '🗑 Нест кардани ҳисоб (пурра)',
+    deleteUserAccount: 'Нест кардани ҳисоб (пурра)',
     deleteUserShort: 'Нест кардан',
     confirmDeleteUserTitle: 'Нест кардани ҳисоби корбар',
     confirmDeleteUserMsg: 'Ҳисоби «{login}»-ро пурра ва бебозгашт нест мекунед?\n\nҲамаи пайвастшавиҳо ба муассисаҳо, профил, папкаҳо ва лоиҳаҳои ҳуҷҷатҳо, дастгоҳҳо, чекҳо, дархостҳо ва сабти корбарӣ аз пойгоҳи додаҳо тоза карда мешаванд.',
-    deletedUserOk: 'Ҳисоби «{login}» ва ҳамаи маълумоти он пурра нест карда шуданд ✓',
+    deletedUserOk: 'Ҳисоби «{login}» ва ҳамаи маълумоти он пурра нест карда шуданд',
     licensesHint: 'Иҷозатнома муҳлати дастрасии муассиса, давраи имтиёзии офлайн (30 рӯз) ва шумораи умумии логинҳоро барои як мактаб муайян мекунад.',
     plansHint: 'Нархи инфиродӣ барои ҳар як вазифа (асосӣ ва иловагӣ), шумораи дастгоҳҳо ва иҷозати гирифтани логину пароли алоҳидаро ин ҷо муқаррар намоед.',
     orgName: 'Номи муассиса',
@@ -395,7 +396,7 @@ const copy = {
     mgrColScope: 'Область',
     mgrSuperLabel: 'Супер-админ',
     mgrRoleLabel: 'Менеджер админки',
-    mgrSaved: 'Менеджер админки сохранён ✓',
+    mgrSaved: 'Менеджер админки сохранён',
     mgrErrNoPerms: 'Выберите хотя бы один раздел доступа.',
     mgrErrInvalidLogin: 'Логин должен быть латиницей (a-z, 0-9, ., _, -, от 3 символов), номером телефона или Email.',
     mgrErrPassShort: 'Пароль должен содержать минимум 6 символов (или оставьте пустым для автогенерации).',
@@ -459,7 +460,7 @@ const copy = {
     docStatus: 'Статус',
     docStatusPublished: 'Опубликован',
     docStatusDraft: 'Черновик',
-    docStrictNative: '🛡️ Только в приложении Windows / Android',
+    docStrictNative: 'Только в приложении Windows / Android',
     docTplPosHint: 'Особые должности для шаблона (если не выбрано — берутся из категории):',
     docImportFileLabel: 'Импорт готового .docx, .txt или PDF / скана (до 15 МБ):',
     docCatalogTreeTitle: 'Дерево каталога (Категория → Подкатегория → Файлы)',
@@ -470,13 +471,13 @@ const copy = {
     unlinkedOrgs: 'Организации без привязки',
     rolesHint: 'Здесь отображаются все пользователи и их логины. Нажмите на логин или «Настроить», чтобы открыть окно прав и доступа (в том числе без оплаты), либо нажмите «+ Новый пользователь» для создания аккаунта.',
     searchByLoginLabel: 'Поиск по логину, телефону, ФИО или школе',
-    findUserBtn: '🔍 Найти',
+    findUserBtn: 'Найти',
     clearSearchBtn: 'Сбросить',
     filterUserStatus: 'Фильтр оплаты / доступа',
     userFilterAll: 'Все пользователи',
     userFilterUnpaid: 'Без оплаты (Trial / Истёк / Ожидает)',
     userFilterActive: 'С активным доступом',
-    userFilterAliya: 'С ✦ Алия AI',
+    userFilterAliya: 'С Алия AI',
     userFilterUnassigned: 'Без школы (новые регистрации)',
     newUserModeBtn: '+ Новый пользователь',
     colUserLogin: 'Логин / Пользователь',
@@ -484,7 +485,7 @@ const copy = {
     selectedUserBadge: 'Выбран пользователь:',
     switchToNewUser: '+ Создать нового пользователя',
     grantBoxTitle: 'Права доступа и модули (выдаётся и без оплаты — для тестировщиков и разработки)',
-    testerPresetBtn: '⚡ Открыть всё для тестирования (1 год + Алия + Pro)',
+    testerPresetBtn: 'Открыть всё для тестирования (1 год + Алия + Pro)',
     testerPresetApplied: 'Отмечены тестовые права (1 год + Алия + Pro) — нажмите «Сохранить права и доступ».',
     grantFreeAccessLabel: 'Выдать доступ / подписку без оплаты (активировать)',
     grantDurationLabel: 'Срок доступа',
@@ -494,25 +495,25 @@ const copy = {
     grantDays365: '365 дней (1 год)',
     grantDays3650: '3650 дней (10 лет / для разработки)',
     grantDaysRevoke: 'Сбросить бесплатную подписку (Истёк — для теста оплаты)',
-    grantAliyaLabel: '✦ Алия AI (+30 TJS — доступ без оплаты)',
-    grantProStorageLabel: '💾 Pro Storage +50 документов (+10 TJS — без оплаты)',
+    grantAliyaLabel: 'Алия AI (+30 TJS — доступ без оплаты)',
+    grantProStorageLabel: 'Pro Storage +50 документов (+10 TJS — без оплаты)',
     savePermissionsOnly: 'Сохранить права и доступ',
     usersShowingCount: 'Показано: {shown} из {total} (нажмите на логин, чтобы настроить права)',
     unpaidPill: 'Без оплаты',
     paidActivePill: 'Доступ до {date}',
     unassignedPill: 'Без школы / без прав',
-    aliyaActivePill: '✦ Алия ✓',
-    proStoragePill: '💾 Pro +50',
+    aliyaActivePill: 'Алия',
+    proStoragePill: 'Pro +50',
     selectUserHint: 'Нажмите на логин нужного пользователя в списке или выберите «+ Новый пользователь».',
-    savedUserPerms: 'Права и доступ для «{login}» успешно сохранены ✓',
+    savedUserPerms: 'Права и доступ для «{login}» успешно сохранены',
     modalEditTitle: 'Настройка прав и доступа: {login}',
     modalCreateTitle: 'Создание нового пользователя',
     cancelBtn: 'Отмена',
-    deleteUserAccount: '🗑 Удалить аккаунт полностью',
+    deleteUserAccount: 'Удалить аккаунт полностью',
     deleteUserShort: 'Удалить',
     confirmDeleteUserTitle: 'Удаление аккаунта',
     confirmDeleteUserMsg: 'Удалить аккаунт «{login}» полностью и безвозвратно?\n\nВсе привязки к организациям, профиль, личные папки, черновики документов, устройства, чеки, заявки и учётная запись будут безвозвратно удалены из базы данных.',
-    deletedUserOk: 'Аккаунт «{login}» и все связанные данные полностью удалены ✓',
+    deletedUserOk: 'Аккаунт «{login}» и все связанные данные полностью удалены',
     licensesHint: 'Лицензия задаёт срок доступа организации, льготный офлайн-период (30 дней) и квоту — сколько всего отдельных логинов и должностей разрешено этой школе.',
     plansHint: 'Настройте индивидуальную цену (основную и как дополнительная должность), срок действия, лимит устройств и право получения отдельного логина для каждой из 24 должностей.',
     orgName: 'Название организации',
@@ -712,9 +713,9 @@ function applyTheme(nextTheme = theme) {
   try { localStorage.setItem('smartmaktab.admin.theme', theme); } catch {}
   const btn = $('admThemeToggle');
   if (btn) {
-    btn.textContent = theme === 'dark'
-      ? (lang === 'ru' ? '☀️ День' : '☀️ Рӯз')
-      : (lang === 'ru' ? '🌙 Ночь' : '🌙 Шаб');
+    btn.innerHTML = theme === 'dark'
+      ? `${smIcon('sun', 15)}<span>${lang === 'ru' ? 'День' : 'Рӯз'}</span>`
+      : `${smIcon('moon', 15)}<span>${lang === 'ru' ? 'Ночь' : 'Шаб'}</span>`;
   }
 }
 
@@ -732,7 +733,10 @@ function syncSidebarCollapsedState(nextCollapsed = sidebarCollapsed) {
   if (sidebar) sidebar.classList.toggle('is-collapsed', sidebarCollapsed);
   if (colBtn) {
     const mobile = window.innerWidth <= 960;
-    colBtn.textContent = mobile ? (sidebarCollapsed ? '▼' : '▲') : (sidebarCollapsed ? '▶' : '◀');
+    const iconName = mobile
+      ? (sidebarCollapsed ? 'chevronDown' : 'chevronUp')
+      : (sidebarCollapsed ? 'panelLeftOpen' : 'panelLeftClose');
+    colBtn.innerHTML = smIcon(iconName, 16);
     const lbl = sidebarCollapsed
       ? (lang === 'ru' ? 'Раскрыть панель' : 'Кушодани паҳлӯпанел')
       : (lang === 'ru' ? 'Свернуть панель' : 'Пӯшидани паҳлӯпанел');
@@ -917,7 +921,7 @@ function applyTranslations() {
   }
   applyTheme(theme);
   const langBtn = $('admLangToggle');
-  if (langBtn) langBtn.textContent = lang === 'ru' ? '🌐 Тоҷикӣ' : '🌐 Русский';
+  if (langBtn) langBtn.innerHTML = `${smIcon('globe', 15)}<span>${lang === 'ru' ? 'Тоҷикӣ' : 'Русский'}</span>`;
   renderRoleAccessOptions();
   renderSummaryBar();
   renderFilterSelects();
@@ -1273,7 +1277,7 @@ function renderPositionControls() {
   primarySel.replaceChildren(...list.map(p => {
     const title = lang === 'ru' ? p.title_ru : p.title_tg;
     const price = Number(p.base_price_tjs ?? 10).toFixed(2);
-    const lockTag = p.can_receive_login === false ? ' [логин ⛔]' : '';
+    const lockTag = p.can_receive_login === false ? ' [без логина]' : '';
     return new Option(`${title} (${price} TJS)${lockTag}`, p.position_code);
   }));
   if (list.some(p => p.position_code === prevPrimary)) {
@@ -1667,7 +1671,11 @@ function renderHierarchyTree() {
     const row = document.createElement('div');
     row.className = 'adm-tree-leaf';
     const lbl = document.createElement('span');
-    lbl.textContent = `🏫 ${sch.name}${sch.school_code ? ` (${sch.school_code})` : ''}`;
+    lbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+    lbl.innerHTML = smIcon('school', 15);
+    const lblTxt = document.createElement('span');
+    lblTxt.textContent = `${sch.name}${sch.school_code ? ` (${sch.school_code})` : ''}`;
+    lbl.append(lblTxt);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn alt sm';
@@ -1683,7 +1691,11 @@ function renderHierarchyTree() {
     det.className = 'adm-tree-node';
     const sum = document.createElement('summary');
     const title = document.createElement('span');
-    title.textContent = `🏢 ${mao.name} · ${childSchools.length}`;
+    title.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+    title.innerHTML = smIcon('building', 16);
+    const titleTxt = document.createElement('span');
+    titleTxt.textContent = `${mao.name} · ${childSchools.length}`;
+    title.append(titleTxt);
     const btnRow = document.createElement('span');
     btnRow.className = 'adm-row';
     btnRow.style.marginTop = '0';
@@ -1714,7 +1726,11 @@ function renderHierarchyTree() {
     det.className = 'adm-tree-node';
     const sum = document.createElement('summary');
     const title = document.createElement('span');
-    title.textContent = `🏛 ${rae.name} (${childMaorifs.length} / ${totalSchools})`;
+    title.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+    title.innerHTML = smIcon('landmark', 16);
+    const titleTxt = document.createElement('span');
+    titleTxt.textContent = `${rae.name} (${childMaorifs.length} / ${totalSchools})`;
+    title.append(titleTxt);
     const btnRow = document.createElement('span');
     btnRow.className = 'adm-row';
     btnRow.style.marginTop = '0';
@@ -1968,7 +1984,10 @@ function renderTables() {
     const loginBtn = document.createElement('button');
     loginBtn.type = 'button';
     loginBtn.className = 'adm-login-btn';
-    loginBtn.textContent = `👤 ${loginText}`;
+    loginBtn.innerHTML = smIcon('user', 14);
+    const loginSpan = document.createElement('span');
+    loginSpan.textContent = loginText;
+    loginBtn.append(loginSpan);
     loginBtn.title = lang === 'ru' ? 'Нажмите, чтобы настроить права без ввода логина/пароля' : 'Барои танзими ҳуқуқ пахш кунед';
     loginBtn.addEventListener('click', () => selectUserForPermissions(u, m, { scroll: true }));
     td1.append(loginBtn);
@@ -2019,18 +2038,18 @@ function renderTables() {
       if (m.aliya_enabled === true) {
         const aPill = document.createElement('span');
         aPill.className = 'pill';
-        aPill.textContent = t('aliyaActivePill');
+        aPill.innerHTML = `${smIcon('sparkles', 12)}<span class="sm-sr-only">✦ </span><span>${t('aliyaActivePill')}</span>`;
         pillsWrap.append(aPill);
       }
       if (isProStorageActive(m)) {
         const pPill = document.createElement('span');
         pPill.className = 'pill';
-        pPill.textContent = t('proStoragePill');
+        pPill.innerHTML = `${smIcon('save', 12)}<span class="sm-sr-only">💾 </span><span>${t('proStoragePill')}</span>`;
         pillsWrap.append(pPill);
       }
 
       const verifBadgeMap = {
-        verified: lang === 'ru' ? 'Вериф. ✓' : 'Тасдиқ ✓',
+        verified: lang === 'ru' ? 'Вериф.' : 'Тасдиқ',
         pending: lang === 'ru' ? 'Ожидает вериф.' : 'Интизор',
         rejected: lang === 'ru' ? 'Отклонён' : 'Радшуда',
         unverified: lang === 'ru' ? 'Не вериф.' : 'Бе тасдиқ',
@@ -2154,8 +2173,10 @@ function renderTables() {
     td1.textContent = `${u?.email || '—'} · ${orgShortName(d.organization_id)}`;
     const td2 = document.createElement('td');
     const pos = m?.primary_position ? formatPositionTitle(m.primary_position, lang) : roleDisplayLabel(m?.role);
-    const kindBadge = d.device_kind === 'mobile' ? '📱 Моб.' : '🖥 Комп.';
-    td2.textContent = `${kindBadge} · ${d.device_label || 'Web'} · ${pos}`;
+    const kindIcon = smIcon(d.device_kind === 'mobile' ? 'smartphone' : 'monitor', 14);
+    const kindText = d.device_kind === 'mobile' ? 'Моб.' : 'Комп.';
+    td2.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${kindIcon}<span></span></span>`;
+    td2.querySelector('span > span').textContent = `${kindText} · ${d.device_label || 'Web'} · ${pos}`;
     const td3 = document.createElement('td');
     td3.textContent = (d.last_seen_at || '').replace('T', ' ').slice(0, 16);
     const td4 = document.createElement('td');
@@ -2164,14 +2185,14 @@ function renderTables() {
     unlinkBtn.className = 'btn alt sm';
     unlinkBtn.textContent = t('unlinkDevice');
     unlinkBtn.addEventListener('click', async () => {
-      unlinkBtn.disabled = true;
+      setBtnLoading(unlinkBtn, true);
       try {
         await client.adminResetUserDevices({ p_user_id: d.user_id, p_org_id: d.organization_id, p_device_id: d.device_id });
         setStatus(t('saved'));
         await refreshAll();
       } catch (err) {
         setStatus(err.message, 'error');
-        unlinkBtn.disabled = false;
+        setBtnLoading(unlinkBtn, false);
       }
     });
     td4.append(unlinkBtn);
@@ -2315,7 +2336,7 @@ function renderTables() {
     const discInfo = reqPkg.discountPct > 0 ? ` (-${reqPkg.discountPct}%)` : '';
     const pkgInfo = ` · ${reqPkg.months} ${lang === 'ru' ? 'мес.' : 'моҳ'}${discInfo}`;
     const packCnt = Number(p.storage_pack_count || p.ocr_payload?.storage_pack_count || 0);
-    const proInfo = packCnt > 0 ? ` · 📁Pro×${packCnt}` : '';
+    const proInfo = packCnt > 0 ? ` · Pro×${packCnt}` : '';
     const posStr = mainPos ? ` · ${mainPos}${extraCnt ? ` (+${extraCnt})` : ''}` : '';
     td1.textContent = `${orgShortName(p.organization_id)} · ${p.provider_code} · ${p.amount_declared ?? '—'} ${p.currency}${posStr}${pkgInfo}${proInfo}`;
 
@@ -2323,7 +2344,7 @@ function renderTables() {
     const hashEl = document.createElement('small');
     const txPart = p.transaction_id ? ` · TX:${p.transaction_id}` : '';
     const recPart = p.recipient_account ? ` · ->${p.recipient_account}` : '';
-    const okPart = p.status_confirmed ? ' · ✓' : '';
+    const okPart = p.status_confirmed ? ' · OK' : '';
     const payStatusLabel = p.status === 'verified'
       ? (lang === 'ru' ? 'Подтверждён' : 'Тасдиқшуда')
       : p.status === 'rejected'
@@ -2722,7 +2743,7 @@ $('admLoginForm').addEventListener('submit', async e => {
   e.preventDefault();
   setStatus('');
   const btn = e.target.querySelector('button[type="submit"]');
-  btn.disabled = true;
+  setBtnLoading(btn, true);
   try {
     await client.signIn($('loginEmail').value, $('loginPassword').value);
     $('loginPassword').value = '';
@@ -2742,7 +2763,7 @@ $('admLoginForm').addEventListener('submit', async e => {
   } catch (err) {
     setStatus(err.message, 'error');
   } finally {
-    btn.disabled = false;
+    setBtnLoading(btn, false);
   }
 });
 
@@ -2819,7 +2840,7 @@ $('managerForm')?.addEventListener('submit', async e => {
     return;
   }
   const btn = $('mgrSaveBtn');
-  if (btn) btn.disabled = true;
+  setBtnLoading(btn, true);
   try {
     const res = await client.adminUsers({
       action: 'create_or_update_admin_manager',
@@ -2847,7 +2868,7 @@ $('managerForm')?.addEventListener('submit', async e => {
     setMgrFormStatus(msg, 'error');
     setStatus(msg, 'error');
   } finally {
-    if (btn) btn.disabled = false;
+    setBtnLoading(btn, false);
   }
 });
 
@@ -2929,7 +2950,7 @@ $('roleForm').addEventListener('submit', async e => {
   const resetPass = isSelectedMode ? false : $('roleResetPass').checked;
 
   const submitBtn = $('roleSubmitBtn');
-  if (submitBtn) submitBtn.disabled = true;
+  setBtnLoading(submitBtn, true);
   try {
     const res = await client.adminUsers({
       action: 'assign_or_create',
@@ -2967,7 +2988,7 @@ $('roleForm').addEventListener('submit', async e => {
     setRoleFormStatus(msg, 'error');
     setStatus(msg, 'error');
   } finally {
-    if (submitBtn) submitBtn.disabled = false;
+    setBtnLoading(submitBtn, false);
   }
 });
 
@@ -3074,12 +3095,15 @@ $('planForm').addEventListener('submit', async e => {
 
 const hasCyrillic = v => /[\u0400-\u04FF]/.test(String(v || ''));
 function wirePassEye(btnId, inpId) {
-  $(btnId)?.addEventListener('click', () => {
+  const btn = $(btnId);
+  if (!btn) return;
+  btn.innerHTML = smIcon('eye', 16);
+  btn.addEventListener('click', () => {
     const inp = $(inpId);
     if (!inp) return;
     const show = inp.type === 'password';
     inp.type = show ? 'text' : 'password';
-    $(btnId).textContent = show ? '🙈' : '👁️';
+    btn.innerHTML = smIcon(show ? 'eyeOff' : 'eye', 16);
   });
 }
 wirePassEye('toggleAdmLoginPassword', 'loginPassword');

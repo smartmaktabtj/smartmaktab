@@ -1,3 +1,4 @@
+import {smIcon} from './sm-icons.mjs';
 const bridge=globalThis.SmartMaktabAndroid;
 let pending=null,saving=false;
 if(bridge)bridge.onmessage=event=>{if(pending){const done=pending;pending=null;done(event.data);}};
@@ -53,7 +54,8 @@ export function setupUnifiedUpdateMenu(anchor){
  summary.setAttribute('aria-label','Навсозӣ');
  const icon=document.createElement('span');
  icon.setAttribute('aria-hidden','true');
- icon.textContent='↻';
+ icon.style.display='inline-flex';
+ icon.innerHTML=smIcon('refresh',16);
  const dot=document.createElement('span');
  dot.className='sm-upd-badge';
  dot.id='cabinetUpdateDot';
@@ -69,10 +71,10 @@ export function setupUnifiedUpdateMenu(anchor){
  status.style.margin='2px 4px 0';
  appUpdate.type='button';
  appUpdate.className='button alt';
- appUpdate.textContent='Навсозии барнома';
+ appUpdate.innerHTML=`${smIcon('refresh',15)}<span>Навсозии барнома</span>`;
  downloadWin.type='button';
  downloadWin.className='button alt';
- downloadWin.textContent='Боргирӣ барои Windows (.exe)';
+ downloadWin.innerHTML=`${smIcon('download',15)}<span>Боргирӣ барои Windows (.exe)</span>`;
  menu.append(appUpdate,downloadWin,status);
  details.append(summary,menu);
  if(anchor.classList?.contains('actions'))anchor.append(details);

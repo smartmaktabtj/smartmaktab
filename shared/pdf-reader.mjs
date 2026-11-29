@@ -7,6 +7,7 @@ import { fetchBookFile, readableSize, bookFilename } from './book-transfer.mjs';
 import { saveBookOffline, getCachedBook, deleteCachedBook } from './book-cache.mjs';
 import { makeReaderAliya } from './reader-aliya.mjs';
 import { attachReaderGestures } from './reader-curl.mjs';
+import { smIcon } from './sm-icons.mjs';
 
 export const READER_PAPER_COLORS = [
   { id: 'default', tg: 'Муқаррарӣ', ru: 'Обычный', swatch: '#ffffff', tint: '', stage: '', night: false },
@@ -256,32 +257,32 @@ export function makePdfReader(host) {
     }, 360);
   }
 
-  const back = button('close', tools, () => close(true), '←');
-  button('search', tools, () => showPanel('search'), '⌕');
-  button('notes', tools, () => showPanel('notes'), '▤');
-  button('screen', tools, toggleScreen, '⛶');
+  const back = button('close', tools, () => close(true), 'arrowLeft');
+  button('search', tools, () => showPanel('search'), 'search');
+  button('notes', tools, () => showPanel('notes'), 'bookmark');
+  button('screen', tools, toggleScreen, 'maximize');
 
   const aliyaButton = el('button', 'reader-button reader-aliya');
   aliyaButton.type = 'button';
-  aliyaButton.textContent = '✦ Алия';
+  aliyaButton.innerHTML = `${smIcon('sparkles', 14)}<span>Алия</span>`;
   aliyaButton.addEventListener('click', () => showPanel('aliya'));
   tools.append(aliyaButton);
 
-  button('prev', bottom, () => void go(page - 1), '‹');
-  button('next', bottom, () => void go(page + 1), '›');
-  button('smaller', bottom, () => changeZoom(-0.2), '−');
+  button('prev', bottom, () => void go(page - 1), 'chevronLeft');
+  button('next', bottom, () => void go(page + 1), 'chevronRight');
+  button('smaller', bottom, () => changeZoom(-0.2), 'minus');
   button('fit', bottom, () => {
     zoom = 1;
     panX = 0;
     panY = 0;
     void draw();
   });
-  button('larger', bottom, () => changeZoom(0.2), '+');
+  button('larger', bottom, () => changeZoom(0.2), 'plus');
 
   // Brightness quick dial & paper swatch dot on bottom bar
   const brightnessDial = el('button', 'reader-button reader-dial');
   brightnessDial.type = 'button';
-  brightnessDial.title = '☀️ / Яркость';
+  brightnessDial.title = 'Яркость';
   brightnessDial.addEventListener('wheel', e => {
     e.preventDefault();
     setBrightness(brightness + (e.deltaY < 0 ? 5 : -5));
@@ -300,11 +301,11 @@ export function makePdfReader(host) {
     selectPaper(next.id);
   });
 
-  button('settings', bottom, () => showPanel('settings'), '◐');
+  button('settings', bottom, () => showPanel('settings'), 'settings');
   bottom.append(brightnessDial, paperDot);
-  button('download', bottom, startDownload, '⇩');
-  button('saveOffline', bottom, toggleOfflineSave, '★');
-  button('read', bottom, loadReader, '▤');
+  button('download', bottom, startDownload, 'download');
+  button('saveOffline', bottom, toggleOfflineSave, 'star');
+  button('read', bottom, loadReader, 'bookOpen');
   button('cancel', transferButtons, cancelDownload);
   button('saveFile', transferButtons, saveDownload);
 
@@ -356,8 +357,8 @@ export function makePdfReader(host) {
     refresh();
   }
 
-  button('findPrevious', searchNav, () => moveHit(-1), '↑');
-  button('findNext', searchNav, () => moveHit(1), '↓');
+  button('findPrevious', searchNav, () => moveHit(-1), 'chevronUp');
+  button('findNext', searchNav, () => moveHit(1), 'chevronDown');
   button('searchStop', searchNav, stopSearch);
   const searchButton = el('button', 'reader-button');
   searchButton.type = 'submit';
@@ -445,7 +446,7 @@ export function makePdfReader(host) {
     paperDot.style.background = paper.swatch;
     paperDot.setAttribute('aria-label', `${label('paperColor')}: ${document.documentElement.lang === 'ru' ? paper.ru : paper.tg}`);
     paperDot.title = paperDot.getAttribute('aria-label');
-    brightnessDial.textContent = `☀ ${brightness}%`;
+    brightnessDial.innerHTML = `${smIcon('sun', 14)}<span>${brightness}%</span>`;
 
     for (const [id, sw] of paperButtons) {
       const item = READER_PAPER_COLORS.find(x => x.id === id);
@@ -456,7 +457,7 @@ export function makePdfReader(host) {
     }
 
     for (const [key, { b, symbol }] of buttons) {
-      b.textContent = symbol ? `${symbol} ${label(key)}` : label(key);
+      b.innerHTML = symbol ? `${smIcon(symbol, 14)}<span>${label(key)}</span>` : label(key);
       b.setAttribute('aria-label', label(key));
     }
     const access = (key, disabled) => {
@@ -474,7 +475,7 @@ export function makePdfReader(host) {
     buttons.get('searchStop').b.hidden = !searchInfo.dataset.running;
     access('download', transferStates() === 'downloading' && transferContext?.wantsSave);
     buttons.get('saveOffline').b.hidden = !book;
-    buttons.get('saveOffline').b.textContent = `${offlineStored ? '✓ ' : '★ '}${label(offlineStored ? 'removeOffline' : 'saveOffline')}`;
+    buttons.get('saveOffline').b.innerHTML = `${smIcon(offlineStored ? 'check' : 'star', 14)}<span>${label(offlineStored ? 'removeOffline' : 'saveOffline')}</span>`;
     buttons.get('saveOffline').b.setAttribute('aria-label', label(offlineStored ? 'removeOffline' : 'saveOffline'));
     buttons.get('fit').b.textContent = `${Math.round(zoom * 100)}%`;
     buttons.get('read').b.hidden = !!doc || reading;

@@ -1,3 +1,4 @@
+import {smIcon,setBtnLoading} from './sm-icons.mjs';
 import {setupUnifiedUpdateMenu} from './native-shell.mjs';
 import {initWorkspaceViews} from './workspace-view.mjs';
 import {setupSchoolForms} from './school-forms.mjs';
@@ -285,15 +286,15 @@ export function setupWorkspace({configured,school}){
   profVerifEl.replaceChildren();
   if(isVer){
    const ok=document.createElement('span');
-   ok.textContent=label('✓ Подтверждён','✓ Тасдиқшуда');
-   ok.style.cssText='color:#16a34a;font-weight:600;font-size:13px;';
+   ok.style.cssText='color:#16a34a;font-weight:650;font-size:13px;display:inline-flex;align-items:center;gap:5px;';
+   ok.innerHTML=`${smIcon('checkCircle',15)}<span>${label('Подтверждён','Тасдиқшуда')}</span>`;
    profVerifEl.append(ok);
   }else{
    const vb=document.createElement('button');
    vb.type='button';
-   vb.className='button';
-   vb.textContent=label('Верификация','Верификатсия');
-   vb.style.cssText='background:#dc2626;border-color:#dc2626;color:#fff;padding:5px 12px;font-size:13px;';
+   vb.className='button danger';
+   vb.style.cssText='padding:5px 12px;min-height:32px;font-size:13px;';
+   vb.innerHTML=`${smIcon('shieldCheck',14)}<span>${label('Верификация','Верификатсия')}</span>`;
    vb.addEventListener('click',()=>{
     document.dispatchEvent(new CustomEvent('sm:open-account-verification'));
    });
@@ -356,7 +357,7 @@ export function setupWorkspace({configured,school}){
   const sum=document.createElement('summary');
   sum.style.cssText='cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;align-items:center;justify-content:space-between;';
   sum.textContent=(customTitle||titleEl?.textContent||el.id).trim();
-  const arrow=document.createElement('span');arrow.textContent='▾';arrow.style.opacity='0.6';
+  const arrow=document.createElement('span');arrow.style.cssText='opacity:0.65;display:inline-flex;';arrow.innerHTML=smIcon('chevronDown',16);
   sum.append(arrow);
   det.append(sum,el);
   return det;
@@ -413,7 +414,7 @@ export function setupWorkspace({configured,school}){
  bellBtn.className='sm-bell-btn';
  bellBtn.setAttribute('aria-haspopup','true');
  bellBtn.setAttribute('aria-expanded','false');
- bellBtn.textContent='🔔';
+ bellBtn.innerHTML=smIcon('bell',16);
  const bellCount=document.createElement('span');
  bellCount.id='smBellCount';
  bellCount.className='sm-bell-count';
@@ -457,7 +458,11 @@ export function setupWorkspace({configured,school}){
    item.dataset.bellOpen='smUsersPanel';
    item.style.cssText='width:100%;text-align:left;background:transparent;border:0;color:inherit;cursor:pointer;';
    const st=document.createElement('strong');
-   st.textContent=`👤 ${req.full_name||req.login_name||'—'}`;
+   st.style.cssText='display:inline-flex;align-items:center;gap:6px;';
+   st.innerHTML=smIcon('userCheck',14);
+   const stTxt=document.createElement('span');
+   stTxt.textContent=req.full_name||req.login_name||'—';
+   st.append(stTxt);
    const desc=document.createElement('span');
    desc.className='small';
    desc.style.display='block';
@@ -477,7 +482,11 @@ export function setupWorkspace({configured,school}){
    item.dataset.bellOpen='smStudentsPanel';
    item.style.cssText='width:100%;text-align:left;background:transparent;border:0;color:inherit;cursor:pointer;';
    const st=document.createElement('strong');
-   st.textContent=`📝 ${req.requested_by_name||req.submitted_by_name||'—'}${req.requested_by_position?` (${req.requested_by_position})`:''}`;
+   st.style.cssText='display:inline-flex;align-items:center;gap:6px;';
+   st.innerHTML=smIcon('fileText',14);
+   const stTxt=document.createElement('span');
+   stTxt.textContent=`${req.requested_by_name||req.submitted_by_name||'—'}${req.requested_by_position?` (${req.requested_by_position})`:''}`;
+   st.append(stTxt);
    const desc=document.createElement('span');
    desc.className='small';
    desc.style.display='block';
@@ -535,12 +544,12 @@ export function setupWorkspace({configured,school}){
 
  function sync(){
   const title=label('Профиль','Профил');
-  toggle.textContent=`👤 ${title}`;toggle.setAttribute('aria-label',title);
+  toggle.innerHTML=`${smIcon('user',15)}<span>${title}</span>`;toggle.setAttribute('aria-label',title);
   toggle.setAttribute('aria-expanded',String(views.current()==='workspaceSettings'));
   heading.textContent=label('Профиль и настройки','Профил ва танзимот');
-  close.textContent=label('Закрыть','Пӯшидан');
-  switchRole.textContent=label('Сменить должность','Иваз кардани вазифа');
-  signOutApp.textContent=label('Выйти','Баромадан');
+  close.innerHTML=`${smIcon('x',15)}<span>${label('Закрыть','Пӯшидан')}</span>`;
+  switchRole.innerHTML=`${smIcon('users',15)}<span>${label('Сменить должность','Иваз кардани вазифа')}</span>`;
+  signOutApp.innerHTML=`${smIcon('logOut',15)}<span>${label('Выйти','Баромадан')}</span>`;
   const syncDangerZone=()=>{
    const hasCloudSession=Boolean(readJsonStore(cloudSessionKey)?.access_token);
    const isSuperAdmin=readJsonStore(profileKey)?.isSuperAdmin===true;
@@ -550,7 +559,7 @@ export function setupWorkspace({configured,school}){
     'Нест кардани ҳисоб сабти корбарӣ, пайвастшавиҳо, папкаҳои шахсӣ, лоиҳаҳои ҳуҷҷатҳо, чекҳо ва дастгоҳҳои шуморо бебозгашт пок мекунад.',
    );
    if(!deleteAccountBtn.disabled){
-    deleteAccountBtn.textContent=label('🗑 Удалить аккаунт навсегда','🗑 Нест кардани ҳисоб (пурра)');
+    deleteAccountBtn.innerHTML=`${smIcon('trash',15)}<span>${label('Удалить аккаунт навсегда','Нест кардани ҳисоб (пурра)')}</span>`;
    }
   };
   syncDangerZone();
@@ -608,8 +617,8 @@ export function setupWorkspace({configured,school}){
   });
   if(!step2)return;
 
-  deleteAccountBtn.disabled=true;
-  deleteAccountBtn.textContent=label('Удаление аккаунта…','Ҳисоб нест шуда истодааст…');
+  setBtnLoading(deleteAccountBtn,true);
+  deleteAccountBtn.innerHTML=`<span>${label('Удаление аккаунта…','Ҳисоб нест шуда истодааст…')}</span>`;
   try{
    const client=createCloudClient({storage:persistentStore});
    if(!client.session?.access_token){
@@ -643,7 +652,7 @@ export function setupWorkspace({configured,school}){
    deleteAccountStatus.textContent=rawMsg.includes('cannot_delete_super_admin')
     ? label('Учётную запись главного разработчика нельзя удалить.','Ҳисоби барномасози асосиро нест кардан мумкин нест.')
     : (rawMsg||label('Не удалось удалить аккаунт. Попробуйте ещё раз.','Нест кардани ҳисоб нашуд. Бори дигар кӯшиш кунед.'));
-   deleteAccountBtn.disabled=false;
+   setBtnLoading(deleteAccountBtn,false);
    sync();
   }
  });

@@ -19,6 +19,7 @@ import {
   getPositionsForOrg,
 } from './position-catalog.mjs';
 import { openWorkspaceView, closeWorkspaceView } from './workspace-view.mjs';
+import { smIcon, setBtnLoading } from './sm-icons.mjs';
 
 const LAST_ORG_KEY = 'smartmaktab.cloud.last_org.v1';
 
@@ -736,14 +737,14 @@ export function setupCloudWorkspace(article, group, school) {
       btn.type = 'button';
       const vStat = m.verification_status || 'unverified';
       const labelSpan = make('span');
-      labelSpan.style.cssText = 'line-height:1.35;';
-      if (vStat === 'rejected') {
-        labelSpan.textContent = '⚠️ ' + t('verifRejectedStaff').split('.')[0];
-      } else if (vStat === 'pending') {
-        labelSpan.textContent = '⚠️ ' + t('verifPendingNote').split('.')[0];
-      } else {
-        labelSpan.textContent = '⚠️ ' + t('verifyTrigger');
-      }
+      labelSpan.style.cssText = 'line-height:1.35;display:inline-flex;align-items:center;gap:6px;';
+      const lblMsg = vStat === 'rejected'
+        ? t('verifRejectedStaff').split('.')[0]
+        : (vStat === 'pending' ? t('verifPendingNote').split('.')[0] : t('verifyTrigger'));
+      labelSpan.innerHTML = smIcon('alertTriangle', 16);
+      const lblTxt = make('span');
+      lblTxt.textContent = lblMsg;
+      labelSpan.append(lblTxt);
       const pill = make('span', 'sm-verif-pill');
       pill.textContent = t('verifyTrigger') + ' →';
       btn.append(labelSpan, pill);
@@ -887,9 +888,13 @@ export function setupCloudWorkspace(article, group, school) {
     const diff = Number.isFinite(paid) && expected > 0 ? Math.round((paid - expected) * 100) / 100 : 0;
     if (diff > 2) {
       const phone = formatRefundPhone();
-      overpayWarnBox.textContent = tg()
-        ? `⚠️ Шумо маблағро (${paid.toFixed(2)} сомонӣ) ба андозаи ${diff.toFixed(2)} сомонӣ зиёдтар аз арзиши тарифи худ (${expected.toFixed(2)} сомонӣ) фиристодед. Агар хоҳед маблағро баргардонед, лутфан ба рақами ${phone} занг занед.`
-        : `⚠️ Вы отправили деньги (${paid.toFixed(2)} сомони) на ${diff.toFixed(2)} сомони больше стоимости вашего тарифа (${expected.toFixed(2)} сомони). Если хотите вернуть лишние деньги, пожалуйста, позвоните по номеру ${phone}.`;
+      overpayWarnBox.style.cssText = 'display:flex;align-items:flex-start;gap:7px;';
+      overpayWarnBox.innerHTML = smIcon('alertTriangle', 16);
+      const warnTxt = make('span');
+      warnTxt.textContent = tg()
+        ? `Шумо маблағро (${paid.toFixed(2)} сомонӣ) ба андозаи ${diff.toFixed(2)} сомонӣ зиёдтар аз арзиши тарифи худ (${expected.toFixed(2)} сомонӣ) фиристодед. Агар хоҳед маблағро баргардонед, лутфан ба рақами ${phone} занг занед.`
+        : `Вы отправили деньги (${paid.toFixed(2)} сомони) на ${diff.toFixed(2)} сомони больше стоимости вашего тарифа (${expected.toFixed(2)} сомони). Если хотите вернуть лишние деньги, пожалуйста, позвоните по номеру ${phone}.`;
+      overpayWarnBox.append(warnTxt);
       overpayWarnBox.hidden = false;
     } else {
       overpayWarnBox.textContent = '';
@@ -1049,9 +1054,10 @@ export function setupCloudWorkspace(article, group, school) {
     }
     devicesBox.hidden = false;
     devicesTitle.textContent = t('myDevicesHeading');
-    devicesSummary.textContent = tg()
-      ? `📱 ${lastDeviceStats.activeMobile}/${lastDeviceStats.maxPerKind} мобайл · 🖥 ${lastDeviceStats.activeDesktop}/${lastDeviceStats.maxPerKind} компютер (Ҳамагӣ: ${lastDeviceStats.activeTotal}/${lastDeviceStats.maxTotal})`
-      : `📱 ${lastDeviceStats.activeMobile}/${lastDeviceStats.maxPerKind} моб. · 🖥 ${lastDeviceStats.activeDesktop}/${lastDeviceStats.maxPerKind} комп. (Всего: ${lastDeviceStats.activeTotal}/${lastDeviceStats.maxTotal})`;
+    devicesSummary.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
+    devicesSummary.innerHTML = tg()
+      ? `${smIcon('smartphone', 14)} <span>${lastDeviceStats.activeMobile}/${lastDeviceStats.maxPerKind} мобайл ·</span> ${smIcon('monitor', 14)} <span>${lastDeviceStats.activeDesktop}/${lastDeviceStats.maxPerKind} компютер (Ҳамагӣ: ${lastDeviceStats.activeTotal}/${lastDeviceStats.maxTotal})</span>`
+      : `${smIcon('smartphone', 14)} <span>${lastDeviceStats.activeMobile}/${lastDeviceStats.maxPerKind} моб. ·</span> ${smIcon('monitor', 14)} <span>${lastDeviceStats.activeDesktop}/${lastDeviceStats.maxPerKind} комп. (Всего: ${lastDeviceStats.activeTotal}/${lastDeviceStats.maxTotal})</span>`;
     if (!myDeviceSessions.length) {
       const empty = make('li', 'small');
       empty.textContent = t('myDevicesEmpty');
@@ -1061,23 +1067,26 @@ export function setupCloudWorkspace(article, group, school) {
     const thisDevId = getOrCreateDeviceId(persistentStore);
     const rows = myDeviceSessions.map(d => {
       const li = make('li', 'sm-device-row');
-      const icon = d.device_kind === 'mobile' ? '📱' : '🖥';
       const kindTxt = d.device_kind === 'mobile' ? t('mobileKind') : t('desktopKind');
       const seen = (d.last_seen_at || '').replace('T', ' ').slice(0, 16);
       const lbl = make('span');
-      lbl.textContent = `${icon} ${d.device_label || 'Web'} (${kindTxt})${d.device_id === thisDevId ? ` · ${t('currentDeviceTag')}` : ''}${seen ? ` · ${seen}` : ''}`;
+      lbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+      lbl.innerHTML = smIcon(d.device_kind === 'mobile' ? 'smartphone' : 'monitor', 15);
+      const lblText = make('span');
+      lblText.textContent = `${d.device_label || 'Web'} (${kindTxt})${d.device_id === thisDevId ? ` · ${t('currentDeviceTag')}` : ''}${seen ? ` · ${seen}` : ''}`;
+      lbl.append(lblText);
       const btn = make('button', 'button alt');
       btn.type = 'button';
       btn.textContent = t('unlinkDeviceBtn');
       btn.addEventListener('click', async () => {
-        btn.disabled = true;
+        setBtnLoading(btn, true);
         try {
           await client.revokeMyDeviceSession({ p_org_id: d.organization_id || selectedOrgId, p_device_id: d.device_id });
           statusMessage = t('deviceUnlinked');
           await checkLicenseOnline();
         } catch (err) {
           statusMessage = err?.message || t('authError');
-          btn.disabled = false;
+          setBtnLoading(btn, false);
           renderLabels();
         }
       });
@@ -1344,9 +1353,10 @@ export function setupCloudWorkspace(article, group, school) {
     vPassLbl.textContent = t('verifPassport');
     vSubmitBtn.textContent = t('verifSubmit');
     recTitle.textContent = t('receiptHeading');
-    reqTitle.textContent = tg()
-      ? `⚠️ Пардохт ба рақами: ${activePlan.recipient_phone}`
-      : `⚠️ Оплата на номер: ${activePlan.recipient_phone}`;
+    reqTitle.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+    reqTitle.innerHTML = `${smIcon('creditCard', 16)}<span>${tg()
+      ? `Пардохт ба рақами: ${activePlan.recipient_phone}`
+      : `Оплата на номер: ${activePlan.recipient_phone}`}</span>`;
     reqDetail.textContent = tg()
       ? `Барои пардохти хизматрасонӣ ба рақамҳои ${activePlan.recipient_phone} (Душанбе Сити ё Амонатбонк) пардохт намоед, баъдан чеки худро ба мо фиристед. Агар чекро нафиристед, ҳарчанде ки пардохт намудед, система пардохти шуморо намебинад.`
       : `Для оплаты услуги переведите средства на номер ${activePlan.recipient_phone} (Душанбе Сити или Амонатбонк), затем отправьте нам чек. Если не отправить чек, даже при оплате система не увидит ваш платёж.`;
@@ -1357,9 +1367,10 @@ export function setupCloudWorkspace(article, group, school) {
     aliyaTxt.textContent = tg()
       ? ` Функсияи Алия (+${ALIYA_ADDON_PRICE_TJS} сомонӣ / моҳ)`
       : ` Функция Алия (+${ALIYA_ADDON_PRICE_TJS} сомони / мес)`;
-    storagePackTxt.textContent = tg()
-      ? `📁 Бастаи Pro ҳуҷҷатҳо (+${STORAGE_PACK_FOLDERS} папка, +${STORAGE_PACK_DRAFTS} лоиҳа / +${STORAGE_PACK_PRICE_TJS} сомонӣ/моҳ)`
-      : `📁 Pro-пакет документов (+${STORAGE_PACK_FOLDERS} папок, +${STORAGE_PACK_DRAFTS} черновиков / +${STORAGE_PACK_PRICE_TJS} сомони/мес)`;
+    storagePackTxt.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+    storagePackTxt.innerHTML = `${smIcon('folderPlus', 15)}<span>${tg()
+      ? `Бастаи Pro ҳуҷҷатҳо (+${STORAGE_PACK_FOLDERS} папка, +${STORAGE_PACK_DRAFTS} лоиҳа / +${STORAGE_PACK_PRICE_TJS} сомонӣ/моҳ)`
+      : `Pro-пакет документов (+${STORAGE_PACK_FOLDERS} папок, +${STORAGE_PACK_DRAFTS} черновиков / +${STORAGE_PACK_PRICE_TJS} сомони/мес)`}</span>`;
     for (const opt of provSelect.options) {
       const pair = providerLabels[opt.value];
       if (pair) opt.textContent = pair[tg() ? 0 : 1];

@@ -1,6 +1,7 @@
 import { appRoot, persistentStore } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
+import { smIcon } from './sm-icons.mjs';
 
 const DEFAULT_ALIYA_PRICE_TJS = 30;
 const SESSION_KEY = 'smartmaktab.cloud.session.v1';
@@ -143,8 +144,13 @@ function ensureModalStyles() {
     .sm-aliya-iframe-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#0e1b30;border-bottom:1px solid rgba(255,255,255,.12);color:#f1f5f9;}
     .sm-aliya-iframe-bar strong{font-size:.95rem;display:flex;align-items:center;gap:8px;}
     .sm-aliya-iframe-frame{flex:1;width:100%;border:0;background:#0e1726;}
-    .sm-aliya-header-btn{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#1d3557,#0f2036);color:#f5d57a;border:1px solid rgba(232,201,109,.5);border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer;}
-    .sm-aliya-header-btn .sm-aliya-lock{font-size:11px;opacity:.9;background:rgba(232,201,109,.18);padding:1px 7px;border-radius:999px;}
+    .sm-aliya-header-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;background:linear-gradient(135deg,#1d3557,#0f2036);color:#f5d57a;border:1px solid rgba(232,201,109,.5);border-radius:10px;padding:5px 11px;font-size:.83rem;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(15,32,54,.2);transition:transform .13s ease,box-shadow .16s ease,border-color .16s ease;}
+    .sm-aliya-header-btn:hover{border-color:#e8c96d;box-shadow:0 4px 12px rgba(15,32,54,.28);transform:translateY(-.5px);}
+    .sm-aliya-header-btn:active{transform:translateY(1px);}
+    .sm-aliya-header-btn .sm-aliya-lock{display:inline-flex;align-items:center;gap:4px;font-size:11px;opacity:.92;background:rgba(232,201,109,.18);padding:2px 7px;border-radius:999px;}
+    @media (max-width:820px){
+      .sm-aliya-header-btn{min-height:38px;}
+    }
     @media (max-width:720px){
       .sm-aliya-iframe-dialog{width:100vw;height:100dvh;border-radius:0;}
     }
@@ -159,7 +165,7 @@ export function showAliyaPurchaseGateDialog({ reason = 'aliya_not_purchased', pr
   const authNeeded = reason === 'auth_required';
   const title = authNeeded
     ? txt('Воридшавӣ ба абр лозим аст', 'Требуется вход в облачный аккаунт')
-    : txt('✦ Алия AI — Ёвари зеҳнии мактаб', '✦ Алия ИИ — Умный помощник школы');
+    : txt('Алия AI — Ёвари зеҳнии мактаб', 'Алия ИИ — Умный помощник школы');
   const lead = authNeeded
     ? txt(
       'Барои истифодаи Алия AI аввал ба ҳисоби абрии SmartMaktab ворид шавед.',
@@ -172,7 +178,7 @@ export function showAliyaPurchaseGateDialog({ reason = 'aliya_not_purchased', pr
 
   dlg.innerHTML = `
     <div class="sm-aliya-dialog-body">
-      <div class="sm-aliya-badge">✦ SMARTMAKTAB · АЛИЯ AI</div>
+      <div class="sm-aliya-badge">${smIcon('sparkles', 14)}<span>SMARTMAKTAB · АЛИЯ AI</span></div>
       <h3>${title}</h3>
       <p>${lead}</p>
       <ul class="sm-aliya-perks">
@@ -273,8 +279,8 @@ export async function openAliyaSchoolModal(options = {}) {
   dlg.innerHTML = `
     <div class="sm-aliya-iframe-shell">
       <div class="sm-aliya-iframe-bar">
-        <strong><span>✦</span> ${txt('Алия AI · SmartMaktab', 'Алия ИИ · SmartMaktab')}</strong>
-        <button type="button" class="button alt" data-close-iframe>${txt('Пӯшидан ✕', 'Закрыть ✕')}</button>
+        <strong>${smIcon('sparkles', 16)}<span>${txt('Алия AI · SmartMaktab', 'Алия ИИ · SmartMaktab')}</span></strong>
+        <button type="button" class="button alt" data-close-iframe>${smIcon('x', 15)}<span>${txt('Пӯшидан', 'Закрыть')}</span></button>
       </div>
       <iframe class="sm-aliya-iframe-frame" title="Алия AI" allow="clipboard-write" src="${hubUrl.toString()}"></iframe>
     </div>
@@ -316,8 +322,8 @@ export function openKitobkhonaBookModal(book, options = {}) {
   dlg.innerHTML = `
     <div class="sm-aliya-iframe-shell">
       <div class="sm-aliya-iframe-bar">
-        <strong>📖 ${String(book.title || txt('Китобхона', 'Читалка')).replace(/[<>]/g, '')}</strong>
-        <button type="button" class="button alt" data-close-reader>${txt('Пӯшидан ✕', 'Закрыть ✕')}</button>
+        <strong>${smIcon('bookOpen', 16)}<span>${String(book.title || txt('Китобхона', 'Читалка')).replace(/[<>]/g, '')}</span></strong>
+        <button type="button" class="button alt" data-close-reader>${smIcon('x', 15)}<span>${txt('Пӯшидан', 'Закрыть')}</span></button>
       </div>
       <iframe class="sm-aliya-iframe-frame" title="Kitobkhona Reader" allow="clipboard-write" src="${readerUrl.toString()}"></iframe>
     </div>
@@ -340,8 +346,8 @@ export function mountAliyaHeaderTrigger(actionsEl, getActiveCtx) {
     const ext = detail || (typeof getActiveCtx === 'function' ? getActiveCtx() : {}) || {};
     const access = checkAliyaPurchaseAccess(ext);
     btn.innerHTML = access.allowed
-      ? `<span>✦ ${txt('Алия AI', 'Алия ИИ')}</span>`
-      : `<span>✦ ${txt('Алия AI', 'Алия ИИ')}</span><span class="sm-aliya-lock">🔒 ${DEFAULT_ALIYA_PRICE_TJS} сом.</span>`;
+      ? `${smIcon('sparkles', 15)}<span>${txt('Алия AI', 'Алия ИИ')}</span>`
+      : `${smIcon('sparkles', 15)}<span>${txt('Алия AI', 'Алия ИИ')}</span><span class="sm-aliya-lock">${smIcon('lock', 11)}<span>${DEFAULT_ALIYA_PRICE_TJS} сом.</span></span>`;
     btn.title = access.allowed
       ? txt('Кушодани ёвари зеҳнии Алия AI', 'Открыть умного помощника Алия ИИ')
       : txt('Алия AI харидорӣ нашудааст — барои харид пахш кунед', 'Алия ИИ не оплачена — нажмите для подключения');

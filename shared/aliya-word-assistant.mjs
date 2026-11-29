@@ -8,6 +8,7 @@ import {
   formatAliyaContextForAi,
   showAliyaPurchaseGateDialog,
 } from './aliya-school-assistant.mjs';
+import { smIcon, setBtnLoading } from './sm-icons.mjs';
 
 const ASSISTANT_CSS = `
 .sm-we-body-split{flex:1;min-height:0;display:flex;width:100%;overflow:hidden;position:relative}
@@ -23,7 +24,8 @@ const ASSISTANT_CSS = `
 .sm-we-modal.night .sm-we-aliya-box{background:#1b2637;border-color:#2d3b50}
 .sm-we-aliya-box label{font-size:11.5px;font-weight:700;color:var(--we-muted,#64748b)}
 .sm-we-aliya-chips{display:flex;flex-wrap:wrap;gap:6px}
-.sm-we-aliya-chip{border:1px solid var(--we-border,#cbd5e1);background:var(--we-surface,#fff);color:var(--we-text,#1e293b);border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;transition:background .12s,border-color .12s}
+.sm-we-aliya-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--we-border,#cbd5e1);background:var(--we-surface,#fff);color:var(--we-text,#1e293b);border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;transition:background .12s,border-color .12s}
+.sm-we-aliya-chip.is-loading::before{content:'';width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sm-spin .65s linear infinite;flex-shrink:0}
 .sm-we-aliya-chip:hover:not(:disabled){background:var(--we-accent-soft,#e8f0fe);border-color:var(--we-accent,#185abd)}
 .sm-we-aliya-chip:disabled{opacity:.55;cursor:not-allowed}
 .sm-we-aliya-input{width:100%;box-sizing:border-box;border:1px solid var(--we-border,#cbd5e1);border-radius:8px;padding:7px 9px;font-size:12.5px;background:var(--we-surface,#fff);color:var(--we-text,#1e293b);font-family:inherit;resize:vertical}
@@ -291,8 +293,8 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
 
   drawerEl.innerHTML = `
     <div class="sm-we-aliya-head">
-      <strong><span>✦</span> ${escapeHtml(txt('Алия AI дар муҳаррири Word', 'Алия ИИ в редакторе Word'))}</strong>
-      <button type="button" class="sm-we-btn" data-aliya-close aria-label="${escapeHtml(txt('Пӯшидан', 'Закрыть'))}">✕</button>
+      <strong>${smIcon('sparkles', 15)}<span>${escapeHtml(txt('Алия AI дар муҳаррири Word', 'Алия ИИ в редакторе Word'))}</span></strong>
+      <button type="button" class="sm-we-btn" data-aliya-close aria-label="${escapeHtml(txt('Пӯшидан', 'Закрыть'))}">${smIcon('x', 15)}</button>
     </div>
     <div class="sm-we-aliya-scroll">
       <div class="sm-we-aliya-box">
@@ -304,12 +306,12 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
       <div class="sm-we-aliya-box">
         <label>${escapeHtml(txt('2. Амалҳои зуд барои мактаб', '2. Быстрые действия для школы'))}</label>
         <div class="sm-we-aliya-chips">
-          <button type="button" class="sm-we-aliya-chip" data-aliya-act="monthly">📅 ${escapeHtml(txt('Нақшаи моҳона / чорабинӣ', 'Месячный план / мероприятия'))}</button>
-          <button type="button" class="sm-we-aliya-chip" data-aliya-act="adapt">🧩 ${escapeHtml(txt('Мутобиқ кардани шаблон', 'Адаптировать шаблон'))}</button>
-          <button type="button" class="sm-we-aliya-chip" data-aliya-act="protocol">📋 ${escapeHtml(txt('Протокол / Маълумотнома', 'Протокол / Справка'))}</button>
-          <button type="button" class="sm-we-aliya-chip" data-aliya-act="orthography">🇹🇯 ${escapeHtml(txt('Имлои тоҷикӣ (ҒӢҚӮҲҶ)', 'Таджикская орфография'))}</button>
-          <button type="button" class="sm-we-aliya-chip" data-aliya-act="translate">🌐 ${escapeHtml(txt('Тарҷума (ТҶ ⇄ РУ)', 'Перевод (ТГ ⇄ РУ)'))}</button>
-          <button type="button" class="sm-we-aliya-chip" data-aliya-act="summary">📝 ${escapeHtml(txt('Хулоса ва назорат', 'Анализ и резюме'))}</button>
+          <button type="button" class="sm-we-aliya-chip" data-aliya-act="monthly">${smIcon('calendar', 14)}<span>${escapeHtml(txt('Нақшаи моҳона / чорабинӣ', 'Месячный план / мероприятия'))}</span></button>
+          <button type="button" class="sm-we-aliya-chip" data-aliya-act="adapt">${smIcon('layers', 14)}<span>${escapeHtml(txt('Мутобиқ кардани шаблон', 'Адаптировать шаблон'))}</span></button>
+          <button type="button" class="sm-we-aliya-chip" data-aliya-act="protocol">${smIcon('clipboard', 14)}<span>${escapeHtml(txt('Протокол / Маълумотнома', 'Протокол / Справка'))}</span></button>
+          <button type="button" class="sm-we-aliya-chip" data-aliya-act="orthography">${smIcon('checkCircle', 14)}<span>${escapeHtml(txt('Имлои тоҷикӣ (ҒӢҚӮҲҶ)', 'Таджикская орфография'))}</span></button>
+          <button type="button" class="sm-we-aliya-chip" data-aliya-act="translate">${smIcon('globe', 14)}<span>${escapeHtml(txt('Тарҷума (ТҶ ⇄ РУ)', 'Перевод (ТГ ⇄ РУ)'))}</span></button>
+          <button type="button" class="sm-we-aliya-chip" data-aliya-act="summary">${smIcon('fileText', 14)}<span>${escapeHtml(txt('Хулоса ва назорат', 'Анализ и резюме'))}</span></button>
         </div>
       </div>
 
@@ -317,7 +319,7 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
         <label>${escapeHtml(txt('3. Фармони озод ба Алия', '3. Произвольный запрос для Алии'))}</label>
         <textarea class="sm-we-aliya-input" rows="3" data-aliya-prompt placeholder="${escapeHtml(txt('Масалан: Аз нақшаи солона нақшаи моҳи ноябрро бо ҷадвал ва масъулон тартиб деҳ…', 'Например: Составь из годового плана таблицу мероприятий на ноябрь с ответственными…'))}"></textarea>
         <div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
-          <button type="button" class="sm-we-aliya-chip sm-we-aliya-btn-gold" data-aliya-send>✦ ${escapeHtml(txt('Иҷро кардан', 'Выполнить'))}</button>
+          <button type="button" class="sm-we-aliya-chip sm-we-aliya-btn-gold" data-aliya-send>${smIcon('sparkles', 14)}<span>${escapeHtml(txt('Иҷро кардан', 'Выполнить'))}</span></button>
           <button type="button" class="sm-we-aliya-chip" data-aliya-undo hidden>↶ ${escapeHtml(txt('Бозгардон', 'Отменить вставку'))}</button>
         </div>
         <div class="sm-we-aliya-status" data-aliya-status></div>
@@ -327,8 +329,8 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
         <label>${escapeHtml(txt('Натиҷаи Алия', 'Результат Алии'))}</label>
         <div class="sm-we-aliya-preview" data-aliya-preview></div>
         <div class="sm-we-aliya-chips">
-          <button type="button" class="sm-we-aliya-chip sm-we-aliya-btn-gold" data-aliya-apply="append">＋ ${escapeHtml(txt('Ба охир илова', 'Вставить в конец'))}</button>
-          <button type="button" class="sm-we-aliya-chip" data-aliya-apply="replace">⇄ ${escapeHtml(txt('Иваз кардани саҳифа', 'Заменить документ'))}</button>
+          <button type="button" class="sm-we-aliya-chip sm-we-aliya-btn-gold" data-aliya-apply="append">${smIcon('plus', 13)}<span>${escapeHtml(txt('Ба охир илова', 'Вставить в конец'))}</span></button>
+          <button type="button" class="sm-we-aliya-chip" data-aliya-apply="replace">${smIcon('refresh', 13)}<span>${escapeHtml(txt('Иваз кардани саҳифа', 'Заменить документ'))}</span></button>
         </div>
       </div>
     </div>
@@ -383,9 +385,9 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
       }
       sourcePlanText = parsed.text;
       sourcePlanName = parsed.name;
-      fileStatus.textContent = `✓ ${parsed.name} (${sourcePlanText.length} ${txt('аломат', 'симв.')})`;
+      fileStatus.textContent = `${parsed.name} (${sourcePlanText.length} ${txt('аломат', 'симв.')})`;
     } catch (err) {
-      fileStatus.textContent = `⚠️ ${err?.message || err}`;
+      fileStatus.textContent = String(err?.message || err);
     }
   });
 
@@ -396,9 +398,9 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
     if (!cleanPrompt) return;
 
     busy = true;
-    sendBtn.disabled = true;
+    setBtnLoading(sendBtn, true);
     drawerEl.querySelectorAll('[data-aliya-act]').forEach(b => { b.disabled = true; });
-    statusEl.textContent = txt('⏳ Алия фикр карда истодааст…', '⏳ Алия готовит документ…');
+    statusEl.textContent = txt('Алия фикр карда истодааст…', 'Алия готовит документ…');
     activeCtrl = new AbortController();
 
     try {
@@ -422,15 +424,15 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
       lastReplyHtml = markdownReplyToWordHtml(reply);
       previewEl.innerHTML = lastReplyHtml;
       resBox.hidden = false;
-      statusEl.textContent = txt('✓ Натиҷа омода шуд. Тугмаи воридкуниро интихоб кунед.', '✓ Готово. Выберите способ вставки в документ.');
+      statusEl.textContent = txt('Натиҷа омода шуд. Тугмаи воридкуниро интихоб кунед.', 'Готово. Выберите способ вставки в документ.');
     } catch (err) {
       if (err?.name !== 'AbortError') {
-        statusEl.textContent = `⚠️ ${err?.message || err}`;
+        statusEl.textContent = String(err?.message || err);
       }
     } finally {
       busy = false;
       activeCtrl = null;
-      sendBtn.disabled = false;
+      setBtnLoading(sendBtn, false);
       drawerEl.querySelectorAll('[data-aliya-act]').forEach(b => { b.disabled = false; });
     }
   }
@@ -485,7 +487,7 @@ export function mountWordAliyaPanel(drawerEl, { editor, title, orgId = '', cabin
       } else {
         editor.setHtml(`${cur}\n${lastReplyHtml}`);
       }
-      statusEl.textContent = txt('✓ Ба ҳуҷҷат ворид шуд.', '✓ Добавлено в документ.');
+      statusEl.textContent = txt('Ба ҳуҷҷат ворид шуд.', 'Добавлено в документ.');
     });
   });
 
