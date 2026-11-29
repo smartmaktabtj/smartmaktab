@@ -35,12 +35,16 @@ test('all 24 HTML files have a profile, institution picker, and clean header con
   assert.match(html,/class="brand top-brand"/);
   assert.match(html,/id="institutionPicker" hidden/);
   assert.doesNotMatch(html,/id="cabinetRailToggle"|id="workspaceDocs"|id="workspaceMaterials"|id="workspaceOverview"|id="teacherDocumentPanel"|id="cabinetLang"/);
+  assert.doesNotMatch(html,/data-intake-field="period"|Давраи кор|Фанни асосӣ/);
   if(role.id==='school-director')assert.match(html,/id="directorPersonnel"/);
-  else{
+  else if(role.id==='school-teacher'){
+   assert.doesNotMatch(html,/data-intake-field="work-1"/);
+   assert.match(html,/id="teacherProfileClasses"/);
+  }else{
    const match=html.match(/<label class="field"><span data-tg="[^"]+">([^<]+)<\/span><input data-intake-field="work-1" maxlength="120" required/);
    const title=match?.[1]??html.match(/<strong><span data-tg="[^"]+">([^<]+)<\/span><\/strong><div data-role-class=/)?.[1];
    assert.ok(title,role.id);assert.ok(!labels.has(title),role.id);labels.add(title);
   }
  }
- assert.equal(labels.size,23);
+ assert.equal(labels.size,22);
 });

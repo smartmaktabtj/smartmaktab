@@ -11,6 +11,7 @@ import {
   getPositionsForOrg,
   getRoleForPosition,
   getSubscriptionPackage,
+  normalizeLoginIdentifier,
 } from '../shared/position-catalog.mjs';
 
 const TAJIK_REGIONS = ['Душанбе', 'Суғд', 'Хатлон', 'ВМКБ', 'Ноҳияҳои тобеи ҷумҳурӣ'];
@@ -112,6 +113,11 @@ const copy = {
     mgrColScope: 'Вилоят',
     mgrSuperLabel: 'Супер-админ',
     mgrRoleLabel: 'Менеҷери админка',
+    mgrSaved: 'Менеҷер сабт шуд ✓',
+    mgrErrNoPerms: 'Ақаллан як бахши дастрасиро интихоб кунед.',
+    mgrErrInvalidLogin: 'Логин бояд бо ҳуруфи лотинӣ (a-z, 0-9, ., _, -, на кам аз 3 аломат), рақами телефон ё Email бошад.',
+    mgrErrPassShort: 'Рамз бояд на кам аз 6 аломат дошта бошад (ё холи гузоред барои худсозӣ).',
+    mgrErrFullName: 'Ному насаби пурраи менеҷерро ворид кунед.',
     confirmDeleteMgr: 'Менеҷери «{name}»-ро аз рӯйхати менеҷерони админка хориҷ мекунед?',
     deletedMgr: 'Менеҷер хориҷ карда шуд.',
     permOrgs: 'Муассисаҳо ва мактабҳо',
@@ -389,6 +395,11 @@ const copy = {
     mgrColScope: 'Область',
     mgrSuperLabel: 'Супер-админ',
     mgrRoleLabel: 'Менеджер админки',
+    mgrSaved: 'Менеджер админки сохранён ✓',
+    mgrErrNoPerms: 'Выберите хотя бы один раздел доступа.',
+    mgrErrInvalidLogin: 'Логин должен быть латиницей (a-z, 0-9, ., _, -, от 3 символов), номером телефона или Email.',
+    mgrErrPassShort: 'Пароль должен содержать минимум 6 символов (или оставьте пустым для автогенерации).',
+    mgrErrFullName: 'Укажите ФИО менеджера.',
     confirmDeleteMgr: 'Удалить права менеджера админки для «{name}»?',
     deletedMgr: 'Менеджер удалён.',
     permOrgs: 'Организации и школы',
@@ -682,6 +693,7 @@ let adminManagers = [];
 let selectedExtraSet = new Set();
 let selectedMgrPerms = new Set(['orgs', 'verifications']);
 let editingMgrUserId = null;
+let mgrPasswordTouched = false;
 let selectedRoleUser = null;
 let currentAdminUserId = null;
 let roleUserSearchQuery = '';
@@ -770,6 +782,28 @@ function setStatus(msg, kind = '') {
   el.textContent = msg;
   el.className = `adm-status${kind ? ` ${kind}` : ''}`;
   el.hidden = !msg;
+}
+
+function setMgrFormStatus(msg, kind = '') {
+  const el = $('mgrFormStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `adm-status adm-wide${kind ? ` ${kind}` : ''}`;
+  el.hidden = !msg;
+}
+
+function describeManagerError(err) {
+  const code = String(err?.payload?.error || err?.message || '');
+  if (code === 'invalid_email' || code === 'email_or_user_id_required') return t('mgrErrInvalidLogin');
+  if (code === 'password_too_short') return t('mgrErrPassShort');
+  if (code === 'super_admin_required') return t('needSuperAdmin');
+  return code || 'Error';
+}
+
+function clearMgrAutofillIfUntouched() {
+  const inp = $('mgrPassword');
+  if (!inp || mgrPasswordTouched || editingMgrUserId) return;
+  if (document.activeElement !== inp && inp.value) inp.value = '';
 }
 
 function orgTypeKey(org) {
@@ -910,6 +944,10 @@ function showTab(name) {
   }
   for (const pane of document.querySelectorAll('[data-pane]')) {
     pane.hidden = pane.dataset.pane !== name;
+  }
+  if (name === 'managers') {
+    clearMgrAutofillIfUntouched();
+    setTimeout(clearMgrAutofillIfUntouched, 80);
   }
   if (window.innerWidth <= 960) {
     syncSidebarCollapsedState(true);
@@ -2376,6 +2414,8 @@ function renderTables() {
       editBtn.textContent = t('editOrg');
       editBtn.addEventListener('click', () => {
         editingMgrUserId = mgr.user_id;
+        mgrPasswordTouched = false;
+        setMgrFormStatus('');
         $('mgrLogin').value = mgr.login_name || mgr.email || '';
         $('mgrLogin').disabled = true;
         $('mgrFullName').value = mgr.full_name || '';
@@ -2452,13 +2492,17 @@ function renderManagerControls() {
   }
 }
 
-function resetManagerForm() {
+function resetManagerForm({ keepStatus = false } = {}) {
   editingMgrUserId = null;
+  mgrPasswordTouched = false;
   $('managerForm')?.reset();
   if ($('mgrLogin')) $('mgrLogin').disabled = false;
+  if ($('mgrPassword')) $('mgrPassword').value = '';
   if ($('mgrActive')) $('mgrActive').checked = true;
   selectedMgrPerms = new Set(['orgs', 'verifications']);
   if ($('mgrResetBtn')) $('mgrResetBtn').hidden = true;
+  if (!keepStatus) setMgrFormStatus('');
+  if ($('admMgrLatinWarn')) $('admMgrLatinWarn').hidden = true;
   renderManagerControls();
 }
 
@@ -2729,9 +2773,39 @@ window.addEventListener('resize', () => {
 $('managerForm')?.addEventListener('submit', async e => {
   e.preventDefault();
   if (!adminAccess.isSuperAdmin) return;
+  setMgrFormStatus('');
+  const loginVal = $('mgrLogin')?.value?.trim() || '';
+  const fullName = $('mgrFullName')?.value?.trim() || '';
+  const passVal = $('mgrPassword')?.value?.trim() || '';
+  if (!editingMgrUserId) {
+    const parsed = normalizeLoginIdentifier(loginVal);
+    if (!loginVal || !parsed.valid) {
+      const msg = t('mgrErrInvalidLogin');
+      setMgrFormStatus(msg, 'error');
+      setStatus(msg, 'error');
+      $('mgrLogin')?.focus();
+      return;
+    }
+  }
+  if (!fullName) {
+    const msg = t('mgrErrFullName');
+    setMgrFormStatus(msg, 'error');
+    setStatus(msg, 'error');
+    $('mgrFullName')?.focus();
+    return;
+  }
+  if (passVal && passVal.length < 6) {
+    const msg = t('mgrErrPassShort');
+    setMgrFormStatus(msg, 'error');
+    setStatus(msg, 'error');
+    $('mgrPassword')?.focus();
+    return;
+  }
   const perms = [...selectedMgrPerms];
   if (!perms.length) {
-    setStatus(lang === 'ru' ? 'Выберите хотя бы один раздел доступа' : 'Ақаллан як бахши дастрасиро интихоб кунед', 'error');
+    const msg = t('mgrErrNoPerms');
+    setMgrFormStatus(msg, 'error');
+    setStatus(msg, 'error');
     return;
   }
   const btn = $('mgrSaveBtn');
@@ -2739,9 +2813,10 @@ $('managerForm')?.addEventListener('submit', async e => {
   try {
     const res = await client.adminUsers({
       action: 'create_or_update_admin_manager',
-      login: $('mgrLogin').value.trim(),
-      full_name: $('mgrFullName').value.trim(),
-      password: $('mgrPassword').value.trim() || undefined,
+      user_id: editingMgrUserId || undefined,
+      login: loginVal || undefined,
+      full_name: fullName,
+      password: passVal || undefined,
       permissions: perms,
       region_scope: $('mgrRegionScope').value || null,
       is_active: $('mgrActive').checked,
@@ -2753,17 +2828,34 @@ $('managerForm')?.addEventListener('submit', async e => {
     } else if ($('mgrIssuedCard')) {
       $('mgrIssuedCard').hidden = true;
     }
-    resetManagerForm();
-    setStatus(t('saved'));
+    resetManagerForm({ keepStatus: true });
+    setMgrFormStatus(t('mgrSaved'));
+    setStatus(t('mgrSaved'));
     await refreshAll();
   } catch (err) {
-    setStatus(err.message, 'error');
+    const msg = describeManagerError(err);
+    setMgrFormStatus(msg, 'error');
+    setStatus(msg, 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
 });
 
-$('mgrResetBtn')?.addEventListener('click', resetManagerForm);
+$('mgrResetBtn')?.addEventListener('click', () => resetManagerForm());
+$('mgrCopyAccessBtn')?.addEventListener('click', async () => {
+  const txt = $('mgrIssuedText')?.textContent;
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    setMgrFormStatus(t('copiedCredentials'));
+    setStatus(t('copiedCredentials'));
+  } catch {
+    setMgrFormStatus(txt);
+  }
+});
+$('mgrCloseAccessBtn')?.addEventListener('click', () => {
+  if ($('mgrIssuedCard')) $('mgrIssuedCard').hidden = true;
+});
 
 $('reloadBtn').addEventListener('click', refreshAll);
 
@@ -2992,10 +3084,19 @@ const syncAdmRoleWarn = () => {
   const w = $('admRoleLatinWarn');
   if (w) w.hidden = !(hasCyrillic($('roleUserId')?.value) || hasCyrillic($('roleTempPassword')?.value));
 };
+const syncAdmMgrWarn = () => {
+  const w = $('admMgrLatinWarn');
+  if (w) w.hidden = !(hasCyrillic($('mgrLogin')?.value) || hasCyrillic($('mgrPassword')?.value));
+};
 $('loginEmail')?.addEventListener('input', syncAdmLoginWarn);
 $('loginPassword')?.addEventListener('input', syncAdmLoginWarn);
 $('roleUserId')?.addEventListener('input', syncAdmRoleWarn);
 $('roleTempPassword')?.addEventListener('input', syncAdmRoleWarn);
+$('mgrLogin')?.addEventListener('input', syncAdmMgrWarn);
+$('mgrPassword')?.addEventListener('input', () => {
+  mgrPasswordTouched = true;
+  syncAdmMgrWarn();
+});
 
 docsPanel = setupAdminDocumentsPanel({
   client,

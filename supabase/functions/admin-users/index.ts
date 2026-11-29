@@ -375,6 +375,9 @@ Deno.serve(async (req) => {
         p_notes: notes,
       });
       if (mgrErr) {
+        if (created) {
+          try { await adminClient.auth.admin.deleteUser(targetUserId); } catch {}
+        }
         return json(400, { error: mgrErr.message || 'upsert_manager_failed' });
       }
 
@@ -593,6 +596,9 @@ Deno.serve(async (req) => {
         p_storage_pack_count: storagePackCount,
       });
       if (rpcErr) {
+        if (created) {
+          try { await adminClient.auth.admin.deleteUser(targetUserId); } catch {}
+        }
         return json(400, { error: rpcErr.message || 'assign_membership_failed' });
       }
 

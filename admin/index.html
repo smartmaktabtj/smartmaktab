@@ -706,18 +706,18 @@
           <section class="adm-card" data-pane="managers" hidden>
             <h2 data-t="tabManagers"></h2>
             <p class="adm-hint" data-t="managersHint"></p>
-            <form id="managerForm" class="adm-grid">
+            <form id="managerForm" class="adm-grid" autocomplete="off">
               <label class="adm-field">
                 <span data-t="mgrLogin"></span>
-                <input id="mgrLogin" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="manager_sughd ё email">
+                <input id="mgrLogin" name="sm_mgr_login_x" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" required placeholder="manager_sughd ё email">
               </label>
               <label class="adm-field">
                 <span data-t="fullName"></span>
-                <input id="mgrFullName" required maxlength="160">
+                <input id="mgrFullName" name="sm_mgr_name_x" autocomplete="off" required maxlength="160">
               </label>
               <label class="adm-field">
                 <span data-t="mgrPassword"></span>
-                <div class="adm-pass-wrap"><input id="mgrPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="8" autocomplete="new-password"><button type="button" id="toggleMgrPassword" class="adm-pass-eye" aria-label="Показать пароль">👁️</button></div>
+                <div class="adm-pass-wrap"><input id="mgrPassword" name="sm_mgr_pass_x" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="one-time-code"><button type="button" id="toggleMgrPassword" class="adm-pass-eye" aria-label="Показать пароль">👁️</button></div>
                 <small data-t="tempPassHint"></small>
               </label>
               <label class="adm-field">
@@ -735,6 +735,8 @@
                 <span data-t="mgrPermissionsLabel"></span>
                 <div id="mgrPermissionsBox" class="adm-checkbox-grid"></div>
               </div>
+              <p class="adm-latin-warn adm-wide" id="admMgrLatinWarn" hidden>⚠️ Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</p>
+              <p id="mgrFormStatus" class="adm-status adm-wide" role="status" hidden></p>
               <div class="adm-row adm-wide">
                 <button type="submit" class="btn" id="mgrSaveBtn" data-t="mgrSaveBtn"></button>
                 <button type="button" class="btn alt" id="mgrResetBtn" data-t="cancelEdit" hidden></button>
@@ -744,6 +746,10 @@
             <section id="mgrIssuedCard" class="adm-issued" hidden>
               <strong data-t="issuedTitle"></strong>
               <pre id="mgrIssuedText"></pre>
+              <div class="adm-row" style="margin-top:4px">
+                <button id="mgrCopyAccessBtn" type="button" class="btn sm" data-t="copyCredentials"></button>
+                <button id="mgrCloseAccessBtn" type="button" class="btn alt sm" data-t="hideCard"></button>
+              </div>
             </section>
 
             <div class="adm-table-wrap">

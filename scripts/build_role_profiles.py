@@ -8,7 +8,10 @@ rows=json.loads((ROOT/'shared/cabinet-registry.json').read_text())
 fields={}
 for line in (ROOT/'startup/role-profile-fields.txt').read_text().splitlines():
     if line and not line.startswith('#'):
-        role,ru,tg=line.split('|'); fields[role]=list(zip(ru.split(';'),tg.split(';'),strict=True))
+        role,ru,tg=line.split('|')
+        ru_parts=[x for x in ru.split(';') if x]
+        tg_parts=[x for x in tg.split(';') if x]
+        fields[role]=list(zip(ru_parts,tg_parts,strict=True))
 assert len(fields)==23 and set(fields)=={r['id'] for r in rows}-{'school-director'}
 documents={}
 for line in (ROOT/'startup/role-documents.txt').read_text().splitlines():
@@ -24,7 +27,7 @@ def entry(row):
     if not director:
         names=[] if id=='school-girls-council-chair' else [('first','Ном','Ном',60,True),('last','Насаб','Насаб',60,True)]
         extras=[(f'work-{i}',ru,tg,120,i==1) for i,(ru,tg) in enumerate(fields[id],1)]
-        work_context=[('period','Давраи кор (масалан: 2026/27)','Давраи кор (масалан: 2026/27)',24,False)] if id not in ['school-girls-council-chair','school-sozmon'] else []
+        work_context=[]
         def field(key,ru,tg,maxlen,required):
             if id in class_roles and key=='work-1':
                 variant='single' if id=='school-class-teacher' else 'multi'
