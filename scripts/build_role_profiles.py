@@ -13,12 +13,6 @@ for line in (ROOT/'startup/role-profile-fields.txt').read_text().splitlines():
         tg_parts=[x for x in tg.split(';') if x]
         fields[role]=list(zip(ru_parts,tg_parts,strict=True))
 assert len(fields)==23 and set(fields)=={r['id'] for r in rows}-{'school-director'}
-documents={}
-for line in (ROOT/'startup/role-documents.txt').read_text().splitlines():
-    if line and not line.startswith('#'):
-        ident,ru,tg,materials_ru,materials_tg=line.split('|')
-        documents[ident]=(list(zip(ru.split(';'),tg.split(';'),strict=True)),materials_ru,materials_tg)
-assert set(documents)=={r['id'] for r in rows}
 class_roles={'school-class-teacher','school-primary-deputy','school-military-preparation-deputy','school-upper-class-method-group','school-lower-class-method-group'}
 def txt(ru,tg):return f'<span data-tg="{escape(tg, quote=True)}">{escape(tg)}</span>'
 def entry(row):
