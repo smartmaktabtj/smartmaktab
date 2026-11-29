@@ -80,11 +80,51 @@ const WORD_CSS = `
 .sm-we-tj-btn:hover{background:var(--we-accent-soft);border-color:var(--we-accent)}
 .sm-we-tags-bar{display:flex;align-items:center;gap:6px;padding:5px 12px;background:var(--we-accent-soft);border-bottom:1px solid var(--we-border);flex-wrap:wrap}
 
-.sm-we-workspace{flex:1;overflow:auto;padding:18px 18px 30px;display:flex;flex-direction:column;align-items:center;position:relative;background:var(--we-bg)}
-.sm-we-sheet-wrap{position:relative;transform-origin:top center;transition:transform .12s ease;display:flex;flex-direction:column;align-items:center}
-.sm-we-ruler{height:20px;background:var(--we-ruler-bg);border:1px solid var(--we-border);border-bottom:0;border-radius:4px 4px 0 0;display:flex;align-items:flex-end;justify-content:space-between;padding:0 6px 2px;font-size:9.5px;color:var(--we-ruler-fg);font-family:monospace;user-select:none;box-sizing:border-box;overflow:hidden}
-.sm-we-ruler-tick{position:relative;opacity:.85}
-.sm-we-sheet{position:relative;background:var(--we-sheet-bg);box-shadow:0 8px 28px rgba(15,23,42,.22);box-sizing:border-box;outline:none;color:var(--we-sheet-fg);font-family:'Times New Roman',Georgia,serif;font-size:14pt;line-height:1.35;overflow-wrap:break-word;user-select:text;border:1px solid var(--we-border)}
+.sm-we-workspace{flex:1;overflow:auto;padding:18px 18px 34px;display:flex;flex-direction:column;align-items:center;position:relative;background:var(--we-bg);scroll-behavior:smooth}
+.sm-we-sheet-wrap{position:relative;transform-origin:top center;transition:transform .2s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column;align-items:center}
+.sm-we-stage-grid{display:grid;grid-template-columns:22px auto 22px;grid-template-rows:22px auto 22px;gap:0;align-items:stretch;justify-items:stretch}
+.sm-we-stage-grid.rulers-hidden{grid-template-columns:0px auto 0px;grid-template-rows:0px auto 0px}
+.sm-we-stage-grid.rulers-hidden .sm-we-ruler-h,.sm-we-stage-grid.rulers-hidden .sm-we-ruler-v,.sm-we-stage-grid.rulers-hidden .sm-we-ruler-corner{display:none !important}
+.sm-we-ruler-corner{width:22px;height:22px;background:var(--we-ruler-bg);border:1px solid var(--we-border);display:grid;place-items:center;font-size:8.5px;font-weight:700;color:var(--we-ruler-fg);user-select:none;box-sizing:border-box;opacity:.9}
+.sm-we-ruler-h,.sm-we-ruler{position:relative;height:22px;background:#ffffff;border:1px solid var(--we-border);user-select:none;box-sizing:border-box;overflow:visible;font-family:'Segoe UI',system-ui,monospace;color:var(--we-ruler-fg);touch-action:none}
+.sm-we-modal.night .sm-we-ruler-h,.sm-we-modal.night .sm-we-ruler,.sm-we-modal.night .sm-we-ruler-v{background:#1e293b}
+.sm-we-ruler-h.is-top{border-bottom:0}
+.sm-we-ruler-h.is-bottom{border-top:0}
+.sm-we-ruler-v{position:relative;width:22px;background:#ffffff;border:1px solid var(--we-border);user-select:none;box-sizing:border-box;overflow:visible;font-family:'Segoe UI',system-ui,monospace;color:var(--we-ruler-fg);touch-action:none}
+.sm-we-ruler-v.is-left{border-right:0}
+.sm-we-ruler-v.is-right{border-left:0}
+.sm-we-ruler-margin-zone{position:absolute;background:var(--we-ruler-bg,#e2e8f0);pointer-events:none;opacity:.92}
+.sm-we-modal.night .sm-we-ruler-margin-zone{background:#0f172a;opacity:.85}
+.sm-we-ruler-ticks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.sm-we-rtick-h{position:absolute;bottom:0;width:1px;background:var(--we-ruler-fg);opacity:.48}
+.sm-we-ruler-h.is-bottom .sm-we-rtick-h{bottom:auto;top:0}
+.sm-we-rtick-h.is-cm{height:9px;opacity:.82}
+.sm-we-rtick-h.is-half{height:6px;opacity:.62}
+.sm-we-rtick-h.is-mm{height:3.5px;opacity:.36}
+.sm-we-rlbl-h{position:absolute;top:1px;transform:translateX(-50%);font-size:9px;font-weight:700;line-height:1;color:var(--we-ruler-fg);opacity:.9}
+.sm-we-ruler-h.is-bottom .sm-we-rlbl-h{top:auto;bottom:1px}
+.sm-we-rtick-v{position:absolute;right:0;height:1px;background:var(--we-ruler-fg);opacity:.48}
+.sm-we-ruler-v.is-right .sm-we-rtick-v{right:auto;left:0}
+.sm-we-rtick-v.is-cm{width:9px;opacity:.82}
+.sm-we-rtick-v.is-half{width:6px;opacity:.62}
+.sm-we-rtick-v.is-mm{width:3.5px;opacity:.36}
+.sm-we-rlbl-v{position:absolute;left:2px;transform:translateY(-50%);font-size:8.5px;font-weight:700;line-height:1;color:var(--we-ruler-fg);opacity:.9}
+.sm-we-ruler-v.is-right .sm-we-rlbl-v{left:auto;right:2px}
+.sm-we-ruler-handle{position:absolute;z-index:8;background:var(--we-accent,#185abd);border:1.5px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,.32);transition:transform .12s ease,background .12s ease}
+.sm-we-ruler-handle:hover,.sm-we-ruler-handle.dragging{background:#0f6248;transform:scale(1.16)}
+.sm-we-ruler-h .sm-we-ruler-handle{top:1px;bottom:1px;width:7px;margin-left:-3.5px;border-radius:3px;cursor:ew-resize}
+.sm-we-ruler-h .sm-we-ruler-handle.is-indent{top:0;bottom:auto;height:10px;width:10px;margin-left:-5px;border-radius:2px 2px 50% 50%;background:#0ea5e9;cursor:ew-resize}
+.sm-we-ruler-v .sm-we-ruler-handle{left:1px;right:1px;height:7px;margin-top:-3.5px;border-radius:3px;cursor:ns-resize}
+.sm-we-sheet-cell{position:relative;display:flex}
+.sm-we-guide-line{position:absolute;z-index:15;pointer-events:none;display:none}
+.sm-we-guide-line.is-v{top:0;bottom:0;border-left:1.5px dashed #185abd}
+.sm-we-guide-line.is-h{left:0;right:0;border-top:1.5px dashed #185abd}
+.sm-we-guide-tip{position:fixed;z-index:13500;pointer-events:none;display:none;background:#0f172a;color:#fff;font-family:'Segoe UI',system-ui,sans-serif;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:6px;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.sm-we-modal{animation:smWeModalIn .2s cubic-bezier(.22,1,.36,1)}
+@keyframes smWeModalIn{from{opacity:0;transform:scale(.988)}to{opacity:1;transform:scale(1)}}
+.sm-we-btn,.sm-we-tj-btn,.sm-we-select{transition:background .15s ease,border-color .15s ease,color .15s ease,transform .12s ease}
+.sm-we-btn:active,.sm-we-tj-btn:active{transform:scale(.96)}
+.sm-we-sheet{position:relative;background:var(--we-sheet-bg);box-shadow:0 10px 32px rgba(15,23,42,.22);box-sizing:border-box;outline:none;color:var(--we-sheet-fg);font-family:'Times New Roman',Georgia,serif;font-size:14pt;line-height:1.35;overflow-wrap:break-word;user-select:text;border:1px solid var(--we-border);transition:padding .08s ease}
 .sm-we-sheet p{margin:0 0 6pt}
 .sm-we-sheet h1{font-size:18pt;margin:0 0 8pt;font-weight:700}
 .sm-we-sheet h2{font-size:15pt;margin:0 0 6pt;font-weight:700}
@@ -449,7 +489,9 @@ export function mountWordEditor(container, options = {}) {
           <option value="normal">${escapeHtml(t.marginsNormal)}</option>
           <option value="narrow">${escapeHtml(t.marginsNarrow)}</option>
           <option value="wide">${escapeHtml(t.marginsWide)}</option>
+          <option value="custom">Поля (вручную по линейке)</option>
         </select>
+        <button type="button" class="sm-we-btn active" data-action="toggleRulers" title="Показать/скрыть линейки со всех 4 сторон">📏 Линейки (4)</button>
       </div>
       <span class="sm-we-group-label">${escapeHtml(t.grpPageSetup)}</span>
     </div>
@@ -520,23 +562,66 @@ export function mountWordEditor(container, options = {}) {
     root.appendChild(tagsBar);
   }
 
-  // Workspace + Ruler + Clean A4 Sheet (no background watermark)
+  // Workspace + 4-Sided Interactive MS Word Rulers (Top, Bottom, Left, Right) + Clean A4 Sheet
   const workspace = document.createElement('div');
   workspace.className = 'sm-we-workspace';
   const sheetWrap = document.createElement('div');
   sheetWrap.className = 'sm-we-sheet-wrap';
 
-  const ruler = document.createElement('div');
-  ruler.className = 'sm-we-ruler';
-  ruler.setAttribute('aria-hidden', 'true');
-  sheetWrap.appendChild(ruler);
+  const stageGrid = document.createElement('div');
+  stageGrid.className = 'sm-we-stage-grid';
 
+  const cornerTL = document.createElement('div');
+  cornerTL.className = 'sm-we-ruler-corner';
+  cornerTL.textContent = 'см';
+  const ruler = document.createElement('div');
+  ruler.className = 'sm-we-ruler sm-we-ruler-h is-top';
+  ruler.dataset.rulerSide = 'top';
+  const cornerTR = document.createElement('div');
+  cornerTR.className = 'sm-we-ruler-corner';
+
+  const rulerLeft = document.createElement('div');
+  rulerLeft.className = 'sm-we-ruler-v is-left';
+  rulerLeft.dataset.rulerSide = 'left';
+
+  const sheetCell = document.createElement('div');
+  sheetCell.className = 'sm-we-sheet-cell';
   const sheet = document.createElement('div');
   sheet.className = 'sm-we-sheet';
   sheet.setAttribute('spellcheck', 'true');
   sheet.contentEditable = editMode === 'fields_only' ? 'false' : 'true';
   sheet.innerHTML = sanitizeDocHtml(options.initialHtml || '<p><br></p>');
-  sheetWrap.appendChild(sheet);
+  const guideV = document.createElement('div');
+  guideV.className = 'sm-we-guide-line is-v';
+  const guideH = document.createElement('div');
+  guideH.className = 'sm-we-guide-line is-h';
+  sheetCell.append(sheet, guideV, guideH);
+
+  const rulerRight = document.createElement('div');
+  rulerRight.className = 'sm-we-ruler-v is-right';
+  rulerRight.dataset.rulerSide = 'right';
+
+  const cornerBL = document.createElement('div');
+  cornerBL.className = 'sm-we-ruler-corner';
+  const rulerBottom = document.createElement('div');
+  rulerBottom.className = 'sm-we-ruler-h is-bottom';
+  rulerBottom.dataset.rulerSide = 'bottom';
+  const cornerBR = document.createElement('div');
+  cornerBR.className = 'sm-we-ruler-corner';
+
+  stageGrid.append(
+    cornerTL, ruler, cornerTR,
+    rulerLeft, sheetCell, rulerRight,
+    cornerBL, rulerBottom, cornerBR,
+  );
+  sheetWrap.appendChild(stageGrid);
+
+  const guideTip = document.createElement('div');
+  guideTip.className = 'sm-we-guide-tip';
+  root.appendChild(guideTip);
+
+  let showRulers = true;
+  let firstLineIndentMm = 12.5;
 
   const privacyVeil = document.createElement('div');
   privacyVeil.className = 'sm-we-privacy-veil';
@@ -566,33 +651,193 @@ export function mountWordEditor(container, options = {}) {
   statusBar.appendChild(rightStatus);
   root.appendChild(statusBar);
 
-  function renderRuler(wMm) {
-    const cmCount = Math.floor(wMm / 10);
-    const ticks = [];
-    for (let cm = 1; cm < cmCount; cm += 1) {
-      ticks.push(`<span class="sm-we-ruler-tick">${cm}</span>`);
+  function buildHorizontalRulerHtml(wMm, withIndent = false) {
+    const leftPct = Math.max(0, Math.min(48, (pageMarginsMm.left / wMm) * 100));
+    const rightPct = Math.max(0, Math.min(48, (pageMarginsMm.right / wMm) * 100));
+    const indentMm = Math.min(wMm - pageMarginsMm.right - 10, pageMarginsMm.left + firstLineIndentMm);
+    const indentPct = Math.max(0, Math.min(95, (indentMm / wMm) * 100));
+    const parts = [
+      `<div class="sm-we-ruler-margin-zone" style="left:0;top:0;bottom:0;width:${leftPct.toFixed(3)}%"></div>`,
+      `<div class="sm-we-ruler-margin-zone" style="right:0;top:0;bottom:0;width:${rightPct.toFixed(3)}%"></div>`,
+      `<div class="sm-we-ruler-ticks">`,
+    ];
+    for (let mm = 2; mm < wMm; mm += 2) {
+      const pct = (mm / wMm) * 100;
+      const isCm = mm % 10 === 0;
+      const isHalf = !isCm && (mm % 10 === 4 || mm % 10 === 6 ? false : mm % 5 === 0);
+      const cls = isCm ? 'is-cm' : (isHalf ? 'is-half' : 'is-mm');
+      parts.push(`<span class="sm-we-rtick-h ${cls}" style="left:${pct.toFixed(3)}%"></span>`);
+      if (isCm) {
+        parts.push(`<span class="sm-we-rlbl-h sm-we-ruler-tick" style="left:${pct.toFixed(3)}%">${mm / 10}</span>`);
+      }
     }
+    for (let cm = 0; cm * 10 + 5 < wMm; cm += 1) {
+      const pct = ((cm * 10 + 5) / wMm) * 100;
+      parts.push(`<span class="sm-we-rtick-h is-half" style="left:${pct.toFixed(3)}%"></span>`);
+    }
+    parts.push(`</div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="left" style="left:${leftPct.toFixed(3)}%" title="Левое поле: ${pageMarginsMm.left} мм"></div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="right" style="left:${(100 - rightPct).toFixed(3)}%" title="Правое поле: ${pageMarginsMm.right} мм"></div>`);
+    if (withIndent) {
+      parts.push(`<div class="sm-we-ruler-handle is-indent" data-ruler-drag="indent" style="left:${indentPct.toFixed(3)}%" title="Красная строка (отступ первой строки): ${firstLineIndentMm} мм"></div>`);
+    }
+    return parts.join('');
+  }
+
+  function buildVerticalRulerHtml(hMm) {
+    const topPct = Math.max(0, Math.min(45, (pageMarginsMm.top / hMm) * 100));
+    const bottomPct = Math.max(0, Math.min(45, (pageMarginsMm.bottom / hMm) * 100));
+    const parts = [
+      `<div class="sm-we-ruler-margin-zone" style="top:0;left:0;right:0;height:${topPct.toFixed(3)}%"></div>`,
+      `<div class="sm-we-ruler-margin-zone" style="bottom:0;left:0;right:0;height:${bottomPct.toFixed(3)}%"></div>`,
+      `<div class="sm-we-ruler-ticks">`,
+    ];
+    for (let mm = 2; mm < hMm; mm += 2) {
+      const pct = (mm / hMm) * 100;
+      const isCm = mm % 10 === 0;
+      const cls = isCm ? 'is-cm' : 'is-mm';
+      parts.push(`<span class="sm-we-rtick-v ${cls}" style="top:${pct.toFixed(3)}%"></span>`);
+      if (isCm) {
+        parts.push(`<span class="sm-we-rlbl-v" style="top:${pct.toFixed(3)}%">${mm / 10}</span>`);
+      }
+    }
+    for (let cm = 0; cm * 10 + 5 < hMm; cm += 1) {
+      const pct = ((cm * 10 + 5) / hMm) * 100;
+      parts.push(`<span class="sm-we-rtick-v is-half" style="top:${pct.toFixed(3)}%"></span>`);
+    }
+    parts.push(`</div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="top" style="top:${topPct.toFixed(3)}%" title="Верхнее поле: ${pageMarginsMm.top} мм"></div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="bottom" style="top:${(100 - bottomPct).toFixed(3)}%" title="Нижнее поле: ${pageMarginsMm.bottom} мм"></div>`);
+    return parts.join('');
+  }
+
+  function renderRuler(wMm, hMm) {
     ruler.style.width = `${wMm}mm`;
-    ruler.innerHTML = ticks.join('');
+    rulerBottom.style.width = `${wMm}mm`;
+    ruler.innerHTML = buildHorizontalRulerHtml(wMm, true);
+    rulerBottom.innerHTML = buildHorizontalRulerHtml(wMm, false);
+    rulerLeft.style.minHeight = `${hMm}mm`;
+    rulerRight.style.minHeight = `${hMm}mm`;
+    rulerLeft.innerHTML = buildVerticalRulerHtml(hMm);
+    rulerRight.innerHTML = buildVerticalRulerHtml(hMm);
   }
 
   function applyPageGeometry() {
     const wMm = pageOrientation === 'landscape' ? 297 : 210;
     const hMm = pageOrientation === 'landscape' ? 210 : 297;
-    renderRuler(wMm);
+    stageGrid.classList.toggle('rulers-hidden', !showRulers);
     sheet.style.width = `${wMm}mm`;
     sheet.style.minHeight = `${hMm}mm`;
     sheet.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm ${pageMarginsMm.bottom}mm ${pageMarginsMm.left}mm`;
+    renderRuler(wMm, hMm);
     sheetWrap.style.transform = `scale(${zoom})`;
     sheetWrap.style.marginBottom = zoom > 1 ? `${Math.round((zoom - 1) * 180)}px` : '0px';
     const orientSel = ribbon.querySelector('[data-select="orientation"]');
     if (orientSel) orientSel.value = pageOrientation;
     const pagePill = tabsRow.querySelector('[data-page-pill]');
     if (pagePill) {
-      pagePill.textContent = pageOrientation === 'landscape' ? 'A4 · Альбомная' : 'A4 · Книжная';
+      const oTxt = pageOrientation === 'landscape' ? 'A4 · Альбомная' : 'A4 · Книжная';
+      pagePill.textContent = `${oTxt} · Поля: ${pageMarginsMm.left}/${pageMarginsMm.right}/${pageMarginsMm.top}/${pageMarginsMm.bottom} мм`;
     }
     const zLbl = statusBar.querySelector('[data-zoom-label]');
     if (zLbl) zLbl.textContent = `${Math.round(zoom * 100)}%`;
+  }
+
+  // Interactive pointer drag on all 4 rulers (Top, Bottom, Left, Right)
+  function bindRulerDrag(rulerEl) {
+    rulerEl.addEventListener('pointerdown', (ev) => {
+      const handle = ev.target.closest('[data-ruler-drag]');
+      if (!handle) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const dragKind = handle.dataset.rulerDrag;
+      handle.classList.add('dragging');
+      try { rulerEl.setPointerCapture(ev.pointerId); } catch {}
+      const wMm = pageOrientation === 'landscape' ? 297 : 210;
+      const hMm = pageOrientation === 'landscape' ? 210 : 297;
+
+      const updateFromPointer = (clientX, clientY) => {
+        const rect = sheet.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        let tipText = '';
+        if (dragKind === 'left' || dragKind === 'right' || dragKind === 'indent') {
+          const relX = Math.max(0, Math.min(rect.width, clientX - rect.left));
+          const mmFromLeft = Math.round((relX / rect.width) * wMm);
+          guideV.style.display = 'block';
+          guideV.style.left = `${(relX / rect.width) * 100}%`;
+          if (dragKind === 'left') {
+            pageMarginsMm.left = Math.max(5, Math.min(80, Math.min(wMm - pageMarginsMm.right - 40, mmFromLeft)));
+            tipText = `Левое поле: ${pageMarginsMm.left} мм (${(pageMarginsMm.left / 10).toFixed(1)} см)`;
+          } else if (dragKind === 'right') {
+            const mmFromRight = wMm - mmFromLeft;
+            pageMarginsMm.right = Math.max(5, Math.min(80, Math.min(wMm - pageMarginsMm.left - 40, mmFromRight)));
+            tipText = `Правое поле: ${pageMarginsMm.right} мм (${(pageMarginsMm.right / 10).toFixed(1)} см)`;
+          } else if (dragKind === 'indent') {
+            firstLineIndentMm = Math.max(0, Math.min(50, mmFromLeft - pageMarginsMm.left));
+            tipText = `Отступ строки: ${firstLineIndentMm} мм (${(firstLineIndentMm / 10).toFixed(1)} см)`;
+            const sel = window.getSelection();
+            const anchorPara = sel?.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement)?.closest?.('p') : null;
+            if (anchorPara && sheet.contains(anchorPara)) {
+              anchorPara.style.textIndent = `${firstLineIndentMm}mm`;
+            } else {
+              sheet.querySelectorAll('p').forEach(p => { p.style.textIndent = `${firstLineIndentMm}mm`; });
+            }
+          }
+        } else {
+          const relY = Math.max(0, Math.min(rect.height, clientY - rect.top));
+          const effHMm = Math.max(hMm, Math.round((sheet.offsetHeight / Math.max(1, sheet.offsetWidth)) * wMm));
+          const mmFromTop = Math.round((relY / rect.height) * effHMm);
+          guideH.style.display = 'block';
+          guideH.style.top = `${(relY / rect.height) * 100}%`;
+          if (dragKind === 'top') {
+            pageMarginsMm.top = Math.max(5, Math.min(80, mmFromTop));
+            tipText = `Верхнее поле: ${pageMarginsMm.top} мм (${(pageMarginsMm.top / 10).toFixed(1)} см)`;
+          } else if (dragKind === 'bottom') {
+            const mmFromBottom = effHMm - mmFromTop;
+            pageMarginsMm.bottom = Math.max(5, Math.min(80, mmFromBottom));
+            tipText = `Нижнее поле: ${pageMarginsMm.bottom} мм (${(pageMarginsMm.bottom / 10).toFixed(1)} см)`;
+          }
+        }
+        sheet.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm ${pageMarginsMm.bottom}mm ${pageMarginsMm.left}mm`;
+        const mSel = ribbon.querySelector('[data-select="marginsPreset"]');
+        if (mSel) mSel.value = 'custom';
+        guideTip.textContent = tipText;
+        guideTip.style.display = 'block';
+        guideTip.style.left = `${Math.min(window.innerWidth - 220, clientX + 14)}px`;
+        guideTip.style.top = `${Math.max(12, clientY - 32)}px`;
+      };
+
+      updateFromPointer(ev.clientX, ev.clientY);
+
+      const onMove = (me) => updateFromPointer(me.clientX, me.clientY);
+      const onUp = () => {
+        rulerEl.removeEventListener('pointermove', onMove);
+        rulerEl.removeEventListener('pointerup', onUp);
+        rulerEl.removeEventListener('pointercancel', onUp);
+        guideV.style.display = 'none';
+        guideH.style.display = 'none';
+        guideTip.style.display = 'none';
+        applyPageGeometry();
+        isDirty = true;
+        updateCounters();
+        options.onChange?.();
+      };
+      rulerEl.addEventListener('pointermove', onMove);
+      rulerEl.addEventListener('pointerup', onUp);
+      rulerEl.addEventListener('pointercancel', onUp);
+    });
+  }
+  [ruler, rulerBottom, rulerLeft, rulerRight].forEach(bindRulerDrag);
+  if (typeof ResizeObserver === 'function') {
+    const sheetRo = new ResizeObserver(() => {
+      if (!showRulers || !sheet.offsetWidth) return;
+      const wMm = pageOrientation === 'landscape' ? 297 : 210;
+      const baseHMm = pageOrientation === 'landscape' ? 210 : 297;
+      const actualHMm = Math.max(baseHMm, Math.round((sheet.offsetHeight / sheet.offsetWidth) * wMm));
+      rulerLeft.innerHTML = buildVerticalRulerHtml(actualHMm);
+      rulerRight.innerHTML = buildVerticalRulerHtml(actualHMm);
+    });
+    sheetRo.observe(sheet);
   }
 
   function updateCounters() {
@@ -691,6 +936,12 @@ export function mountWordEditor(container, options = {}) {
     const actBtn = e.target.closest('[data-action]');
     if (!actBtn) return;
     const act = actBtn.dataset.action;
+    if (act === 'toggleRulers') {
+      showRulers = !showRulers;
+      actBtn.classList.toggle('active', showRulers);
+      applyPageGeometry();
+      return;
+    }
     const pop = ribbon.querySelector('.sm-we-popover');
     if (act === 'toggleTablePop') {
       saveSelection();
@@ -765,7 +1016,7 @@ export function mountWordEditor(container, options = {}) {
       if (key === 'marginsPreset') {
         if (sel.value === 'narrow') pageMarginsMm = { top: 12, right: 12, bottom: 12, left: 12 };
         else if (sel.value === 'wide') pageMarginsMm = { top: 25, right: 25, bottom: 25, left: 25 };
-        else pageMarginsMm = { ...DEFAULT_PAGE_MARGINS_MM };
+        else if (sel.value === 'normal') pageMarginsMm = { ...DEFAULT_PAGE_MARGINS_MM };
         applyPageGeometry();
         isDirty = true;
         options.onChange?.();

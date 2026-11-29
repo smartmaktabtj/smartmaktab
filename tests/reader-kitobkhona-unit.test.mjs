@@ -125,3 +125,39 @@ test('Aliya Word assistant extracts .docx text, converts Markdown tables cleanly
   assert.ok(bridgeJs.includes('get_aliya_school_context'));
 });
 
+test('Unified book cache, Day-default reader, 4-sided Word rulers, restricted workload roles, and Rohbari sinf permissions', async () => {
+  const { saveBookOffline, getCachedBook, isBookCached, deleteCachedBook } = await import('../shared/book-cache.mjs');
+  const testUrl = 'https://raw.githubusercontent.com/sharipovip/books/main/test-cache-unit.pdf';
+  const payload = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
+  await saveBookOffline(testUrl, payload);
+  assert.equal(await isBookCached(testUrl), true);
+  const loaded = await getCachedBook(testUrl);
+  assert.ok(loaded instanceof Uint8Array);
+  assert.equal(loaded.byteLength, payload.byteLength);
+  await deleteCachedBook(testUrl);
+  assert.equal(await isBookCached(testUrl), false);
+
+  const readerHtml = await readFile(new URL('../kitobkhona/reader.html', import.meta.url), 'utf8');
+  assert.ok(readerHtml.includes("setTheme('light'"), 'reader.html must default to Day/Light mode');
+  assert.ok(readerHtml.includes('@media (min-width: 821px)'), 'reader.html must include desktop side-rail layout');
+
+  const wordEditorSrc = await readFile(new URL('../shared/doc-word-editor.mjs', import.meta.url), 'utf8');
+  for (const side of ['top', 'bottom', 'left', 'right']) {
+    assert.ok(wordEditorSrc.includes(`dataset.rulerSide = '${side}'`), `doc-word-editor.mjs missing ${side} ruler`);
+  }
+  assert.ok(wordEditorSrc.includes('data-action="toggleRulers"'));
+
+  const panelsSrc = await readFile(new URL('../shared/phase2-panels.mjs', import.meta.url), 'utf8');
+  assert.match(
+    panelsSrc,
+    /const canWorkload = !isAuthority && \['school-accountant', 'school-director', 'school-academic-deputy', 'school-upbringing-deputy'\]\.includes\(cabinetId\)/,
+  );
+  assert.ok(panelsSrc.includes('id="smRohSaveMatrixBtn"'), 'Rohbari sinf inline quarter-grade matrix save button missing');
+  assert.ok(panelsSrc.includes('id="smRohImportFile"'), 'Rohbari sinf PC student import input missing');
+
+  const { resolvePhase2Context } = await import('../shared/phase2-store.mjs');
+  const rohCtx = resolvePhase2Context({ cabinetId: 'school-class-teacher', organizationId: 'demo-88', organizationName: 'МТМУ № 88' });
+  assert.equal(rohCtx.canApproveStudentUpdates, true, 'school-class-teacher must write/approve students directly without approval');
+});
+
+

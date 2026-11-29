@@ -721,6 +721,12 @@ export function setupWorkspace({configured,school}){
  deleteAccountStatus.style.cssText='margin:0;color:#dc2626;';
  dangerZone.append(dangerInfo,deleteAccountBtn,deleteAccountStatus);
  drawer.append(dangerZone);
+ const ownershipFooter=document.querySelector('footer.ownership-notice');
+ if(ownershipFooter){
+  ownershipFooter.dataset.profGroup='account';
+  ownershipFooter.classList.add('sm-prof-ownership-footer');
+  drawer.append(ownershipFooter);
+ }
  if($('teacherBookPanel'))article.append($('teacherBookPanel'));
 
  const actionsEl=document.querySelector('header.top .actions');

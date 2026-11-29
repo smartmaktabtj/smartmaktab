@@ -699,8 +699,12 @@
     if (fromNetwork && 'caches' in window) {
       // нусха ПЕШ аз pdf.js (pdf.js буферро ба worker мегузаронад ва он холӣ мешавад)
       var copy = buf.slice(0);
+      var smCopy = buf.slice(0);
       caches.open('kitobkhona-pdf-cache-v1').then(function (c) {
         return c.put(key, new Response(copy, { status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(copy.byteLength), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) } }));
+      }).catch(function () {});
+      caches.open('smartmaktab-books-v1').then(function (sm) {
+        return sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, { status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(smCopy.byteLength) } }));
       }).catch(function () {});
     }
     var docTask = lib.getDocument({ data: buf });

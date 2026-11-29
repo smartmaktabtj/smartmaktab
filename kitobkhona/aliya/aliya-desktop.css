@@ -31,9 +31,9 @@
     background:linear-gradient(180deg,#191a1f,#131419) !important; box-shadow:0 18px 55px rgba(0,0,0,.25);
   }
   .aliya-tabs-bar::before { content:'АЛИЯ · АСБОБҲО'; display:block; padding:5px 10px 14px; color:#888985; font-size:10px; font-weight:800; letter-spacing:.16em; }
-  .tab-chip { flex:0 0 auto !important; min-height:49px !important; justify-content:flex-start !important; gap:12px !important; padding:0 15px !important; border-radius:14px !important; font-size:13px !important; }
-  .tab-chip:hover { transform:translateX(2px); }
-  .tab-chip.active { background:linear-gradient(100deg,rgba(255,106,61,.18),rgba(255,106,61,.055)) !important; border-color:rgba(255,139,104,.3) !important; }
+  .tab-chip { flex:0 0 auto !important; min-height:49px !important; justify-content:flex-start !important; gap:12px !important; padding:0 15px !important; border-radius:14px !important; font-size:13px !important; transition:transform .18s cubic-bezier(.22,1,.36,1), background .18s ease, border-color .18s ease, color .18s ease !important; }
+  .tab-chip:hover { transform:translateX(4px); }
+  .tab-chip.active { background:linear-gradient(100deg,rgba(255,106,61,.18),rgba(255,106,61,.055)) !important; border-color:rgba(255,139,104,.3) !important; transform:translateX(2px); }
   .aliya-main {
     position:absolute !important; inset:94px 20px 16px 284px !important; width:auto !important; height:auto !important;
     min-height:0 !important; overflow:hidden !important; border:1px solid rgba(255,255,255,.06); border-radius:22px;

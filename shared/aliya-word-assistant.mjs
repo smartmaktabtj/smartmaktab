@@ -11,22 +11,24 @@ import {
 import { smIcon, setBtnLoading } from './sm-icons.mjs';
 
 const ASSISTANT_CSS = `
+@keyframes smWeAliyaSlideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
 .sm-we-body-split{flex:1;min-height:0;display:flex;width:100%;overflow:hidden;position:relative}
-.sm-we-editor-pane{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
-.sm-we-aliya-drawer{width:min(400px,42vw);min-width:310px;border-left:1px solid var(--we-border,#d1d9e6);background:var(--we-surface,#fff);color:var(--we-text,#1e293b);display:flex;flex-direction:column;height:100%;overflow:hidden;box-shadow:-4px 0 24px rgba(15,23,42,.08);z-index:5}
+.sm-we-editor-pane{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;transition:width .24s cubic-bezier(.22,1,.36,1)}
+.sm-we-aliya-drawer{width:min(400px,42vw);min-width:310px;border-left:1px solid var(--we-border,#d1d9e6);background:var(--we-surface,#fff);color:var(--we-text,#1e293b);display:flex;flex-direction:column;height:100%;overflow:hidden;box-shadow:-8px 0 28px rgba(15,23,42,.12);z-index:5;animation:smWeAliyaSlideIn .24s cubic-bezier(.22,1,.36,1)}
 .sm-we-modal.night .sm-we-aliya-drawer{background:#131d2b;border-left-color:#2d3b50;color:#e2e8f0}
 .sm-we-aliya-drawer[hidden]{display:none !important}
 .sm-we-aliya-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--we-border,#d1d9e6);background:linear-gradient(135deg,rgba(232,201,109,.16),rgba(24,90,189,.08))}
 .sm-we-modal.night .sm-we-aliya-head{background:linear-gradient(135deg,rgba(232,201,109,.12),rgba(15,23,42,.8))}
 .sm-we-aliya-head strong{font-size:13.5px;display:flex;align-items:center;gap:6px}
-.sm-we-aliya-scroll{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.sm-we-aliya-box{border:1px solid var(--we-border,#d1d9e6);border-radius:10px;padding:9px 10px;background:var(--we-surface-2,#f8fafc);display:flex;flex-direction:column;gap:7px}
+.sm-we-aliya-scroll{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.sm-we-aliya-box{border:1px solid var(--we-border,#d1d9e6);border-radius:10px;padding:9px 10px;background:var(--we-surface-2,#f8fafc);display:flex;flex-direction:column;gap:7px;transition:border-color .18s ease,box-shadow .18s ease}
 .sm-we-modal.night .sm-we-aliya-box{background:#1b2637;border-color:#2d3b50}
 .sm-we-aliya-box label{font-size:11.5px;font-weight:700;color:var(--we-muted,#64748b)}
 .sm-we-aliya-chips{display:flex;flex-wrap:wrap;gap:6px}
-.sm-we-aliya-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--we-border,#cbd5e1);background:var(--we-surface,#fff);color:var(--we-text,#1e293b);border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;transition:background .12s,border-color .12s}
+.sm-we-aliya-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--we-border,#cbd5e1);background:var(--we-surface,#fff);color:var(--we-text,#1e293b);border-radius:8px;padding:6px 9px;font-size:11.5px;font-weight:600;cursor:pointer;text-align:left;transition:background .16s ease,border-color .16s ease,transform .14s cubic-bezier(.22,1,.36,1),box-shadow .16s ease}
 .sm-we-aliya-chip.is-loading::before{content:'';width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sm-spin .65s linear infinite;flex-shrink:0}
-.sm-we-aliya-chip:hover:not(:disabled){background:var(--we-accent-soft,#e8f0fe);border-color:var(--we-accent,#185abd)}
+.sm-we-aliya-chip:hover:not(:disabled){background:var(--we-accent-soft,#e8f0fe);border-color:var(--we-accent,#185abd);transform:translateY(-1px)}
+.sm-we-aliya-chip:active:not(:disabled){transform:translateY(0) scale(.98)}
 .sm-we-aliya-chip:disabled{opacity:.55;cursor:not-allowed}
 .sm-we-aliya-input{width:100%;box-sizing:border-box;border:1px solid var(--we-border,#cbd5e1);border-radius:8px;padding:7px 9px;font-size:12.5px;background:var(--we-surface,#fff);color:var(--we-text,#1e293b);font-family:inherit;resize:vertical}
 .sm-we-modal.night .sm-we-aliya-input,.sm-we-modal.night .sm-we-aliya-chip{background:#0f172a;color:#e2e8f0;border-color:#334155}

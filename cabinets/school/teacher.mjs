@@ -3,10 +3,11 @@ import {openWorkspaceView,closeWorkspaceView} from '../../shared/workspace-view.
 import {readableSize} from '../../shared/book-transfer.mjs';
 import {makePdfReader} from '../../shared/pdf-reader.mjs';
 import {openKitobkhonaBookModal,isHttpRuntime} from '../../shared/aliya-school-assistant.mjs';
+import {mountKitobkhonaHub} from '../../shared/kitobkhona-feed-hub.mjs';
 import {mountTeachingEditor} from '../../shared/teaching-editor.mjs';
 import {subjectName} from '../../shared/subjects.mjs';
 import {booksFor,teacherShelf} from '../../shared/teacher-books.mjs';
-import {tabStorage,cabinetFormAction,cabinetPageURL,offlineViewer} from '../../shared/cabinet-runtime.mjs';
+import {tabStorage,persistentStore,cabinetFormAction,cabinetPageURL,offlineViewer} from '../../shared/cabinet-runtime.mjs';
 import {selectedDemoSchool as school,demoSchoolNames,readTeacherWorkplaces,teacherWorkplacesKey,findDemoSchools,chooseInstitution} from '../../shared/cabinets.mjs';
 import {validateTeacherProfile} from './teacher-data.mjs';
 const $=id=>document.getElementById(id);
@@ -24,8 +25,55 @@ let profile=null,editing=true,profileNote='',activeBook=null;
 const shelf=document.createElement('section');shelf.className='teacher-shelf no-print';shelf.id='teacherShelf';
 const shelfHeader=document.createElement('header'),shelfTitle=document.createElement('h2'),shelfAll=document.createElement('button'),shelfList=document.createElement('ul'),shelfEmpty=document.createElement('p');
 shelfAll.type='button';shelfAll.className='button alt';shelfAll.dataset.teacherLibrary='';shelfEmpty.className='small';
-shelfHeader.append(shelfTitle,shelfAll);shelf.append(shelfHeader,shelfEmpty,shelfList);document.querySelector('.sm-shortcuts').before(shelf);
+shelfHeader.append(shelfTitle,shelfAll);shelf.append(shelfHeader,shelfEmpty,shelfList);
+const homeDualGrid=document.createElement('div');homeDualGrid.className='sm-home-dual-grid no-print';homeDualGrid.id='smHomeDualGrid';
+const hubHost=document.createElement('section');
+homeDualGrid.append(shelf,hubHost);
+document.querySelector('.sm-shortcuts').before(homeDualGrid);
+mountKitobkhonaHub({container:hubHost,orgId:school?.id||'',activePosition:'school-teacher',pdfReader});
 shelfAll.addEventListener('click',()=>showBooks(null,shelfAll));
+
+const bookOrderKey=()=>`smartmaktab.book_order.v1.${school?.id||'default'}`;
+function readBookOrder(){
+ try{const arr=JSON.parse(persistentStore.getItem(bookOrderKey())||'[]');return Array.isArray(arr)?arr:[];}catch{return [];}
+}
+function saveBookOrder(urls){
+ try{persistentStore.setItem(bookOrderKey(),JSON.stringify(urls));}catch{}
+}
+function applyCustomBookOrder(items){
+ const order=readBookOrder();
+ if(!order.length||items.length<2)return items;
+ const idxMap=new Map(order.map((u,i)=>[u,i]));
+ return [...items].sort((a,b)=>{
+  const ia=idxMap.has(a.url)?idxMap.get(a.url):9999;
+  const ib=idxMap.has(b.url)?idxMap.get(b.url):9999;
+  return ia-ib;
+ });
+}
+function moveBookInOrder(items,index,delta){
+ const nextIdx=index+delta;
+ if(nextIdx<0||nextIdx>=items.length)return;
+ const urls=items.map(b=>b.url);
+ const [moved]=urls.splice(index,1);
+ urls.splice(nextIdx,0,moved);
+ saveBookOrder(urls);
+ renderBooks();
+ renderShelf();
+}
+function reorderButtons(items,index){
+ if(items.length<2)return null;
+ const wrap=document.createElement('div');wrap.className='sm-book-order-btns';
+ const up=document.createElement('button');up.type='button';up.className='sm-book-move-btn';up.dataset.bookMove='up';
+ up.disabled=index===0;up.title=text('Ба боло кӯчонидан','Переместить выше');up.setAttribute('aria-label',up.title);
+ up.innerHTML=smIcon('arrowUp',12);
+ up.addEventListener('click',()=>moveBookInOrder(items,index,-1));
+ const down=document.createElement('button');down.type='button';down.className='sm-book-move-btn';down.dataset.bookMove='down';
+ down.disabled=index===items.length-1;down.title=text('Ба поён кӯчонидан','Переместить ниже');down.setAttribute('aria-label',down.title);
+ down.innerHTML=smIcon('arrowDown',12);
+ down.addEventListener('click',()=>moveBookInOrder(items,index,1));
+ wrap.append(up,down);
+ return wrap;
+}
 function loadProfile(){try{return storageKey?validateTeacherProfile(JSON.parse(tabStorage.getItem(storageKey))):null;}catch{return null;}}
 profile=loadProfile();editing=!profile?.teaching;
 function fillInputs(){editor.set(profile?.teaching??[],profile?.classes??[]);$('instructionLanguage').value=profile?.language??'';}
@@ -67,27 +115,36 @@ function contextLabel(rows){
 }
 function renderBooks(){
  const rows=profile?.teaching??[];
- const {items,missing}=teacherShelf(activeBook?[activeBook]:rows);
+ const rawShelf=teacherShelf(activeBook?[activeBook]:rows);
+ const items=activeBook?rawShelf.items:applyCustomBookOrder(rawShelf.items);
+ const {missing}=rawShelf;
  $('teacherBookHeading').textContent=activeBook?contextLabel([activeBook]):text('Китобҳои дарсии ман','Мои учебники');
  pdfReader?.refresh();
  $('teacherBookNote').textContent=items.length?text('Китобҳо мувофиқи синфу фанҳои профили ҳамин мактаб интихоб шудаанд.','Книги подобраны по классам и предметам вашего профиля в этой школе.'):rows.length?text('Китоби мувофиқ ёфт нашуд.','Подходящий учебник не найден.'):text('Синфу фанро дар профили корӣ илова кунед.','Добавьте класс и предмет в рабочем профиле.');
- $('teacherBooks').replaceChildren(...items.map(book=>{
+ $('teacherBooks').replaceChildren(...items.map((book,idx)=>{
   const li=document.createElement('li'),group=document.createElement('div'),context=document.createElement('small'),size=document.createElement('strong');
   context.textContent=contextLabel(book.rows);size.className='book-file-size';size.textContent=readableSize(book.size);size.setAttribute('aria-label',`${text('Ҳаҷми файл','Размер файла')}: ${size.textContent}`);
-  group.className='teacher-book-name';group.append(bookLink(book),context);li.append(group,size);bookControls(li,book);return li;
+  group.className='teacher-book-name';group.append(bookLink(book),context);
+  const mv=!activeBook?reorderButtons(items,idx):null;
+  if(mv)li.append(mv);
+  li.append(group,size);bookControls(li,book);return li;
  }));
  const status=$('teacherBooksMissing');status.hidden=!missing.length||!!activeBook;
  const list=status.querySelector('ul');status.querySelector('summary').textContent=text(`Бе китоби мувофиқ: ${missing.length}`,`Без подходящего учебника: ${missing.length}`);
  list.replaceChildren(...missing.map(row=>{const li=document.createElement('li');li.textContent=contextLabel([row]);return li;}));
 }
 function renderShelf(){
- const rows=profile?.teaching??[],{items}=teacherShelf(rows);
+ const rows=profile?.teaching??[];
+ const items=applyCustomBookOrder(teacherShelf(rows).items);
  shelfTitle.textContent=text('Китобҳои дарсии ман','Мои учебники');shelfAll.textContent=text(`Ҳамаи китобҳо (${items.length})`,`Все учебники (${items.length})`);
  shelfEmpty.hidden=!!items.length;shelfEmpty.textContent=rows.length?text('Барои ин синфу фанҳо дар феҳрист китоб ёфт нашуд.','Для этих классов и предметов в каталоге пока нет подходящих книг.'):text('Синфу фанҳоро дар профили корӣ илова кунед. Китобҳои мувофиқ дар ин ҷо нишон дода мешаванд.','Добавьте классы и предметы в профиль. Подходящие книги появятся здесь автоматически.');
  shelfList.hidden=!items.length;
- shelfList.replaceChildren(...items.slice(0,4).map(book=>{
+ shelfList.replaceChildren(...items.map((book,idx)=>{
   const li=document.createElement('li'),group=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('small');
-  title.textContent=book.title;note.textContent=`${contextLabel(book.rows)} · ${readableSize(book.size)}`;group.append(title,note);li.append(group);
+  title.textContent=book.title;note.textContent=`${contextLabel(book.rows)} · ${readableSize(book.size)}`;group.append(title,note);
+  const mv=reorderButtons(items,idx);
+  if(mv)li.append(mv);
+  li.append(group);
   if(pdfReader)bookControls(li,book,true);else li.append(bookLink(book));return li;
  }));
 }

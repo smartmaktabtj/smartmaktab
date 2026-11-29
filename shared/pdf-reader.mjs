@@ -39,6 +39,8 @@ const words = {
   smaller: ['Хурд кардан', 'Уменьшить'],
   close: ['Пӯшидани китоб', 'Закрыть книгу'],
   download: ['Зеркашӣ', 'Скачать'],
+  share: ['Мубодила', 'Поделиться'],
+  sharedCopied: ['Пайванд нусхабардорӣ шуд.', 'Ссылка скопирована.'],
   saveOffline: ['Барои офлайн', 'Сохранить офлайн'],
   removeOffline: ['Аз офлайн тоза', 'Удалить из кэша'],
   offlineSaved: ['Барои хониши офлайн сабт шуд.', 'Сохранено для офлайн-чтения.'],
@@ -303,6 +305,7 @@ export function makePdfReader(host) {
 
   button('settings', bottom, () => showPanel('settings'), 'settings');
   bottom.append(brightnessDial, paperDot);
+  button('share', bottom, shareCurrentBook, 'share2');
   button('download', bottom, startDownload, 'download');
   button('saveOffline', bottom, toggleOfflineSave, 'star');
   button('read', bottom, loadReader, 'bookOpen');
@@ -547,6 +550,7 @@ export function makePdfReader(host) {
     }
     const v = generation;
     const url = book.url;
+    const targetTitle = book.title || '';
     const controller = new AbortController();
     const op = { state: 'downloading', loaded: 0, total: book.size, controller, wantsSave };
     transferContext = op;
@@ -562,6 +566,12 @@ export function makePdfReader(host) {
         if (v !== generation || transferContext !== op || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
         downloadFile = file;
         rememberPdf(url, file);
+        file.arrayBuffer()
+          .then(ab => saveBookOffline({ id: url, url, title: targetTitle }, new Uint8Array(ab)))
+          .then(() => {
+            if (v === generation && book?.url === url) { offlineStored = true; refresh(); }
+          })
+          .catch(() => {});
         op.state = 'done';
         if (!op.wantsSave) transferContext = null;
         refresh();
@@ -604,6 +614,30 @@ export function makePdfReader(host) {
       if (!transferContext) transferContext = { state: 'done', loaded: file.size, total: file.size, wantsSave: true };
       refresh();
       saveDownload();
+    } catch {}
+  }
+
+  async function shareCurrentBook() {
+    if (!book) return;
+    try {
+      const file = await bytesForBook();
+      const fname = bookFilename(book.title);
+      if (file && navigator?.share && typeof File === 'function') {
+        const shareObj = new File([file], fname, { type: 'application/pdf' });
+        if (!navigator.canShare || navigator.canShare({ files: [shareObj] })) {
+          await navigator.share({ title: book.title || fname, files: [shareObj] });
+          return;
+        }
+      }
+      if (navigator?.share && book.url) {
+        await navigator.share({ title: book.title || fname, url: book.url });
+        return;
+      }
+      if (navigator?.clipboard?.writeText && book.url) {
+        await navigator.clipboard.writeText(book.url);
+        message = 'sharedCopied';
+        refresh();
+      }
     } catch {}
   }
 
@@ -671,6 +705,7 @@ export function makePdfReader(host) {
     view.classList.remove('reader-bars-hidden');
     try { view.showModal(); } catch { return; }
     document.body.classList.add('reader-modal-open');
+    document.documentElement.classList.add('sm-reading-book');
     publishReaderMode(true);
     refresh();
     title.focus();
@@ -907,6 +942,7 @@ export function makePdfReader(host) {
     query.value = '';
     if (view.open) view.close();
     document.body.classList.remove('reader-modal-open');
+    document.documentElement.classList.remove('sm-reading-book');
     publishReaderMode(false);
     if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
     if (focus) (launch?.isConnected ? launch : host.querySelector('[data-reader-launch]'))?.focus();

@@ -53,6 +53,7 @@ import {
   openAliyaSchoolModal,
   checkAliyaPurchaseAccess,
 } from './aliya-school-assistant.mjs';
+import { mountKitobkhonaHub } from './kitobkhona-feed-hub.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
@@ -148,7 +149,7 @@ export function setupPhase2Panels(article, docs, school, views) {
   const isAccountant = cabinetId === 'school-accountant';
   const isClassOrQuality = ['school-class-teacher', 'school-education-quality', 'school-academic-deputy', 'school-primary-deputy', 'school-director', 'school-teacher'].includes(cabinetId);
   const canStudents = !isAuthority && ['school-director', 'school-academic-deputy', 'school-primary-deputy', 'school-upbringing-deputy', 'school-records-clerk', 'school-class-teacher', 'school-education-quality', 'school-sozmon', 'school-girls-council-chair', 'school-psychologist', 'school-teacher'].includes(cabinetId);
-  const canWorkload = !isAuthority && ['school-teacher', 'school-director', 'school-academic-deputy', 'school-primary-deputy', 'school-accountant'].includes(cabinetId);
+  const canWorkload = !isAuthority && ['school-accountant', 'school-director', 'school-academic-deputy', 'school-upbringing-deputy'].includes(cabinetId);
   const canPayroll = isAccountant || isDirector;
   const canGrades = isClassOrQuality;
   const canAnalytics = isAuthority || ['school-director', 'school-education-quality', 'school-academic-deputy', 'school-primary-deputy', 'school-class-teacher'].includes(cabinetId);
@@ -227,12 +228,11 @@ export function setupPhase2Panels(article, docs, school, views) {
     const spIcon = document.createElement('span');
     spIcon.className = 'sm-mod-icon';
     spIcon.setAttribute('aria-hidden', 'true');
-    spIcon.innerHTML = smIcon(icon, 20);
+    spIcon.innerHTML = smIcon(icon, 18);
     const body = document.createElement('span');
     body.className = 'sm-mod-body';
     const st = document.createElement('strong');
-    const sm = document.createElement('small');
-    body.append(st, sm);
+    body.append(st);
     const badge = document.createElement('span');
     badge.className = 'sm-mod-badge';
     badge.hidden = true;
@@ -243,7 +243,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       refreshPanelById(panelId);
     });
     docs.append(tile);
-    navEntries.push({ panelId, icon, labelTg, labelRu, descTg, descRu, st, sm });
+    navEntries.push({ panelId, icon, labelTg, labelRu, descTg, descRu, st, tile });
   }
 
   // Always show Aliya AI school assistant card in #smMainModules (gated by purchase on click)
@@ -255,12 +255,11 @@ export function setupPhase2Panels(article, docs, school, views) {
   const aliyaIcon = document.createElement('span');
   aliyaIcon.className = 'sm-mod-icon';
   aliyaIcon.setAttribute('aria-hidden', 'true');
-  aliyaIcon.innerHTML = smIcon('sparkles', 20);
+  aliyaIcon.innerHTML = smIcon('sparkles', 18);
   const aliyaBody = document.createElement('span');
   aliyaBody.className = 'sm-mod-body';
   const aliyaTitleEl = document.createElement('strong');
-  const aliyaDescEl = document.createElement('small');
-  aliyaBody.append(aliyaTitleEl, aliyaDescEl);
+  aliyaBody.append(aliyaTitleEl);
   const aliyaBadge = document.createElement('span');
   aliyaBadge.className = 'sm-mod-badge';
   aliyaTile.append(aliyaIcon, aliyaBody, aliyaBadge);
@@ -271,10 +270,10 @@ export function setupPhase2Panels(article, docs, school, views) {
       activePosition: detail?.primaryPosition || cabinetId,
       aliyaEnabled: detail?.aliyaEnabled,
     });
-    aliyaTitleEl.textContent = txt('Алия AI — Ёвари зеҳнӣ', 'Алия ИИ — Умный помощник');
-    aliyaDescEl.textContent = access.allowed
-      ? txt('Фаъол · Чат, нақшаи солона/моҳона ва Китобхона', 'Активна · Чат, планы, анализ и Китобхона')
-      : txt('30 сом./моҳ · Чат, таҳлили ҳуҷҷатҳо ва Китобхона', '30 сом./мес. · Чат, разбор документов и Китобхона');
+    aliyaTitleEl.textContent = txt('Алия AI', 'Алия ИИ');
+    aliyaTile.title = access.allowed
+      ? txt('Алия AI · Чат, нақшаи солона/моҳона ва Китобхона', 'Алия ИИ · Чат, планы, анализ и Китобхона')
+      : txt('Алия AI · 30 сом./моҳ · Чат, таҳлили ҳуҷҷатҳо ва Китобхона', 'Алия ИИ · 30 сом./мес. · Чат, разбор документов и Китобхона');
     aliyaBadge.textContent = access.allowed ? 'AI' : '30с';
     aliyaBadge.hidden = false;
   };
@@ -1389,7 +1388,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     );
 
     let state = {
-      subtab: 'journal', // 'calc' | 'journal' | 'roh'
+      subtab: cabinetId === 'school-class-teacher' ? 'roh' : 'journal', // 'calc' | 'journal' | 'roh'
       yearStart: 2026,
       period: 'q1',
       classCode: '5А',
@@ -1397,6 +1396,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       periodStart: '',
       periodEnd: '',
       rows: [],
+      rosterMap: new Map(),
       allYearRows: [],
       schoolClasses: [],
       rohSubjects: [],
@@ -1473,9 +1473,11 @@ export function setupPhase2Panels(article, docs, school, views) {
         if (mySeq !== grSeq) return;
         state.allYearRows = fullYear;
         state.schoolClasses = [...new Set([
+          state.classCode,
           ...allRoster.map(r => String(r.class_code || '').toUpperCase()),
           ...fullYear.map(r => String(r.class_code || '').toUpperCase()),
         ].filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        state.rosterMap = new Map(roster.map(st => [st.full_name.toLowerCase(), st]));
 
         const byName = new Map(slice.map(r => [r.student_name.toLowerCase(), r]));
         for (const st of roster) {
@@ -1713,6 +1715,13 @@ export function setupPhase2Panels(article, docs, school, views) {
       const focusStudent = rohSummaryRows[state.rohFocusIdx] || rohSummaryRows[0] || null;
 
       const rohViewHtml = `
+        <div class="sm-class-pills" style="align-items:center">
+          ${state.schoolClasses.map(cl => `<button type="button" class="sm-class-pill ${state.classCode === cl ? 'is-active' : ''}" data-gr-cls-pick="${esc(cl)}">${esc(cl)}</button>`).join('')}
+          <span style="display:inline-flex;gap:4px;align-items:center;margin-left:4px">
+            <input id="smRohNewClassInp" type="text" maxlength="12" placeholder="${esc(txt('+ Синфи нав (мас. 6Б)', '+ Новый класс (6Б)'))}" style="width:155px;min-height:32px;padding:4px 8px;font-size:.82rem">
+            <button type="button" class="button alt sm-compact-btn" id="smRohAddClassBtn">+ ${esc(txt('Синф', 'Класс'))}</button>
+          </span>
+        </div>
         <div class="sm-p2-grid">
           <label class="field"><span>${esc(txt('Синф', 'Класс'))}</span>
             <input id="smRohClass" type="text" maxlength="12" value="${esc(state.classCode)}">
@@ -1727,6 +1736,14 @@ export function setupPhase2Panels(article, docs, school, views) {
               <input id="smRohAddSubjInp" type="text" placeholder="${esc(txt('Номи фан', 'Название предмета'))}">
               <button type="button" class="button alt" id="smRohAddSubjBtn">+</button>
             </div>
+          </div>
+        </div>
+        <div class="sm-stu-editor-bar" style="margin:8px 0">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1;min-width:220px">
+            <input id="smRohNewStudentInp" type="text" placeholder="${esc(txt('Ному насаби хонандаи нав…', 'ФИО нового ученика…'))}" style="flex:1;min-width:180px">
+            <button type="button" class="button alt" id="smRohAddStudentBtn">${smIcon('userPlus', 14)}<span>${esc(txt('Иловаи хонанда', 'Добавить ученика'))}</span></button>
+            <button type="button" class="button alt" id="smRohImportBtn">${smIcon('upload', 14)}<span>${esc(txt('Рӯйхат аз ПК (.docx/.xlsx/.csv)', 'Список с ПК (.docx/.xlsx/.csv)'))}</span></button>
+            <input id="smRohImportFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt" hidden>
           </div>
         </div>
         <div>
@@ -1758,6 +1775,7 @@ export function setupPhase2Panels(article, docs, school, views) {
           </div>
         ` : `
           <div class="sm-p2-actions">
+            <button type="button" class="button" id="smRohSaveMatrixBtn">${smIcon('save', 15)}<span>${esc(txt('Сабти ҳамаи баҳоҳои синф', 'Сохранить все оценки класса'))}</span></button>
             <button type="button" class="button alt" id="smRohPrintBtn">${smIcon('printer', 15)}<span>${esc(txt('Чопи ҷадвали умумӣ', 'Печать сводной таблицы'))}</span></button>
             <span id="smGrStatus" class="small" role="status">${esc(state.statusMsg)}</span>
           </div>
@@ -1767,7 +1785,7 @@ export function setupPhase2Panels(article, docs, school, views) {
                 <tr>
                   <th>№</th>
                   <th>${esc(txt('Хонанда', 'Ученик'))}</th>
-                  ${state.rohSubjects.map(sub => `<th style="font-size:.75rem">${esc(sub.slice(0, 12))}</th>`).join('')}
+                  ${state.rohSubjects.map(sub => `<th style="font-size:.75rem;text-align:center" title="${esc(sub)}">${esc(sub.slice(0, 12))}</th>`).join('')}
                   <th>${esc(txt('Ҷамъбаст', 'Итог'))}</th>
                   <th></th>
                 </tr>
@@ -1776,15 +1794,18 @@ export function setupPhase2Panels(article, docs, school, views) {
                 ${rohSummaryRows.length ? rohSummaryRows.map((row, idx) => `
                   <tr>
                     <td>${idx + 1}</td>
-                    <td><strong>${esc(row.name)}</strong></td>
-                    ${state.rohSubjects.map(sub => {
+                    <td><input class="sm-stu-cell-input" type="text" data-roh-name="${idx}" value="${esc(row.name)}" style="font-weight:700;min-width:150px"></td>
+                    ${state.rohSubjects.map((sub, sIdx) => {
                       const v = row.subMap[sub];
-                      return `<td><span class="sm-tahlil-chip ${gradeTierClass(v || 0)}" style="min-width:24px;height:24px;font-size:.78rem">${v ?? '—'}</span></td>`;
+                      return `<td style="padding:4px 5px;text-align:center"><input class="sm-inline-input sm-roh-matrix-inp" type="number" min="1" max="10" step="1" data-roh-cell="${idx}::${sIdx}" value="${v ?? ''}" placeholder="—" style="width:46px;text-align:center;padding:4px"></td>`;
                     }).join('')}
-                    <td><span class="sm-tahlil-chip ${gradeTierClass(row.finalAvg || 0)}">${row.finalAvg ?? '—'}</span></td>
-                    <td><button type="button" class="button alt" data-roh-edit-idx="${idx}">${esc(txt('Таҳрир', 'Ввод'))}</button></td>
+                    <td><span class="sm-tahlil-chip ${gradeTierClass(row.finalAvg || 0)}" data-roh-avg="${idx}">${row.finalAvg ?? '—'}</span></td>
+                    <td style="white-space:nowrap">
+                      <button type="button" class="button alt sm-compact-btn" data-roh-edit-idx="${idx}" title="${esc(txt('Варақаи хонанда', 'Карточка ученика'))}">${esc(txt('Таҳрир', 'Ввод'))}</button>
+                      <button type="button" class="button alt sm-compact-btn" data-roh-del-stu="${esc(row.name)}" title="${esc(txt('Хориҷ кардани хонанда', 'Удалить ученика'))}">✕</button>
+                    </td>
                   </tr>
-                `).join('') : `<tr><td colspan="${state.rohSubjects.length + 4}" class="small">${esc(txt('Хонандагони ин синф ҳанӯз дар феҳрист нестанд.', 'Ученики этого класса ещё не добавлены в реестр.'))}</td></tr>`}
+                `).join('') : `<tr><td colspan="${state.rohSubjects.length + 4}" class="small">${esc(txt('Хонандагони ин синф ҳанӯз дар феҳрист нестанд. Аз боло номи хонандаро илова кунед ё рӯйхатро аз ПК ворид намоед.', 'Ученики этого класса ещё не добавлены. Добавьте ученика выше или загрузите список с ПК.'))}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1923,7 +1944,14 @@ export function setupPhase2Panels(article, docs, school, views) {
       panel.querySelector('#smGrSaveBtn')?.addEventListener('click', async () => {
         syncScopeInputs();
         const edited = readRowsFromDom().filter(r => r.student_name);
-        await saveQuarterGrades(ctx(), {
+        const c = ctx();
+        if (c.canApproveStudentUpdates && edited.length) {
+          const newRoster = edited
+            .filter(r => !state.rosterMap.has(r.student_name.toLowerCase()))
+            .map(r => ({ full_name: r.student_name, class_code: state.classCode, gender: 'male' }));
+          if (newRoster.length) await upsertStudents(c, newRoster).catch(() => {});
+        }
+        await saveQuarterGrades(c, {
           yearStart: state.yearStart,
           period: state.period,
           classCode: state.classCode,
@@ -1932,13 +1960,169 @@ export function setupPhase2Panels(article, docs, school, views) {
           periodEnd: state.periodEnd,
           entries: edited,
         });
-        state.statusMsg = txt('Баҳоҳо сабт шуданд ва таҳлил навсозӣ гардид.', 'Оценки сохранены, аналитика обновлена.');
+        state.statusMsg = txt('Баҳоҳо сабт шуданд ва барои ҳама дастрас гардиданд.', 'Оценки сохранены и доступны всем.');
         await renderGrades({ refresh: true });
+        if (canStudents) renderStudents({ refresh: true });
         if (canAnalytics) renderAnalytics();
       });
       panel.querySelector('#smGrPrintBtn')?.addEventListener('click', () => window.print());
 
-      // Rohbari sinf events
+      // Rohbari sinf events (add class, add/import/delete students directly, inline matrix & per-student saving)
+      panel.querySelector('#smRohAddClassBtn')?.addEventListener('click', () => {
+        const nextCls = (panel.querySelector('#smRohNewClassInp')?.value || '').trim().toUpperCase();
+        if (!nextCls) return;
+        state.classCode = nextCls;
+        if (!state.schoolClasses.includes(nextCls)) state.schoolClasses.push(nextCls);
+        state.rohSubjects = [...getSubjectsForClassCode(nextCls)];
+        state.rohEditing = false;
+        renderGrades({ refresh: true });
+      });
+      const persistClassStudents = async (rowsToSave, actionType = 'add') => {
+        const c = ctx();
+        if (c.canApproveStudentUpdates) {
+          await upsertStudents(c, rowsToSave);
+          state.statusMsg = txt('Рӯйхати хонандагон бе тасдиқи иловагӣ мустақиман сабт шуд.', 'Список учеников сохранён напрямую без дополнительного подтверждения.');
+        } else {
+          await submitStudentUpdateRequest(c, {
+            classCode: state.classCode,
+            actionType,
+            replaceClass: false,
+            rows: rowsToSave,
+            summaryText: `${state.classCode}: +${rowsToSave.length}`,
+          });
+          state.statusMsg = txt('Дархост ба роҳбари синф / роҳбарият фиристода шуд.', 'Заявка отправлена классному руководителю / руководству.');
+        }
+        await renderGrades({ refresh: true });
+        if (canStudents) renderStudents({ refresh: true });
+      };
+      panel.querySelector('#smRohAddStudentBtn')?.addEventListener('click', async () => {
+        const fullName = (panel.querySelector('#smRohNewStudentInp')?.value || '').trim();
+        if (!fullName) return;
+        await persistClassStudents([{ full_name: fullName, class_code: state.classCode, gender: 'male' }], 'add');
+      });
+      panel.querySelector('#smRohNewStudentInp')?.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          panel.querySelector('#smRohAddStudentBtn')?.click();
+        }
+      });
+      panel.querySelector('#smRohImportBtn')?.addEventListener('click', () => {
+        panel.querySelector('#smRohImportFile')?.click();
+      });
+      panel.querySelector('#smRohImportFile')?.addEventListener('change', async ev => {
+        const file = ev.target?.files?.[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          ev.target.value = '';
+          const parsed = parseStudentImportFile(buf, file.name, state.classCode);
+          const importedRows = (parsed?.rows || [])
+            .filter(r => r.full_name)
+            .map(r => ({
+              full_name: r.full_name,
+              class_code: String(r.class_code || state.classCode).toUpperCase(),
+              gender: r.gender || 'male',
+              birth_date: r.birth_date || null,
+              birth_year: r.birth_year || null,
+            }));
+          if (!importedRows.length) {
+            state.statusMsg = txt('Дар файл ному насаби хонандагон ёфт нашуд.', 'В файле не найдены ФИО учеников.');
+            renderGrades({ refresh: false });
+            return;
+          }
+          await persistClassStudents(importedRows, 'import');
+        } catch (err) {
+          state.statusMsg = err?.message || txt('Хато ҳангоми хондани файл.', 'Ошибка чтения файла.');
+          renderGrades({ refresh: false });
+        }
+      });
+      panel.querySelectorAll('[data-roh-del-stu]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const stName = btn.dataset.rohDelStu;
+          if (!stName) return;
+          const c = ctx();
+          const stObj = state.rosterMap.get(stName.toLowerCase());
+          if (c.canApproveStudentUpdates && stObj?.id) {
+            await deleteStudent(c, stObj.id).catch(() => {});
+            state.statusMsg = txt(`${stName} аз рӯйхат хориҷ карда шуд.`, `${stName} удалён(а) из списка.`);
+          } else if (!c.canApproveStudentUpdates && stObj?.id) {
+            await submitStudentUpdateRequest(c, {
+              classCode: state.classCode,
+              actionType: 'delete',
+              replaceClass: false,
+              rows: [{ id: stObj.id, full_name: stName, class_code: state.classCode }],
+              summaryText: `${state.classCode}: -1 (${stName})`,
+            });
+            state.statusMsg = txt('Дархости хориҷкунӣ ба роҳбари синф / роҳбарият фиристода шуд.', 'Запрос на удаление отправлен классному руководителю / руководству.');
+          }
+          await renderGrades({ refresh: true });
+          if (canStudents) renderStudents({ refresh: true });
+        });
+      });
+      panel.querySelectorAll('[data-roh-cell]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const [rIdxStr] = String(inp.dataset.rohCell || '').split('::');
+          const rIdx = Number(rIdxStr);
+          let sum = 0;
+          let cnt = 0;
+          for (let sIdx = 0; sIdx < state.rohSubjects.length; sIdx += 1) {
+            const cellVal = panel.querySelector(`[data-roh-cell="${rIdx}::${sIdx}"]`)?.value;
+            const n = cellVal === '' || cellVal === undefined ? null : Number(cellVal);
+            if (n !== null && Number.isFinite(n) && n >= 1 && n <= 10) {
+              sum += n;
+              cnt += 1;
+            }
+          }
+          const avgEl = panel.querySelector(`[data-roh-avg="${rIdx}"]`);
+          if (avgEl) {
+            const avg = cnt > 0 ? roundTajikGrade(sum / state.rohSubjects.length) : null;
+            avgEl.textContent = avg ?? '—';
+            avgEl.className = `sm-tahlil-chip ${gradeTierClass(avg || 0)}`;
+          }
+        });
+      });
+      panel.querySelector('#smRohSaveMatrixBtn')?.addEventListener('click', async () => {
+        const c = ctx();
+        const namesInDom = rohSummaryRows.map((row, idx) => (panel.querySelector(`[data-roh-name="${idx}"]`)?.value || row.name || '').trim());
+        if (c.canApproveStudentUpdates) {
+          const rosterUpdates = [];
+          namesInDom.forEach((nm, idx) => {
+            if (!nm) return;
+            const prev = state.rosterMap.get(rohSummaryRows[idx].name.toLowerCase());
+            if (!prev || prev.full_name !== nm) {
+              rosterUpdates.push({ id: prev?.id, full_name: nm, class_code: state.classCode, gender: prev?.gender || 'male', birth_date: prev?.birth_date || null });
+            }
+          });
+          if (rosterUpdates.length) await upsertStudents(c, rosterUpdates).catch(() => {});
+        }
+        for (let sIdx = 0; sIdx < state.rohSubjects.length; sIdx += 1) {
+          const sub = state.rohSubjects[sIdx];
+          const entries = [];
+          for (let rIdx = 0; rIdx < rohSummaryRows.length; rIdx += 1) {
+            const stName = namesInDom[rIdx];
+            if (!stName) continue;
+            const raw = panel.querySelector(`[data-roh-cell="${rIdx}::${sIdx}"]`)?.value;
+            const num = raw === '' || raw === undefined ? null : Number(raw);
+            if (num !== null && Number.isFinite(num) && num >= 1 && num <= 10) {
+              entries.push({ student_name: stName, class_code: state.classCode, grade: num, absent_hours: 0 });
+            }
+          }
+          if (entries.length) {
+            await saveQuarterGrades(c, {
+              yearStart: state.yearStart,
+              period: state.period,
+              classCode: state.classCode,
+              subject: sub,
+              entries,
+            });
+          }
+        }
+        state.statusMsg = txt('Ҳамаи баҳоҳои чорякии синф сабт шуданд ва барои ҳама дастрас гардиданд.', 'Все четвертные оценки класса сохранены и доступны всем.');
+        await renderGrades({ refresh: true });
+        if (canStudents) renderStudents({ refresh: true });
+        if (canAnalytics) renderAnalytics();
+      });
+
       panel.querySelector('#smRohClass')?.addEventListener('change', ev => {
         state.classCode = (ev.target.value || state.classCode).trim().toUpperCase();
         state.rohSubjects = [...getSubjectsForClassCode(state.classCode)];
@@ -2940,7 +3124,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     for (const item of navEntries) {
       const label = txt(item.labelTg, item.labelRu);
       item.st.textContent = label;
-      item.sm.textContent = txt(item.descTg, item.descRu);
+      if (item.tile) item.tile.title = `${label} — ${txt(item.descTg, item.descRu)}`;
     }
     refreshAll(false);
   }
@@ -2952,7 +3136,21 @@ export function setupPhase2Panels(article, docs, school, views) {
   for (const item of navEntries) {
     const label = txt(item.labelTg, item.labelRu);
     item.st.textContent = label;
-    item.sm.textContent = txt(item.descTg, item.descRu);
+    if (item.tile) item.tile.title = `${label} — ${txt(item.descTg, item.descRu)}`;
   }
+
+  // Mount Kitobkhona News & Recommended Books hub on cabinets that don't mount #teacherShelf
+  if (!isTeacher && !document.getElementById('smKitobkhonaHub')) {
+    const homeMainEl = document.getElementById('smHomeMain');
+    if (homeMainEl) {
+      const hubHost = document.createElement('section');
+      const shortcutsNav = homeMainEl.querySelector('.sm-shortcuts');
+      if (shortcutsNav) shortcutsNav.before(hubHost);
+      else homeMainEl.append(hubHost);
+      const s = typeof school === 'function' ? school() : null;
+      mountKitobkhonaHub({ container: hubHost, orgId: s?.id || '', activePosition: cabinetId });
+    }
+  }
+
   refreshAll(true);
 }

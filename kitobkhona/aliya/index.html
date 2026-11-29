@@ -568,14 +568,30 @@
         if (draftSaveTimer) clearTimeout(draftSaveTimer);
         draftSaveTimer = setTimeout(saveConversations, 250);
       }
-      function closeHistoryDrawer() {
-        document.getElementById('historyDrawer').hidden = true;
+      var historyCloseTimer = null;
+      function closeHistoryDrawer(opts) {
+        var drawer = document.getElementById('historyDrawer');
         document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','false');
-        document.getElementById('aliyaHistoryTrigger').focus();
+        if (!drawer || drawer.hidden) {
+          if (opts && opts.focusChat) chatInput.focus();
+          return;
+        }
+        if (historyCloseTimer) clearTimeout(historyCloseTimer);
+        drawer.classList.add('is-closing');
+        historyCloseTimer = setTimeout(function () {
+          drawer.hidden = true;
+          drawer.classList.remove('is-closing');
+          historyCloseTimer = null;
+        }, 190);
+        if (opts && opts.focusChat) chatInput.focus();
+        else document.getElementById('aliyaHistoryTrigger').focus();
       }
       function openHistoryDrawer() {
+        var drawer = document.getElementById('historyDrawer');
+        if (historyCloseTimer) { clearTimeout(historyCloseTimer); historyCloseTimer = null; }
         renderConversationList();
-        document.getElementById('historyDrawer').hidden = false;
+        drawer.classList.remove('is-closing');
+        drawer.hidden = false;
         document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','true');
         document.getElementById('historyClose').focus();
       }
@@ -595,25 +611,32 @@
         if (sendBtn.disabled || activeRequestController) { toast('Аввал интизори ҷавоби ҷорӣ шавед.'); return; }
         if (pendingDocument) { toast('Аввал ҳуҷҷатро фиристед ё аз паём хориҷ кунед.'); return; }
         if (activeConversation && !activeConversation.messages.length && !chatInput.value.trim()) {
-          document.getElementById('historyDrawer').hidden = true;
-          document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','false');
-          chatInput.focus(); return;
+          closeHistoryDrawer({ focusChat: true });
+          return;
         }
         if (activeConversation) activeConversation.draft = chatInput.value.slice(0,4000);
         activeConversation = createConversation('Чати нав', []);
         conversations.unshift(activeConversation);
         renderActiveConversation();
         saveConversations();
-        document.getElementById('historyDrawer').hidden = true;
-        document.getElementById('aliyaHistoryTrigger').setAttribute('aria-expanded','false');
-        chatInput.focus();
+        closeHistoryDrawer({ focusChat: true });
       }
 
+      var attachmentCloseTimer = null;
       function closeAttachmentSheet() {
-        attachmentSheet.hidden = true;
         document.getElementById('attachBtn').setAttribute('aria-expanded', 'false');
+        if (!attachmentSheet || attachmentSheet.hidden) return;
+        if (attachmentCloseTimer) clearTimeout(attachmentCloseTimer);
+        attachmentSheet.classList.add('is-closing');
+        attachmentCloseTimer = setTimeout(function () {
+          attachmentSheet.hidden = true;
+          attachmentSheet.classList.remove('is-closing');
+          attachmentCloseTimer = null;
+        }, 170);
       }
       document.getElementById('attachBtn').addEventListener('click', function () {
+        if (attachmentCloseTimer) { clearTimeout(attachmentCloseTimer); attachmentCloseTimer = null; }
+        attachmentSheet.classList.remove('is-closing');
         attachmentSheet.hidden = false;
         document.getElementById('attachBtn').setAttribute('aria-expanded', 'true');
         document.getElementById('choosePhoto').focus();

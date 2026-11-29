@@ -15,8 +15,87 @@
 
 <link rel="stylesheet" href="assets/css/reader.css?v=clean-2">
 <style>
-  html[data-sm-embed="1"] #topBar .btn-back{display:none!important}
   html[data-sm-embed="1"] #topBar #bookTitle{opacity:.82;font-weight:600;font-size:13px}
+  /* PC / Desktop (>=821px): keep top & bottom 100% clear for the book; dock compact rails on left & right */
+  @media (min-width: 821px) {
+    .reader-wrapper { position: fixed !important; inset: 0 !important; height: 100dvh !important; overflow: hidden !important; }
+    .reader-main, #readerMain { position: fixed !important; inset: 0 !important; top: 0 !important; bottom: 0 !important; height: 100dvh !important; padding: 0 !important; margin: 0 !important; }
+    .page-stage, #stage { position: absolute !important; inset: 0 !important; height: 100% !important; padding: 8px 88px !important; box-sizing: border-box !important; }
+    #topBar.reader-top-bar {
+      position: fixed !important;
+      left: 12px !important;
+      right: auto !important;
+      top: 50% !important;
+      bottom: auto !important;
+      transform: translateY(-50%) !important;
+      width: 54px !important;
+      height: auto !important;
+      max-height: calc(100dvh - 28px) !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 8px !important;
+      padding: 10px 6px !important;
+      border-radius: 18px !important;
+      border: 1px solid rgba(15, 46, 34, 0.14) !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14) !important;
+      backdrop-filter: blur(12px) !important;
+      z-index: 40 !important;
+      transition: opacity .24s cubic-bezier(.22,1,.36,1), transform .24s cubic-bezier(.22,1,.36,1) !important;
+    }
+    body:not(.light-reading) #topBar.reader-top-bar,
+    body:not(.light-reading) #bottomBar.reader-bottom-bar {
+      border-color: rgba(255, 255, 255, 0.14) !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+    }
+    #topBar.reader-top-bar.hide { opacity: 0 !important; pointer-events: none !important; transform: translate(-18px, -50%) !important; }
+    #topBar #bookTitle { display: none !important; }
+    #topBar .size-control {
+      display: flex !important;
+      flex-direction: column-reverse !important;
+      align-items: center !important;
+      gap: 4px !important;
+      padding: 4px 2px !important;
+      border-radius: 12px !important;
+      width: 42px !important;
+    }
+    #topBar .size-control button { width: 36px !important; min-height: 28px !important; padding: 2px 0 !important; font-size: 11px !important; }
+    #bottomBar.reader-bottom-bar {
+      position: fixed !important;
+      right: 12px !important;
+      left: auto !important;
+      top: 50% !important;
+      bottom: auto !important;
+      transform: translateY(-50%) !important;
+      width: 66px !important;
+      height: auto !important;
+      max-height: calc(100dvh - 28px) !important;
+      padding: 10px 5px !important;
+      border-radius: 18px !important;
+      border: 1px solid rgba(15, 46, 34, 0.14) !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14) !important;
+      backdrop-filter: blur(12px) !important;
+      z-index: 40 !important;
+      transition: opacity .24s cubic-bezier(.22,1,.36,1), transform .24s cubic-bezier(.22,1,.36,1) !important;
+    }
+    #bottomBar.reader-bottom-bar.hide { opacity: 0 !important; pointer-events: none !important; transform: translate(18px, -50%) !important; }
+    #bottomBar .reader-action-nav {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: center !important;
+      gap: 8px !important;
+      width: 100% !important;
+    }
+    #bottomBar .reader-nav-item {
+      width: 54px !important;
+      min-width: 0 !important;
+      padding: 5px 2px !important;
+      border-radius: 12px !important;
+    }
+    #bottomBar .reader-nav-item small { font-size: 9.5px !important; line-height: 1.1 !important; }
+    #bottomBar .page-entry-box { flex-direction: column !important; gap: 1px !important; padding: 3px 2px !important; }
+    #bottomBar #quickPageInput { width: 42px !important; font-size: 11px !important; text-align: center !important; }
+  }
 </style>
 <script src="reader-curl.js?v=clean-1"></script>
 <script src="reader-gestures.js?v=clean-1"></script>
@@ -910,21 +989,19 @@
       : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
     // холст теперь всегда белый, тема меняется CSS-фильтром — перерисовка не нужна (нет мерцания)
   }
+  let activeReaderTheme = 'light';
   function setTheme(t) {
-    // Reader appearance is intentionally independent from the application theme.
+    // Reader ALWAYS opens in Day ('light') mode by default even when the host app is in Night mode.
     t = READER_THEMES.includes(t) ? t : 'light';
+    activeReaderTheme = t;
     syncReaderTheme(t);
   }
-  const initialReaderTheme = READER_THEMES.includes(qs.get('smTheme'))
-    ? qs.get('smTheme')
-    : (READER_THEMES.includes(localStorage.getItem('kk_reader_theme')) ? localStorage.getItem('kk_reader_theme') : 'light');
   if (qs.get('embed') === '1') document.documentElement.dataset.smEmbed = '1';
-  setTheme(initialReaderTheme);
-  window.addEventListener('message', function(ev) {
-    if (ev && ev.data && ev.data.type === 'sm-theme' && READER_THEMES.includes(ev.data.theme)) {
-      setTheme(ev.data.theme);
-    }
-  });
+  if (titleEl) {
+    const backBtnEl = document.querySelector('#topBar .btn-back');
+    if (backBtnEl) backBtnEl.title = 'Бозгашт — ' + name;
+  }
+  setTheme('light');
 
   function clampZoom(z) { return Math.max(Z_MIN, Math.min(Z_MAX, Math.round(z * 100) / 100)); }
   function syncZoomUI() {
@@ -1082,8 +1159,7 @@
   function jumpToPagePrompt(){document.getElementById('quickPageInput')?.focus()}
   function toggleReaderTheme(){
     // v172: як зерк — як рӯз ба шаб, як шаб ба рӯз. Ҳеҷ як дафаи дигар лозим нест.
-    const current = localStorage.getItem('kk_reader_theme');
-    setTheme(current === 'dark' ? 'light' : 'dark');
+    setTheme(activeReaderTheme === 'dark' ? 'light' : 'dark');
   }
   let readerFavorite=false,readerFavoriteLoaded=false;
   function canonicalFavoriteId(){try{return decodeURIComponent(getBookId()).replace(/^books\//i,'')}catch(e){return getBookId().replace(/^books\//i,'')}}
@@ -1202,10 +1278,18 @@
     try {
       if (!('caches' in window) || !buf || !buf.byteLength) return Promise.resolve();
       const key = canonicalBookUrl(cu), copy = buf.slice(0), size = copy.byteLength;
-      return caches.open(KITOB_PDF_CACHE).then(cache => cache.put(key, new Response(copy, {
-        status: 200,
-        headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) }
-      }))).catch(() => {});
+      const smCopy = buf.slice(0);
+      saveCachedMeta(key, size);
+      return Promise.all([
+        caches.open(KITOB_PDF_CACHE).then(cache => cache.put(key, new Response(copy, {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) }
+        }))),
+        caches.open('smartmaktab-books-v1').then(sm => sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, {
+          status: 200,
+          headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size) }
+        })))
+      ]).catch(() => {});
     } catch (e) { return Promise.resolve(); }
   }
 

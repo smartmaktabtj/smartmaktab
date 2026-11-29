@@ -103,16 +103,16 @@ test('Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll,
     await page.locator('.sm-req-card [data-stu-cancel-all-req]').first().click();
     await page.waitForFunction(() => /Бекор шуд|Отменено/i.test(document.getElementById('smStudentsPanel')?.textContent || ''));
 
-    // Return home & open Teacher Workload panel -> save 27h Higher category
+    // Return home & verify Teacher Workload panel is restricted away from ordinary school-teacher,
+    // copyright is moved to Profile footer, module cards are compact title-only, and Dual Home Split is active
     await homeView(page);
-    await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').click();
-    await page.locator('#smWkName').waitFor();
-    await page.locator('#smWkName').fill('Нигина Маҳмудова');
-    await page.locator('#smWkCat').selectOption('higher');
-    await page.locator('#smWkHours').fill('27');
-    await page.locator('#smWkSaveBtn').click();
-    await page.waitForFunction(() => (document.getElementById('smTeacherWorkloadPanel')?.textContent || '').includes('1.50'));
-    assert.match(await page.locator('#smTeacherWorkloadPanel').innerText(), /Нигина Маҳмудова/);
+    assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(), 0);
+    assert.equal(await page.locator('#smHomeDualGrid').count(), 1);
+    assert.equal(await page.locator('#smKitobkhonaHub').count(), 1);
+    assert.equal(await page.locator('#smMainModules .sm-module-card small:visible').count(), 0);
+    assert.equal(await page.locator('#cabinetHome > article > footer.ownership-notice').count(), 0);
+    await page.locator('#workspaceSettingsToggle').click();
+    assert.equal(await page.locator('#workspaceSettings .sm-prof-ownership-footer').count(), 1);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -646,3 +646,61 @@ test('Stage 2 browser: Per-kind device quota lock allows self-unlink on lock scr
     await browser.close();
   }
 });
+
+test('Phase 2 browser: Роҳбари синф (class-teacher) adds/imports students and saves quarter grades in inline matrix without approval', async () => {
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await ctx.route('https://*.supabase.co/**', route => route.abort());
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+
+    await page.goto(`${base}/cabinets/school/class-teacher.html?school=demo-88&lang=tg`);
+    await page.locator('#closeWorkspaceSettings').click();
+    await page.locator('#smMainModules').waitFor();
+    // Workload card must NOT appear on class-teacher; Kitobkhona hub MUST appear
+    assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(), 0);
+    assert.equal(await page.locator('#smKitobkhonaHub').count(), 1);
+
+    // Open Баҳоҳои чорякӣ (#smGradesPanel) -> defaults to "Синфи ман (Роҳбари синф)" (roh)
+    await page.locator('#smMainModules [data-open-phase2="smGradesPanel"]').click();
+    await page.locator('#smRohNewClassInp').waitFor();
+
+    // Add a new class "6Б" directly inside #smGradesPanel
+    await page.locator('#smRohNewClassInp').fill('6Б');
+    await page.locator('#smRohAddClassBtn').click();
+
+    // Import 2 students from PC (.docx) directly without approval
+    const docxBytes = buildSimpleDocxBytes('6Б', ['№', 'ФИО', 'Санаи таваллуд', 'Пол'], [
+      ['1', 'Каримов Фирдавс', '10.03.2014', 'М'],
+      ['2', 'Шарипова Нилуфар', '19.07.2014', 'Ж'],
+    ]);
+    await page.locator('#smRohImportFile').setInputFiles({
+      name: '6b.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: Buffer.from(docxBytes),
+    });
+    await page.waitForFunction(() => {
+      const inp = document.querySelector('#smGradesPanel input[data-roh-name="0"]');
+      return inp && inp.value.includes('Каримов Фирдавс');
+    });
+
+    // Enter quarter grades directly in the inline subject matrix & save without approval
+    const firstCell = page.locator('#smGradesPanel input[data-roh-cell="0::0"]');
+    await firstCell.fill('9');
+    await page.locator('#smRohSaveMatrixBtn').click();
+    await page.waitForFunction(() => /сабт|сохран/i.test(document.getElementById('smGrStatus')?.textContent || ''));
+
+    // Also switch to single-student card view & verify saved grade persists
+    await page.locator('#smGradesPanel button[data-roh-edit-idx="0"]').click();
+    await page.locator('#smRohSaveStudentBtn').waitFor();
+    assert.equal(await page.locator('#smGradesPanel input[data-roh-sidx="0"]').inputValue(), '9');
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+

@@ -78,7 +78,12 @@
   window.canonicalBookUrl = canonicalBookUrl;
 
   var KITOB_PDF_CACHE = 'kitobkhona-pdf-cache-v1';
+  var SM_BOOKS_CACHE = 'smartmaktab-books-v1';
   var kitobPdfInflight = new Map();
+
+  function smOfflineReq(id) {
+    return 'https://offline-books.smartmaktab.local/' + encodeURIComponent(String(id || '')) + '.pdf';
+  }
 
   async function getCachedBookResponse(value) {
     if (!('caches' in window)) return null;
@@ -100,6 +105,14 @@
         }
       }
     }
+    try {
+      var smCache = await caches.open(SM_BOOKS_CACHE);
+      hit = (await smCache.match(smOfflineReq(key))) || (await smCache.match(smOfflineReq(value)));
+      if (hit) {
+        try { await cache.put(key, hit.clone()); } catch (e) {}
+        return hit;
+      }
+    } catch (e) {}
     return null;
   }
   window.getCachedBookResponse = getCachedBookResponse;
@@ -147,6 +160,8 @@
         try {
           var cache = await caches.open(KITOB_PDF_CACHE);
           await cache.put(key, stored.clone());
+          var smCache = await caches.open(SM_BOOKS_CACHE);
+          await smCache.put(smOfflineReq(key), stored.clone());
         } catch (e) {
           try {
             var cache2 = await caches.open(KITOB_PDF_CACHE);
