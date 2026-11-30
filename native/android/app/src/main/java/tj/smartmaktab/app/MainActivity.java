@@ -44,6 +44,18 @@ public final class MainActivity extends Activity {
  }
  private boolean book(Uri u){return u!=null&&"https".equals(u.getScheme())&&"raw.githubusercontent.com".equals(u.getHost())&&u.getPath()!=null&&u.getPath().startsWith("/sharipovip/books/");}
  private boolean cloud(Uri u){return u!=null&&"https".equals(u.getScheme())&&SUPABASE_HOST.equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443)&&u.getUserInfo()==null;}
+ private boolean kitobOrNews(Uri u){
+  if(u==null||!"https".equals(u.getScheme()))return false;
+  String h=u.getHost();if(h==null)return false;h=h.toLowerCase(Locale.ROOT);
+  if("raw.githubusercontent.com".equals(h)||"sharipovip.github.io".equals(h)||"cdn.jsdelivr.net".equals(h)||"fastly.jsdelivr.net".equals(h)||"api.github.com".equals(h))return true;
+  if("controlpanel.president.tj".equals(h)||h.endsWith(".staticflickr.com")||"wsrv.nl".equals(h)||"api.open-meteo.com".equals(h))return true;
+  return h.equals("president.tj")||h.endsWith(".president.tj")||h.equals("khovar.tj")||h.endsWith(".khovar.tj")
+   ||h.equals("maorif.tj")||h.endsWith(".maorif.tj")||h.equals("kmt.tj")||h.endsWith(".kmt.tj")
+   ||h.equals("mmk.tj")||h.endsWith(".mmk.tj")||h.equals("ntc.tj")||h.endsWith(".ntc.tj")
+   ||h.equals("mfa.tj")||h.endsWith(".mfa.tj")||h.equals("nlt.tj")||h.endsWith(".nlt.tj")
+   ||h.equals("dushanbe.tj")||h.endsWith(".dushanbe.tj")||h.equals("khatlon.tj")||h.endsWith(".khatlon.tj")
+   ||h.equals("sugd.tj")||h.endsWith(".sugd.tj")||h.equals("vfarhang.tj")||h.endsWith(".vfarhang.tj");
+ }
 
  @Override public void onCreate(Bundle saved){
   super.onCreate(saved);
@@ -71,8 +83,8 @@ public final class MainActivity extends Activity {
      w.clearHistory();
     }
    }
-   @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return null;if(r.isForMainFrame())return missing();return (book(u)||cloud(u))?null:missing();}
-   @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return false;if(r.isForMainFrame()&&r.hasGesture()&&book(u)){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException ignored){}}return true;}
+   @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return null;if(r.isForMainFrame())return missing();return (book(u)||cloud(u)||kitobOrNews(u))?null:missing();}
+   @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return false;if(!r.isForMainFrame()&&(book(u)||kitobOrNews(u)))return false;if(r.isForMainFrame()&&r.hasGesture()&&book(u)){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException ignored){}}return true;}
    @Override public void onReceivedHttpError(WebView w,WebResourceRequest r,WebResourceResponse err){
     if(r!=null&&r.isForMainFrame()&&err!=null&&err.getStatusCode()==404){
      if(smartDb!=null)smartDb.clearResumeRoute();

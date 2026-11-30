@@ -14,3 +14,14 @@ export function teacherShelf(rows){
  }
  return {items:[...items.values()],missing};
 }
+
+export function allSchoolBooks(){
+ const seen=new Set(),out=[];
+ for(const [subject,firstGrade,lastGrade,title,path,year,verified,size] of books){
+  const url='https://raw.githubusercontent.com/sharipovip/books/main/'+path.split('/').map(encodeURIComponent).join('/');
+  if(seen.has(url))continue;
+  seen.add(url);
+  out.push({subject,firstGrade,lastGrade,title,year,verified,size,url});
+ }
+ return out;
+}

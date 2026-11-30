@@ -8,7 +8,7 @@ from argparse import ArgumentParser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ROUTES = {
@@ -39,9 +39,11 @@ for shared_file in (ROOT / 'shared').rglob('*'):
         rel = shared_file.relative_to(ROOT).as_posix()
         ROUTES[f'/{rel}'] = rel
 
-# Kitobkhona web reader & Aliya school hub
+# Kitobkhona web reader, portal & Aliya school hub
 ROUTES['/kitobkhona/aliya'] = 'kitobkhona/aliya/index.html'
 ROUTES['/kitobkhona/aliya/'] = 'kitobkhona/aliya/index.html'
+ROUTES['/kitobkhona/portal'] = 'kitobkhona/portal/index.html'
+ROUTES['/kitobkhona/portal/'] = 'kitobkhona/portal/index.html'
 for kit_file in (ROOT / 'kitobkhona').rglob('*'):
     if kit_file.is_file() and not any(part.startswith('.') for part in kit_file.relative_to(ROOT).parts):
         rel = kit_file.relative_to(ROOT).as_posix()
@@ -84,15 +86,17 @@ class PreviewHandler(SimpleHTTPRequestHandler):
         except OSError: pass
 
     def send_head(self):
-        path = urlsplit(self.path).path
-        if path not in ROUTES:
+        raw_path = urlsplit(self.path).path
+        decoded_path = unquote(raw_path)
+        key = raw_path if raw_path in ROUTES else (decoded_path if decoded_path in ROUTES else None)
+        if key is None:
             self.send_error(404, "Not part of the live preview")
             return None
-        if self.aliya is not None and path == '/cabinets/school/teacher.html':
-            content = (ROOT / ROUTES[path]).read_bytes().replace(b'</head>', b'<meta name="sm-aliya-gateway" content="local"></head>', 1)
+        if self.aliya is not None and key == '/cabinets/school/teacher.html':
+            content = (ROOT / ROUTES[key]).read_bytes().replace(b'</head>', b'<meta name="sm-aliya-gateway" content="local"></head>', 1)
             self.send_response(HTTPStatus.OK); self.send_header('Content-Type','text/html; charset=utf-8')
             self.send_header('Content-Length',str(len(content))); self.end_headers(); return io.BytesIO(content)
-        self.path = "/" + ROUTES[path]
+        self.path = "/" + quote(ROUTES[key], safe="/:@!$&'()*+,;=-._~")
         return super().send_head()
 
     def end_headers(self):

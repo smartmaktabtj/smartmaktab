@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0D1B2A">
+  <title>Китобҳои тавсияшуда барои кормандони маориф — Китобхона</title>
+  <link rel="icon" type="image/x-icon" href="./favicon.ico">
+  <script src="config.js?v=184"></script>
+  <script src="cache.js?v=45"></script>
+  <style>
+    *{box-sizing:border-box}
+    :root{
+      --bg:#0D1B2A;--bg2:#142236;--card:#1A2D44;--card2:#1E3350;
+      --text:#F0EAD6;--muted:#A8B8CC;--gold:#C9A84C;--gold2:#E8C96D;
+      --line:rgba(201,168,76,.2);--shadow:rgba(0,0,0,.34);
+    }
+    html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    body{overflow:hidden}
+    button,a,select{font:inherit}
+    a{color:inherit;text-decoration:none}
+    button{color:inherit}
+    .app{position:relative;width:min(100%,520px);height:100dvh;min-height:0;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);box-shadow:0 0 38px rgba(0,0,0,.25)}
+    .topbar{position:relative;z-index:2;flex:0 0 auto;min-height:60px;padding:calc(7px + env(safe-area-inset-top)) 15px 8px;display:flex;align-items:center;gap:11px;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
+    .icon-button{width:40px;height:40px;flex:0 0 40px;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;background:var(--card);color:var(--gold2);cursor:pointer}
+    .icon-button svg{width:19px;height:19px}
+    .top-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+    .top-copy small{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:850}
+    .top-copy strong{font-family:Georgia,"Times New Roman",serif;font-size:16px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 14px calc(20px + env(safe-area-inset-bottom));scrollbar-width:thin;scrollbar-color:rgba(201,168,76,.3) transparent}
+    .content::-webkit-scrollbar,.source-body::-webkit-scrollbar{width:4px}
+    .content::-webkit-scrollbar-thumb,.source-body::-webkit-scrollbar-thumb{background:rgba(201,168,76,.35);border-radius:9px}
+    .hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:21px 20px 19px;background:linear-gradient(135deg,#193653 0%,#102238 55%,#2e2417 100%);border:1px solid rgba(232,201,109,.32);box-shadow:0 17px 38px var(--shadow)}
+    .hero:before{content:"";position:absolute;z-index:-1;width:220px;height:220px;right:-65px;top:-78px;border-radius:50%;background:radial-gradient(circle,rgba(232,201,109,.22),rgba(232,201,109,0) 70%)}
+    .hero:after{content:"";position:absolute;z-index:-1;width:160px;height:160px;right:17px;bottom:-112px;border-radius:50%;border:1px solid rgba(232,201,109,.22);box-shadow:0 0 0 16px rgba(232,201,109,.035),0 0 0 34px rgba(232,201,109,.025)}
+    .hero-kicker{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid rgba(232,201,109,.28);border-radius:999px;background:rgba(7,15,25,.28);color:#f4d884;font-size:10px;font-weight:850;letter-spacing:.04em}
+    .hero h1{max-width:355px;margin:14px 0 8px;font:700 clamp(23px,6vw,31px)/1.13 Georgia,"Times New Roman",serif;letter-spacing:-.025em;color:#fff6df}
+    .hero p{max-width:360px;margin:0;color:#c7d1dc;font-size:12px;line-height:1.6}
+    .hero-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:15px}
+    .meta-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:6px 9px;background:rgba(5,13,23,.37);border:1px solid rgba(255,255,255,.1);color:#f4ebd2;font-size:10px;font-weight:750}
+    .section-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:22px 2px 11px}
+    .section-heading h2{margin:0;font:700 19px/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.01em}
+    .section-heading p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
+    .count-badge{flex:0 0 auto;padding:6px 9px;border-radius:999px;color:var(--gold2);background:rgba(201,168,76,.12);border:1px solid var(--line);font-size:10px;font-weight:850}
+    .order-card{position:relative;margin-top:14px;padding:17px;border-radius:21px;background:linear-gradient(145deg,var(--card),color-mix(in srgb,var(--card) 80%,#6e4d1c));border:1px solid var(--line);box-shadow:0 12px 28px var(--shadow)}
+    .order-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .order-label{display:flex;align-items:center;gap:7px;color:var(--gold2);font-size:10px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
+    .order-label .seal{width:26px;height:26px;display:grid;place-items:center;border-radius:9px;background:rgba(201,168,76,.13);font-size:14px}
+    .order-number{flex:0 0 auto;padding:7px 10px;border-radius:11px;background:rgba(8,16,26,.45);border:1px solid rgba(232,201,109,.22);color:#f4d884;font-weight:900;font-size:12px}
+    .order-card h2{margin:13px 0 7px;font:700 17px/1.25 Georgia,"Times New Roman",serif}
+    .order-meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 13px}
+    .order-meta span{padding:5px 8px;border-radius:8px;background:rgba(7,15,25,.32);border:1px solid rgba(255,255,255,.07);color:var(--muted);font-size:10px}
+    .order-summary{margin:0;color:#d6dfeb;font-size:12px;line-height:1.65}
+    .order-points{display:grid;gap:8px;margin-top:13px}
+    .order-point{display:grid;grid-template-columns:25px 1fr;gap:9px;align-items:start;padding:10px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(7,15,25,.19)}
+    .point-no{width:24px;height:24px;display:grid;place-items:center;border-radius:8px;background:rgba(201,168,76,.15);color:var(--gold2);font-size:10px;font-weight:900}
+    .order-point p{margin:1px 0 0;color:var(--text);font-size:11px;line-height:1.55}
+    .order-point b{color:#f2d783}
+    .legal-details{margin-top:11px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
+    .legal-details summary{cursor:pointer;list-style:none;color:var(--muted);font-size:10px;font-weight:800}
+    .legal-details summary::-webkit-details-marker{display:none}
+    .legal-details summary:after{content:"＋";float:right;color:var(--gold2)}
+    .legal-details[open] summary:after{content:"−"}
+    .legal-details p{margin:8px 0 0;color:var(--muted);font-size:10px;line-height:1.55}
+    .source-button{width:100%;margin-top:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid rgba(232,201,109,.38);border-radius:13px;background:linear-gradient(115deg,rgba(201,168,76,.18),rgba(201,168,76,.07));text-align:left;cursor:pointer;transition:transform .16s,border-color .16s}
+    .source-button:active{transform:scale(.985)}
+    .source-left{display:flex;align-items:center;gap:9px}
+    .source-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:rgba(201,168,76,.18);color:var(--gold2)}
+    .source-icon svg{width:17px;height:17px}
+    .source-text{display:grid;gap:2px}
+    .source-text b{font-size:11px;color:var(--gold2)}
+    .source-text small{font-size:9px;color:var(--muted)}
+    .source-arrow{color:var(--gold2);font-size:19px}
+    .schedule{display:grid;gap:10px}
+    .book-card{position:relative;display:grid;grid-template-columns:43px 65px minmax(0,1fr);gap:10px;align-items:center;min-height:122px;padding:10px;border-radius:18px;background:var(--card);border:1px solid rgba(201,168,76,.15);box-shadow:0 8px 19px rgba(0,0,0,.12);overflow:hidden}
+    .book-card:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(var(--gold2),rgba(201,168,76,.15))}
+    .month-cell{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:12px;background:rgba(201,168,76,.08);border:1px solid rgba(201,168,76,.13)}
+    .month-number{font:700 16px/1 Georgia,"Times New Roman",serif;color:var(--gold2)}
+    .month-name{font-size:7px;line-height:1.1;text-align:center;text-transform:uppercase;letter-spacing:-.025em;font-weight:850;color:var(--muted);max-width:100%;overflow-wrap:anywhere}
+    .cover{position:relative;width:65px;height:92px;overflow:hidden;border-radius:8px 4px 4px 8px;background:linear-gradient(145deg,#7a5923,#1b3148 65%,#101a27);box-shadow:4px 5px 10px rgba(0,0,0,.28);border-left:3px solid rgba(255,235,183,.28)}
+    .cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+    .cover-fallback{position:absolute;inset:0;display:grid;place-items:center;color:#f4d884;font-size:25px;background:radial-gradient(circle at 50% 32%,rgba(232,201,109,.25),transparent 45%),linear-gradient(150deg,#263e54,#142236 60%,#60481f)}
+    .cover-mark{position:absolute;left:4px;right:4px;bottom:5px;text-align:center;color:#fff2d3;font:700 7px/1.2 Georgia,serif;text-shadow:0 1px 4px #000}
+    .book-info{min-width:0;align-self:center}
+    .book-topline{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+    .book-topline .label{color:var(--gold);font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:.08em}
+    .available-tag{margin-left:auto;flex:0 0 auto;color:#8bd8a9;font-size:8px;font-weight:800}
+    .book-info h3{margin:0;color:var(--text);font:700 14px/1.28 Georgia,"Times New Roman",serif;overflow-wrap:anywhere}
+    .book-author{display:inline-flex;align-items:center;gap:4px;margin:4px 0 0;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:10px;line-height:1.35;text-align:left;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+    .book-author:hover,.book-author:focus-visible{color:var(--gold2)}
+    .book-author:focus-visible{outline:2px solid var(--gold2);outline-offset:3px;border-radius:3px}
+    .book-author::after{content:"↗";color:var(--gold2);font-size:9px}
+    .book-note{margin:5px 0 0;color:#c8b47c;font-size:9px;line-height:1.35}
+    .author-dialog .author-body{background:var(--bg);color:var(--text);padding:16px;scrollbar-width:thin}
+    .author-kicker{color:var(--gold2);font-size:9px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+    .author-lead{margin:8px 0 16px;padding:12px 13px;border-left:3px solid var(--gold2);border-radius:0 12px 12px 0;background:var(--card);color:var(--text);font:italic 13px/1.55 Georgia,"Times New Roman",serif}
+    .bio-section{margin:0 0 13px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+    .bio-section h3{margin:0 0 9px;color:var(--gold2);font:800 11px/1.3 system-ui,sans-serif;letter-spacing:.04em}
+    .bio-section ul{margin:0;padding-left:18px}
+    .bio-section li{margin:0 0 8px;color:var(--text);font-size:11px;line-height:1.58}
+    .bio-section li:last-child{margin-bottom:0}
+    .bio-works{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+    .bio-works li{margin:0;padding:6px 9px;border:1px solid rgba(201,168,76,.24);border-radius:999px;background:rgba(201,168,76,.08);color:var(--text);font-size:10px;line-height:1.35}
+    .bio-sources{display:grid;gap:7px}
+    .bio-sources a{color:var(--gold2);font-size:10px;line-height:1.4;text-decoration:underline;text-underline-offset:2px}
+    .bio-disclaimer{margin:10px 2px 0;color:var(--muted);font-size:9px;line-height:1.5}
+    .author-footer-note{margin:0 auto;color:var(--muted);font-size:9px;line-height:1.4;text-align:center}
+    .book-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px}
+    .read-button{min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border:1px solid rgba(232,201,109,.25);border-radius:10px;background:linear-gradient(135deg,#e8c96d,#b88b34);color:#141b22;font-size:10px;font-weight:900;cursor:pointer}
+    .read-button svg{width:13px;height:13px}
+    .volume-select{min-width:80px;max-width:140px;min-height:32px;padding:6px 24px 6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--text);font-size:10px}
+    .missing-note{display:flex;align-items:center;gap:6px;margin-top:8px;padding:7px 8px;border:1px dashed rgba(232,201,109,.24);border-radius:9px;color:var(--muted);font-size:9px;line-height:1.4;background:rgba(201,168,76,.045)}
+    .missing-note b{color:#e9c96c}
+    .guide-button{display:inline-flex;align-items:center;gap:7px;margin-top:7px;padding:8px 11px;border:1px solid rgba(232,201,109,.35);border-radius:10px;background:rgba(232,201,109,.1);color:var(--gold2);font:850 10px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
+    .guide-button:hover,.guide-button:focus-visible{background:rgba(232,201,109,.18);outline:2px solid rgba(232,201,109,.5);outline-offset:2px}
+    .book-study-card{display:grid;gap:6px;margin-top:9px;padding:9px 10px;border:1px solid rgba(112,164,224,.2);border-radius:13px;background:linear-gradient(135deg,rgba(30,92,151,.12),rgba(201,168,76,.055))}
+    .book-study-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text);font-size:9px;font-weight:850;line-height:1.35}
+    .book-study-head [data-read-status]{display:flex;align-items:center;gap:6px;min-width:0}
+    .book-study-head [data-read-pct]{flex:0 0 auto;color:var(--gold2);font-size:9px;font-weight:900}
+    .study-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#748296;box-shadow:0 0 0 3px rgba(116,130,150,.12)}
+    .book-study-card.is-reading .study-dot{background:#4b9cff;box-shadow:0 0 0 3px rgba(75,156,255,.14)}
+    .book-study-card.is-read .study-dot{background:#46c88a;box-shadow:0 0 0 3px rgba(70,200,138,.14)}
+    .book-study-card.is-unavailable .study-dot{background:#e2b94f;box-shadow:0 0 0 3px rgba(226,185,79,.14)}
+    .study-track{height:5px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.09)}
+    .study-track span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3f96ff,#6fc9a0);transition:width .35s ease}
+    .book-study-card.is-read .study-track span{background:linear-gradient(90deg,#32b979,#78dfa9)}
+    .book-study-card.is-unavailable .study-track{display:none}
+    .book-study-quiz{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:9px;line-height:1.4}
+    .book-study-quiz .study-quiz-icon{color:var(--gold2);font-size:11px}
+    .book-study-quiz strong{color:var(--text);font-weight:850}
+    .book-study-card.is-unavailable .book-study-quiz strong{color:var(--gold2)}
+    .catalog-note{display:flex;gap:9px;align-items:flex-start;margin:13px 0 4px;padding:12px;border:1px dashed rgba(201,168,76,.3);border-radius:14px;color:var(--muted);font-size:10px;line-height:1.5;background:rgba(201,168,76,.055)}
+    .catalog-note span:first-child{font-size:16px}
+    .catalog-note b{color:var(--gold2)}
+    .signature{margin:13px 2px 0;color:var(--muted);font-size:9px;line-height:1.5;text-align:center}
+    .nav-bottom{position:relative;z-index:2;flex:0 0 auto;min-height:58px;padding:5px 4px calc(5px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;align-items:center;background:rgba(20,34,51,.91);border-top:1px solid rgba(201,168,76,.15);backdrop-filter:blur(16px)}
+    .nav-item{min-width:45px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);font-size:8px;font-weight:750}
+    .nav-item svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .nav-item.active{color:var(--gold2)}
+    .nav-bottom:after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;background:linear-gradient(90deg,transparent,#d01f2f,#fff,#1fa463,#d01f2f,#fff,#1fa463,transparent)}
+    .source-modal[hidden]{display:none!important}
+    .source-modal{position:fixed;inset:0;z-index:99999;display:flex;justify-content:center;align-items:center;padding:12px;background:rgba(2,8,15,.82);backdrop-filter:blur(8px)}
+    .source-dialog{width:min(100%,760px);height:min(94dvh,980px);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(232,201,109,.38);border-radius:20px;background:var(--bg2);box-shadow:0 25px 90px rgba(0,0,0,.62)}
+    .source-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-bottom:1px solid var(--line)}
+    .source-head h2{margin:0;font:700 16px/1.2 Georgia,"Times New Roman",serif}
+    .source-head p{margin:4px 0 0;color:var(--muted);font-size:9px}
+    .source-close{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--gold2);font-size:18px;cursor:pointer}
+    .source-body{flex:1;min-height:0;overflow:auto;padding:12px;background:#e9e7e0;scrollbar-width:thin}
+    .source-page{margin:0 auto 13px;max-width:640px;text-align:center}
+    .source-page img{display:block;width:100%;height:auto;border-radius:7px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+    .source-page figcaption{padding:7px;color:#435064;font-size:10px;font-weight:750}
+    .source-foot{flex:0 0 auto;padding:9px 14px calc(9px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;justify-content:center}
+    .source-foot button{border:0;border-radius:11px;padding:9px 18px;background:linear-gradient(135deg,#e8c96d,#b88b34);color:#151b20;font-size:11px;font-weight:900;cursor:pointer}
+    @media(min-width:600px){.app{border-left:1px solid rgba(201,168,76,.08);border-right:1px solid rgba(201,168,76,.08)}.content{padding-left:18px;padding-right:18px}.book-card{grid-template-columns:48px 74px minmax(0,1fr);gap:12px;padding:12px}.cover{width:74px;height:102px}.book-info h3{font-size:15px}}
+    @media(min-width:760px){.app{width:min(100%,760px)}.content{padding:22px 24px calc(24px + env(safe-area-inset-bottom))}.hero{padding:27px 28px}.hero h1{max-width:590px;font-size:36px}.hero p{max-width:590px;font-size:13px}.order-card{padding:22px}.schedule{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.book-card{grid-template-columns:38px 62px minmax(0,1fr);gap:9px;min-height:0;padding:11px}.cover{width:62px;height:88px}.book-info h3{font-size:14px}.book-study-card{padding:8px}.section-heading h2{font-size:21px}}
+    @media(max-width:350px){.content{padding-left:10px;padding-right:10px}.book-card{grid-template-columns:35px 56px minmax(0,1fr);gap:7px;padding:8px}.cover{width:56px;height:82px}.book-info h3{font-size:12px}.book-author{font-size:9px}.read-button{padding:6px 8px;font-size:9px}.month-name{font-size:7px}.order-card{padding:14px}.book-study-card{padding:7px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  </style>
+  <link rel="stylesheet" href="assets/css/desktop-layout.css?v=101">
+<script src="smartmaktab-portal-bridge.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <a class="icon-button" href="index.html" aria-label="Бозгашт ба саҳифаи асосӣ" title="Бозгашт">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></svg>
+    </a>
+    <div class="top-copy"><small>Китобхона · Хатлон</small><strong>Нақшаи китобхонӣ</strong></div>
+    <button class="icon-button" id="themeBtn" type="button" onclick="toggleTheme()" aria-label="Иваз кардани мавзӯъ" title="Иваз кардани мавзӯъ">🌙</button>
+  </header>
+
+  <main class="content" id="mainContent">
+    <section class="hero" aria-labelledby="pageTitle">
+      <div class="hero-kicker"><span aria-hidden="true">✦</span> СОЛҲОИ 2026–2030 · ФАРҲАНГИ КИТОБХОНӢ</div>
+      <h1 id="pageTitle">Китобҳои тавсияшуда барои кормандони соҳаи маориф</h1>
+      <p>Ҷадвали хондан ва санҷиши китобҳои илмӣ ва бадеӣ тибқи фармоиши Раёсати маорифи вилояти Хатлон.</p>
+      <div class="hero-meta">
+        <span class="meta-pill">📚 8 асар · 19 китобу ҷилд</span>
+        <span class="meta-pill">🗓 Феврал — сентябр</span>
+        <span class="meta-pill">📍 Вилояти Хатлон</span>
+      </div>
+    </section>
+
+    <section class="order-card" aria-labelledby="orderTitle">
+      <div class="order-head">
+        <div class="order-label"><span class="seal" aria-hidden="true">📜</span> Ҳуҷҷати расмӣ</div>
+        <span class="order-number">№ 27</span>
+      </div>
+      <h2 id="orderTitle">Оид ба хондани китобҳои бадеӣ ва илмӣ байни кормандони соҳаи маориф</h2>
+      <div class="order-meta"><span>09.02.2026</span><span>ш. Бохтар</span><span>Раёсати маорифи вилояти Хатлон</span></div>
+      <p class="order-summary">Фармоиш мутолиа ва санҷиши китобҳои тавсияшударо дар байни кормандони соҳаи маориф ташкил намуда, онро ба ташаббуси «Солҳои 2026–2030 — Солҳои фарҳанги китобхонӣ дар вилояти Хатлон» мепайвандад.</p>
+      <div class="order-points" aria-label="Нуқтаҳои асосии фармоиш">
+        <div class="order-point"><span class="point-no">1</span><p><b>Ташкили хондан ва санҷиш.</b> Мутолиаи китобҳои илмӣ ва бадеӣ тибқи ҷадвали тасдиқшуда байни кормандони шуъбаҳои маориф ва муассисаҳои зертобеъ ба роҳ монда шавад.</p></div>
+        <div class="order-point"><span class="point-no">2</span><p><b>Масъули иҷро.</b> Директори Маркази таълимию методӣ, табъу нашр ва таъмини маводи таълимӣ дар назди Раёсати маорифи вилояти Хатлон — М. Абдуллоев — иҷрои фармоишро таъмин карда, ҳар моҳ гузориши таҳлилӣ пешниҳод намояд.</p></div>
+        <div class="order-point"><span class="point-no">3</span><p><b>Назорат.</b> Назорати иҷрои фармоиш ба зиммаи муовини сардори Раёсати маорифи вилояти Хатлон С. Лутфуллоев гузошта мешавад.</p></div>
+      </div>
+      <details class="legal-details">
+        <summary>Асоси ҳуқуқӣ ва мақсади фармоиш</summary>
+        <p>Фармоиш бо мақсади иҷрои супориши протоколи ҷаласаи назоратии назди сардори Раёсати маорифи вилояти Хатлон, тибқи моддаи 36-и Қонуни Ҷумҳурии Тоҷикистон «Дар бораи маориф» ва банди 40/3-и Низомномаи Раёсат (бо қарори раиси вилояти Хатлон аз 29.12.2022, №402 тасдиқ шудааст) қабул гардидааст. Дар фармоиш ба баланд бардоштани фарҳанги китобхонӣ ва ташаббуси раиси вилояти Хатлон муҳтарам Давлаталӣ Саид ишора мешавад.</p>
+      </details>
+      <button class="source-button" id="sourceButton" type="button" aria-haspopup="dialog" aria-controls="sourceModal">
+        <span class="source-left"><span class="source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5v16M8 6h8M8 10h8M8 14h5"/></svg></span><span class="source-text"><b>Манбаъ · фармоиши аслӣ</b><small>Дидани ҳар ду саҳифаи ҳуҷҷат</small></span></span><span class="source-arrow" aria-hidden="true">›</span>
+      </button>
+    </section>
+
+    <section aria-labelledby="scheduleTitle">
+      <div class="section-heading">
+        <div><h2 id="scheduleTitle">Ҷадвали китобхонӣ</h2><p>Китобҳоро аз рӯи моҳ интихоб карда, бевосита кушоед.</p></div>
+        <span class="count-badge">8 моҳ · 19 китобу ҷилд</span>
+      </div>
+      <div class="schedule" id="bookSchedule" aria-live="polite"></div>
+      <div class="catalog-note"><span aria-hidden="true">ℹ️</span><span><b>Дар бораи дастрасӣ.</b> Ном ва моҳҳои тавсияшуда мувофиқи ҳуҷҷати аслӣ нигоҳ дошта шудаанд. «Китобҳои захмин» достони Мӯъмин Қаноат аст (Душанбе, «Маориф», 1983); нусхаи пурраи PDF дар феҳристи китобхонаи электронӣ ёфт нашуд, бинобар ин ҳоло ҳамчун китоби дастрас нишон дода намешавад.</span></div>
+    </section>
+    <p class="signature">Манбаъ: фармоиши сардори Раёсати маорифи мақомоти иҷроияи ҳокимияти давлатии вилояти Хатлон аз 09.02.2026, №27.</p>
+  </main>
+
+  
+</div>
+
+<div class="source-modal" id="sourceModal" role="dialog" aria-modal="true" aria-labelledby="sourceTitle" hidden>
+  <div class="source-dialog">
+    <header class="source-head"><div><h2 id="sourceTitle">Нусхаи аслии фармоиш</h2><p>Сурати ҳуҷҷати пешниҳодкардаи шумо · 2 саҳифа</p></div><button type="button" class="source-close" id="closeSource" aria-label="Пӯшидан">×</button></header>
+    <div class="source-body" id="sourceBody">
+      <figure class="source-page"><img src="assets/documents/maorif-order-27/page-1.jpg" alt="Саҳифаи якуми фармоиши №27 аз 9 феврали 2026" loading="lazy" decoding="async"><figcaption>Саҳифаи 1 · Матни фармоиш ва имзои роҳбар</figcaption></figure>
+      <figure class="source-page"><img src="assets/documents/maorif-order-27/page-2.jpg" alt="Саҳифаи дуюми фармоиш: ҷадвали китобҳои тавсияшуда" loading="lazy" decoding="async"><figcaption>Саҳифаи 2 · Ҷадвали китобҳо ва моҳҳои хондан</figcaption></figure>
+    </div>
+    <footer class="source-foot"><button type="button" id="closeSourceFooter">Бозгашт ба рӯйхат</button></footer>
+  </div>
+</div>
+
+<div class="source-modal" id="authorModal" role="dialog" aria-modal="true" aria-labelledby="authorTitle" hidden>
+  <section class="source-dialog author-dialog">
+    <header class="source-head"><div><span class="author-kicker" id="authorLabel">Муаллиф</span><h2 id="authorTitle">Маълумот дар бораи муаллиф</h2><p id="authorSubtitle">Зиндагӣ ва эҷод</p></div><button type="button" class="source-close" id="closeAuthor" aria-label="Пӯшидан">×</button></header>
+    <div class="source-body author-body" id="authorBody" tabindex="0"></div>
+    <footer class="source-foot"><button type="button" id="closeAuthorFooter">Бозгашт ба рӯйхат</button></footer>
+  </section>
+</div>
+
+<script src="maorif-authors.js"></script>
+<script>
+  const BOOK_ROOT = 'https://raw.githubusercontent.com/sharipovip/books/main/';
+  const RECOMMENDATIONS = [
+    {
+      number: 1, month: 'Феврал', title: 'Забони миллат — ҳастии миллат', author: 'Эмомалӣ Раҳмон',
+      note: 'Ҷилдҳои 1 ва 2',
+      details: [
+        { label: 'Китоби 1', href: 'maorif-details-zaboni-millat-1.html' },
+        { label: 'Китоби 2', href: 'maorif-details-zaboni-millat-2.html' }
+      ],
+      files: [
+        { label: 'Ҷилди 1', path: 'books/Пешвои Миллат/Забони Миллат - Ҳастии Миллат Китоби-1.pdf' },
+        { label: 'Ҷилди 2', path: 'books/Пешвои Миллат/Забони Миллат - Ҳастии Миллат Китоби-2.pdf' }
+      ]
+    },
+    {
+      number: 2, month: 'Март', title: 'Чеҳраҳои мондагор', author: 'Эмомалӣ Раҳмон',
+      details: [{ label: 'Маълумоти муфассал', href: 'maorif-details-chehrahoi-mondagor.html' }],
+      files: [{ label: 'Хондан', path: 'books/Пешвои Миллат/Чеҳраҳои мондагор.pdf' }]
+    },
+    {
+      number: 3, month: 'Апрел', title: 'Насиҳатнома', author: 'Унсурулмаолии Кайковус',
+      note: 'Дар феҳристи электронӣ бо номи «Қобуснома»',
+      details: [{ label: 'Маълумоти муфассал', href: 'maorif-details-nasihatnoma.html' }],
+      files: [{ label: 'Кушодани «Қобуснома»', title: 'Қобуснома. Унсурулмаолии Кайковус', path: 'books/Адабиёти классикӣ/Шеър/Қобуснома. Унсурулмаолии Кайковус.pdf' }]
+    },
+    {
+      number: 4, month: 'Май', title: 'Баҳористон', author: 'Абдураҳмони Ҷомӣ',
+      details: [{ label: 'Маълумоти муфассал', href: 'maorif-details-bahoriston.html' }],
+      files: [{ label: 'Хондан', path: 'books/Адабиёти классикӣ/Шеър/Баҳористон. Абдураҳмони Ҷомӣ.pdf' }]
+    },
+    {
+      number: 5, month: 'Июн', title: 'Китобҳои захмин', author: 'Мӯъмин Қаноат',
+      note: 'Достон · Душанбе, «Маориф», 1983; PDF-и пурра дар феҳрист нест',
+      unavailable: true, guideHref: 'maorif-reading-guides.html#kitobhoi-zakhmin'
+    },
+    {
+      number: 6, month: 'Июл', title: 'Ҳасани аробакаш', author: 'Мирзо Турсунзода',
+      details: [{ label: 'Маълумоти муфассал', href: 'maorif-details-hasani-arobakash.html' }],
+      files: [{ label: 'Хондан', path: 'books/Адабиёти муосир/Шеър/Ҳасани аробакаш. Мирзо Турсунзода.pdf' }]
+    },
+    {
+      number: 7, month: 'Август', title: 'Тоҷикон', author: 'Бобоҷон Ғафуров',
+      note: 'Ду китоб · ҳар ду ҷилд дастрас аст',
+      details: [
+        { label: 'Китоби 1', href: 'maorif-details-tojikon-1.html' },
+        { label: 'Китоби 2', href: 'maorif-details-tojikon-2.html' }
+      ],
+      files: [
+        { label: 'Китоби 1', title: 'Тоҷикон · китоби 1 · Бобоҷон Ғафуров', path: 'books/Таърих/Тоҷикон. Таърихи қадимтарин, қадим ва асри миёна. Китоби 1. Бобоҷон Ғафуров.pdf' },
+        { label: 'Китоби 2', title: 'Тоҷикон · китоби 2 · Бобоҷон Ғафуров', path: 'books/Таърих/Тоҷикон. Охирҳои асри миёна ва давраи нав. Китоби 2. Бобоҷон Ғафуров.pdf' }
+      ]
+    },
+    {
+      number: 8, month: 'Сентябр', title: 'Шоҳнома', author: 'Абулқосим Фирдавсӣ',
+      note: 'Дар феҳрист 10 ҷилд мавҷуд аст',
+      series: true,
+      details: Array.from({ length: 10 }, (_, index) => ({ label: 'Ҷилди ' + (index + 1), href: 'maorif-details-shohnoma-' + (index + 1) + '.html' })),
+      files: Array.from({ length: 10 }, (_, index) => ({
+        label: 'Ҷилди ' + (index + 1),
+        title: 'Шоҳнома · ҷилди ' + (index + 1) + ' · Абулқосим Фирдавсӣ',
+        path: 'books/Адабиёти классикӣ/Шеър/Шоҳнома. Ҷилди ' + (index + 1) + '. Абулқосим Фирдавсӣ.pdf'
+      }))
+    }
+  ];
+
+  const AUTHOR_ID_BY_NAME = {
+    'Эмомалӣ Раҳмон': 'rahmon',
+    'Унсурулмаолии Кайковус': 'kaykovus',
+    'Абдураҳмони Ҷомӣ': 'jami',
+    'Мӯъмин Қаноат': 'qanoat',
+    'Мирзо Турсунзода': 'tursunzoda',
+    'Бобоҷон Ғафуров': 'ghafurov',
+    'Абулқосим Фирдавсӣ': 'firdawsi'
+  };
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+  }
+  function encodePath(path) { return String(path).split('/').map(part => encodeURIComponent(part)).join('/'); }
+  function rawBookUrl(path) { return BOOK_ROOT + encodePath(path); }
+  function coverUrl(path) {
+    const parts = String(path).split('/');
+    const file = parts.pop().replace(/\.[^.]+$/, '.jpg');
+    const folder = parts.slice(1).join('/');
+    return BOOK_ROOT + 'covers/' + encodePath(folder) + '/' + encodeURIComponent(file);
+  }
+  function readerHref(file, recommendation) {
+    const params = new URLSearchParams();
+    params.set('url', rawBookUrl(file.path));
+    const displayName = file.title || (file.label && file.label !== 'Хондан' ? `${recommendation.title} · ${file.label.toLowerCase()}` : recommendation.title);
+    params.set('name', displayName || 'Китоб');
+    params.set('cover', coverUrl(file.path));
+    return 'reader.html?' + params.toString();
+  }
+  function renderGuideActions(item) {
+    const details = item.details || [];
+    if (!details.length) return '';
+    if (details.length > 1 && item.files && item.files.length === details.length) {
+      return `<button class="guide-button" type="button" data-open-selected-guide="${item.number}">📖 Маълумоти муфассал · ҷилди интихобшуда</button>`;
+    }
+    const detail = details[0];
+    const suffix = detail.label && detail.label !== 'Маълумоти муфассал' ? ` · ${escapeHtml(detail.label)}` : '';
+    return `<a class="guide-button" href="${escapeHtml(detail.href)}">📖 Маълумоти муфассал${suffix}</a>`;
+  }
+  function renderStudyStatus(item) {
+    return `<section class="book-study-card${item.unavailable ? ' is-unavailable' : ''}" data-study-status="${item.number}" aria-live="polite">
+      <div class="book-study-head"><span data-read-status><i class="study-dot" aria-hidden="true"></i><span>Ҳолати мутолиа муайян мешавад…</span></span><b data-read-pct>—</b></div>
+      <div class="study-track" role="progressbar" aria-label="Пешрафти хониши китоб" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-read-bar></span></div>
+      <div class="book-study-quiz"><span class="study-quiz-icon" aria-hidden="true">✦</span><span data-quiz-status><strong>Санҷиш:</strong> ҳанӯз нагузаштааст</span></div>
+    </section>`;
+  }
+  function renderRecommendation(item) {
+    const coverPath = item.files && item.files.length ? item.files[0].path : '';
+    const cover = coverPath ? `<img src="${escapeHtml(coverUrl(coverPath))}" alt="" loading="lazy" decoding="async" onerror="this.style.display='none'">` : '';
+    const guideActions = renderGuideActions(item);
+    let actions = '';
+    if (item.unavailable) {
+      actions = `<div class="missing-note"><span aria-hidden="true">⏳</span><span><b>Китоб ҳоло дастрас нест.</b> Барои пайваст кардани хонанда файл бояд ба феҳристи китобхона илова шавад.</span></div>${item.guideHref ? `<a class="guide-button" href="${escapeHtml(item.guideHref)}">📖 Маълумоти муфассал · 20 бахш</a>` : ''}`;
+    } else if (item.files.length === 1) {
+      actions = `<div class="book-actions"><a class="read-button" href="${escapeHtml(readerHref(item.files[0], item))}" aria-label="Хондани ${escapeHtml(item.title)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5c2.7-1.2 5.2-.7 7 1.2 1.8-1.9 4.3-2.4 7-1.2v14c-2.7-1.2-5.2-.7-7 1.2-1.8-1.9-4.3-2.4-7-1.2z"/><path d="M12 5.7v14"/></svg>${escapeHtml(item.files[0].label)}</a>${guideActions}</div>`;
+    } else {
+      const options = item.files.map((file, index) => {
+        const guide = (item.details || [])[index];
+        const guideAttr = guide ? ` data-guide-href="${escapeHtml(guide.href)}"` : '';
+        return `<option value="${index}" data-reader-href="${escapeHtml(readerHref(file, item))}"${guideAttr}>${escapeHtml(file.label)}</option>`;
+      }).join('');
+      actions = `<div class="book-actions"><select class="volume-select" aria-label="${escapeHtml(item.title)} — ҷилд" data-volume="${item.number}">${options}</select><button class="read-button" type="button" data-open-volume="${item.number}" aria-label="Кушодани ҷилди интихобшуда"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5c2.7-1.2 5.2-.7 7 1.2 1.8-1.9 4.3-2.4 7-1.2v14c-2.7-1.2-5.2-.7-7 1.2-1.8-1.9-4.3-2.4-7-1.2z"/><path d="M12 5.7v14"/></svg>Кушодан</button>${guideActions}</div>`;
+    }
+    return `<article class="book-card" aria-label="${escapeHtml(item.month)}: ${escapeHtml(item.title)}">
+      <div class="month-cell"><span class="month-number">${String(item.number).padStart(2,'0')}</span><span class="month-name">${escapeHtml(item.month)}</span></div>
+      <div class="cover" aria-hidden="true"><span class="cover-fallback">📚</span>${cover}<span class="cover-mark">КИТОБХОНА</span></div>
+      <div class="book-info"><div class="book-topline"><span class="label">${escapeHtml(item.month)} · ТАВСИЯ</span><span class="available-tag">${item.unavailable ? 'ИНТИЗОРӢ' : 'ДАСТРАС'}</span></div><h3>${escapeHtml(item.title)}</h3><button class="book-author" type="button" data-author-id="${escapeHtml(AUTHOR_ID_BY_NAME[item.author] || '')}" aria-haspopup="dialog" aria-controls="authorModal" aria-label="Зиндагӣ ва эҷодиёти ${escapeHtml(item.author)}">${escapeHtml(item.author)}</button>${item.note ? `<p class="book-note">${escapeHtml(item.note)}</p>` : ''}${renderStudyStatus(item)}${actions}</div>
+    </article>`;
+  }
+  const schedule = document.getElementById('bookSchedule');
+  schedule.innerHTML = RECOMMENDATIONS.map(renderRecommendation).join('');
+  function safeLocalJson(key, fallback) {
+    try { const value = JSON.parse(localStorage.getItem(key) || 'null'); return value == null ? fallback : value; }
+    catch (e) { return fallback; }
+  }
+  function detailQuizId(item, index) {
+    const href = (item.details && item.details[index] && item.details[index].href) || item.guideHref || '';
+    const hash = href.includes('#') ? href.split('#').pop() : '';
+    if (hash) return hash;
+    const match = href.match(/maorif-details-(.+)\.html$/);
+    return match ? match[1] : '';
+  }
+  function readProgressFor(file) {
+    if (!file) return null;
+    const map = safeLocalJson('kk_reader_progress', {});
+    let target = rawBookUrl(file.path);
+    try { if (window.canonicalBookUrl) target = canonicalBookUrl(target); } catch (e) {}
+    try {
+      if (map[target]) return map[target];
+      for (const [key, value] of Object.entries(map)) {
+        let candidate = key;
+        try { if (window.canonicalBookUrl) candidate = canonicalBookUrl(key); } catch (e) {}
+        if (candidate === target && value) return value;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function refreshStudyCard(number) {
+    const item = RECOMMENDATIONS.find(row => row.number === Number(number));
+    const card = schedule.querySelector(`[data-study-status="${number}"]`);
+    if (!item || !card) return;
+    const fileSelect = schedule.querySelector(`select[data-volume="${number}"]`);
+    const index = fileSelect ? fileSelect.selectedIndex : 0;
+    const file = item.files && item.files[index];
+    const readNode = card.querySelector('[data-read-status]');
+    const percentNode = card.querySelector('[data-read-pct]');
+    const progressBar = card.querySelector('[data-read-bar]');
+    const progressTrack = card.querySelector('.study-track');
+    let percent = 0;
+    if (item.unavailable || !file) {
+      card.classList.add('is-unavailable');
+      readNode.querySelector('span:last-child').textContent = item.unavailable ? 'PDF-и пурра дастрас нест' : 'Файл дастрас нест';
+      percentNode.textContent = '—';
+      progressBar.style.width = '0%';
+      progressTrack.setAttribute('aria-valuenow','0');
+    } else {
+      card.classList.remove('is-unavailable');
+      const progress = readProgressFor(file);
+      const page = Math.max(0, Number(progress && progress.page) || 0);
+      const pages = Math.max(0, Number(progress && progress.pages) || 0);
+      percent = pages ? Math.min(100, Math.round(page / pages * 100)) : 0;
+      card.classList.remove('is-reading','is-read');
+      let label = 'Хонда нашудааст';
+      if (pages && page >= pages) { label = 'Хонда шудааст'; card.classList.add('is-read'); }
+      else if (page > 0) { label = pages ? `Дар ҳоли хондан · ${page}/${pages} саҳифа` : 'Дар ҳоли хондан'; card.classList.add('is-reading'); }
+      readNode.querySelector('span:last-child').textContent = label;
+      percentNode.textContent = percent + '%';
+      progressBar.style.width = percent + '%';
+      progressTrack.setAttribute('aria-valuenow',String(percent));
+    }
+    const quizId = detailQuizId(item,index);
+    const history = quizId ? safeLocalJson('maorif-quiz-v1:' + quizId, []) : [];
+    const attempts = Array.isArray(history) ? history.filter(value => value && Number.isFinite(Number(value.percent))) : [];
+    const session = quizId ? safeLocalJson('maorif-quiz-session-v1:' + quizId, null) : null;
+    const statusNode = card.querySelector('[data-quiz-status]');
+    const pendingCount = session && Array.isArray(session.answers) ? session.answers.filter(value => value !== null && value !== undefined).length : null;
+    if (attempts.length) {
+      const best = Math.max(...attempts.map(value => Number(value.percent) || 0));
+      const latest = Number(attempts[attempts.length - 1].percent) || 0;
+      const pendingNote = pendingCount !== null ? ` · санҷиши нопурра: ${pendingCount} савол` : '';
+      statusNode.innerHTML = `<strong>Санҷиш:</strong> охирин ${latest}% · беҳтарин ${best}% · ${attempts.length} кӯшиш${pendingNote}`;
+    } else if (pendingCount !== null) {
+      statusNode.innerHTML = `<strong>Санҷиш:</strong> идома дорад · ${pendingCount} савол ҷавоб дода шуд`;
+    } else {
+      statusNode.innerHTML = '<strong>Санҷиш:</strong> ҳанӯз нагузаштааст';
+    }
+  }
+  function refreshAllStudyCards() { RECOMMENDATIONS.forEach(item => refreshStudyCard(item.number)); }
+  refreshAllStudyCards();
+  schedule.addEventListener('change', event => {
+    const select = event.target.closest('select[data-volume]');
+    if (select) refreshStudyCard(select.dataset.volume);
+  });
+  window.addEventListener('pageshow', refreshAllStudyCards);
+  window.addEventListener('focus', refreshAllStudyCards);
+  window.addEventListener('storage', refreshAllStudyCards);
+  const authorModal = document.getElementById('authorModal');
+  let authorTrigger = null;
+  function openAuthorProfile(authorId, trigger) {
+    const profile = window.MAORIF_AUTHOR_PROFILES && window.MAORIF_AUTHOR_PROFILES[authorId];
+    if (!profile) return;
+    authorTrigger = trigger || null;
+    document.getElementById('authorLabel').textContent = profile.label;
+    document.getElementById('authorTitle').textContent = profile.name;
+    document.getElementById('authorSubtitle').textContent = 'Зиндагӣ ва эҷодиёт';
+    const list = items => `<ul>${items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`;
+    const sources = profile.sources.map(source => {
+      const href = /^https?:\/\//i.test(source.url) ? source.url : '#';
+      return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)} ↗</a>`;
+    }).join('');
+    document.getElementById('authorBody').innerHTML = `
+      <p class="author-lead">${escapeHtml(profile.lead)}</p>
+      <section class="bio-section"><h3>ЗИНДАГӢ ВА ТАҲСИЛ</h3>${list(profile.life)}</section>
+      <section class="bio-section"><h3>ЭҶОД ВА МАВЗӮЪҲО</h3>${list(profile.work)}</section>
+      <section class="bio-section"><h3>АСАРҲОИ ШИНОХТА</h3><ul class="bio-works">${profile.works.map(work => `<li>${escapeHtml(work)}</li>`).join('')}</ul></section>
+      <section class="bio-section"><h3>МАНБАЪҲОИ ИЛОВАГӢ</h3><div class="bio-sources">${sources}</div></section>
+      <p class="bio-disclaimer">Маълумот ба таври мухтасар аз манбаъҳои зикршуда ҷамъбаст шудааст. Дар мавриди санаҳои тақрибӣ ё ихтилофи маълумот, матни манбаъҳоро муқоиса кунед.</p>`;
+    authorModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    document.getElementById('closeAuthor').focus();
+  }
+  function closeAuthorProfile() {
+    authorModal.hidden = true;
+    document.body.style.overflow = '';
+    if (authorTrigger && authorTrigger.isConnected) authorTrigger.focus();
+  }
+  schedule.addEventListener('click', event => {
+    const selectedGuideButton = event.target.closest('[data-open-selected-guide]');
+    if (selectedGuideButton) {
+      const volumeSelect = schedule.querySelector(`select[data-volume="${selectedGuideButton.dataset.openSelectedGuide}"]`);
+      const option = volumeSelect && volumeSelect.options[volumeSelect.selectedIndex];
+      const href = option && option.dataset.guideHref;
+      if (href) location.href = href;
+      return;
+    }
+    const authorButton = event.target.closest('[data-author-id]');
+    if (authorButton) {
+      event.preventDefault();
+      openAuthorProfile(authorButton.dataset.authorId, authorButton);
+      return;
+    }
+    const button = event.target.closest('[data-open-volume]');
+    if (!button) return;
+    const select = schedule.querySelector(`select[data-volume="${button.dataset.openVolume}"]`);
+    const option = select && select.options[select.selectedIndex];
+    const href = option && option.dataset.readerHref;
+    if (href) location.href = href;
+  });
+  document.getElementById('closeAuthor').addEventListener('click', closeAuthorProfile);
+  document.getElementById('closeAuthorFooter').addEventListener('click', closeAuthorProfile);
+  authorModal.addEventListener('click', event => { if (event.target === authorModal) closeAuthorProfile(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !authorModal.hidden) closeAuthorProfile(); });
+
+  const modal = document.getElementById('sourceModal');
+  const sourceButton = document.getElementById('sourceButton');
+  const closeSource = () => { modal.hidden = true; document.body.style.overflow = ''; sourceButton.focus(); };
+  const openSource = () => { modal.hidden = false; document.body.style.overflow = 'hidden'; document.getElementById('closeSource').focus(); };
+  sourceButton.addEventListener('click', openSource);
+  document.getElementById('closeSource').addEventListener('click', closeSource);
+  document.getElementById('closeSourceFooter').addEventListener('click', closeSource);
+  modal.addEventListener('click', event => { if (event.target === modal) closeSource(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && !modal.hidden) closeSource(); });
+  if (typeof CacheManager !== 'undefined') CacheManager.init();
+  const pageParams = new URLSearchParams(location.search);
+  if (pageParams.get('source') === '1') setTimeout(openSource, 250);
+  if (pageParams.get('author')) setTimeout(() => openAuthorProfile(pageParams.get('author')), 250);
+</script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</body>
+</html>

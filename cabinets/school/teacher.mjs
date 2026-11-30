@@ -31,6 +31,7 @@ shelfHeader.append(shelfTitle,shelfAll);shelf.append(shelfHeader,shelfEmpty,shel
 const homeDualGrid=document.createElement('div');homeDualGrid.className='sm-right-switcher-card sm-home-dual-grid no-print';homeDualGrid.id='smHomeDualGrid';
 const hubHost=document.createElement('section');
 const homeLeftColEl=document.getElementById('smHomeLeftCol');
+const homeCenterColEl=document.getElementById('smHomeCenterCol');
 const homeRightColEl=document.getElementById('smHomeRightCol');
 const homeFolderHostEl=document.getElementById('smHomeFolderBarHost');
 if(homeLeftColEl)homeLeftColEl.append(hubHost);
@@ -75,7 +76,8 @@ function setRightActiveTab(which){
 }
 tabBooksBtn.addEventListener('click',()=>setRightActiveTab('books'));
 tabFoldersBtn.addEventListener('click',()=>setRightActiveTab('folders'));
-if(homeRightColEl)homeRightColEl.append(homeDualGrid);
+if(homeCenterColEl)homeCenterColEl.append(homeDualGrid);
+else if(homeRightColEl)homeRightColEl.append(homeDualGrid);
 else hubHost.after(homeDualGrid);
 
 mountKitobkhonaHub({container:hubHost,orgId:school?.id||'',activePosition:'school-teacher',pdfReader});

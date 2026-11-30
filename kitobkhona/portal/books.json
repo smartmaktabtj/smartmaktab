@@ -1,0 +1,1298 @@
+{
+  "version": 3,
+  "updatedAt": "2026-10-06",
+  "repo": "sharipovip/books",
+  "branch": "main",
+  "categories": [
+    {
+      "id": "adabiyoti_klassiki",
+      "name": "Адабиёти классикӣ",
+      "folder_raw": "Адабиёти классикӣ",
+      "emoji": "📜",
+      "color1": "#7c2d12",
+      "color2": "#f97316",
+      "sort_order": 20,
+      "subs": [
+        {
+          "id": "adabiyoti_klassiki_adabiyotshinosi",
+          "name": "Адабиётшиносӣ",
+          "folder_raw": "Адабиётшиносӣ",
+          "folder": "books/Адабиёти классикӣ/Адабиётшиносӣ",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_klassiki_din",
+          "name": "Дин",
+          "folder_raw": "Дин",
+          "folder": "books/Адабиёти классикӣ/Дин",
+          "emoji": "🕌"
+        },
+        {
+          "id": "adabiyoti_klassiki_ilmi",
+          "name": "Илмӣ",
+          "folder_raw": "Илмӣ",
+          "folder": "books/Адабиёти классикӣ/Илмӣ",
+          "emoji": "🔬"
+        },
+        {
+          "id": "adabiyoti_klassiki_nasr",
+          "name": "Наср",
+          "folder_raw": "Наср",
+          "folder": "books/Адабиёти классикӣ/Наср",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_klassiki_tarih",
+          "name": "Таърих",
+          "folder_raw": "Таърих",
+          "folder": "books/Адабиёти классикӣ/Таърих",
+          "emoji": "🏛"
+        },
+        {
+          "id": "adabiyoti_klassiki_sher",
+          "name": "Шеър",
+          "folder_raw": "Шеър",
+          "folder": "books/Адабиёти классикӣ/Шеър",
+          "emoji": "🌹"
+        }
+      ]
+    },
+    {
+      "id": "adabiyoti_jahon",
+      "name": "Адабиёти ҷаҳон",
+      "folder_raw": "Адабиёти ҷаҳон",
+      "emoji": "🌍",
+      "color1": "#0891b2",
+      "color2": "#22d3ee",
+      "sort_order": 30,
+      "subs": [
+        {
+          "id": "adabiyoti_jahon_nasr",
+          "name": "Наср",
+          "folder_raw": "Наср",
+          "folder": "books/Адабиёти ҷаҳон/Наср",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_jahon_falsafa",
+          "name": "Фалсафа",
+          "folder_raw": "Фалсафа",
+          "folder": "books/Адабиёти ҷаҳон/Фалсафа",
+          "emoji": "🤔"
+        }
+      ]
+    },
+    {
+      "id": "adabiyoti_muosir",
+      "name": "Адабиёти муосир",
+      "folder_raw": "Адабиёти муосир",
+      "emoji": "✍️",
+      "color1": "#7c3aed",
+      "color2": "#a78bfa",
+      "sort_order": 31,
+      "subs": [
+        {
+          "id": "adabiyoti_muosir_povest",
+          "name": "Повест",
+          "folder_raw": "Повест",
+          "folder": "books/Адабиёти муосир/Повест",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_muosir_publitsistika",
+          "name": "Публитсистика",
+          "folder_raw": "Публитсистика",
+          "folder": "books/Адабиёти муосир/Публитсистика",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_muosir_roman",
+          "name": "Роман",
+          "folder_raw": "Роман",
+          "folder": "books/Адабиёти муосир/Роман",
+          "emoji": "📕"
+        },
+        {
+          "id": "adabiyoti_muosir_safarnoma",
+          "name": "Сафарнома",
+          "folder_raw": "Сафарнома",
+          "folder": "books/Адабиёти муосир/Сафарнома",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_muosir_sher",
+          "name": "Шеър",
+          "folder_raw": "Шеър",
+          "folder": "books/Адабиёти муосир/Шеър",
+          "emoji": "🌹"
+        },
+        {
+          "id": "adabiyoti_muosir_hikoya_va_qissa",
+          "name": "Ҳикоя ва қисса",
+          "folder_raw": "Ҳикоя ва қисса",
+          "folder": "books/Адабиёти муосир/Ҳикоя ва қисса",
+          "emoji": "📖"
+        }
+      ]
+    },
+    {
+      "id": "chiston",
+      "name": "Чистон",
+      "folder_raw": "Чистон",
+      "emoji": "🧩",
+      "color1": "#0d9488",
+      "color2": "#5eead4",
+      "sort_order": 40,
+      "subs": [
+        {
+          "id": "chiston",
+          "name": "Чистон",
+          "folder_raw": "Чистон",
+          "folder": "books/Чистон",
+          "emoji": "🧩"
+        }
+      ]
+    },
+    {
+      "id": "farhang",
+      "name": "Фарҳанг",
+      "folder_raw": "Фарҳанг",
+      "emoji": "🎨",
+      "color1": "#d97706",
+      "color2": "#fbbf24",
+      "sort_order": 50,
+      "subs": [
+        {
+          "id": "farhang_lughat",
+          "name": "Луғат",
+          "folder_raw": "Луғат",
+          "folder": "books/Фарҳанг/Луғат",
+          "emoji": "📘"
+        }
+      ]
+    },
+    {
+      "id": "zindaginoma",
+      "name": "Зиндагинома",
+      "folder_raw": "Зиндагинома",
+      "emoji": "👤",
+      "color1": "#854d0e",
+      "color2": "#facc15",
+      "sort_order": 51,
+      "subs": [
+        {
+          "id": "zindaginoma_zindaginoma",
+          "name": "Зиндагинома",
+          "folder_raw": "Зиндагинома",
+          "folder": "books/Зиндагинома/Зиндагинома",
+          "emoji": "👤"
+        },
+        {
+          "id": "zindaginoma_yoddosht",
+          "name": "Ёддошт",
+          "folder_raw": "Ёддошт",
+          "folder": "books/Зиндагинома/Ёддошт",
+          "emoji": "📔"
+        }
+      ]
+    },
+    {
+      "id": "zhurnalistika",
+      "name": "Журналистика",
+      "folder_raw": "Журналистика",
+      "emoji": "📰",
+      "color1": "#525252",
+      "color2": "#a3a3a3",
+      "sort_order": 52,
+      "subs": [
+        {
+          "id": "zhurnalistika",
+          "name": "Журналистика",
+          "folder_raw": "Журналистика",
+          "folder": "books/Журналистика",
+          "emoji": "📰"
+        }
+      ]
+    },
+    {
+      "id": "iqtisod",
+      "name": "Иқтисод",
+      "folder_raw": "Иқтисод",
+      "emoji": "💼",
+      "color1": "#0e7490",
+      "color2": "#06b6d4",
+      "sort_order": 60,
+      "subs": [
+        {
+          "id": "iqtisod",
+          "name": "Иқтисод",
+          "folder_raw": "Иқтисод",
+          "folder": "books/Иқтисод",
+          "emoji": "💼"
+        },
+        {
+          "id": "iqtisod_buhgalteriya",
+          "name": "Бухгалтерия",
+          "folder_raw": "Бухгалтерия",
+          "folder": "books/Иқтисод/Бухгалтерия",
+          "emoji": "🧾"
+        },
+        {
+          "id": "iqtisod_iqtisodiyot",
+          "name": "Иқтисодиёт",
+          "folder_raw": "Иқтисодиёт",
+          "folder": "books/Иқтисод/Иқтисодиёт",
+          "emoji": "💼"
+        },
+        {
+          "id": "iqtisod_marketing",
+          "name": "Маркетинг",
+          "folder_raw": "Маркетинг",
+          "folder": "books/Иқтисод/Маркетинг",
+          "emoji": "📈"
+        },
+        {
+          "id": "iqtisod_moliya",
+          "name": "Молия",
+          "folder_raw": "Молия",
+          "folder": "books/Иқтисод/Молия",
+          "emoji": "💰"
+        }
+      ]
+    },
+    {
+      "id": "tib",
+      "name": "Тиб",
+      "folder_raw": "Тиб",
+      "emoji": "⚕️",
+      "color1": "#dc2626",
+      "color2": "#f87171",
+      "sort_order": 61,
+      "subs": [
+        {
+          "id": "tib",
+          "name": "Тиб",
+          "folder_raw": "Тиб",
+          "folder": "books/Тиб",
+          "emoji": "⚕️"
+        },
+        {
+          "id": "tib_tibbi_ananavi",
+          "name": "Тибби анъанавӣ",
+          "folder_raw": "Тибби анъанавӣ",
+          "folder": "books/Тиб/Тибби анъанавӣ",
+          "emoji": "⚕️"
+        },
+        {
+          "id": "tib_tibbi_klassiki",
+          "name": "Тибби классикӣ",
+          "folder_raw": "Тибби классикӣ",
+          "folder": "books/Тиб/Тибби классикӣ",
+          "emoji": "⚕️"
+        }
+      ]
+    },
+    {
+      "id": "kitobhoi_darsi",
+      "name": "Kitobhoi darsi",
+      "folder_raw": "Kitobhoi darsi",
+      "emoji": "📚",
+      "color1": "#7c3aed",
+      "color2": "#a78bfa",
+      "sort_order": 110,
+      "subs": [
+        {
+          "id": "kitobhoi_darsi_sinfi_1",
+          "name": "sinfi 1",
+          "folder_raw": "sinfi_1",
+          "folder": "books/Kitobhoi darsi/sinfi_1",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_10",
+          "name": "sinfi 10",
+          "folder_raw": "sinfi_10",
+          "folder": "books/Kitobhoi darsi/sinfi_10",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_11",
+          "name": "sinfi 11",
+          "folder_raw": "sinfi_11",
+          "folder": "books/Kitobhoi darsi/sinfi_11",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_2",
+          "name": "sinfi 2",
+          "folder_raw": "sinfi_2",
+          "folder": "books/Kitobhoi darsi/sinfi_2",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_3",
+          "name": "sinfi 3",
+          "folder_raw": "sinfi_3",
+          "folder": "books/Kitobhoi darsi/sinfi_3",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_4",
+          "name": "sinfi 4",
+          "folder_raw": "sinfi_4",
+          "folder": "books/Kitobhoi darsi/sinfi_4",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_5",
+          "name": "sinfi 5",
+          "folder_raw": "sinfi_5",
+          "folder": "books/Kitobhoi darsi/sinfi_5",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_6",
+          "name": "sinfi 6",
+          "folder_raw": "sinfi_6",
+          "folder": "books/Kitobhoi darsi/sinfi_6",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_7",
+          "name": "sinfi 7",
+          "folder_raw": "sinfi_7",
+          "folder": "books/Kitobhoi darsi/sinfi_7",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_8",
+          "name": "sinfi 8",
+          "folder_raw": "sinfi_8",
+          "folder": "books/Kitobhoi darsi/sinfi_8",
+          "emoji": "📚"
+        },
+        {
+          "id": "kitobhoi_darsi_sinfi_9",
+          "name": "sinfi 9",
+          "folder_raw": "sinfi_9",
+          "folder": "books/Kitobhoi darsi/sinfi_9",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "adabiyoti_bachagona",
+      "name": "Адабиёти бачагона",
+      "folder_raw": "Адабиёти бачагона",
+      "emoji": "📚",
+      "color1": "#0d9488",
+      "color2": "#5eead4",
+      "sort_order": 111,
+      "subs": [
+        {
+          "id": "adabiyoti_bachagona_nazm",
+          "name": "Назм",
+          "folder_raw": "Назм",
+          "folder": "books/Адабиёти бачагона/Назм",
+          "emoji": "📝"
+        },
+        {
+          "id": "adabiyoti_bachagona_nasr",
+          "name": "Наср",
+          "folder_raw": "Наср",
+          "folder": "books/Адабиёти бачагона/Наср",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_bachagona_nasr_kitobho_az_usaid",
+          "name": "Китобҳо аз USAID",
+          "folder_raw": "Китобҳо аз USAID",
+          "folder": "books/Адабиёти бачагона/Наср/Китобҳо аз USAID",
+          "emoji": "📚"
+        },
+        {
+          "id": "adabiyoti_bachagona_folklor",
+          "name": "Фолклор",
+          "folder_raw": "Фолклор",
+          "folder": "books/Адабиёти бачагона/Фолклор",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "adabiyoti_ilmi_ommavi",
+      "name": "Адабиёти илми-оммавӣ",
+      "folder_raw": "Адабиёти илми-оммавӣ",
+      "emoji": "🔬",
+      "color1": "#d97706",
+      "color2": "#fbbf24",
+      "sort_order": 112,
+      "subs": [
+        {
+          "id": "adabiyoti_ilmi_ommavi",
+          "name": "Адабиёти илми-оммавӣ",
+          "folder_raw": "Адабиёти илми-оммавӣ",
+          "folder": "books/Адабиёти илми-оммавӣ",
+          "emoji": "🔬"
+        }
+      ]
+    },
+    {
+      "id": "asarhoi_talimii_horiji",
+      "name": "Асарҳои таълимии хориҷӣ",
+      "folder_raw": "Асарҳои таълимии хориҷӣ",
+      "emoji": "📚",
+      "color1": "#dc2626",
+      "color2": "#f87171",
+      "sort_order": 113,
+      "subs": [
+        {
+          "id": "asarhoi_talimii_horiji",
+          "name": "Асарҳои таълимии хориҷӣ",
+          "folder_raw": "Асарҳои таълимии хориҷӣ",
+          "folder": "books/Асарҳои таълимии хориҷӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "biologiya",
+      "name": "Биология",
+      "folder_raw": "Биология",
+      "emoji": "📚",
+      "color1": "#0891b2",
+      "color2": "#22d3ee",
+      "sort_order": 114,
+      "subs": [
+        {
+          "id": "biologiya",
+          "name": "Биология",
+          "folder_raw": "Биология",
+          "folder": "books/Биология",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "bogh_va_polez",
+      "name": "Боғ ва полез",
+      "folder_raw": "Боғ ва полез",
+      "emoji": "📚",
+      "color1": "#16a34a",
+      "color2": "#86efac",
+      "sort_order": 115,
+      "subs": [
+        {
+          "id": "bogh_va_polez",
+          "name": "Боғ ва полез",
+          "folder_raw": "Боғ ва полез",
+          "folder": "books/Боғ ва полез",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "zabonshinosi",
+      "name": "Забоншиносӣ",
+      "folder_raw": "Забоншиносӣ",
+      "emoji": "📚",
+      "color1": "#be185d",
+      "color2": "#f472b6",
+      "sort_order": 116,
+      "subs": [
+        {
+          "id": "zabonshinosi",
+          "name": "Забоншиносӣ",
+          "folder_raw": "Забоншиносӣ",
+          "folder": "books/Забоншиносӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "zabonhoi_horiji",
+      "name": "Забонҳои хориҷӣ",
+      "folder_raw": "Забонҳои хориҷӣ",
+      "emoji": "📚",
+      "color1": "#64748b",
+      "color2": "#94a3b8",
+      "sort_order": 117,
+      "subs": [
+        {
+          "id": "zabonhoi_horiji",
+          "name": "Забонҳои хориҷӣ",
+          "folder_raw": "Забонҳои хориҷӣ",
+          "folder": "books/Забонҳои хориҷӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "idora_intihobi_korkunon",
+      "name": "Идора, интихоби коркунон",
+      "folder_raw": "Идора, интихоби коркунон",
+      "emoji": "📚",
+      "color1": "#2563eb",
+      "color2": "#60a5fa",
+      "sort_order": 118,
+      "subs": [
+        {
+          "id": "idora_intihobi_korkunon",
+          "name": "Идора, интихоби коркунон",
+          "folder_raw": "Идора, интихоби коркунон",
+          "folder": "books/Идора, интихоби коркунон",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "ilmi",
+      "name": "Илмӣ",
+      "folder_raw": "Илмӣ",
+      "emoji": "🔬",
+      "color1": "#7c3aed",
+      "color2": "#a78bfa",
+      "sort_order": 119,
+      "subs": [
+        {
+          "id": "ilmi",
+          "name": "Илмӣ",
+          "folder_raw": "Илмӣ",
+          "folder": "books/Илмӣ",
+          "emoji": "🔬"
+        },
+        {
+          "id": "ilmi_adabiyotshinosi",
+          "name": "Адабиётшиносӣ",
+          "folder_raw": "Адабиётшиносӣ",
+          "folder": "books/Илмӣ/Адабиётшиносӣ",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_zabonshinosi",
+          "name": "Забоншиносӣ",
+          "folder_raw": "Забоншиносӣ",
+          "folder": "books/Илмӣ/Забоншиносӣ",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_informatika",
+          "name": "Информатика",
+          "folder_raw": "Информатика",
+          "folder": "books/Илмӣ/Информатика",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_kimiyo",
+          "name": "Кимиё",
+          "folder_raw": "Кимиё",
+          "folder": "books/Илмӣ/Кимиё",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_matematika",
+          "name": "Математика",
+          "folder_raw": "Математика",
+          "folder": "books/Илмӣ/Математика",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_pedagogika",
+          "name": "Педагогика",
+          "folder_raw": "Педагогика",
+          "folder": "books/Илмӣ/Педагогика",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_psihologiya",
+          "name": "Психология",
+          "folder_raw": "Психология",
+          "folder": "books/Илмӣ/Психология",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_siyosatshinosi",
+          "name": "Сиёсатшиносӣ",
+          "folder_raw": "Сиёсатшиносӣ",
+          "folder": "books/Илмӣ/Сиёсатшиносӣ",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_tehnologiya",
+          "name": "Технология",
+          "folder_raw": "Технология",
+          "folder": "books/Илмӣ/Технология",
+          "emoji": "📚"
+        },
+        {
+          "id": "ilmi_falsafa",
+          "name": "Фалсафа",
+          "folder_raw": "Фалсафа",
+          "folder": "books/Илмӣ/Фалсафа",
+          "emoji": "🤔"
+        },
+        {
+          "id": "ilmi_huquq",
+          "name": "Ҳуқуқ",
+          "folder_raw": "Ҳуқуқ",
+          "folder": "books/Илмӣ/Ҳуқуқ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "informatika",
+      "name": "Информатика",
+      "folder_raw": "Информатика",
+      "emoji": "📚",
+      "color1": "#0d9488",
+      "color2": "#5eead4",
+      "sort_order": 120,
+      "subs": [
+        {
+          "id": "informatika",
+          "name": "Информатика",
+          "folder_raw": "Информатика",
+          "folder": "books/Информатика",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "islomi",
+      "name": "Исломӣ",
+      "folder_raw": "Исломӣ",
+      "emoji": "📚",
+      "color1": "#d97706",
+      "color2": "#fbbf24",
+      "sort_order": 121,
+      "subs": [
+        {
+          "id": "islomi",
+          "name": "Исломӣ",
+          "folder_raw": "Исломӣ",
+          "folder": "books/Исломӣ",
+          "emoji": "📚"
+        },
+        {
+          "id": "islomi_islom_ahloq",
+          "name": "Ахлоқ",
+          "folder_raw": "Ахлоқ",
+          "folder": "books/Исломӣ/Ислом/Ахлоқ",
+          "emoji": "📚"
+        },
+        {
+          "id": "islomi_islom_digar",
+          "name": "Дигар",
+          "folder_raw": "Дигар",
+          "folder": "books/Исломӣ/Ислом/Дигар",
+          "emoji": "📚"
+        },
+        {
+          "id": "islomi_islom_fiqh",
+          "name": "Фиқҳ",
+          "folder_raw": "Фиқҳ",
+          "folder": "books/Исломӣ/Ислом/Фиқҳ",
+          "emoji": "📚"
+        },
+        {
+          "id": "islomi_islom_quron",
+          "name": "Қуръон",
+          "folder_raw": "Қуръон",
+          "folder": "books/Исломӣ/Ислом/Қуръон",
+          "emoji": "📚"
+        },
+        {
+          "id": "islomi_islom_hadis",
+          "name": "Ҳадис",
+          "folder_raw": "Ҳадис",
+          "folder": "books/Исломӣ/Ислом/Ҳадис",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "kamoloti_shahsi",
+      "name": "Камолоти шахсӣ",
+      "folder_raw": "Камолоти шахсӣ",
+      "emoji": "📚",
+      "color1": "#dc2626",
+      "color2": "#f87171",
+      "sort_order": 122,
+      "subs": [
+        {
+          "id": "kamoloti_shahsi",
+          "name": "Камолоти шахсӣ",
+          "folder_raw": "Камолоти шахсӣ",
+          "folder": "books/Камолоти шахсӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "kitobho_baroi_peshvoi_millat",
+      "name": "КИТОБҲО БАРОИ ПЕШВОИ МИЛЛАТ",
+      "folder_raw": "КИТОБҲО БАРОИ ПЕШВОИ МИЛЛАТ",
+      "emoji": "👑",
+      "color1": "#0891b2",
+      "color2": "#22d3ee",
+      "sort_order": 123,
+      "subs": [
+        {
+          "id": "kitobho_baroi_peshvoi_millat",
+          "name": "КИТОБҲО БАРОИ ПЕШВОИ МИЛЛАТ",
+          "folder_raw": "КИТОБҲО БАРОИ ПЕШВОИ МИЛЛАТ",
+          "folder": "books/КИТОБҲО БАРОИ ПЕШВОИ МИЛЛАТ",
+          "emoji": "👑"
+        }
+      ]
+    },
+    {
+      "id": "manbahoi_digar",
+      "name": "Манбаъҳои дигар",
+      "folder_raw": "Манбаъҳои дигар",
+      "emoji": "📚",
+      "color1": "#16a34a",
+      "color2": "#86efac",
+      "sort_order": 124,
+      "subs": [
+        {
+          "id": "manbahoi_digar",
+          "name": "Манбаъҳои дигар",
+          "folder_raw": "Манбаъҳои дигар",
+          "folder": "books/Манбаъҳои дигар",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "manbahoi_digar",
+      "name": "Манбаҳои дигар",
+      "folder_raw": "Манбаҳои дигар",
+      "emoji": "📚",
+      "color1": "#be185d",
+      "color2": "#f472b6",
+      "sort_order": 125,
+      "subs": [
+        {
+          "id": "manbahoi_digar",
+          "name": "Манбаҳои дигар",
+          "folder_raw": "Манбаҳои дигар",
+          "folder": "books/Манбаҳои дигар",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "malumotnomaho",
+      "name": "Маълумотномаҳо",
+      "folder_raw": "Маълумотномаҳо",
+      "emoji": "📚",
+      "color1": "#64748b",
+      "color2": "#94a3b8",
+      "sort_order": 126,
+      "subs": [
+        {
+          "id": "malumotnomaho",
+          "name": "Маълумотномаҳо",
+          "folder_raw": "Маълумотномаҳо",
+          "folder": "books/Маълумотномаҳо",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "musiqi_raks",
+      "name": "Мусиқӣ. Ракс",
+      "folder_raw": "Мусиқӣ. Ракс",
+      "emoji": "📚",
+      "color1": "#2563eb",
+      "color2": "#60a5fa",
+      "sort_order": 127,
+      "subs": [
+        {
+          "id": "musiqi_raks",
+          "name": "Мусиқӣ. Ракс",
+          "folder_raw": "Мусиқӣ. Ракс",
+          "folder": "books/Мусиқӣ. Ракс",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "pedagogika",
+      "name": "Педагогика",
+      "folder_raw": "Педагогика",
+      "emoji": "📚",
+      "color1": "#7c3aed",
+      "color2": "#a78bfa",
+      "sort_order": 128,
+      "subs": [
+        {
+          "id": "pedagogika",
+          "name": "Педагогика",
+          "folder_raw": "Педагогика",
+          "folder": "books/Педагогика",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "peshvoi_millat",
+      "name": "Пешвои Миллат",
+      "folder_raw": "Пешвои Миллат",
+      "emoji": "👑",
+      "color1": "#0d9488",
+      "color2": "#5eead4",
+      "sort_order": 129,
+      "subs": [
+        {
+          "id": "peshvoi_millat",
+          "name": "Пешвои Миллат",
+          "folder_raw": "Пешвои Миллат",
+          "folder": "books/Пешвои Миллат",
+          "emoji": "👑"
+        }
+      ]
+    },
+    {
+      "id": "ravondarmon_va_mushovira",
+      "name": "Равондармон ва мушовира",
+      "folder_raw": "Равондармон ва мушовира",
+      "emoji": "📚",
+      "color1": "#d97706",
+      "color2": "#fbbf24",
+      "sort_order": 130,
+      "subs": [
+        {
+          "id": "ravondarmon_va_mushovira",
+          "name": "Равондармон ва мушовира",
+          "folder_raw": "Равондармон ва мушовира",
+          "folder": "books/Равондармон ва мушовира",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "ravonshinosii_ijtimoi",
+      "name": "Равоншиносии иҷтимоӣ",
+      "folder_raw": "Равоншиносии иҷтимоӣ",
+      "emoji": "📚",
+      "color1": "#dc2626",
+      "color2": "#f87171",
+      "sort_order": 131,
+      "subs": [
+        {
+          "id": "ravonshinosii_ijtimoi",
+          "name": "Равоншиносии иҷтимоӣ",
+          "folder_raw": "Равоншиносии иҷтимоӣ",
+          "folder": "books/Равоншиносии иҷтимоӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "ravonshinosii_klassik",
+      "name": "Равоншиносии классик",
+      "folder_raw": "Равоншиносии классик",
+      "emoji": "📚",
+      "color1": "#0891b2",
+      "color2": "#22d3ee",
+      "sort_order": 132,
+      "subs": [
+        {
+          "id": "ravonshinosii_klassik",
+          "name": "Равоншиносии классик",
+          "folder_raw": "Равоншиносии классик",
+          "folder": "books/Равоншиносии классик",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "ravonshinosii_k_dakon",
+      "name": "Равоншиносии кўдакон",
+      "folder_raw": "Равоншиносии кўдакон",
+      "emoji": "📚",
+      "color1": "#16a34a",
+      "color2": "#86efac",
+      "sort_order": 133,
+      "subs": [
+        {
+          "id": "ravonshinosii_k_dakon",
+          "name": "Равоншиносии кўдакон",
+          "folder_raw": "Равоншиносии кўдакон",
+          "folder": "books/Равоншиносии кўдакон",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "ravonshinosii_umumi",
+      "name": "Равоншиносии умумӣ",
+      "folder_raw": "Равоншиносии умумӣ",
+      "emoji": "📚",
+      "color1": "#be185d",
+      "color2": "#f472b6",
+      "sort_order": 134,
+      "subs": [
+        {
+          "id": "ravonshinosii_umumi",
+          "name": "Равоншиносии умумӣ",
+          "folder_raw": "Равоншиносии умумӣ",
+          "folder": "books/Равоншиносии умумӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "ravonshinosii_honavodagi",
+      "name": "Равоншиносии хонаводагӣ",
+      "folder_raw": "Равоншиносии хонаводагӣ",
+      "emoji": "📚",
+      "color1": "#64748b",
+      "color2": "#94a3b8",
+      "sort_order": 135,
+      "subs": [
+        {
+          "id": "ravonshinosii_honavodagi",
+          "name": "Равоншиносии хонаводагӣ",
+          "folder_raw": "Равоншиносии хонаводагӣ",
+          "folder": "books/Равоншиносии хонаводагӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "riyozi",
+      "name": "Риёзӣ",
+      "folder_raw": "Риёзӣ",
+      "emoji": "📚",
+      "color1": "#2563eb",
+      "color2": "#60a5fa",
+      "sort_order": 136,
+      "subs": [
+        {
+          "id": "riyozi",
+          "name": "Риёзӣ",
+          "folder_raw": "Риёзӣ",
+          "folder": "books/Риёзӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "rushdi_shahsiyat",
+      "name": "Рушди шахсият",
+      "folder_raw": "Рушди шахсият",
+      "emoji": "📚",
+      "color1": "#7c3aed",
+      "color2": "#a78bfa",
+      "sort_order": 137,
+      "subs": [
+        {
+          "id": "rushdi_shahsiyat",
+          "name": "Рушди шахсият",
+          "folder_raw": "Рушди шахсият",
+          "folder": "books/Рушди шахсият",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "sanati_oroishi",
+      "name": "Санъати ороишӣ",
+      "folder_raw": "Санъати ороишӣ",
+      "emoji": "📚",
+      "color1": "#0d9488",
+      "color2": "#5eead4",
+      "sort_order": 138,
+      "subs": [
+        {
+          "id": "sanati_oroishi",
+          "name": "Санъати ороишӣ",
+          "folder_raw": "Санъати ороишӣ",
+          "folder": "books/Санъати ороишӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "sargarmi",
+      "name": "Саргарми",
+      "folder_raw": "Саргарми",
+      "emoji": "📚",
+      "color1": "#d97706",
+      "color2": "#fbbf24",
+      "sort_order": 139,
+      "subs": [
+        {
+          "id": "sargarmi",
+          "name": "Саргарми",
+          "folder_raw": "Саргарми",
+          "folder": "books/Саргарми",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "sarmoyaguzori",
+      "name": "Сармоягузорӣ",
+      "folder_raw": "Сармоягузорӣ",
+      "emoji": "📚",
+      "color1": "#dc2626",
+      "color2": "#f87171",
+      "sort_order": 140,
+      "subs": [
+        {
+          "id": "sarmoyaguzori",
+          "name": "Сармоягузорӣ",
+          "folder_raw": "Сармоягузорӣ",
+          "folder": "books/Сармоягузорӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "satsiologiya",
+      "name": "Сатсиология",
+      "folder_raw": "Сатсиология",
+      "emoji": "📚",
+      "color1": "#0891b2",
+      "color2": "#22d3ee",
+      "sort_order": 141,
+      "subs": [
+        {
+          "id": "satsiologiya",
+          "name": "Сатсиология",
+          "folder_raw": "Сатсиология",
+          "folder": "books/Сатсиология",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "siyosat_siyosatshinosi",
+      "name": "Сиёсат, Сиёсатшиносӣ",
+      "folder_raw": "Сиёсат, Сиёсатшиносӣ",
+      "emoji": "📚",
+      "color1": "#16a34a",
+      "color2": "#86efac",
+      "sort_order": 142,
+      "subs": [
+        {
+          "id": "siyosat_siyosatshinosi",
+          "name": "Сиёсат, Сиёсатшиносӣ",
+          "folder_raw": "Сиёсат, Сиёсатшиносӣ",
+          "folder": "books/Сиёсат, Сиёсатшиносӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "tabiat_va_hayvonot",
+      "name": "Табиат ва ҳайвонот",
+      "folder_raw": "Табиат ва ҳайвонот",
+      "emoji": "📚",
+      "color1": "#be185d",
+      "color2": "#f472b6",
+      "sort_order": 143,
+      "subs": [
+        {
+          "id": "tabiat_va_hayvonot",
+          "name": "Табиат ва ҳайвонот",
+          "folder_raw": "Табиат ва ҳайвонот",
+          "folder": "books/Табиат ва ҳайвонот",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "tarbiyai_k_dakon",
+      "name": "Тарбияи кўдакон",
+      "folder_raw": "Тарбияи кўдакон",
+      "emoji": "📚",
+      "color1": "#64748b",
+      "color2": "#94a3b8",
+      "sort_order": 144,
+      "subs": [
+        {
+          "id": "tarbiyai_k_dakon",
+          "name": "Тарбияи кўдакон",
+          "folder_raw": "Тарбияи кўдакон",
+          "folder": "books/Тарбияи кўдакон",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "tarih",
+      "name": "Таърих",
+      "folder_raw": "Таърих",
+      "emoji": "🏛",
+      "color1": "#2563eb",
+      "color2": "#60a5fa",
+      "sort_order": 145,
+      "subs": [
+        {
+          "id": "tarih",
+          "name": "Таърих",
+          "folder_raw": "Таърих",
+          "folder": "books/Таърих",
+          "emoji": "🏛"
+        },
+        {
+          "id": "tarih_tarihi_jahon",
+          "name": "Таърихи Ҷаҳон",
+          "folder_raw": "Таърихи Ҷаҳон",
+          "folder": "books/Таърих/Таърихи Ҷаҳон",
+          "emoji": "🏛"
+        }
+      ]
+    },
+    {
+      "id": "falsafa",
+      "name": "Фалсафа",
+      "folder_raw": "Фалсафа",
+      "emoji": "🤔",
+      "color1": "#7c3aed",
+      "color2": "#a78bfa",
+      "sort_order": 146,
+      "subs": [
+        {
+          "id": "falsafa",
+          "name": "Фалсафа",
+          "folder_raw": "Фалсафа",
+          "folder": "books/Фалсафа",
+          "emoji": "🤔"
+        }
+      ]
+    },
+    {
+      "id": "farhangshinosi",
+      "name": "Фарҳангшиносӣ",
+      "folder_raw": "Фарҳангшиносӣ",
+      "emoji": "🎨",
+      "color1": "#0d9488",
+      "color2": "#5eead4",
+      "sort_order": 147,
+      "subs": [
+        {
+          "id": "farhangshinosi",
+          "name": "Фарҳангшиносӣ",
+          "folder_raw": "Фарҳангшиносӣ",
+          "folder": "books/Фарҳангшиносӣ",
+          "emoji": "🎨"
+        }
+      ]
+    },
+    {
+      "id": "fizika",
+      "name": "Физика",
+      "folder_raw": "Физика",
+      "emoji": "📚",
+      "color1": "#d97706",
+      "color2": "#fbbf24",
+      "sort_order": 148,
+      "subs": [
+        {
+          "id": "fizika",
+          "name": "Физика",
+          "folder_raw": "Физика",
+          "folder": "books/Физика",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "filmsozi",
+      "name": "Филмсозӣ",
+      "folder_raw": "Филмсозӣ",
+      "emoji": "🔬",
+      "color1": "#dc2626",
+      "color2": "#f87171",
+      "sort_order": 149,
+      "subs": [
+        {
+          "id": "filmsozi",
+          "name": "Филмсозӣ",
+          "folder_raw": "Филмсозӣ",
+          "folder": "books/Филмсозӣ",
+          "emoji": "🔬"
+        }
+      ]
+    },
+    {
+      "id": "hud_bisoz",
+      "name": "Худ бисоз",
+      "folder_raw": "Худ бисоз",
+      "emoji": "📚",
+      "color1": "#0891b2",
+      "color2": "#22d3ee",
+      "sort_order": 150,
+      "subs": [
+        {
+          "id": "hud_bisoz",
+          "name": "Худ бисоз",
+          "folder_raw": "Худ бисоз",
+          "folder": "books/Худ бисоз",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "huquqshinosi_qonunguzori",
+      "name": "Ҳуқуқшиносӣ, Қонунгузорӣ",
+      "folder_raw": "Ҳуқуқшиносӣ, Қонунгузорӣ",
+      "emoji": "📚",
+      "color1": "#16a34a",
+      "color2": "#86efac",
+      "sort_order": 151,
+      "subs": [
+        {
+          "id": "huquqshinosi_qonunguzori",
+          "name": "Ҳуқуқшиносӣ, Қонунгузорӣ",
+          "folder_raw": "Ҳуқуқшиносӣ, Қонунгузорӣ",
+          "folder": "books/Ҳуқуқшиносӣ, Қонунгузорӣ",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "jughrofiya",
+      "name": "Ҷуғрофия",
+      "folder_raw": "Ҷуғрофия",
+      "emoji": "📚",
+      "color1": "#be185d",
+      "color2": "#f472b6",
+      "sort_order": 152,
+      "subs": [
+        {
+          "id": "jughrofiya",
+          "name": "Ҷуғрофия",
+          "folder_raw": "Ҷуғрофия",
+          "folder": "books/Ҷуғрофия",
+          "emoji": "📚"
+        }
+      ]
+    },
+    {
+      "id": "digar",
+      "name": "Дигар",
+      "folder_raw": "Дигар",
+      "emoji": "📂",
+      "color1": "#64748b",
+      "color2": "#94a3b8",
+      "sort_order": 999,
+      "subs": [
+        {
+          "id": "digar",
+          "name": "Дигар",
+          "folder_raw": "Дигар",
+          "folder": "books/Дигар",
+          "emoji": "📚"
+        }
+      ]
+    }
+  ]
+}
