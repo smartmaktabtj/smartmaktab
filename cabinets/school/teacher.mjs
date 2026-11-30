@@ -10,6 +10,8 @@ import {booksFor,teacherShelf} from '../../shared/teacher-books.mjs';
 import {tabStorage,persistentStore,cabinetFormAction,cabinetPageURL,offlineViewer} from '../../shared/cabinet-runtime.mjs';
 import {selectedDemoSchool as school,demoSchoolNames,readTeacherWorkplaces,teacherWorkplacesKey,findDemoSchools,chooseInstitution} from '../../shared/cabinets.mjs';
 import {validateTeacherProfile} from './teacher-data.mjs';
+import {createCloudClient} from '../../shared/cloud-client.mjs';
+import {getCloudConfig} from '../../shared/cloud-config.mjs';
 const $=id=>document.getElementById(id);
 let storageKey=school ? `smartmaktab.demo.teacher.v1.${school.id}` : null;
 const locales={ru:{tg:'Таджикский',ru:'Русский',classes:'Выберите хотя бы один класс и язык обучения.',
@@ -120,7 +122,41 @@ function reorderButtons(items,index){
  wrap.append(up,down);
  return wrap;
 }
-function loadProfile(){try{return storageKey?validateTeacherProfile(JSON.parse(tabStorage.getItem(storageKey))):null;}catch{return null;}}
+const isCloudSchoolUuid=id=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id||''));
+function loadProfile(){
+ if(!storageKey)return null;
+ try{
+  const rawTab=tabStorage.getItem(storageKey);
+  if(rawTab){
+   const parsed=validateTeacherProfile(JSON.parse(rawTab));
+   if(parsed?.teaching)return parsed;
+  }
+ }catch{}
+ if(!isCloudSchoolUuid(school?.id))return null;
+ try{
+  const rawPersist=persistentStore.getItem(storageKey);
+  if(rawPersist){
+   const parsed=validateTeacherProfile(JSON.parse(rawPersist));
+   if(parsed?.teaching)return parsed;
+  }
+ }catch{}
+ try{
+  const rawProf=persistentStore.getItem('smartmaktab.profile.v1');
+  if(rawProf){
+   const prof=JSON.parse(rawProf);
+   if(!prof?.organizationId||prof.organizationId===school.id){
+    const tPos=prof?.positions?.['school-teacher']||{};
+    const teaching=Array.isArray(prof?.teacherTeaching)&&prof.teacherTeaching.length?prof.teacherTeaching:tPos.teacherTeaching;
+    const language=prof?.teacherLanguage||tPos.teacherLanguage||'tg';
+    if(Array.isArray(teaching)&&teaching.length){
+     const parsed=validateTeacherProfile({teaching,language});
+     if(parsed?.teaching)return parsed;
+    }
+   }
+  }
+ }catch{}
+ return null;
+}
 profile=loadProfile();editing=!profile?.teaching;
 function fillInputs(){editor.set(profile?.teaching??[],profile?.classes??[]);$('instructionLanguage').value=profile?.language??'';}
 function showBooks(row,trigger){pdfReader?.close();activeBook=row;renderBooks();openWorkspaceView('teacherBookPanel',trigger);}
@@ -219,7 +255,43 @@ cabinetFormAction($('teacherProfile'),$('teacherProfile').querySelector('button[
  const next=validateTeacherProfile({teaching:editor.read(),language:$('instructionLanguage').value});
  if(!next?.teaching||editor.missing().length){profileNote='classes';render();return;}
  profile=next;editing=false;profileNote='saved';activeBook=null;pdfReader?.close();
- try{tabStorage.setItem(storageKey,JSON.stringify(next));}catch{profileNote='memory';}
+ const serialized=JSON.stringify(next);
+ try{tabStorage.setItem(storageKey,serialized);}catch{profileNote='memory';}
+ const teacherSubjects=[...new Set((next.teaching||[]).map(x=>x?.subject).filter(Boolean))];
+ if(isCloudSchoolUuid(school?.id)){
+  try{persistentStore.setItem(storageKey,serialized);}catch{}
+  let nextPositionsForCloud=null;
+  try{
+   const rawProf=persistentStore.getItem('smartmaktab.profile.v1')||'{}';
+   const prof=JSON.parse(rawProf)||{};
+   prof.teacherTeaching=next.teaching;
+   prof.teacherClasses=next.classes;
+   prof.teacherLanguage=next.language;
+   prof.teacherSubjects=teacherSubjects;
+   prof.positions={
+    ...(prof.positions||{}),
+    'school-teacher':{
+     ...(prof.positions?.['school-teacher']||{}),
+     teacherTeaching:next.teaching,
+     teacherClasses:next.classes,
+     teacherLanguage:next.language,
+     teacherSubjects,
+    },
+   };
+   nextPositionsForCloud=prof.positions;
+   persistentStore.setItem('smartmaktab.profile.v1',JSON.stringify(prof));
+  }catch{}
+  const cfg=getCloudConfig(persistentStore);
+  if(cfg?.url&&nextPositionsForCloud){
+   const client=createCloudClient({config:cfg,storage:persistentStore,storageKey:'smartmaktab.cloud.session.v1'});
+   if(client.session?.access_token){
+    void client.upsertMyPositionProfiles(school.id,nextPositionsForCloud).catch(()=>{});
+   }
+  }
+ }
+ document.dispatchEvent(new CustomEvent('sm:teacher-profile-updated',{
+  detail:{schoolId:school.id,profile:next,subjects:teacherSubjects},
+ }));
  render();$('teacherEditProfile').focus();
 });
 $('teacherEditProfile').addEventListener('click',()=>{editing=true;profileNote='';fillInputs();render();editor.focus();});

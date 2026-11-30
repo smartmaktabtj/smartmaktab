@@ -1,7 +1,7 @@
 import {
   POSITION_CATALOG,
-  formatPositionTitle,
 } from '../shared/position-catalog.mjs';
+import { subjectLabels } from '../shared/subjects.mjs';
 import {
   DEFAULT_PAGE_MARGINS_MM,
   compressDocPayload,
@@ -15,6 +15,77 @@ import { smConfirm } from '../shared/sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName, setBtnLoading } from '../shared/sm-icons.mjs';
 
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
+
+const SORTED_POSITIONS = [...POSITION_CATALOG].sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99));
+
+const POSITION_GROUPS = [
+  { key: 'school', titleTg: '1. Мактаб (20 вазифа)' },
+  { key: 'office', titleTg: '2. Шӯъбаи маориф (2 вазифа)' },
+  { key: 'raesat', titleTg: '3. Раёсати маориф (2 вазифа)' },
+];
+
+const PREFERRED_SUBJECT_ORDER = [
+  'mathematics',
+  'algebra',
+  'geometry',
+  'informatics',
+  'tajik',
+  'literature',
+  'russian',
+  'english',
+  'german',
+  'french',
+  'physics',
+  'chemistry',
+  'biology',
+  'botany',
+  'geography',
+  'tajik_history',
+  'world_history',
+  'state_and_law',
+  'human_rights',
+  'economics',
+  'ecology',
+  'military_prep',
+  'ethics',
+  'drawing',
+  'nature',
+  'alphabet',
+  'native_language',
+  'art',
+  'music',
+  'physical_education',
+  'technology',
+  'astronomy',
+  'other',
+];
+
+const ORDERED_SUBJECTS = (() => {
+  const seen = new Set();
+  const out = [];
+  for (const code of PREFERRED_SUBJECT_ORDER) {
+    if (Object.hasOwn(subjectLabels, code)) {
+      seen.add(code);
+      out.push({ code, titleTg: subjectLabels[code][0] });
+    }
+  }
+  for (const [code, pair] of Object.entries(subjectLabels)) {
+    if (!seen.has(code)) {
+      seen.add(code);
+      out.push({ code, titleTg: Array.isArray(pair) ? pair[0] : String(pair || code) });
+    }
+  }
+  return out;
+})();
+
+function posTitleTg(posId) {
+  const row = POSITION_CATALOG.find((p) => p.id === posId);
+  return row ? row.titleTg : posId;
+}
+
+function subjectTitleTg(code) {
+  return subjectLabels[code]?.[0] || code;
+}
 
 function bytesToBase64(bytes) {
   let bin = '';
@@ -42,7 +113,7 @@ function formatFileSize(bytes) {
   return `${(n / (1024 * 1024)).toFixed(2)} МБ`;
 }
 
-export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
+export function setupAdminDocumentsPanel({ client, setStatus }) {
   const $ = (id) => document.getElementById(id);
   let catalog = { categories: [], subcategories: [], templates: [] };
   let editingCatId = null;
@@ -60,7 +131,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
     if (!host) return null;
     if (!wordEditor) {
       wordEditor = mountWordEditor(host, {
-        lang: getLang(),
+        lang: 'tg',
         mode: 'admin',
         editMode: 'full',
         initialHtml: '<p style="text-align:center"><strong>{{school.name}}</strong></p><p><br></p><p>Сана: {{date.today}}</p>',
@@ -73,7 +144,6 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
   function syncDocFormatUi() {
     const fmt = $('docTplFormat')?.value === 'pdf' ? 'pdf' : 'word';
     const isPdf = fmt === 'pdf';
-    const lang = getLang();
     const editorHost = $('docTplEditorHost');
     const pdfBox = $('docTplPdfBox');
     const editModeField = $('docTplEditModeField');
@@ -91,23 +161,17 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       };
       if (pendingPdfBytes) {
         setPdfStatusText(pendingPdfFileName || 'document.pdf');
-        if (metaEl) metaEl.textContent = lang === 'ru'
-          ? `Готов к публикации · ${formatFileSize(pendingPdfBytes.byteLength)} · Только просмотр и печать`
-          : `Омода барои нашр · ${formatFileSize(pendingPdfBytes.byteLength)} · Танҳо хондан ва чоп`;
+        if (metaEl) metaEl.textContent = `Омода барои нашр · ${formatFileSize(pendingPdfBytes.byteLength)} · Танҳо хондан ва чоп`;
         if (prevBtn) prevBtn.disabled = false;
       } else if (existingPdfStoragePath) {
         setPdfStatusText(`PDF (${existingPdfStoragePath.split('/').pop()})`);
-        if (metaEl) metaEl.textContent = lang === 'ru'
-          ? `Загружен · ${formatFileSize(existingPdfSizeBytes)} · Только просмотр и печать`
-          : `Боргузорӣ шудааст · ${formatFileSize(existingPdfSizeBytes)} · Танҳо хондан ва чоп`;
+        if (metaEl) metaEl.textContent = `Боргузорӣ шудааст · ${formatFileSize(existingPdfSizeBytes)} · Танҳо хондан ва чоп`;
         if (prevBtn) prevBtn.disabled = false;
       } else {
-        setPdfStatusText(lang === 'ru'
-          ? 'PDF / Скан ещё не выбран'
-          : 'Файли PDF / Скан ҳанӯз интихоб нашудааст');
-        if (metaEl) metaEl.textContent = lang === 'ru'
-          ? 'Выберите файл .pdf или скан (до 15 МБ) выше. Пользователи смогут только читать и печатать без редактирования и скачивания.'
-          : 'Файли .pdf ё сканро (то 15 МБ) дар боло интихоб кунед. Корбарон танҳо хонда ва чоп карда метавонанд (бе таҳрир ва боргирӣ).';
+        setPdfStatusText('Файли PDF / Скан ҳанӯз интихоб нашудааст');
+        if (metaEl) {
+          metaEl.textContent = 'Файли .pdf ё сканро (то 15 МБ) дар боло интихоб кунед. Корбарон танҳо хонда ва чоп карда метавонанд (бе таҳрир ва боргирӣ).';
+        }
         if (prevBtn) prevBtn.disabled = true;
       }
     }
@@ -116,21 +180,53 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
   function renderPositionChecks(containerId, prefix, defaultCheckedCodes = []) {
     const box = $(containerId);
     if (!box) return;
-    const lang = getLang();
     const checkedSet = new Set(defaultCheckedCodes);
-    box.replaceChildren(...POSITION_CATALOG.map((pos) => {
-      const lbl = document.createElement('label');
-      lbl.className = 'adm-pos-check';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.value = pos.id;
-      cb.dataset.posGroup = pos.group;
-      cb.checked = checkedSet.has(pos.id);
-      const span = document.createElement('span');
-      span.textContent = formatPositionTitle(pos.id, lang);
-      lbl.append(cb, span);
-      return lbl;
-    }));
+    const groupCards = [];
+    let ordinal = 0;
+
+    for (const grp of POSITION_GROUPS) {
+      const grpPositions = SORTED_POSITIONS.filter((p) => p.group === grp.key);
+      if (!grpPositions.length) continue;
+
+      const card = document.createElement('div');
+      card.className = 'adm-pos-group-card';
+
+      const head = document.createElement('div');
+      head.className = 'adm-pos-group-head';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = grp.titleTg;
+      head.append(titleSpan);
+      card.append(head);
+
+      const itemsGrid = document.createElement('div');
+      itemsGrid.className = 'adm-pos-group-items';
+
+      for (const pos of grpPositions) {
+        ordinal += 1;
+        const lbl = document.createElement('label');
+        lbl.className = `adm-pos-check${pos.id === 'school-teacher' ? ' is-teacher-role' : ''}`;
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = pos.id;
+        cb.dataset.posGroup = pos.group;
+        cb.checked = checkedSet.has(pos.id);
+        if (prefix === 'tpl') {
+          cb.addEventListener('change', () => syncTemplateTargetUi());
+        }
+        const numSpan = document.createElement('span');
+        numSpan.className = 'adm-pos-num';
+        numSpan.textContent = `${ordinal}.`;
+        const span = document.createElement('span');
+        span.textContent = pos.titleTg;
+        lbl.append(cb, numSpan, span);
+        itemsGrid.append(lbl);
+      }
+
+      card.append(itemsGrid);
+      groupCards.push(card);
+    }
+
+    box.replaceChildren(...groupCards);
   }
 
   function getSelectedPositions(containerId) {
@@ -146,25 +242,139 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
     for (const cb of box.querySelectorAll('input[type="checkbox"]')) {
       cb.checked = set.has(cb.value);
     }
+    if (containerId === 'docTplPositionsBox') {
+      syncTemplateTargetUi();
+    }
+  }
+
+  function renderSubjectChecks(defaultCheckedSubjects = []) {
+    const box = $('docTplSubjectsBox');
+    if (!box) return;
+    const checkedSet = new Set(defaultCheckedSubjects);
+    box.replaceChildren(...ORDERED_SUBJECTS.map((sub, idx) => {
+      const lbl = document.createElement('label');
+      lbl.className = 'adm-pos-check';
+      lbl.dataset.subjectSearchText = sub.titleTg.toLowerCase();
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = sub.code;
+      cb.checked = checkedSet.has(sub.code);
+      cb.addEventListener('change', () => {
+        syncSubjectCounterAndError(false);
+      });
+      const numSpan = document.createElement('span');
+      numSpan.className = 'adm-pos-num';
+      numSpan.textContent = `${idx + 1}.`;
+      const span = document.createElement('span');
+      span.textContent = sub.titleTg;
+      lbl.append(cb, numSpan, span);
+      return lbl;
+    }));
+    syncSubjectCounterAndError(false);
+    filterSubjectCheckboxes();
+  }
+
+  function getSelectedSubjects() {
+    const box = $('docTplSubjectsBox');
+    if (!box) return [];
+    return [...box.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value);
+  }
+
+  function setSelectedSubjects(codes = []) {
+    const box = $('docTplSubjectsBox');
+    if (!box) return;
+    const set = new Set(codes || []);
+    for (const cb of box.querySelectorAll('input[type="checkbox"]')) {
+      cb.checked = set.has(cb.value);
+    }
+    syncSubjectCounterAndError(false);
+  }
+
+  function filterSubjectCheckboxes() {
+    const box = $('docTplSubjectsBox');
+    if (!box) return;
+    const q = ($('docTplSubjectSearch')?.value || '').trim().toLowerCase();
+    for (const lbl of box.querySelectorAll('label.adm-pos-check')) {
+      const txt = lbl.dataset.subjectSearchText || '';
+      lbl.hidden = Boolean(q && !txt.includes(q));
+    }
+  }
+
+  function syncSubjectCounterAndError(forceShowError = false) {
+    const selected = getSelectedSubjects();
+    const badge = $('docTplSubjectsCountBadge');
+    if (badge) {
+      badge.textContent = selected.length === ORDERED_SUBJECTS.length
+        ? `Интихоб шуд: ҳамаи ${selected.length} фан`
+        : `Интихоб шуд: ${selected.length} фан`;
+      badge.className = `pill${selected.length > 0 ? '' : ' warn'}`;
+    }
+    const sec = $('docTplSubjectsSection');
+    const errEl = $('docTplSubjectsError');
+    const showErr = forceShowError && selected.length === 0;
+    if (sec) sec.classList.toggle('has-error', showErr);
+    if (errEl) errEl.hidden = !showErr;
+  }
+
+  function getEffectiveTemplatePositions() {
+    const overrides = getSelectedPositions('docTplPositionsBox');
+    if (overrides.length > 0) return overrides;
+    const catId = $('docTplCatSelect')?.value || '';
+    const cat = (catalog.categories || []).find((c) => c.id === catId);
+    return Array.isArray(cat?.position_codes) ? cat.position_codes : [];
+  }
+
+  function syncTemplateTargetUi() {
+    const overrides = getSelectedPositions('docTplPositionsBox');
+    const effective = getEffectiveTemplatePositions();
+    const summaryEl = $('docTplEffectivePosSummary');
+    if (summaryEl) {
+      if (!effective.length) {
+        summaryEl.textContent = 'Аввал категорияро интихоб кунед ё вазифаҳои ин қолабро дар поён қайд намоед.';
+      } else {
+        const names = effective.slice(0, 6).map(posTitleTg).join('، ')
+          + (effective.length > 6 ? ` ва боз ${effective.length - 6} вазифа` : '');
+        summaryEl.textContent = overrides.length > 0
+          ? `Вазифаҳои интихобшуда барои ҳамин қолаб (${overrides.length}): ${names}`
+          : `Аз категория гирифта мешавад (${effective.length}): ${names}`;
+      }
+    }
+
+    const targetsTeacher = effective.includes('school-teacher');
+    const subSec = $('docTplSubjectsSection');
+    if (subSec) {
+      subSec.hidden = !targetsTeacher;
+      if (!targetsTeacher) {
+        subSec.classList.remove('has-error');
+        if ($('docTplSubjectsError')) $('docTplSubjectsError').hidden = true;
+      }
+    }
+    syncSubjectCounterAndError(false);
   }
 
   function renderCatalogFilterSelects() {
-    const lang = getLang();
     const posFilter = $('docCatalogPosFilter');
     if (posFilter) {
       const prev = posFilter.value;
       posFilter.replaceChildren(
-        new Option(lang === 'ru' ? 'Все 24 должности' : 'Ҳамаи 24 вазифа', ''),
-        ...POSITION_CATALOG.map((p) => new Option(formatPositionTitle(p.id, lang), p.id)),
+        new Option('Ҳамаи 24 вазифа', ''),
+        ...SORTED_POSITIONS.map((p, idx) => new Option(`${idx + 1}. ${p.titleTg}`, p.id)),
       );
       posFilter.value = prev;
     }
 
+    const subFilter = $('docCatalogSubjectFilter');
+    if (subFilter) {
+      const prev = subFilter.value;
+      subFilter.replaceChildren(
+        new Option('Ҳамаи фанҳо', ''),
+        ...ORDERED_SUBJECTS.map((s, idx) => new Option(`${idx + 1}. ${s.titleTg}`, s.code)),
+      );
+      subFilter.value = prev;
+    }
+
     const cats = catalog.categories || [];
-    const catOpts = cats.map((c) => new Option(
-      lang === 'ru' && c.title_ru ? c.title_ru : c.title_tg,
-      c.id,
-    ));
+    const catOpts = cats.map((c) => new Option(c.title_tg || c.title_ru || '—', c.id));
 
     const subCatSel = $('docSubCatSelect');
     if (subCatSel) {
@@ -180,20 +390,19 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       if (cats.some((c) => c.id === prev)) tplCatSel.value = prev;
       syncTplSubcategorySelect();
     }
+    syncTemplateTargetUi();
   }
 
   function syncTplSubcategorySelect() {
-    const lang = getLang();
     const catId = $('docTplCatSelect')?.value || '';
     const subSel = $('docTplSubSelect');
-    if (!subSel) return;
-    const prev = subSel.value;
-    const matching = (catalog.subcategories || []).filter((s) => s.category_id === catId);
-    subSel.replaceChildren(...matching.map((s) => new Option(
-      lang === 'ru' && s.title_ru ? s.title_ru : s.title_tg,
-      s.id,
-    )));
-    if (matching.some((s) => s.id === prev)) subSel.value = prev;
+    if (subSel) {
+      const prev = subSel.value;
+      const matching = (catalog.subcategories || []).filter((s) => s.category_id === catId);
+      subSel.replaceChildren(...matching.map((s) => new Option(s.title_tg || s.title_ru || '—', s.id)));
+      if (matching.some((s) => s.id === prev)) subSel.value = prev;
+    }
+    syncTemplateTargetUi();
   }
 
   function resetCategoryForm() {
@@ -234,7 +443,10 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
     $('docTplSort').value = '100';
     $('docTplStrictNative').checked = false;
     $('docTplFileInput').value = '';
+    if ($('docTplSubjectSearch')) $('docTplSubjectSearch').value = '';
     setSelectedPositions('docTplPositionsBox', []);
+    setSelectedSubjects([]);
+    filterSubjectCheckboxes();
     $('docTplCancelBtn').hidden = true;
     const ed = ensureWordEditor();
     if (ed) {
@@ -242,20 +454,21 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       ed.setHtml('<p style="text-align:center"><strong>{{school.name}}</strong></p><p><br></p>');
     }
     syncDocFormatUi();
+    syncTemplateTargetUi();
   }
 
   function renderCatalogTree() {
     const host = $('docCatalogTree');
     if (!host) return;
-    const lang = getLang();
     const posFilter = $('docCatalogPosFilter')?.value || '';
+    const subFilter = $('docCatalogSubjectFilter')?.value || '';
     const needle = ($('docCatalogSearch')?.value || '').trim().toLowerCase();
     const cats = catalog.categories || [];
     const subs = catalog.subcategories || [];
     const tpls = catalog.templates || [];
 
     if (!cats.length) {
-      host.innerHTML = `<p class="adm-hint">${lang === 'ru' ? 'Категорий пока нет.' : 'Ҳоло категория нест.'}</p>`;
+      host.innerHTML = '<p class="adm-hint">Ҳоло ягон категория сохта нашудааст.</p>';
       return;
     }
 
@@ -267,7 +480,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         if (!hasMatchingTpl) continue;
       }
 
-      const catLabelText = lang === 'ru' && cat.title_ru ? cat.title_ru : cat.title_tg;
+      const catLabelText = cat.title_tg || cat.title_ru || '—';
       const catIconSvg = smIcon(resolveCategoryIconName(cat.icon), 16);
       const catMatchesSearch = !needle || `${cat.title_tg} ${cat.title_ru}`.toLowerCase().includes(needle);
       const catSubs = subs.filter((s) => s.category_id === cat.id);
@@ -279,10 +492,10 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       const sum = document.createElement('summary');
       const left = document.createElement('span');
       left.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
-      const posNames = catPos.slice(0, 3).map((p) => formatPositionTitle(p, lang)).join(', ')
+      const posNames = catPos.slice(0, 3).map(posTitleTg).join('، ')
         + (catPos.length > 3 ? ` +${catPos.length - 3}` : '');
       left.innerHTML = `${catIconSvg}<span>${escapeHtml(catLabelText)}</span> <span class="pill">${escapeHtml(posNames || '—')}</span>`;
-      if (!cat.is_active) left.innerHTML += ' <span class="pill warn">off</span>';
+      if (!cat.is_active) left.innerHTML += ' <span class="pill warn">ғайрифаъол</span>';
 
       const catBtns = document.createElement('span');
       catBtns.className = 'adm-row';
@@ -290,7 +503,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       const editCatBtn = document.createElement('button');
       editCatBtn.type = 'button';
       editCatBtn.className = 'btn alt sm';
-      editCatBtn.setAttribute('aria-label', lang === 'ru' ? 'Изменить' : 'Таҳрир');
+      editCatBtn.setAttribute('aria-label', 'Таҳрир');
       editCatBtn.innerHTML = smIcon('edit', 14);
       editCatBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -309,25 +522,23 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       const delCatBtn = document.createElement('button');
       delCatBtn.type = 'button';
       delCatBtn.className = 'btn danger sm';
-      delCatBtn.setAttribute('aria-label', lang === 'ru' ? 'Удалить' : 'Нест кардан');
+      delCatBtn.setAttribute('aria-label', 'Нест кардан');
       delCatBtn.innerHTML = smIcon('trash', 14);
       delCatBtn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
         const ok = await smConfirm({
-          title: lang === 'ru' ? 'Удалить категорию?' : 'Нест кардани категория',
-          message: lang === 'ru'
-            ? 'Удалить категорию со всеми подкатегориями и шаблонами?'
-            : 'Категория ва ҳамаи қолабҳои онро нест мекунед?',
-          confirmLabel: lang === 'ru' ? 'Удалить' : 'Нест кардан',
-          cancelLabel: lang === 'ru' ? 'Отмена' : 'Бекор',
+          title: 'Нест кардани категория',
+          message: 'Категория ва ҳамаи зеркатегорияву қолабҳои дохили онро нест мекунед?',
+          confirmLabel: 'Нест кардан',
+          cancelLabel: 'Бекор кардан',
           danger: true,
         });
         if (!ok) return;
         try {
           await client.adminDeleteDocumentCategory(cat.id);
           await refreshCatalog();
-          setStatus(lang === 'ru' ? 'Категория удалена' : 'Категория нест шуд');
+          setStatus('Категория нест карда шуд');
         } catch (err) {
           setStatus(err.message, 'error');
         }
@@ -338,17 +549,21 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
 
       const childrenBox = document.createElement('div');
       childrenBox.className = 'adm-tree-children';
+      let visibleSubCount = 0;
 
       for (const sub of catSubs) {
         const subTpls = tpls.filter((t) => {
           if (t.subcategory_id !== sub.id) return false;
-          if (posFilter && !(t.position_codes || catPos).includes(posFilter)) return false;
+          const effPos = (t.position_codes && t.position_codes.length) ? t.position_codes : catPos;
+          if (posFilter && !effPos.includes(posFilter)) return false;
+          if (subFilter && !(t.target_subjects || []).includes(subFilter)) return false;
           if (needle && !catMatchesSearch && !`${t.title_tg} ${t.title_ru} ${sub.title_tg} ${sub.title_ru}`.toLowerCase().includes(needle)) return false;
           return true;
         });
-        if (needle && !catMatchesSearch && !subTpls.length && !`${sub.title_tg} ${sub.title_ru}`.toLowerCase().includes(needle)) {
+        if ((needle || subFilter) && !subTpls.length && (subFilter || (!catMatchesSearch && !`${sub.title_tg} ${sub.title_ru}`.toLowerCase().includes(needle)))) {
           continue;
         }
+        visibleSubCount += 1;
 
         const subRow = document.createElement('div');
         subRow.className = 'adm-tree-node';
@@ -358,7 +573,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         subLbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
         subLbl.innerHTML = smIcon('folderOpen', 15);
         const subLblTxt = document.createElement('span');
-        subLblTxt.textContent = `${lang === 'ru' && sub.title_ru ? sub.title_ru : sub.title_tg}${sub.is_active ? '' : ' (off)'}`;
+        subLblTxt.textContent = `${sub.title_tg || sub.title_ru || '—'}${sub.is_active ? '' : ' (ғайрифаъол)'}`;
         subLbl.append(subLblTxt);
         const subBtns = document.createElement('span');
         subBtns.className = 'adm-row';
@@ -367,7 +582,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         const editSubBtn = document.createElement('button');
         editSubBtn.type = 'button';
         editSubBtn.className = 'btn alt sm';
-        editSubBtn.setAttribute('aria-label', lang === 'ru' ? 'Изменить' : 'Таҳрир');
+        editSubBtn.setAttribute('aria-label', 'Таҳрир');
         editSubBtn.innerHTML = smIcon('edit', 14);
         editSubBtn.addEventListener('click', () => {
           editingSubId = sub.id;
@@ -383,14 +598,14 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         const delSubBtn = document.createElement('button');
         delSubBtn.type = 'button';
         delSubBtn.className = 'btn danger sm';
-        delSubBtn.setAttribute('aria-label', lang === 'ru' ? 'Удалить' : 'Нест кардан');
+        delSubBtn.setAttribute('aria-label', 'Нест кардан');
         delSubBtn.innerHTML = smIcon('trash', 14);
         delSubBtn.addEventListener('click', async () => {
           const ok = await smConfirm({
-            title: lang === 'ru' ? 'Удалить подкатегорию?' : 'Нест кардани зеркатегория',
-            message: lang === 'ru' ? 'Удалить подкатегорию и шаблоны внутри?' : 'Зеркатегорияро нест мекунед?',
-            confirmLabel: lang === 'ru' ? 'Удалить' : 'Нест кардан',
-            cancelLabel: lang === 'ru' ? 'Отмена' : 'Бекор',
+            title: 'Нест кардани зеркатегория',
+            message: 'Зеркатегория ва қолабҳои дохили онро нест мекунед?',
+            confirmLabel: 'Нест кардан',
+            cancelLabel: 'Бекор кардан',
             danger: true,
           });
           if (!ok) return;
@@ -410,15 +625,27 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         for (const tpl of subTpls) {
           const leaf = document.createElement('div');
           leaf.className = 'adm-tree-leaf';
-          const tTitle = lang === 'ru' && tpl.title_ru ? tpl.title_ru : tpl.title_tg;
+          const tTitle = tpl.title_tg || tpl.title_ru || '—';
           const isPdf = tpl.doc_format === 'pdf';
+          const tplSubjects = Array.isArray(tpl.target_subjects) ? tpl.target_subjects : [];
+          let subjectBadge = '';
+          if (tplSubjects.length > 0) {
+            const subLabel = tplSubjects.length >= ORDERED_SUBJECTS.length
+              ? 'Фан: ҳамаи фанҳо'
+              : `Фан: ${tplSubjects.slice(0, 3).map(subjectTitleTg).join('، ')}${tplSubjects.length > 3 ? ` +${tplSubjects.length - 3}` : ''}`;
+            subjectBadge = `<span class="pill">${smIcon('bookOpen', 12)}<span>${escapeHtml(subLabel)}</span></span>`;
+          }
+
           const badges = [
+            subjectBadge,
             isPdf
               ? `<span class="pill warn">${smIcon('filePdf', 12)}<span>PDF · ${escapeHtml(formatFileSize(tpl.pdf_size_bytes))}</span></span>`
-              : `<span class="pill">${escapeHtml(tpl.page_orientation === 'landscape' ? 'A4-L' : 'A4-P')}</span>`,
-            isPdf ? '<span class="pill">read-only</span>' : `<span class="pill">${escapeHtml(tpl.edit_mode)}</span>`,
-            tpl.strict_native_only ? `<span class="pill warn">${smIcon('shieldCheck', 12)}<span>App-Only</span></span>` : '',
-            tpl.status !== 'published' ? '<span class="pill warn">draft</span>' : '',
+              : `<span class="pill">${escapeHtml(tpl.page_orientation === 'landscape' ? 'A4 уфуқӣ' : 'A4 амудӣ')}</span>`,
+            isPdf
+              ? '<span class="pill">танҳо хондан</span>'
+              : `<span class="pill">${escapeHtml(tpl.edit_mode === 'fields_only' ? 'танҳо {{...}}' : 'таҳрири пурра')}</span>`,
+            tpl.strict_native_only ? `<span class="pill warn">${smIcon('shieldCheck', 12)}<span>Танҳо барнома</span></span>` : '',
+            tpl.status !== 'published' ? '<span class="pill warn">лоиҳа</span>' : '',
           ].filter(Boolean).join(' ');
 
           const info = document.createElement('span');
@@ -432,7 +659,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
           const editTplBtn = document.createElement('button');
           editTplBtn.type = 'button';
           editTplBtn.className = 'btn alt sm';
-          editTplBtn.setAttribute('aria-label', lang === 'ru' ? 'Изменить' : 'Таҳрир');
+          editTplBtn.setAttribute('aria-label', 'Таҳрир');
           editTplBtn.innerHTML = smIcon('edit', 14);
           editTplBtn.addEventListener('click', async () => {
             editingTplId = tpl.id;
@@ -457,6 +684,8 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
             $('docTplSort').value = String(tpl.sort_order ?? 100);
             $('docTplStrictNative').checked = Boolean(tpl.strict_native_only);
             setSelectedPositions('docTplPositionsBox', tpl.position_codes || []);
+            setSelectedSubjects(tpl.target_subjects || []);
+            syncTemplateTargetUi();
             $('docTplCancelBtn').hidden = false;
 
             if (!isPdf) {
@@ -484,14 +713,14 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
           const delTplBtn = document.createElement('button');
           delTplBtn.type = 'button';
           delTplBtn.className = 'btn danger sm';
-          delTplBtn.setAttribute('aria-label', lang === 'ru' ? 'Удалить' : 'Нест кардан');
+          delTplBtn.setAttribute('aria-label', 'Нест кардан');
           delTplBtn.innerHTML = smIcon('trash', 14);
           delTplBtn.addEventListener('click', async () => {
             const ok = await smConfirm({
-              title: lang === 'ru' ? 'Удалить шаблон?' : 'Нест кардани қолаб',
-              message: lang === 'ru' ? `Удалить «${tTitle}»?` : `«${tTitle}»-ро нест мекунед?`,
-              confirmLabel: lang === 'ru' ? 'Удалить' : 'Нест кардан',
-              cancelLabel: lang === 'ru' ? 'Отмена' : 'Бекор',
+              title: 'Нест кардани қолаб',
+              message: `Қолаби «${tTitle}»-ро нест мекунед?`,
+              confirmLabel: 'Нест кардан',
+              cancelLabel: 'Бекор кардан',
               danger: true,
             });
             if (!ok) return;
@@ -518,12 +747,16 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         childrenBox.appendChild(subRow);
       }
 
+      if (subFilter && visibleSubCount === 0) {
+        continue;
+      }
+
       det.appendChild(childrenBox);
       nodes.push(det);
     }
 
     host.replaceChildren(...(nodes.length ? nodes : [
-      Object.assign(document.createElement('p'), { className: 'adm-hint', textContent: '—' }),
+      Object.assign(document.createElement('p'), { className: 'adm-hint', textContent: 'Мувофиқи филтр ягон ҳуҷҷат ёфт нашуд.' }),
     ]));
   }
 
@@ -543,16 +776,41 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
     }
   }
 
+  $('docCatPickTeacher')?.addEventListener('click', () => {
+    setSelectedPositions('docCatPositionsBox', ['school-teacher']);
+  });
   $('docCatPickSchool')?.addEventListener('click', () => {
-    setSelectedPositions('docCatPositionsBox', POSITION_CATALOG.filter((p) => p.group === 'school').map((p) => p.id));
+    setSelectedPositions('docCatPositionsBox', SORTED_POSITIONS.filter((p) => p.group === 'school').map((p) => p.id));
   });
   $('docCatPickMaorif')?.addEventListener('click', () => {
-    setSelectedPositions('docCatPositionsBox', POSITION_CATALOG.filter((p) => p.group === 'office').map((p) => p.id));
+    setSelectedPositions('docCatPositionsBox', SORTED_POSITIONS.filter((p) => p.group === 'office').map((p) => p.id));
   });
   $('docCatPickRaesat')?.addEventListener('click', () => {
-    setSelectedPositions('docCatPositionsBox', POSITION_CATALOG.filter((p) => p.group === 'raesat').map((p) => p.id));
+    setSelectedPositions('docCatPositionsBox', SORTED_POSITIONS.filter((p) => p.group === 'raesat').map((p) => p.id));
   });
   $('docCatPickClear')?.addEventListener('click', () => setSelectedPositions('docCatPositionsBox', []));
+
+  $('docTplPickTeacher')?.addEventListener('click', () => {
+    setSelectedPositions('docTplPositionsBox', ['school-teacher']);
+  });
+  $('docTplPickSchool')?.addEventListener('click', () => {
+    setSelectedPositions('docTplPositionsBox', SORTED_POSITIONS.filter((p) => p.group === 'school').map((p) => p.id));
+  });
+  $('docTplPickMaorif')?.addEventListener('click', () => {
+    setSelectedPositions('docTplPositionsBox', SORTED_POSITIONS.filter((p) => p.group === 'office').map((p) => p.id));
+  });
+  $('docTplPickRaesat')?.addEventListener('click', () => {
+    setSelectedPositions('docTplPositionsBox', SORTED_POSITIONS.filter((p) => p.group === 'raesat').map((p) => p.id));
+  });
+  $('docTplPickClear')?.addEventListener('click', () => setSelectedPositions('docTplPositionsBox', []));
+
+  $('docTplSubjectSearch')?.addEventListener('input', filterSubjectCheckboxes);
+  $('docTplPickAllSubjects')?.addEventListener('click', () => {
+    setSelectedSubjects(ORDERED_SUBJECTS.map((s) => s.code));
+  });
+  $('docTplClearSubjects')?.addEventListener('click', () => {
+    setSelectedSubjects([]);
+  });
 
   $('docCatCancelBtn')?.addEventListener('click', resetCategoryForm);
   $('docSubCancelBtn')?.addEventListener('click', resetSubcategoryForm);
@@ -560,6 +818,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
   $('docTplCatSelect')?.addEventListener('change', syncTplSubcategorySelect);
   $('docTplFormat')?.addEventListener('change', syncDocFormatUi);
   $('docCatalogPosFilter')?.addEventListener('change', renderCatalogTree);
+  $('docCatalogSubjectFilter')?.addEventListener('change', renderCatalogTree);
   $('docCatalogSearch')?.addEventListener('input', renderCatalogTree);
   $('docCatalogRefreshBtn')?.addEventListener('click', refreshCatalog);
 
@@ -574,7 +833,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
           template_id: editingTplId,
           pdf_storage_path: existingPdfStoragePath,
         });
-        if (!res?.pdf_b64) throw new Error(res?.error || 'PDF missing');
+        if (!res?.pdf_b64) throw new Error(res?.error || 'PDF ёфт нашуд');
         return base64ToBytes(res.pdf_b64);
       } : undefined,
     });
@@ -584,7 +843,6 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
   $('docTplFileInput')?.addEventListener('change', async (e) => {
     const file = e.target?.files?.[0];
     if (!file) return;
-    const lang = getLang();
     try {
       const nameNoExt = file.name.replace(/\.[^.]+$/, '');
       if (!$('docTplTitleTg').value.trim()) $('docTplTitleTg').value = nameNoExt;
@@ -593,21 +851,13 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       if (lowName.endsWith('.pdf') || file.type === 'application/pdf') {
         const bytes = new Uint8Array(await file.arrayBuffer());
         if (bytes.byteLength < 8 || bytes.byteLength > MAX_PDF_BYTES) {
-          setStatus(
-            lang === 'ru'
-              ? 'Размер PDF должен быть от 8 байт до 15 МБ'
-              : 'Андозаи PDF бояд то 15 МБ бошад',
-            'error',
-          );
+          setStatus('Андозаи файли PDF бояд то 15 МБ бошад', 'error');
           e.target.value = '';
           return;
         }
         const isPdfHeader = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
         if (!isPdfHeader) {
-          setStatus(
-            lang === 'ru' ? 'Выбранный файл не является корректным PDF' : 'Файли интихобшуда PDF-и дуруст нест',
-            'error',
-          );
+          setStatus('Файли интихобшуда PDF-и дуруст нест', 'error');
           e.target.value = '';
           return;
         }
@@ -615,7 +865,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         pendingPdfFileName = file.name;
         if ($('docTplFormat')) $('docTplFormat').value = 'pdf';
         syncDocFormatUi();
-        setStatus(lang === 'ru' ? `PDF «${file.name}» готов к публикации` : `PDF «${file.name}» барои нашр омода аст`);
+        setStatus(`Файли PDF «${file.name}» барои нашр омода аст`);
         return;
       }
 
@@ -635,9 +885,9 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         ed?.setPageSetup(model.pageOrientation, model.pageMarginsMm);
         ed?.setHtml(model.html);
       }
-      setStatus(lang === 'ru' ? 'Файл загружен в редактор' : 'Файл ба редактор ворид шуд');
+      setStatus('Файл ба редактор ворид шуд');
     } catch (err) {
-      setStatus(err?.message || 'Import error', 'error');
+      setStatus(err?.message || 'Хатои вориди файл', 'error');
     }
   });
 
@@ -645,7 +895,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
     e.preventDefault();
     const posCodes = getSelectedPositions('docCatPositionsBox');
     if (!posCodes.length) {
-      setStatus(getLang() === 'ru' ? 'Выберите хотя бы одну должность' : 'Ақаллан як вазифаро интихоб кунед', 'error');
+      setStatus('Ақаллан як вазифаро интихоб намоед', 'error');
       return;
     }
     const saveBtn = $('docCatSaveBtn');
@@ -662,7 +912,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       });
       resetCategoryForm();
       await refreshCatalog();
-      setStatus(getLang() === 'ru' ? 'Категория сохранена' : 'Категория захира шуд');
+      setStatus('Категория бо муваффақият захира шуд');
     } catch (err) {
       setStatus(err.message, 'error');
     } finally {
@@ -685,7 +935,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
       });
       resetSubcategoryForm();
       await refreshCatalog();
-      setStatus(getLang() === 'ru' ? 'Подкатегория сохранена' : 'Зеркатегория захира шуд');
+      setStatus('Зеркатегория бо муваффақият захира шуд');
     } catch (err) {
       setStatus(err.message, 'error');
     } finally {
@@ -695,18 +945,28 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
 
   $('docTplForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const lang = getLang();
     const fmt = $('docTplFormat')?.value === 'pdf' ? 'pdf' : 'word';
     const titleTg = $('docTplTitleTg').value.trim();
     const posOverrides = getSelectedPositions('docTplPositionsBox');
+    const effectivePos = getEffectiveTemplatePositions();
+    const requiresTeacherSubject = effectivePos.includes('school-teacher');
+    const targetSubjects = requiresTeacherSubject ? getSelectedSubjects() : [];
     const saveBtn = $('docTplSaveBtn');
+
+    if (requiresTeacherSubject && targetSubjects.length === 0) {
+      const subSec = $('docTplSubjectsSection');
+      if (subSec) {
+        subSec.hidden = false;
+        subSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      syncSubjectCounterAndError(true);
+      setStatus('Интихоби фанни омӯзгор ҳатмист! Лутфан ҳадди ақал як фанро интихоб намоед.', 'error');
+      return;
+    }
 
     if (fmt === 'pdf') {
       if (!pendingPdfBytes && !existingPdfStoragePath) {
-        setStatus(
-          lang === 'ru' ? 'Выберите PDF или скан для публикации' : 'Барои нашр файли PDF ё сканро интихоб кунед',
-          'error',
-        );
+        setStatus('Барои нашр файли PDF ё сканро интихоб намоед', 'error');
         return;
       }
       setBtnLoading(saveBtn, true);
@@ -717,6 +977,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
           p_category_id: $('docTplCatSelect').value,
           p_subcategory_id: $('docTplSubSelect').value,
           p_position_codes: posOverrides,
+          p_target_subjects: targetSubjects,
           p_title_tg: titleTg,
           p_title_ru: $('docTplTitleRu').value.trim(),
           p_description_tg: $('docTplDescTg').value.trim(),
@@ -744,13 +1005,14 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
             pdf_b64: bytesToBase64(pendingPdfBytes),
           });
           if (!uploadRes?.pdf_storage_path) {
-            throw new Error(uploadRes?.error || 'PDF upload failed');
+            throw new Error(uploadRes?.error || 'Хатои боргузории PDF');
           }
           await client.adminUpsertDocumentTemplate({
             p_id: tplId,
             p_category_id: $('docTplCatSelect').value,
             p_subcategory_id: $('docTplSubSelect').value,
             p_position_codes: posOverrides,
+            p_target_subjects: targetSubjects,
             p_title_tg: titleTg,
             p_title_ru: $('docTplTitleRu').value.trim(),
             p_description_tg: $('docTplDescTg').value.trim(),
@@ -773,9 +1035,9 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
 
         resetTemplateForm();
         await refreshCatalog();
-        setStatus(lang === 'ru' ? 'PDF-документ опубликован' : 'Ҳуҷҷати PDF нашр шуд');
+        setStatus('Ҳуҷҷати PDF бо муваффақият нашр шуд');
       } catch (err) {
-        setStatus(err?.message || 'PDF save error', 'error');
+        setStatus(err?.message || 'Хатои нашри PDF', 'error');
       } finally {
         setBtnLoading(saveBtn, false);
       }
@@ -792,6 +1054,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
         p_category_id: $('docTplCatSelect').value,
         p_subcategory_id: $('docTplSubSelect').value,
         p_position_codes: posOverrides,
+        p_target_subjects: targetSubjects,
         p_title_tg: titleTg,
         p_title_ru: $('docTplTitleRu').value.trim(),
         p_description_tg: $('docTplDescTg').value.trim(),
@@ -831,6 +1094,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
               p_category_id: $('docTplCatSelect').value,
               p_subcategory_id: $('docTplSubSelect').value,
               p_position_codes: posOverrides,
+              p_target_subjects: targetSubjects,
               p_title_tg: titleTg,
               p_title_ru: $('docTplTitleRu').value.trim(),
               p_description_tg: $('docTplDescTg').value.trim(),
@@ -857,7 +1121,7 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
 
       resetTemplateForm();
       await refreshCatalog();
-      setStatus(lang === 'ru' ? 'Шаблон сохранён' : 'Қолаб захира шуд');
+      setStatus('Қолаби ҳуҷҷат бо муваффақият нашр ва захира шуд');
     } catch (err) {
       setStatus(err.message, 'error');
     } finally {
@@ -867,17 +1131,21 @@ export function setupAdminDocumentsPanel({ client, getLang, setStatus }) {
 
   renderPositionChecks('docCatPositionsBox', 'cat');
   renderPositionChecks('docTplPositionsBox', 'tpl');
+  renderSubjectChecks([]);
   ensureWordEditor();
   syncDocFormatUi();
+  syncTemplateTargetUi();
 
   return {
     refresh: refreshCatalog,
     rerenderLabels: () => {
       renderPositionChecks('docCatPositionsBox', 'cat', getSelectedPositions('docCatPositionsBox'));
       renderPositionChecks('docTplPositionsBox', 'tpl', getSelectedPositions('docTplPositionsBox'));
+      renderSubjectChecks(getSelectedSubjects());
       renderCatalogFilterSelects();
       renderCatalogTree();
       syncDocFormatUi();
+      syncTemplateTargetUi();
     },
   };
 }

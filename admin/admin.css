@@ -719,23 +719,124 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
 .adm-doc-sections { display: grid; gap: 12px; }
 .adm-pos-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 6px;
-  max-height: 180px;
-  overflow: auto;
-  padding: 8px;
+  gap: 10px;
+}
+.adm-pos-group-card {
+  padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 11px;
   background: var(--panel-alt);
+}
+.adm-pos-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.adm-pos-group-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 6px;
 }
 .adm-pos-check {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.82rem;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 0.83rem;
+  line-height: 1.28;
   cursor: pointer;
+  transition: border-color .14s, background .14s;
 }
-.adm-pos-check input { width: auto; }
+.adm-pos-check:hover {
+  border-color: var(--accent);
+}
+.adm-pos-check:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
+}
+.adm-pos-check.is-teacher-role {
+  border-style: dashed;
+}
+.adm-pos-check input { width: auto; flex-shrink: 0; }
+.adm-pos-num {
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.68;
+  min-width: 20px;
+}
+.adm-doc-effective-pos {
+  margin-bottom: 8px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel-alt);
+  font-size: 0.83rem;
+  color: var(--ink);
+}
+.adm-subjects-card {
+  padding: 12px 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 12px;
+  background: var(--panel-alt);
+  display: grid;
+  gap: 10px;
+}
+.adm-subjects-card.has-error {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-bg);
+}
+.adm-subjects-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.adm-subjects-head strong {
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+.adm-subjects-hint {
+  margin: 3px 0 0;
+  font-size: 0.81rem;
+  color: var(--sub);
+  line-height: 1.4;
+}
+.adm-subjects-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.adm-subjects-toolbar input[type="search"] {
+  flex: 1 1 260px;
+}
+.adm-subjects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+}
+.adm-subjects-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  font-size: 0.83rem;
+  font-weight: 650;
+}
 .adm-docx-import-bar {
   display: flex;
   flex-wrap: wrap;

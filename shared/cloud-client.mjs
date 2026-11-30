@@ -284,7 +284,11 @@ export function createCloudClient({
     adminSaveContentRevision: args => rpc('admin_save_content_revision', args),
     adminRollbackContentRevision: args => rpc('admin_rollback_content_revision', args),
     adminMarkContentPublished: args => rpc('admin_mark_content_published', args),
-    getPositionDocumentLibrary: (positionCode, orgId = null) => rpc('get_position_document_library', { p_position_code: positionCode, p_org_id: orgId }),
+    getPositionDocumentLibrary: (positionCode, orgId = null, subjectCodes = null) => rpc('get_position_document_library', {
+      p_position_code: positionCode,
+      p_org_id: orgId,
+      ...(Array.isArray(subjectCodes) ? { p_subject_codes: subjectCodes } : {}),
+    }),
     createUserDocumentFolder: name => rpc('create_user_document_folder', { p_name: name }),
     renameUserDocumentFolder: (id, name) => rpc('rename_user_document_folder', { p_id: id, p_name: name }),
     deleteUserDocumentFolder: id => rpc('delete_user_document_folder', { p_id: id }),

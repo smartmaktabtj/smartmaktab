@@ -412,6 +412,57 @@ export function setupDocumentSidebar({
     }
   }
 
+  function resolveTeacherSubjectCodes() {
+    if (cabinetId !== 'school-teacher') return null;
+    const s = typeof getSchool === 'function' ? getSchool() : null;
+    const schoolId = s?.id || persistentStore?.getItem?.('smartmaktab.cloud.last_org.v1') || '';
+    const out = new Set();
+    const collectFromTeaching = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const row of arr) {
+        const sub = typeof row === 'string' ? row : row?.subject;
+        if (sub && typeof sub === 'string') out.add(sub.trim());
+      }
+    };
+    const readJson = (key) => {
+      if (!key) return null;
+      for (const store of [
+        typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+        persistentStore || null,
+        typeof localStorage !== 'undefined' ? localStorage : null,
+      ]) {
+        try {
+          const raw = store?.getItem?.(key);
+          if (raw) return JSON.parse(raw);
+        } catch {}
+      }
+      return null;
+    };
+
+    if (schoolId) {
+      const tProf = readJson(`smartmaktab.demo.teacher.v1.${schoolId}`);
+      collectFromTeaching(tProf?.teaching);
+    }
+    if (!out.size) {
+      const uProf = readJson('smartmaktab.profile.v1');
+      collectFromTeaching(uProf?.teacherSubjects);
+      collectFromTeaching(uProf?.teacherTeaching);
+      const tPos = uProf?.positions?.['school-teacher'];
+      collectFromTeaching(tPos?.teacherSubjects);
+      collectFromTeaching(tPos?.teacherTeaching);
+    }
+    if (!out.size) {
+      const ctx = readJson('smartmaktab.cloud.context.v1');
+      const pd = ctx?.profile?.profile_details;
+      collectFromTeaching(pd?.teacherSubjects);
+      collectFromTeaching(pd?.teacherTeaching);
+      const memPos = Array.isArray(ctx?.memberships) ? ctx.memberships[0]?.position_profiles?.['school-teacher'] : null;
+      collectFromTeaching(memPos?.teacherSubjects);
+      collectFromTeaching(memPos?.teacherTeaching);
+    }
+    return [...out].filter(Boolean);
+  }
+
   async function refreshLibrary() {
     const { client, hasSession } = getCloudSessionAndClient();
     if (!client || !hasSession) {
@@ -425,8 +476,20 @@ export function setupDocumentSidebar({
     render();
     try {
       const orgId = resolveCloudOrgId();
-      const res = await client.getPositionDocumentLibrary(cabinetId, orgId);
-      library = res && typeof res === 'object' ? res : { categories: [], subcategories: [], templates: [], folders: [], items: [], quota: {} };
+      const subjectCodes = resolveTeacherSubjectCodes();
+      const res = await client.getPositionDocumentLibrary(cabinetId, orgId, subjectCodes);
+      const nextLib = res && typeof res === 'object'
+        ? res
+        : { categories: [], subcategories: [], templates: [], folders: [], items: [], quota: {} };
+      if (cabinetId === 'school-teacher') {
+        const subjectSet = new Set(subjectCodes || []);
+        nextLib.templates = (Array.isArray(nextLib.templates) ? nextLib.templates : []).filter((tpl) => {
+          const targets = Array.isArray(tpl?.target_subjects) ? tpl.target_subjects.filter(Boolean) : [];
+          if (!targets.length) return true;
+          return targets.some((code) => subjectSet.has(code));
+        });
+      }
+      library = nextLib;
     } catch (err) {
       loadError = err?.message || 'load_failed';
     } finally {
@@ -1112,7 +1175,13 @@ export function setupDocumentSidebar({
       if (!cats.length || !tpls.length) {
         const p = document.createElement('p');
         p.className = 'sm-doc-empty';
-        p.textContent = t.emptyCats;
+        if (cabinetId === 'school-teacher' && !(resolveTeacherSubjectCodes() || []).length) {
+          p.textContent = lang === 'ru'
+            ? 'Чтобы увидеть материалы и документы по своему предмету, сначала выберите и сохраните свой предмет в разделе «Настройка работы».'
+            : 'Барои дидани мавод ва ҳуҷҷатҳои фанни худ, аввал дар бахши «Танзими корӣ» фан ва синфҳои худро интихоб карда сабт намоед.';
+        } else {
+          p.textContent = t.emptyCats;
+        }
         host.appendChild(p);
         return;
       }
@@ -1171,7 +1240,13 @@ export function setupDocumentSidebar({
       if (!shown) {
         const p = document.createElement('p');
         p.className = 'sm-doc-empty';
-        p.textContent = t.emptyCats;
+        if (cabinetId === 'school-teacher' && !(resolveTeacherSubjectCodes() || []).length) {
+          p.textContent = lang === 'ru'
+            ? 'Чтобы увидеть материалы и документы по своему предмету, сначала выберите и сохраните свой предмет в разделе «Настройка работы».'
+            : 'Барои дидани мавод ва ҳуҷҷатҳои фанни худ, аввал дар бахши «Танзими корӣ» фан ва синфҳои худро интихоб карда сабт намоед.';
+        } else {
+          p.textContent = t.emptyCats;
+        }
         host.appendChild(p);
       }
       return;
@@ -1388,6 +1463,7 @@ export function setupDocumentSidebar({
   document.addEventListener('cabinet:language', () => render());
   document.addEventListener('cabinet:school', () => refreshLibrary());
   document.addEventListener('sm:cloud-context-changed', () => refreshLibrary());
+  document.addEventListener('sm:teacher-profile-updated', () => refreshLibrary());
 
   refreshLibrary();
   return { refresh: refreshLibrary, render };

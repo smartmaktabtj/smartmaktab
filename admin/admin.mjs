@@ -147,20 +147,21 @@ const copy = {
     tabPlans: 'Тарифҳои вазифаҳо ва реквизитҳо',
     tabPayments: 'Чекҳои пардохт (OCR)',
     tabDocuments: 'Ҳуҷҷатҳо ва қолабҳо',
-    docsHint: 'Дар ин бахш барои ҳар як аз 24 вазифа категорияҳо, зеркатегорияҳо ва қолабҳои ҳуҷҷатҳоро созед ё файли .docx/.txt бор кунед. Тегҳои {{school.name}}, {{director.full_name}}, {{table.students}} ба таври худкор пур мешаванд.',
-    docCatSection: '1. Категорияи ҳуҷҷатҳо (бо интихоби 1 ё якчанд вазифа)',
+    docsHint: 'Барои ҳамаи 24 вазифа категорияҳо, зеркатегорияҳо ва қолабҳои ҳуҷҷатҳоро бо тартиб созед ва нашр намоед. Ҳангоми нашри ҳуҷҷат барои «Омӯзгор» интихоби фан ҳатмист, то ҳар як омӯзгор танҳо маводи фанни худро бубинад.',
+    docCatSection: '1. Категорияи ҳуҷҷатҳо (бо интихоби вазифаҳо)',
     docSubSection: '2. Зеркатегория (қисмат дар дохили категория)',
-    docTplSection: '3. Сохтани қолаб / вориди .docx ва таҳрири мини-Word',
-    docTitleTg: 'Ном (Тоҷикӣ)',
-    docTitleRu: 'Название (Русский)',
+    docTplSection: '3. Нашри қолаби ҳуҷҷат (.docx / PDF / Мини-Word)',
+    docTitleTg: 'Номи тоҷикӣ *',
+    docTitleRu: 'Номи русӣ (ихтиёрӣ)',
     docDescTg: 'Тавсифи кӯтоҳ',
     docIcon: 'Нишона (Иконка)',
-    docSort: 'Тартиб',
-    docPositionsLabel: 'Ба кадом вазифаҳо дастрас бошад:',
-    docPickSchool: 'Ҳамаи 20 мактабӣ',
-    docPickMaorif: 'Маориф (2)',
-    docPickRaesat: 'Раёсат (2)',
-    docPickClear: 'Пок кардан',
+    docSort: 'Тартиби намоиш',
+    docPositionsLabel: 'Ба кадом вазифаҳо дастрас бошад (бо тартиб):',
+    docPickTeacher: 'Танҳо Омӯзгор',
+    docPickSchool: 'Мактаб (20)',
+    docPickMaorif: 'Шӯъбаи маориф (2)',
+    docPickRaesat: 'Раёсати маориф (2)',
+    docPickClear: 'Тоза кардан',
     docSaveCat: 'Захира кардани категория',
     docSaveSub: 'Захира кардани зеркатегория',
     docSaveTpl: 'Захира ва нашри қолаб',
@@ -175,11 +176,11 @@ const copy = {
     docEditMode: 'Реҷаи таҳрири корбар',
     docEditFull: 'Таҳрири пурра (ҳамаи матн)',
     docEditFields: 'Танҳо майдонҳои {{...}} (қулфшуда)',
-    docStatus: 'Ҳолат',
+    docStatus: 'Ҳолати нашр',
     docStatusPublished: 'Нашршуда (ба корбарон намоён)',
     docStatusDraft: 'Лоиҳа (пинҳон)',
     docStrictNative: 'Танҳо дар барномаи Windows / Android кушода шавад',
-    docTplPosHint: 'Вазифаҳои хос барои ин қолаб (агар холӣ монад, аз категория гирифта мешавад):',
+    docTplPosHint: 'Вазифаҳои хос барои ин қолаб (агар интихоб нашавад — аз категория гирифта мешавад):',
     docImportFileLabel: 'Вориди файли омода (.docx, .txt ё .pdf / скан то 15 МБ):',
     docCatalogTreeTitle: 'Дарахти қолабҳои мавҷуда (Категория → Зеркатегория → Файлҳо)',
     orgsHint: 'Ин ҷо сохтори маъмуриро идора кунед: Раёсат (вилоят) → Шуъбаи маориф (шаҳр/ноҳия) → Мактаб. Барои тағйир тугмаи «Таҳрир» ва барои нест кардан «Нест кардан»-ро пахш кунед.',
@@ -922,7 +923,8 @@ function renderSummaryBar() {
 function applyTranslations() {
   document.documentElement.lang = lang;
   for (const el of document.querySelectorAll('[data-t]')) {
-    el.textContent = t(el.dataset.t);
+    const forceTg = Boolean(el.closest('[data-pane="documents"]'));
+    el.textContent = forceTg ? (copy.tg[el.dataset.t] ?? t(el.dataset.t)) : t(el.dataset.t);
   }
   applyTheme(theme);
   const langBtn = $('admLangToggle');
@@ -2876,9 +2878,19 @@ function renderPaymentsAndAnalytics() {
       for (const s of strikes.slice(0, 3)) {
         const sLine = document.createElement('div');
         sLine.className = 'adm-meta';
-        const reasonTxt = s.reason === 'duplicate_other_user'
-          ? (isRu ? `Чужой чек (уже отпр.: ${s.matched_user_login || '—'})` : `Чеки бегона (${s.matched_user_login || '—'})`)
-          : (isRu ? 'Старый чек до создания аккаунта' : 'Чеки пеш аз кушодани ҳисоб');
+        let reasonTxt = '';
+        if (s.reason === 'duplicate_other_user') {
+          reasonTxt = isRu
+            ? `Чужой чек (уже отпр.: ${s.matched_user_login || '—'})`
+            : `Чеки бегона (${s.matched_user_login || '—'})`;
+        } else if (s.reason === 'wrong_recipient') {
+          const gotRecip = s.details?.recipient_account || '—';
+          reasonTxt = isRu
+            ? `Перевод на чужой номер (${gotRecip} вместо 907972295)`
+            : `Интиқол ба рақами бегона (${gotRecip} ба ҷои 907972295)`;
+        } else {
+          reasonTxt = isRu ? 'Старый чек до создания аккаунта' : 'Чеки пеш аз кушодани ҳисоб';
+        }
         sLine.textContent = `• ${String(s.created_at || '').slice(0, 16).replace('T', ' ')} — ${reasonTxt}${s.transaction_id ? ` (TX:${s.transaction_id})` : ''}`;
         td3.append(sLine);
       }

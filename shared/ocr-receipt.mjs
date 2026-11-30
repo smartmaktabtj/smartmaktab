@@ -1,11 +1,14 @@
 import { getCloudConfig } from './cloud-config.mjs';
 
+export const OFFICIAL_RECIPIENT_LAST9 = '907972295';
+export const OFFICIAL_RECIPIENT_ACCOUNT = '992907972295';
+
 export const DEFAULT_PAYMENT_TARIFF = Object.freeze({
   code: 'trial_10',
   priceTjs: 10,
   durationDays: 30,
   recipientPhone: '+992 907972295',
-  recipientAccount: '992907972295',
+  recipientAccount: OFFICIAL_RECIPIENT_ACCOUNT,
   providers: Object.freeze(['amonat', 'dcity']),
 });
 
@@ -14,6 +17,12 @@ export function normalizeRecipientAccount(raw) {
   if (digits.length === 9) return `992${digits}`;
   if (digits.length >= 10 && digits.length <= 15) return digits;
   return null;
+}
+
+export function isOfficialRecipientAccount(raw, expectedLast9 = OFFICIAL_RECIPIENT_LAST9) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length < 9) return false;
+  return digits.slice(-9) === String(expectedLast9 || OFFICIAL_RECIPIENT_LAST9).replace(/\D/g, '').slice(-9);
 }
 
 export async function hashReceiptBytes(bytes) {
@@ -53,19 +62,27 @@ export function parseReceiptText(text) {
   const rawStr = String(text || '');
   const normalized = rawStr.replace(/\s+/g, ' ').trim();
 
-  // Bank/provider detection (check Amonatbonk / AMO*** first because transfers to DC Wallet include "DC Кошелек").
+  // Bank/provider detection (check Amonatbonk / AMO*** / Счет зачисления+списания first because transfers to DC Wallet include "DC Кошелек").
   let detectedProvider = null;
-  if (/амонатбонк|амонат|\bamo\*+/i.test(normalized)) detectedProvider = 'amonat';
-  else if (/душанбе\s+сити|dushanbe\s+city|510022404|dc\s*\(по\s+номеру|dc\s+next/i.test(normalized)) detectedProvider = 'dcity';
-  else if (/алиф|alif/i.test(normalized)) detectedProvider = 'alif';
-  else if (/эсхата|eskhata/i.test(normalized)) detectedProvider = 'eskhata';
-  else if (/спитамен|spitamen/i.test(normalized)) detectedProvider = 'spitamen';
+  if (
+    /амонатбонк|амонат|\bamo\*+|(?:сч[её]т\s+зачисления[\s\S]*сч[её]т\s+списания)/iu.test(normalized)
+  ) {
+    detectedProvider = 'amonat';
+  } else if (
+    /душанбе\s+сити|dushanbe\s+city|510022404|\bdc\s+city\b|\bdc\s+cry\b|dc\s*\(по\s+номеру|dc\s+next/iu.test(
+      normalized,
+    )
+  ) {
+    detectedProvider = 'dcity';
+  } else if (/алиф|alif/iu.test(normalized)) detectedProvider = 'alif';
+  else if (/эсхата|eskhata/iu.test(normalized)) detectedProvider = 'eskhata';
+  else if (/спитамен|spitamen/iu.test(normalized)) detectedProvider = 'spitamen';
 
   // Primary amount extraction prefers explicit operation/debit labels before falling back to currency tokens.
   const labeledAmount = normalized.match(
-    /(?:сумма\s+операции|сумма\s+списания|сумма\s+перевода|сумма\s+оплаты|сумма\s+платежа|сумма|мабла[ғг]\w*)\s*:+\s*(\d{1,6}(?:[.,]\d{1,2})?)/i,
+    /(?:сумма\s+операции|сумма\s+списания|сумма\s+перевода|сумма\s+оплаты|сумма\s+платежа|сумма|мабла[ғг][а-яёӣӯқҳҷғ]*)\s*:+\s*(\d{1,6}(?:[.,]\d{1,2})?)/iu,
   );
-  const currencyMatches = [...normalized.matchAll(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:сомон[иӣ]?|tjs|смн|с\.|руб|usd)/gi)];
+  const currencyMatches = [...normalized.matchAll(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:сомон[иӣ]?|tjs|смн|с\.|руб|usd)/giu)];
   const amounts = currencyMatches.map(m => Number(m[1].replace(',', '.'))).filter(n => Number.isFinite(n) && n > 0);
   const labeledValue = labeledAmount ? Number(labeledAmount[1].replace(',', '.')) : null;
   const detectedAmount =
@@ -74,39 +91,66 @@ export function parseReceiptText(text) {
   const dateMatch = normalized.match(/\b(\d{2}[./-]\d{2}[./-]20\d{2})\b/);
   const timeMatch = normalized.match(/\b([012]?\d:[0-5]\d(?::[0-5]\d)?)\b/);
 
-  // Prefer explicit transaction number before fallback Чек №
+  // Prefer explicit transaction number before fallback Чек № / Nº
   const txPrimary = normalized.match(
-    /(?:номер\s+транзакции|номер\s+операции|id\s+операции|код\s+операции|рақами\s+транзаксия|рақами\s+амалиёт)[\s:#№-]*([a-z0-9-]{5,32})/i,
+    /(?:номер\s+транзакции|номер\s+операции|id\s+операции|код\s+операции|рақами\s+транзаксия|рақами\s+амалиёт)[\s:#№º-]*([a-z0-9-]{5,32})/iu,
   );
   const txSecondary = normalized.match(
-    /(?:чек\s*№?|trx|tx|id|квитанц\w*|рақам\w*|операц\w*)[\s:#№-]*([a-z0-9-]{5,32})/i,
+    /(?:чек\s*[№º]?|trx|tx|id|квитанц[а-яё]*|рақам[а-яёӣӯқҳҷғ]*|операц[а-яё]*)[\s:#№º-]*([a-z0-9-]{5,32})/iu,
   );
   const detectedReference = txPrimary?.[1] || txSecondary?.[1] || null;
 
-  const recipientMatch = normalized.match(
-    /(?:абонент|сч[её]т\s+получателя|сч[её]т\s+зачисления|получатель|номер\s+телефона|телефон|қабулкунанда|гиранда)\s*:+\s*(\+?[\d\s()-]{9,18})/i,
+  const recipientPrimary = normalized.match(
+    /(?:сч[её]т\s+получателя|сч[её]т\s+зачисления|кошел[её]к\s+получателя|телефон\s+получателя|получатель|абонент|ҳисоби\s+гиранда|қабулкунанда|гиранда)\s*[:=-]+\s*(\+?[\d\s()-]{9,20})/iu,
   );
+  const recipientSecondary = !recipientPrimary
+    ? normalized.match(/(?:на\s+номер|реквизит[а-яё]*)\s*[:=-]+\s*(\+?[\d\s()-]{9,20})/iu)
+    : null;
   const explicitTarget = normalized.replace(/[\s()-]/g, '').match(/(?:992)?(907972295)/);
-  const detectedRecipient =
-    normalizeRecipientAccount(recipientMatch?.[1] || '') || (explicitTarget ? `992${explicitTarget[1]}` : null);
+  const labeledRecipClean = normalizeRecipientAccount(recipientPrimary?.[1] || recipientSecondary?.[1] || '');
+  const detectedRecipient = labeledRecipClean || (explicitTarget ? `992${explicitTarget[1]}` : null);
+  const isOfficialRecipient = isOfficialRecipientAccount(detectedRecipient);
 
   const senderMatch = rawStr.match(
-    /(?:сч[её]т\s+списания|отправитель|плательщик|с\s+карты|карта\s+списания|кошелек\s+отправителя|телефон\s+отправителя|аз\s+ҳисоби|рақами\s+фиристанда)\s*[:=-]+\s*([^\r\n]{4,48})/i,
+    /(?:сч[её]т\s+отправителя|сч[её]т\s+списания|кошел[её]к\s+отправителя|карта\s+списания|телефон\s+отправителя|отправитель|плательщик|с\s+карты|аз\s+ҳисоби|рақами\s+фиристанда)\s*[:=-]+\s*([^\r\n]{4,48})/iu,
   );
   const senderAccount = senderMatch ? senderMatch[1].trim().slice(0, 64) : null;
 
   const cardMatch = normalized.match(/(?:\*{2,4}|x{2,4}|•{2,4})\s*(?:amo\*{2,4}\s*)?(\d{4})/i);
-  const hasRejectWord = /(?:ошибка|отклонен[оа]?|отменен[оа]?|не\s+выполнен|неуспешн|рад\s+шуд|хатогӣ|failed|rejected)/i.test(
-    normalized,
-  );
-  const hasExplicitSuccess =
-    /успешн\w*|операция\s+выполнена|исполнен\w*|выполнен\w*|проведен\w*|оплачен\w*|муваффақ\w*|иҷро\s+шуд|бомуваффақият/i.test(
+  const hasRejectWord =
+    /(?:в\s+ожидани[ия]|ожидани[ея]|в\s+обработк[еи]|обрабатывается|отказ|ошибка|отклонен[оа]?|отменен[оа]?|не\s+выполнен|не\s+исполнен|неуспешн|рад\s+шуд|хатогӣ|дар\s+интизор|pending|failed|rejected|declined)/iu.test(
       normalized,
     );
-  const hasOfficialReceiptLayout =
-    Boolean(detectedReference && detectedRecipient && detectedAmount && detectedAmount > 0) &&
-    /(?:чек\s*№\s*\d{5,}|квитанция\s*№?\s*\d{4,}|номер\s+транзакции)/i.test(normalized);
-  const statusConfirmed = !hasRejectWord && (hasExplicitSuccess || hasOfficialReceiptLayout);
+
+  // Strict DC City status rule: bottom status MUST explicitly be "Статус: Успешный".
+  const dcityStatusMatch = normalized.match(/статус\s*:+\s*([а-яёa-z0-9_-]+(?:\s+[а-яёa-z0-9_-]+)?)/iu);
+  const dcityStatusRaw = dcityStatusMatch ? dcityStatusMatch[1].trim() : '';
+  const dcityStatusSuccess = Boolean(
+    dcityStatusRaw && /^успешн(?:ый|о)(?![а-яёa-z0-9_])/iu.test(dcityStatusRaw),
+  );
+
+  let statusConfirmed = false;
+  let statusRejectReason = null;
+  if (hasRejectWord) {
+    statusConfirmed = false;
+    statusRejectReason = detectedProvider === 'dcity' ? 'dcity_status_not_successful' : 'status_not_successful';
+  } else if (detectedProvider === 'dcity') {
+    statusConfirmed = dcityStatusSuccess;
+    if (!statusConfirmed) statusRejectReason = 'dcity_status_not_successful';
+  } else if (detectedProvider === 'amonat') {
+    statusConfirmed =
+      /(?:(?<![а-яёa-z0-9_])исполнен[ао]?(?![а-яёa-z0-9_])|успешн[а-яё]*\s+выполнен[а-яё]*|статус\s*:+\s*успешн[а-яё]*)/iu.test(
+        normalized,
+      );
+    if (!statusConfirmed) statusRejectReason = 'status_not_successful';
+  } else {
+    const hasExplicitSuccess =
+      /(?:успешн[а-яё]*|операция\s+выполнена|(?<![а-яёa-z0-9_])исполнен[ао]?(?![а-яёa-z0-9_])|выполнен[а-яё]*|проведен[а-яё]*|оплачен[а-яё]*|муваффақ[а-яёӣӯқҳҷғ]*|иҷро\s+шуд|бомуваффақият)/iu.test(
+        normalized,
+      );
+    statusConfirmed = hasExplicitSuccess;
+    if (!statusConfirmed) statusRejectReason = 'status_not_successful';
+  }
   const receiptPaidAt = parseReceiptDate(rawStr);
 
   return {
@@ -118,10 +162,13 @@ export function parseReceiptText(text) {
     detectedTime: timeMatch ? timeMatch[1] : null,
     detectedReference,
     detectedRecipient,
+    isOfficialRecipient,
     senderAccount,
     receiptPaidAt,
     cardLast4: cardMatch ? cardMatch[1] : null,
+    statusText: dcityStatusRaw || null,
     statusConfirmed,
+    statusRejectReason,
   };
 }
 

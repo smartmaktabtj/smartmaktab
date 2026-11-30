@@ -34,59 +34,89 @@ function parseReceiptText(raw: string, fallbackProvider = 'dcity') {
   const clean = rawStr.replace(/\r/g, ' ').replace(/\s+/g, ' ').trim();
 
   const labeledAmt = clean.match(
-    /(?:сумма\s+операции|сумма\s+списания|сумма\s+перевода|сумма\s+оплаты|сумма\s+платежа|сумма|мабла[ғг]\w*)\s*:+\s*(\d{1,6}(?:[.,]\d{1,2})?)/i,
+    /(?:сумма\s+операции|сумма\s+списания|сумма\s+перевода|сумма\s+оплаты|сумма\s+платежа|сумма|мабла[ғг][а-яёӣӯқҳҷғ]*)\s*:+\s*(\d{1,6}(?:[.,]\d{1,2})?)/iu,
   );
-  const currencyMatches = [...clean.matchAll(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:сомон[иӣ]?|TJS|смн|с\.)/gi)];
+  const currencyMatches = [...clean.matchAll(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:сомон[иӣ]?|TJS|смн|с\.)/giu)];
   const amounts = currencyMatches.map((m) => Number(m[1].replace(',', '.'))).filter((n) => Number.isFinite(n) && n > 0);
   const labeledVal = labeledAmt ? Number(labeledAmt[1].replace(',', '.')) : null;
-  const amount = labeledVal !== null && Number.isFinite(labeledVal) && labeledVal > 0
+  const amount = labeledVal !== null && Number.isFinite(labeledVal) && Number(labeledVal) > 0
     ? labeledVal
     : amounts.length
       ? Math.max(...amounts)
       : null;
 
   const txPrimary = clean.match(
-    /(?:номер\s+транзакции|номер\s+операции|id\s+транзакции|id\s+операции|код\s+операции|рақами\s+транзаксия|рақами\s+амалиёт|transaction\s*id)\s*[:№#-]?\s*([A-Z0-9-]{5,40})/i,
+    /(?:номер\s+транзакции|номер\s+операции|id\s+транзакции|id\s+операции|код\s+операции|рақами\s+транзаксия|рақами\s+амалиёт|transaction\s*id)\s*[:№º#-]?\s*([A-Z0-9-]{5,40})/iu,
   );
-  const txSecondary = clean.match(/(?:чек|квитанция|расид)\s*[№#:-]?\s*([A-Z0-9-]{5,40})/i);
+  const txSecondary = clean.match(/(?:чек|квитанция|расид)\s*[№º#:-]?\s*([A-Z0-9-]{5,40})/iu);
   const txRaw = txPrimary?.[1] || txSecondary?.[1] || null;
   const txId = txRaw && /\d/.test(txRaw) ? txRaw.toUpperCase() : null;
 
   const explicitTarget = clean.replace(/[\s()-]/g, '').match(/(?:992)?(907972295)/);
-  const labeledRecip = clean.match(
-    /(?:абонент|получатель|сч[её]т\s+получателя|сч[её]т\s+зачисления|кошелек(?:\s+получателя)?|телефон(?:\s+получателя)?|реквизиты|ҳисоби\s+гиранда|ба\s+ҳисоби)\s*[:=-]+\s*\+?([\d\s()-]{9,20})/i,
+  const labeledRecipPrimary = clean.match(
+    /(?:сч[её]т\s+получателя|сч[её]т\s+зачисления|кошел[её]к\s+получателя|телефон\s+получателя|получатель|абонент|ҳисоби\s+гиранда|ба\s+ҳисоби|қабулкунанда|гиранда)\s*[:=-]+\s*\+?([\d\s()-]{9,20})/iu,
   );
+  const labeledRecipSecondary = !labeledRecipPrimary
+    ? clean.match(/(?:на\s+номер|реквизит[а-яё]*)\s*[:=-]+\s*\+?([\d\s()-]{9,20})/iu)
+    : null;
   let recipient: string | null = null;
-  if (labeledRecip) {
-    const digits = labeledRecip[1].replace(/\D/g, '');
-    recipient = digits.length === 9 ? '992' + digits : digits.length >= 10 ? digits : null;
+  const recipMatch = labeledRecipPrimary || labeledRecipSecondary;
+  if (recipMatch) {
+    const digits = recipMatch[1].replace(/\D/g, '');
+    recipient = digits.length === 9 ? '992' + digits : digits.length >= 10 && digits.length <= 15 ? digits : null;
   } else if (explicitTarget) {
     recipient = '992' + explicitTarget[1];
   }
 
   const senderMatch = rawStr.match(
-    /(?:сч[её]т\s+списания|отправитель|плательщик|с\s+карты|карта\s+списания|кошелек\s+отправителя|телефон\s+отправителя|аз\s+ҳисоби|рақами\s+фиристанда)\s*[:=-]+\s*([^\r\n]{4,48})/i,
+    /(?:сч[её]т\s+отправителя|сч[её]т\s+списания|кошел[её]к\s+отправителя|карта\s+списания|телефон\s+отправителя|отправитель|плательщик|с\s+карты|аз\s+ҳисоби|рақами\s+фиристанда)\s*[:=-]+\s*([^\r\n]{4,48})/iu,
   );
   const senderAccount = senderMatch ? senderMatch[1].trim().slice(0, 64) : null;
 
   const receiptPaidAt = parseReceiptDate(rawStr);
 
   let detectedProvider = fallbackProvider || 'dcity';
-  if (/амонатбонк|амонат|\bamo\*+/i.test(clean)) detectedProvider = 'amonat';
-  else if (/душанбе\s+сити|dushanbe\s+city|510022404|dc\s*\(по\s+номеру|dc\s+next/i.test(clean)) detectedProvider = 'dcity';
-  else if (/алиф|alif/i.test(clean)) detectedProvider = 'alif';
-  else if (/эсхата|eskhata/i.test(clean)) detectedProvider = 'eskhata';
+  if (
+    /амонатбонк|амонат|\bamo\*+|(?:сч[её]т\s+зачисления[\s\S]*сч[её]т\s+списания)/iu.test(clean)
+  ) {
+    detectedProvider = 'amonat';
+  } else if (
+    /душанбе\s+сити|dushanbe\s+city|510022404|\bdc\s+city\b|\bdc\s+cry\b|dc\s*\(по\s+номеру|dc\s+next/iu.test(
+      clean,
+    )
+  ) {
+    detectedProvider = 'dcity';
+  } else if (/алиф|alif/iu.test(clean)) detectedProvider = 'alif';
+  else if (/эсхата|eskhata/iu.test(clean)) detectedProvider = 'eskhata';
 
-  const hasRejectWord = /(?:ошибка|отклонен[оа]?|отменен[оа]?|не\s+выполнен|неуспешн|рад\s+шуд|хатогӣ|failed|rejected)/i.test(clean);
-  const hasExplicitSuccess =
-    /(?:успешн\w*|операция\s+выполнена|исполнен\w*|выполнен\w*|проведен\w*|оплачен\w*|принят\w*|муваффақ\w*|пардохт\s+шуд|иҷро\s+шуд|бомуваффақият|completed|paid|success)/i.test(
+  const hasRejectWord =
+    /(?:в\s+ожидани[ия]|ожидани[ея]|в\s+обработк[еи]|обрабатывается|отказ|ошибка|отклонен[оа]?|отменен[оа]?|не\s+выполнен|не\s+исполнен|неуспешн|рад\s+шуд|хатогӣ|дар\s+интизор|pending|failed|rejected|declined)/iu.test(
       clean,
     );
-  const hasOfficialReceiptLayout =
-    Boolean(txId && recipient && amount && amount > 0) &&
-    /(?:чек\s*№\s*\d{5,}|квитанция\s*№?\s*\d{4,}|номер\s+транзакции)/i.test(clean);
 
-  const statusConfirmed = !hasRejectWord && (hasExplicitSuccess || hasOfficialReceiptLayout);
+  // Strict DC City status rule: bottom status MUST explicitly be "Статус: Успешный".
+  const dcityStatusMatch = clean.match(/статус\s*:+\s*([а-яёa-z0-9_-]+(?:\s+[а-яёa-z0-9_-]+)?)/iu);
+  const dcityStatusRaw = dcityStatusMatch ? dcityStatusMatch[1].trim() : '';
+  const dcityStatusSuccess = Boolean(
+    dcityStatusRaw && /^успешн(?:ый|о)(?![а-яёa-z0-9_])/iu.test(dcityStatusRaw),
+  );
+
+  let statusConfirmed = false;
+  if (hasRejectWord) {
+    statusConfirmed = false;
+  } else if (detectedProvider === 'dcity') {
+    statusConfirmed = dcityStatusSuccess;
+  } else if (detectedProvider === 'amonat') {
+    statusConfirmed =
+      /(?:(?<![а-яёa-z0-9_])исполнен[ао]?(?![а-яёa-z0-9_])|успешн[а-яё]*\s+выполнен[а-яё]*|статус\s*:+\s*успешн[а-яё]*)/iu.test(
+        clean,
+      );
+  } else {
+    statusConfirmed =
+      /(?:успешн[а-яё]*|операция\s+выполнена|(?<![а-яёa-z0-9_])исполнен[ао]?(?![а-яёa-z0-9_])|выполнен[а-яё]*|проведен[а-яё]*|оплачен[а-яё]*|принят[а-яё]*|муваффақ[а-яёӣӯқҳҷғ]*|пардохт\s+шуд|иҷро\s+шуд|бомуваффақият|completed|paid|success)/iu.test(
+        clean,
+      );
+  }
 
   return {
     amount_declared: Number.isFinite(amount) && (amount as number) > 0 ? amount : null,
@@ -95,6 +125,7 @@ function parseReceiptText(raw: string, fallbackProvider = 'dcity') {
     sender_account: senderAccount,
     receipt_paid_at: receiptPaidAt,
     provider_code: detectedProvider,
+    status_text: dcityStatusRaw || null,
     status_confirmed: statusConfirmed,
   };
 }
@@ -213,19 +244,23 @@ Deno.serve(async (req: Request) => {
     }
 
     const parsed = parseReceiptText(ocrText, inputProvider);
-    const finalAmount =
-      parsed.amount_declared ??
-      (Number(body.amount_declared) > 0
-        ? Number(body.amount_declared)
-        : Number(clientParsed.amount_declared) > 0
-          ? Number(clientParsed.amount_declared)
-          : null);
-    const finalTx =
-      parsed.transaction_id ||
-      (body.transaction_id ? String(body.transaction_id) : clientParsed.transaction_id ? String(clientParsed.transaction_id) : null);
-    const finalRecip =
-      parsed.recipient_account ||
-      (body.recipient_account ? String(body.recipient_account) : clientParsed.recipient_account ? String(clientParsed.recipient_account) : null);
+    const isAuthoritativeOcr = ocrSource === 'ocr_space';
+    const finalAmount = isAuthoritativeOcr
+      ? parsed.amount_declared
+      : (parsed.amount_declared ??
+        (Number(body.amount_declared) > 0
+          ? Number(body.amount_declared)
+          : Number(clientParsed.amount_declared) > 0
+            ? Number(clientParsed.amount_declared)
+            : null));
+    const finalTx = isAuthoritativeOcr
+      ? parsed.transaction_id
+      : (parsed.transaction_id ||
+        (body.transaction_id ? String(body.transaction_id) : clientParsed.transaction_id ? String(clientParsed.transaction_id) : null));
+    const finalRecip = isAuthoritativeOcr
+      ? parsed.recipient_account
+      : (parsed.recipient_account ||
+        (body.recipient_account ? String(body.recipient_account) : clientParsed.recipient_account ? String(clientParsed.recipient_account) : null));
     const finalSender =
       parsed.sender_account ||
       (body.sender_account ? String(body.sender_account) : clientParsed.sender_account ? String(clientParsed.sender_account) : null);
@@ -233,7 +268,9 @@ Deno.serve(async (req: Request) => {
       parsed.receipt_paid_at ||
       (body.receipt_paid_at ? String(body.receipt_paid_at) : clientParsed.receipt_paid_at ? String(clientParsed.receipt_paid_at) : null);
     const finalProvider = parsed.provider_code || inputProvider || 'dcity';
-    const finalConfirmed = Boolean(parsed.status_confirmed || body.status_confirmed === true);
+    const finalConfirmed = isAuthoritativeOcr || ocrText.length > 0
+      ? Boolean(parsed.status_confirmed)
+      : Boolean(body.status_confirmed === true);
 
     const storedImage =
       previewImageData.startsWith('data:image/') && previewImageData.length <= 420_000 ? previewImageData : null;
