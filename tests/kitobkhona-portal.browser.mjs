@@ -110,7 +110,8 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
       });
     });
 
-    await portalFrame.locator('#newsScroll .news-card-v3').first().click();
+    await portalFrame.locator('#newsScroll').scrollIntoViewIfNeeded();
+    await portalFrame.locator('#newsScroll').click();
     await page.locator('#smInappBrowserModal').waitFor();
     assert.equal(await page.locator('#smInappBrowserModal [data-sm-news-frame]').isVisible(), true);
     await page.locator('#smInappBrowserModal [data-sm-news-close]').click();
