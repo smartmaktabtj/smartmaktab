@@ -699,6 +699,11 @@ let selectedRoleUser = null;
 let currentAdminUserId = null;
 let roleUserSearchQuery = '';
 let roleUserStatusFilter = 'all';
+let roleOrgKindFilter = 'all';
+let blacklistRows = [];
+let paySearchQuery = '';
+let payStatusFilter = 'all';
+let paySortOrder = 'newest';
 let docsPanel = null;
 
 function canPerm(perm) {
@@ -1105,7 +1110,7 @@ async function refreshAll() {
     const canVerif = canPerm('verifications');
     const canDocs = canPerm('documents');
 
-    const [o, m, l, pl, rt, p, ds, pv, locRows, uRes, mgrRows] = await Promise.all([
+    const [o, m, l, pl, rt, pRpc, pFallback, blRows, ds, pv, locRows, uRes, mgrRows] = await Promise.all([
       client.select('organizations', 'select=id,name,kind,parent_id,authority_tier,region_name,district_name,jamoat_name,village_name,verification_status,school_code&order=name.asc').catch(() => []),
       (canRoles || canLic)
         ? client.select('school_memberships', 'select=id,user_id,organization_id,role,primary_position,extra_positions,max_extra_positions,max_devices,account_active,aliya_enabled,aliya_expires_at,storage_pack_count,storage_pack_expires_at,custom_method_name,verification_status,subscription_status,subscription_expires_at,created_at&order=created_at.desc').catch(() => [])
@@ -1116,7 +1121,13 @@ async function refreshAll() {
       canPlans ? client.getPaymentPlans().catch(() => []) : Promise.resolve([]),
       (canRoles || canPlans) ? client.getRoleTariffs().catch(() => POSITION_CATALOG) : Promise.resolve([...POSITION_CATALOG]),
       canPay
+        ? client.adminListPaymentSubmissions({ p_limit: 500 }).catch(() => [])
+        : Promise.resolve([]),
+      canPay
         ? client.select('payment_submissions', 'select=id,organization_id,submitted_by,provider_code,receipt_hash,amount_declared,currency,ocr_text,ocr_confidence,transaction_id,recipient_account,status_confirmed,plan_code,include_aliya,storage_pack_count,ocr_payload,status,review_note,created_at&order=created_at.desc').catch(() => [])
+        : Promise.resolve([]),
+      canPay
+        ? client.adminListBlacklist().catch(() => [])
         : Promise.resolve([]),
       canRoles
         ? client.select('user_device_sessions', 'select=id,user_id,organization_id,device_id,device_kind,device_label,is_active,first_seen_at,last_seen_at&order=last_seen_at.desc').catch(() => [])
@@ -1131,7 +1142,8 @@ async function refreshAll() {
     licenses = l || [];
     plans = pl || [];
     roleTariffs = rt?.length ? rt : [...POSITION_CATALOG];
-    payments = p || [];
+    payments = (Array.isArray(pRpc) && pRpc.length) ? pRpc : (pFallback || []);
+    blacklistRows = Array.isArray(blRows) ? blRows : [];
     deviceSessions = ds || [];
     pendingVerifications = Array.isArray(pv) ? pv : [];
     locations = Array.isArray(locRows) ? locRows : [];
@@ -1229,15 +1241,39 @@ function formatOrgOptionLabel(o) {
 
 function renderOrgSelects() {
   const roleRegion = $('roleRegionFilter').value;
-  const roleOrgCandidates = orgs.filter(o => !roleRegion || o.region_name === roleRegion);
+  const roleKind = $('roleModalOrgKindFilter')?.value || 'all';
+  const distSel = $('roleModalDistrictFilter');
+  if (distSel) {
+    const prevDist = distSel.value;
+    const availDists = uniqueSorted(
+      orgs.filter(o => (!roleRegion || o.region_name === roleRegion) && (roleKind === 'all' || orgTypeKey(o) === roleKind)).map(o => o.district_name),
+    );
+    distSel.replaceChildren(new Option(t('allDistricts'), ''), ...availDists.map(d => new Option(d, d)));
+    if (availDists.includes(prevDist)) distSel.value = prevDist;
+  }
+  const roleDist = distSel?.value || '';
+  const roleOrgCandidates = orgs.filter(o =>
+    (!roleRegion || o.region_name === roleRegion)
+    && (!roleDist || o.district_name === roleDist)
+    && (roleKind === 'all' || orgTypeKey(o) === roleKind),
+  );
   const roleSel = $('roleOrg');
   const prevRole = roleSel.value;
   roleSel.replaceChildren(...roleOrgCandidates.map(o => new Option(formatOrgOptionLabel(o), o.id)));
   if (roleOrgCandidates.some(o => o.id === prevRole)) {
     roleSel.value = prevRole;
   } else {
-    const preferredSchool = roleOrgCandidates.find(o => orgTypeKey(o) === 'school') || roleOrgCandidates[0];
-    if (preferredSchool) roleSel.value = preferredSchool.id;
+    const preferred = (roleKind === 'all'
+      ? roleOrgCandidates.find(o => orgTypeKey(o) === 'school')
+      : roleOrgCandidates[0]) || roleOrgCandidates[0];
+    if (preferred) roleSel.value = preferred.id;
+  }
+  const jumpBtn = $('roleJumpCreateAuthorityBtn');
+  if (jumpBtn) {
+    jumpBtn.hidden = !(roleOrgCandidates.length === 0 && (roleKind === 'maorif' || roleKind === 'raesat'));
+    jumpBtn.textContent = roleKind === 'raesat'
+      ? (lang === 'ru' ? '+ Создать Раёсат в этой области' : '+ Таъсиси Раёсат дар ин вилоят')
+      : (lang === 'ru' ? '+ Создать Отдел маорифа в этом районе' : '+ Таъсиси Шуъбаи маориф дар ин ноҳия');
   }
 
   const licRegion = $('licRegionFilter').value;
@@ -1514,22 +1550,36 @@ function selectUserForPermissions(userObj, m = null, { openModal = true } = {}) 
   renderTables();
 }
 
-function resetRoleFormToCreateMode({ openModal = false } = {}) {
+function generateStrongPass() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 8; i += 1) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+function resetRoleFormToCreateMode({ openModal = false, orgKindPreset = 'all' } = {}) {
   selectedRoleUser = null;
   if ($('roleUserPick')) $('roleUserPick').value = '';
   $('roleUserId').value = '';
   $('roleFullName').value = '';
-  $('roleTempPassword').value = '';
+  $('roleTempPassword').value = orgKindPreset === 'all' ? '' : generateStrongPass();
   $('roleResetPass').checked = false;
+  if ($('roleModalOrgKindFilter')) $('roleModalOrgKindFilter').value = orgKindPreset;
   $('roleRegionFilter').value = '';
+  if ($('roleModalDistrictFilter')) $('roleModalDistrictFilter').value = '';
   renderOrgSelects();
   $('roleAccountActive').checked = true;
-  if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = false;
+  if ($('roleAliyaEnabled')) $('roleAliyaEnabled').checked = orgKindPreset !== 'all';
   if ($('roleProStorageEnabled')) $('roleProStorageEnabled').checked = false;
   if ($('roleGrantFreeAccess')) $('roleGrantFreeAccess').checked = true;
   if ($('roleGrantDays')) $('roleGrantDays').value = '365';
   selectedExtraSet = new Set();
   renderPositionControls();
+  if (orgKindPreset === 'raesat' && [...$('rolePrimaryPos').options].some(o => o.value === 'raesat-head')) {
+    $('rolePrimaryPos').value = 'raesat-head';
+  } else if (orgKindPreset === 'maorif' && [...$('rolePrimaryPos').options].some(o => o.value === 'office-head')) {
+    $('rolePrimaryPos').value = 'office-head';
+  }
   const firstPos = $('rolePrimaryPos').value;
   if (firstPos) $('roleName').value = getRoleForPosition(firstPos);
   if (openModal) {
@@ -1605,11 +1655,16 @@ function buildUnifiedRoleDirectoryRows() {
 
   const q = roleUserSearchQuery.trim().toLowerCase();
   const statusF = roleUserStatusFilter || 'all';
+  const kindF = roleOrgKindFilter || 'all';
   const filtered = entries.filter(({ user: u, membership: m }) => {
     if (statusF === 'unpaid' && isMembershipPaidActive(m)) return false;
     if (statusF === 'active' && !isMembershipPaidActive(m)) return false;
     if (statusF === 'aliya' && m?.aliya_enabled !== true) return false;
     if (statusF === 'unassigned' && m !== null) return false;
+    if (kindF !== 'all') {
+      const org = m ? orgById(m.organization_id) : null;
+      if (!org || orgTypeKey(org) !== kindF) return false;
+    }
     if (!q) return true;
     const orgName = m ? orgShortName(m.organization_id) : '';
     const posName = m?.primary_position ? formatPositionTitle(m.primary_position, lang) : '';
@@ -2324,82 +2379,8 @@ function renderTables() {
     return tr;
   }) : [emptyRow(8)]));
 
-  // 5. Платежи
-  const payBody = $('paymentsTbody');
-  payBody.replaceChildren(...(payments.length ? payments.map(p => {
-    const tr = document.createElement('tr');
-    const td1 = document.createElement('td');
-    const mainPos = p.ocr_payload?.primary_position ? formatPositionTitle(p.ocr_payload.primary_position, lang) : '';
-    const extraCnt = Array.isArray(p.ocr_payload?.extra_positions) ? p.ocr_payload.extra_positions.length : 0;
-    const reqMonths = Number(p.ocr_payload?.months || 1);
-    const reqPkg = getSubscriptionPackage(reqMonths);
-    const discInfo = reqPkg.discountPct > 0 ? ` (-${reqPkg.discountPct}%)` : '';
-    const pkgInfo = ` · ${reqPkg.months} ${lang === 'ru' ? 'мес.' : 'моҳ'}${discInfo}`;
-    const packCnt = Number(p.storage_pack_count || p.ocr_payload?.storage_pack_count || 0);
-    const proInfo = packCnt > 0 ? ` · Pro×${packCnt}` : '';
-    const posStr = mainPos ? ` · ${mainPos}${extraCnt ? ` (+${extraCnt})` : ''}` : '';
-    td1.textContent = `${orgShortName(p.organization_id)} · ${p.provider_code} · ${p.amount_declared ?? '—'} ${p.currency}${posStr}${pkgInfo}${proInfo}`;
-
-    const td2 = document.createElement('td');
-    const hashEl = document.createElement('small');
-    const txPart = p.transaction_id ? ` · TX:${p.transaction_id}` : '';
-    const recPart = p.recipient_account ? ` · ->${p.recipient_account}` : '';
-    const okPart = p.status_confirmed ? ' · OK' : '';
-    const payStatusLabel = p.status === 'verified'
-      ? (lang === 'ru' ? 'Подтверждён' : 'Тасдиқшуда')
-      : p.status === 'rejected'
-        ? (lang === 'ru' ? 'Отклонён' : 'Радшуда')
-        : (lang === 'ru' ? 'Ожидает проверки' : 'Интизори тафтиш');
-    hashEl.textContent = `${payStatusLabel}${txPart}${recPart}${okPart}`;
-    const ocrEl = document.createElement('div');
-    ocrEl.textContent = p.ocr_text ? p.ocr_text.slice(0, 160) : '—';
-    td2.append(hashEl, ocrEl);
-
-    const td3 = document.createElement('td');
-    if (p.status === 'pending') {
-      const wrap = document.createElement('div');
-      wrap.className = 'adm-row';
-      wrap.style.marginTop = '0';
-      const btnSpecs = SUBSCRIPTION_PERIOD_PACKAGES.map(pkg => ({
-        months: pkg.months,
-        days: pkg.days,
-        label: pkg.months === 1
-          ? `+1 ${lang === 'ru' ? 'мес' : 'моҳ'} (${pkg.days}д)`
-          : `+${pkg.months} ${lang === 'ru' ? 'мес' : 'моҳ'} (-${pkg.discountPct}%)`,
-        cls: pkg.months === reqPkg.months ? 'btn sm' : 'btn alt sm',
-      }));
-      btnSpecs.push({ months: 0, days: 0, label: t('reject'), cls: 'btn danger sm' });
-      for (const spec of btnSpecs) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = spec.cls;
-        b.textContent = spec.label;
-        b.addEventListener('click', async () => {
-          b.disabled = true;
-          try {
-            await client.adminReviewPayment({
-              p_payment_id: p.id,
-              p_decision: spec.days > 0 ? 'verified' : 'rejected',
-              p_review_note: spec.days > 0 ? `Verified +${spec.days}d (${spec.months}m)` : 'Rejected by admin',
-              p_extend_days: spec.days,
-              p_plan_code: spec.months >= 12 ? 'annual' : 'monthly',
-            });
-            setStatus(t('saved'));
-            await refreshAll();
-          } catch (err) {
-            setStatus(err.message, 'error');
-            b.disabled = false;
-          }
-        });
-        wrap.append(b);
-      }
-      td3.append(wrap);
-    } else {
-      td3.textContent = p.review_note || payStatusLabel;
-    }
-    tr.append(td1, td2, td3);
-    return tr;
-  }) : [emptyRow(3)]));
+  // 5. Платежи, Аналитика (SVG-графики) и Чёрный список
+  renderPaymentsAndAnalytics();
 
   // 7. Менеджеры админки (только супер-админ)
   const mgrBody = $('managersTbody');
@@ -2546,6 +2527,419 @@ function emptyRow(cols) {
   return tr;
 }
 
+function escHtmlAdm(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
+function renderSvgHorizontalBars(title, entries, unit = 'с.') {
+  if (!entries.length) {
+    return `<div class="adm-chart-card"><h4>${escHtmlAdm(title)}</h4><p class="adm-meta">${escHtmlAdm(t('noRows'))}</p></div>`;
+  }
+  const top = entries.slice(0, 6);
+  const maxVal = Math.max(1, ...top.map(e => e.value));
+  const rowH = 28;
+  const svgH = top.length * rowH + 8;
+  const bars = top.map((e, idx) => {
+    const y = 6 + idx * rowH;
+    const barW = Math.max(6, Math.round((e.value / maxVal) * 150));
+    const lbl = String(e.label || '—').slice(0, 22);
+    return `
+      <g transform="translate(0,${y})">
+        <text x="0" y="15" font-size="11.5" fill="currentColor" opacity="0.88">${escHtmlAdm(lbl)}</text>
+        <rect x="132" y="3" width="${barW}" height="16" rx="5" fill="#10b981" opacity="0.86"></rect>
+        <text x="${138 + barW}" y="15" font-size="11" font-weight="700" fill="currentColor">${escHtmlAdm(e.display || `${Math.round(e.value)} ${unit}`)}</text>
+      </g>
+    `;
+  }).join('');
+  return `
+    <div class="adm-chart-card">
+      <h4>${escHtmlAdm(title)}</h4>
+      <svg viewBox="0 0 340 ${svgH}" width="100%" height="${svgH}" role="img" aria-label="${escHtmlAdm(title)}">${bars}</svg>
+    </div>
+  `;
+}
+
+async function openReceiptPreviewModal(p) {
+  const modal = $('admReceiptImageModal');
+  const titleEl = $('admReceiptModalTitle');
+  const metaEl = $('admReceiptModalMeta');
+  const bodyEl = $('admReceiptModalBody');
+  if (!modal || !bodyEl) return;
+  modal.hidden = false;
+  if (titleEl) {
+    titleEl.textContent = lang === 'ru' ? 'Чек оплаты' : 'Чеки пардохт';
+  }
+  const uObj = userById(p.submitted_by);
+  const loginStr = p.user_login || displayLoginOfUser(uObj) || '—';
+  if (metaEl) {
+    metaEl.textContent = `${loginStr} · ${orgShortName(p.organization_id)} · ${p.amount_declared ?? '—'} ${p.currency || 'TJS'}${p.sender_account ? ` · Отпр.: ${p.sender_account}` : ''}${p.transaction_id ? ` · TX:${p.transaction_id}` : ''}`;
+  }
+  bodyEl.innerHTML = `<p class="adm-meta">${lang === 'ru' ? 'Загрузка чека…' : 'Боргирии чек…'}</p>`;
+  try {
+    const res = await client.adminGetPaymentReceiptImage(p.id);
+    const dataUrl = typeof res === 'string' ? res : res?.receipt_image_base64 || '';
+    const mime = String(res?.receipt_mime_type || '').toLowerCase();
+    if (!dataUrl) {
+      bodyEl.innerHTML = `<div style="padding:14px;text-align:left;width:100%"><p class="adm-meta">${lang === 'ru' ? 'Файл изображения не сохранён (старый чек). Текст OCR:' : 'Тасвири чек нигоҳ дошта нашудааст. Матни OCR:'}</p><pre style="white-space:pre-wrap;font-size:.82rem">${escHtmlAdm(p.ocr_text || '—')}</pre></div>`;
+      return;
+    }
+    if (mime.includes('pdf') || dataUrl.startsWith('data:application/pdf')) {
+      bodyEl.innerHTML = `<iframe src="${escHtmlAdm(dataUrl)}" title="PDF Receipt"></iframe>`;
+    } else {
+      bodyEl.innerHTML = `<img src="${escHtmlAdm(dataUrl)}" alt="Receipt">`;
+    }
+  } catch (err) {
+    bodyEl.innerHTML = `<p class="adm-meta" style="color:var(--danger)">${escHtmlAdm(err?.message || 'Error')}</p>`;
+  }
+}
+
+function renderPaymentsAndAnalytics() {
+  const payBody = $('paymentsTbody');
+  if (!payBody) return;
+
+  const isRu = lang === 'ru';
+  if ($('admPayChartsHeading')) $('admPayChartsHeading').textContent = isRu ? 'Аналитика доходов и покупок (графики)' : 'Таҳлили даромад ва харидҳо (диаграммаҳо)';
+  if ($('admPaySearchLabel')) $('admPaySearchLabel').textContent = isRu ? 'Поиск чека (логин, счёт/телефон отправителя, TX, школа)' : 'Ҷустуҷӯи чек (логин, рақами фиристанда, TX, мактаб)';
+  if ($('admBlacklistTitle')) $('admBlacklistTitle').textContent = isRu ? 'Чёрный список и попытки мошенничества (3 страйка)' : 'Рӯйхати сиёҳ ва кӯшишҳои қаллобӣ (3 страйк)';
+
+  // Analytics KPIs & Charts
+  const approvedList = payments.filter(p => p.status === 'verified');
+  const pendingList = payments.filter(p => p.status === 'pending');
+  const totalRev = approvedList.reduce((s, p) => s + (Number(p.amount_declared) || 0), 0);
+  const overpaidCnt = payments.filter(p => {
+    const exp = Number(p.expected_amount ?? p.ocr_payload?.expected_amount ?? 0);
+    const paid = Number(p.amount_declared || 0);
+    return exp > 0 && (paid - exp) > 2;
+  }).length;
+  const activeBlacklistCnt = blacklistRows.filter(b => b.is_blacklisted).length;
+
+  const blBadge = $('admBlacklistCountBadge');
+  if (blBadge) {
+    blBadge.textContent = String(blacklistRows.length);
+    blBadge.hidden = blacklistRows.length === 0;
+  }
+
+  const kpiHost = $('admPaymentsKpis');
+  if (kpiHost) {
+    const kpis = [
+      [`${totalRev.toFixed(0)} TJS`, isRu ? 'Одобрено всего' : 'Ҳамагӣ тасдиқшуда'],
+      [String(approvedList.length), isRu ? 'Оплаченных чеков' : 'Чекҳои тасдиқшуда'],
+      [String(pendingList.length), isRu ? 'Ожидают проверки' : 'Интизори тафтиш'],
+      [String(overpaidCnt), isRu ? 'Переплата (>2 с.)' : 'Барзиёд (>2 с.)'],
+      [String(activeBlacklistCnt), isRu ? 'В чёрном списке' : 'Дар рӯйхати сиёҳ'],
+    ];
+    kpiHost.replaceChildren(...kpis.map(([val, lbl]) => {
+      const d = document.createElement('div');
+      d.className = 'adm-stat';
+      d.innerHTML = `<strong>${escHtmlAdm(val)}</strong><span>${escHtmlAdm(lbl)}</span>`;
+      return d;
+    }));
+  }
+
+  const chartsHost = $('admPaymentsChartsGrid');
+  if (chartsHost) {
+    const byPos = new Map();
+    const byOrg = new Map();
+    let baseRev = 0;
+    let aliyaRev = 0;
+    let proRev = 0;
+
+    for (const p of approvedList) {
+      const amt = Number(p.amount_declared) || 0;
+      const posCode = p.ocr_payload?.primary_position || 'school-teacher';
+      const posLabel = formatPositionTitle(posCode, lang);
+      byPos.set(posLabel, (byPos.get(posLabel) || 0) + amt);
+
+      const orgLabel = p.organization_name || orgShortName(p.organization_id);
+      byOrg.set(orgLabel, (byOrg.get(orgLabel) || 0) + amt);
+
+      const months = Math.max(1, Number(p.ocr_payload?.months || 1));
+      const aliyaPart = p.include_aliya ? Math.min(amt, 30 * months) : 0;
+      const packs = Number(p.storage_pack_count || p.ocr_payload?.storage_pack_count || 0);
+      const proPart = packs > 0 ? Math.min(Math.max(0, amt - aliyaPart), packs * 10 * months) : 0;
+      aliyaRev += aliyaPart;
+      proRev += proPart;
+      baseRev += Math.max(0, amt - aliyaPart - proPart);
+    }
+
+    const posEntries = [...byPos.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+    const featEntries = [
+      { label: isRu ? 'Подписка должности' : 'Обунаи вазифа', value: baseRev },
+      { label: 'Алия AI', value: aliyaRev },
+      { label: isRu ? 'Pro Хранилище' : 'Pro Ҳофиза', value: proRev },
+    ].filter(e => e.value > 0);
+    const orgEntries = [...byOrg.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+
+    chartsHost.innerHTML =
+      renderSvgHorizontalBars(isRu ? 'По должностям (TJS)' : 'Аз рӯи вазифаҳо (TJS)', posEntries) +
+      renderSvgHorizontalBars(isRu ? 'По функциям / модулям' : 'Аз рӯи функсияҳо', featEntries) +
+      renderSvgHorizontalBars(isRu ? 'По организациям' : 'Аз рӯи ташкилотҳо', orgEntries);
+  }
+
+  // Filter & Sort Payments
+  const q = paySearchQuery.trim().toLowerCase();
+  const filteredPay = payments.filter(p => {
+    const exp = Number(p.expected_amount ?? p.ocr_payload?.expected_amount ?? 0);
+    const paid = Number(p.amount_declared || 0);
+    const overpay = exp > 0 ? (paid - exp) : 0;
+    if (payStatusFilter === 'overpaid') {
+      if (overpay <= 2) return false;
+    } else if (payStatusFilter !== 'all' && p.status !== payStatusFilter) {
+      return false;
+    }
+    if (!q) return true;
+    const uObj = userById(p.submitted_by);
+    const loginStr = p.user_login || p.login_name || displayLoginOfUser(uObj) || '';
+    const fullStr = p.user_full_name || p.full_name || uObj?.full_name || '';
+    const orgStr = p.organization_name || orgShortName(p.organization_id);
+    const hay = `${loginStr} ${fullStr} ${orgStr} ${p.region_name || ''} ${p.district_name || ''} ${p.sender_account || ''} ${p.transaction_id || ''} ${p.recipient_account || ''} ${p.provider_code || ''} ${p.ocr_text || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  filteredPay.sort((a, b) => {
+    if (paySortOrder === 'oldest') return (Date.parse(a.created_at || '') || 0) - (Date.parse(b.created_at || '') || 0);
+    if (paySortOrder === 'amount_desc') return (Number(b.amount_declared) || 0) - (Number(a.amount_declared) || 0);
+    if (paySortOrder === 'amount_asc') return (Number(a.amount_declared) || 0) - (Number(b.amount_declared) || 0);
+    return (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0);
+  });
+
+  if ($('payCountInfo')) {
+    $('payCountInfo').textContent = isRu
+      ? `Показано чеков: ${filteredPay.length} из ${payments.length}`
+      : `Намоиши чекҳо: ${filteredPay.length} аз ${payments.length}`;
+  }
+
+  payBody.replaceChildren(...(filteredPay.length ? filteredPay.map(p => {
+    const tr = document.createElement('tr');
+    const uObj = userById(p.submitted_by);
+    const loginStr = p.user_login || p.login_name || displayLoginOfUser(uObj) || '—';
+    const fullStr = p.user_full_name || p.full_name || uObj?.full_name || '';
+
+    const tdUser = document.createElement('td');
+    const stLogin = document.createElement('strong');
+    stLogin.textContent = loginStr;
+    tdUser.append(stLogin);
+    if (fullStr) {
+      const fDiv = document.createElement('div');
+      fDiv.className = 'adm-meta';
+      fDiv.textContent = fullStr;
+      tdUser.append(fDiv);
+    }
+    if (p.sender_account) {
+      const sDiv = document.createElement('div');
+      sDiv.className = 'adm-meta';
+      sDiv.textContent = `${isRu ? 'Счёт/тел:' : 'Ҳисоб/тел:'} ${p.sender_account}`;
+      tdUser.append(sDiv);
+    }
+    if (p.created_at) {
+      const dDiv = document.createElement('div');
+      dDiv.className = 'adm-meta';
+      dDiv.textContent = String(p.created_at).slice(0, 16).replace('T', ' ');
+      tdUser.append(dDiv);
+    }
+
+    const td1 = document.createElement('td');
+    const mainPos = p.ocr_payload?.primary_position ? formatPositionTitle(p.ocr_payload.primary_position, lang) : '';
+    const extraCnt = Array.isArray(p.ocr_payload?.extra_positions) ? p.ocr_payload.extra_positions.length : 0;
+    const reqMonths = Number(p.ocr_payload?.months || 1);
+    const reqPkg = getSubscriptionPackage(reqMonths);
+    const discInfo = reqPkg.discountPct > 0 ? ` (-${reqPkg.discountPct}%)` : '';
+    const pkgInfo = ` · ${reqPkg.months} ${isRu ? 'мес.' : 'моҳ'}${discInfo}`;
+    const packCnt = Number(p.storage_pack_count || p.ocr_payload?.storage_pack_count || 0);
+    const proInfo = packCnt > 0 ? ` · Pro×${packCnt}` : '';
+    const aliyaInfo = p.include_aliya ? ' · Алия AI' : '';
+    const posStr = mainPos ? ` · ${mainPos}${extraCnt ? ` (+${extraCnt})` : ''}` : '';
+    const orgLabel = p.organization_name || orgShortName(p.organization_id);
+    const mainLine = document.createElement('div');
+    mainLine.textContent = `${orgLabel} · ${p.provider_code} · ${p.amount_declared ?? '—'} ${p.currency}${posStr}${pkgInfo}${aliyaInfo}${proInfo}`;
+    td1.append(mainLine);
+
+    const exp = Number(p.expected_amount ?? p.ocr_payload?.expected_amount ?? 0);
+    const paid = Number(p.amount_declared || 0);
+    if (exp > 0 && (paid - exp) > 2) {
+      const overPill = document.createElement('span');
+      overPill.className = 'pill warn';
+      overPill.style.marginTop = '4px';
+      overPill.textContent = isRu
+        ? `+${(paid - exp).toFixed(2)} с. переплата (возврат: 907 972295)`
+        : `+${(paid - exp).toFixed(2)} с. барзиёд (бозпас: 907 972295)`;
+      td1.append(overPill);
+    }
+
+    const td2 = document.createElement('td');
+    const hashEl = document.createElement('small');
+    const txPart = p.transaction_id ? ` · TX:${p.transaction_id}` : '';
+    const recPart = p.recipient_account ? ` · ->${p.recipient_account}` : '';
+    const okPart = p.status_confirmed ? ' · OK' : '';
+    const payStatusLabel = p.status === 'verified'
+      ? (isRu ? 'Подтверждён' : 'Тасдиқшуда')
+      : p.status === 'rejected'
+        ? (isRu ? 'Отклонён' : 'Радшуда')
+        : (isRu ? 'Ожидает проверки' : 'Интизори тафтиш');
+    hashEl.textContent = `${payStatusLabel}${txPart}${recPart}${okPart}`;
+    const ocrEl = document.createElement('div');
+    ocrEl.textContent = p.ocr_text ? p.ocr_text.slice(0, 140) : '—';
+    td2.append(hashEl, ocrEl);
+
+    const viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'btn alt sm';
+    viewBtn.style.marginTop = '5px';
+    viewBtn.textContent = isRu ? 'Посмотреть чек' : 'Дидани чек';
+    viewBtn.addEventListener('click', () => openReceiptPreviewModal(p));
+    td2.append(viewBtn);
+
+    const td3 = document.createElement('td');
+    if (p.status === 'pending') {
+      const wrap = document.createElement('div');
+      wrap.className = 'adm-row';
+      wrap.style.marginTop = '0';
+      const btnSpecs = SUBSCRIPTION_PERIOD_PACKAGES.map(pkg => ({
+        months: pkg.months,
+        days: pkg.days,
+        label: pkg.months === 1
+          ? `+1 ${isRu ? 'мес' : 'моҳ'} (${pkg.days}д)`
+          : `+${pkg.months} ${isRu ? 'мес' : 'моҳ'} (-${pkg.discountPct}%)`,
+        cls: pkg.months === reqPkg.months ? 'btn sm' : 'btn alt sm',
+      }));
+      btnSpecs.push({ months: 0, days: 0, label: t('reject'), cls: 'btn danger sm' });
+      for (const spec of btnSpecs) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = spec.cls;
+        b.textContent = spec.label;
+        b.addEventListener('click', async () => {
+          b.disabled = true;
+          try {
+            await client.adminReviewPayment({
+              p_payment_id: p.id,
+              p_decision: spec.days > 0 ? 'verified' : 'rejected',
+              p_review_note: spec.days > 0 ? `Verified +${spec.days}d (${spec.months}m)` : 'Rejected by admin',
+              p_extend_days: spec.days,
+              p_plan_code: spec.months >= 12 ? 'annual' : 'monthly',
+            });
+            setStatus(t('saved'));
+            await refreshAll();
+          } catch (err) {
+            setStatus(err.message, 'error');
+            b.disabled = false;
+          }
+        });
+        wrap.append(b);
+      }
+      td3.append(wrap);
+    } else {
+      td3.textContent = p.review_note || payStatusLabel;
+    }
+    tr.append(tdUser, td1, td2, td3);
+    return tr;
+  }) : [emptyRow(4)]));
+
+  // Blacklist & Fraud Strikes Table
+  const blBody = $('blacklistTbody');
+  if (blBody) {
+    blBody.replaceChildren(...(blacklistRows.length ? blacklistRows.map(row => {
+      const tr = document.createElement('tr');
+      const td1 = document.createElement('td');
+      const st = document.createElement('strong');
+      st.textContent = row.login_name || '—';
+      td1.append(st);
+      if (row.full_name) {
+        const fn = document.createElement('div');
+        fn.className = 'adm-meta';
+        fn.textContent = row.full_name;
+        td1.append(fn);
+      }
+
+      const td2 = document.createElement('td');
+      const orgNames = Array.isArray(row.organizations)
+        ? row.organizations.map(o => o.organization_name || o.name).filter(Boolean).join(', ')
+        : row.organization_name || '';
+      td2.textContent = orgNames || '—';
+
+      const td3 = document.createElement('td');
+      const pill = document.createElement('span');
+      pill.className = `pill ${row.is_blacklisted ? 'danger' : 'warn'}`;
+      pill.textContent = row.is_blacklisted
+        ? (isRu ? `Заблокирован (${row.fraud_strike_count}/3)` : `Маҳкам (${row.fraud_strike_count}/3)`)
+        : (isRu ? `Предупреждений: ${row.fraud_strike_count}/3` : `Огоҳӣ: ${row.fraud_strike_count}/3`);
+      td3.append(pill);
+      if (row.blacklist_reason) {
+        const rDiv = document.createElement('div');
+        rDiv.className = 'adm-meta';
+        rDiv.textContent = row.blacklist_reason;
+        td3.append(rDiv);
+      }
+      const strikes = Array.isArray(row.strikes) ? row.strikes : [];
+      for (const s of strikes.slice(0, 3)) {
+        const sLine = document.createElement('div');
+        sLine.className = 'adm-meta';
+        const reasonTxt = s.reason === 'duplicate_other_user'
+          ? (isRu ? `Чужой чек (уже отпр.: ${s.matched_user_login || '—'})` : `Чеки бегона (${s.matched_user_login || '—'})`)
+          : (isRu ? 'Старый чек до создания аккаунта' : 'Чеки пеш аз кушодани ҳисоб');
+        sLine.textContent = `• ${String(s.created_at || '').slice(0, 16).replace('T', ' ')} — ${reasonTxt}${s.transaction_id ? ` (TX:${s.transaction_id})` : ''}`;
+        td3.append(sLine);
+      }
+
+      const td4 = document.createElement('td');
+      const actWrap = document.createElement('div');
+      actWrap.className = 'adm-row';
+      actWrap.style.marginTop = '0';
+      if (row.is_blacklisted || row.fraud_strike_count > 0) {
+        const unbanBtn = document.createElement('button');
+        unbanBtn.type = 'button';
+        unbanBtn.className = 'btn sm';
+        unbanBtn.textContent = isRu ? 'Разблокировать' : 'Кушодан';
+        unbanBtn.addEventListener('click', async () => {
+          unbanBtn.disabled = true;
+          try {
+            await client.adminSetBlacklistStatus({
+              p_user_id: row.user_id,
+              p_blacklisted: false,
+              p_reset_strikes: true,
+              p_note: 'Unblocked by admin',
+            });
+            setStatus(t('saved'));
+            await refreshAll();
+          } catch (err) {
+            setStatus(err.message, 'error');
+            unbanBtn.disabled = false;
+          }
+        });
+        actWrap.append(unbanBtn);
+      }
+      if (!row.is_blacklisted) {
+        const banBtn = document.createElement('button');
+        banBtn.type = 'button';
+        banBtn.className = 'btn danger sm';
+        banBtn.textContent = isRu ? 'В чёрный список' : 'Ба рӯйхати сиёҳ';
+        banBtn.addEventListener('click', async () => {
+          banBtn.disabled = true;
+          try {
+            await client.adminSetBlacklistStatus({
+              p_user_id: row.user_id,
+              p_blacklisted: true,
+              p_reset_strikes: false,
+              p_note: 'Blacklisted manually by admin',
+            });
+            setStatus(t('saved'));
+            await refreshAll();
+          } catch (err) {
+            setStatus(err.message, 'error');
+            banBtn.disabled = false;
+          }
+        });
+        actWrap.append(banBtn);
+      }
+      td4.append(actWrap);
+      tr.append(td1, td2, td3, td4);
+      return tr;
+    }) : [emptyRow(4)]));
+  }
+}
+
 for (const btn of document.querySelectorAll('.adm-tabs button')) {
   btn.addEventListener('click', () => showTab(btn.dataset.tab));
 }
@@ -2571,6 +2965,34 @@ $('roleRegionFilter').addEventListener('change', () => {
   renderPositionControls();
   const firstPos = $('rolePrimaryPos').value;
   if (firstPos) $('roleName').value = getRoleForPosition(firstPos);
+});
+$('roleModalOrgKindFilter')?.addEventListener('change', () => {
+  renderOrgSelects();
+  renderPositionControls();
+  const firstPos = $('rolePrimaryPos').value;
+  if (firstPos) $('roleName').value = getRoleForPosition(firstPos);
+});
+$('roleModalDistrictFilter')?.addEventListener('change', () => {
+  renderOrgSelects();
+  renderPositionControls();
+  const firstPos = $('rolePrimaryPos').value;
+  if (firstPos) $('roleName').value = getRoleForPosition(firstPos);
+});
+$('roleJumpCreateAuthorityBtn')?.addEventListener('click', () => {
+  const kind = $('roleModalOrgKindFilter')?.value || 'maorif';
+  const reg = $('roleRegionFilter')?.value || '';
+  closeRoleEditorModal();
+  showTab('orgs');
+  if ($('orgTypePreset')) $('orgTypePreset').value = kind === 'raesat' ? 'raesat' : 'maorif';
+  if (reg && $('orgRegion')) $('orgRegion').value = reg;
+  renderOrgParentOptions();
+  $('orgName')?.focus();
+});
+$('roleGenPassBtn')?.addEventListener('click', () => {
+  const inp = $('roleTempPassword');
+  if (!inp) return;
+  inp.value = generateStrongPass();
+  inp.type = 'text';
 });
 $('licRegionFilter').addEventListener('change', renderOrgSelects);
 
@@ -2621,8 +3043,39 @@ $('roleUserStatusFilter')?.addEventListener('change', e => {
   roleUserStatusFilter = e.target.value || 'all';
   renderTables();
 });
+$('roleOrgKindFilter')?.addEventListener('change', e => {
+  roleOrgKindFilter = e.target.value || 'all';
+  renderTables();
+});
 $('roleNewUserBtn')?.addEventListener('click', () => {
-  resetRoleFormToCreateMode({ openModal: true });
+  resetRoleFormToCreateMode({ openModal: true, orgKindPreset: 'all' });
+});
+$('roleQuickMaorifBtn')?.addEventListener('click', () => {
+  resetRoleFormToCreateMode({ openModal: true, orgKindPreset: 'maorif' });
+});
+$('roleQuickRaesatBtn')?.addEventListener('click', () => {
+  resetRoleFormToCreateMode({ openModal: true, orgKindPreset: 'raesat' });
+});
+$('paySearchInput')?.addEventListener('input', e => {
+  paySearchQuery = e.target.value || '';
+  renderPaymentsAndAnalytics();
+});
+$('payStatusFilter')?.addEventListener('change', e => {
+  payStatusFilter = e.target.value || 'all';
+  renderPaymentsAndAnalytics();
+});
+$('paySortSelect')?.addEventListener('change', e => {
+  paySortOrder = e.target.value || 'newest';
+  renderPaymentsAndAnalytics();
+});
+$('admPayJumpBlacklistBtn')?.addEventListener('click', () => {
+  $('admBlacklistSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('admReceiptModalCloseBtn')?.addEventListener('click', () => {
+  if ($('admReceiptImageModal')) $('admReceiptImageModal').hidden = true;
+});
+$('admReceiptImageModal')?.addEventListener('click', e => {
+  if (e.target === $('admReceiptImageModal')) $('admReceiptImageModal').hidden = true;
 });
 $('roleSwitchToCreateBtn')?.addEventListener('click', () => {
   resetRoleFormToCreateMode({ openModal: true });

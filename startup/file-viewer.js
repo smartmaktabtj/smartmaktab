@@ -10,6 +10,9 @@ function appendScript(doc,code){
 }
 const startupTheme=installTheme(viewerNode('themeToggle'));
 async function readPack(){
+ if(!viewerNode('sm-embedded-pages')&&document.readyState==='loading'){
+  await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+ }
  const data=Uint8Array.from(atob(viewerNode('sm-embedded-pages').dataset.pack),c=>c.charCodeAt(0));
  if(typeof DecompressionStream==='function')try{
   const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));

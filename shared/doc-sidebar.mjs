@@ -765,25 +765,12 @@ export function setupDocumentSidebar({
     if (!homeFolderBarHost) return;
     homeFolderBarHost.replaceChildren();
 
-    // Mobile quick trigger pill so smartphone users can also tap right at top of Home
-    const mobileBtn = document.createElement('button');
-    mobileBtn.type = 'button';
-    mobileBtn.className = 'sm-doc-mobile-trigger no-print';
-    const tplCount = library?.templates?.length || 0;
-    mobileBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:8px;">${smIcon('library', 17)}<span>${escapeHtml(t.mobileOpenDocs)}</span></span><span class="sm-doc-count-pill">${tplCount > 0 ? tplCount : '→'}</span>`;
-    mobileBtn.addEventListener('click', () => {
-      mobileOpen = true;
-      syncShellClasses();
-    });
-
     const { hasSession } = getCloudSessionAndClient();
     if (!hasSession) {
-      homeFolderBarHost.hidden = false;
-      homeFolderBarHost.appendChild(mobileBtn);
+      homeFolderBarHost.hidden = true;
       return;
     }
     homeFolderBarHost.hidden = false;
-    homeFolderBarHost.appendChild(mobileBtn);
 
     const bar = document.createElement('section');
     bar.className = 'sm-doc-main-folders no-print';
@@ -1280,12 +1267,13 @@ export function setupDocumentSidebar({
   }
 
   // Event listeners for Mobile Bottom Bar & Quick Search
-  document.addEventListener('sm:toggle-doc-sidebar', () => {
+  document.addEventListener('sm:toggle-doc-sidebar', (ev) => {
+    const explicit = typeof ev?.detail?.open === 'boolean' ? ev.detail.open : null;
     if (window.innerWidth <= 960) {
-      mobileOpen = !mobileOpen;
+      mobileOpen = explicit !== null ? explicit : !mobileOpen;
       syncShellClasses();
     } else {
-      collapsed = !collapsed;
+      collapsed = explicit !== null ? !explicit : !collapsed;
       savePinPref(collapsed);
       render();
     }

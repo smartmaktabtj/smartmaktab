@@ -15,7 +15,7 @@ test('teacher duplicate guard, school-scoped subjects, and lazy book lookup',asy
   for(const [code,id] of [['5','informatics'],['5','mathematics'],['5А','informatics']]){await classCode(editor,code);await editor.locator('[data-teaching-subject]').selectOption(id);await editor.locator('[data-add-class]').click();}
   await classCode(editor,'5');assert.equal(await editor.locator('[data-class-letter] option').first().textContent(),'Бе ҳарф');await editor.locator('[data-teaching-subject]').selectOption('informatics');assert.equal(await editor.locator('[data-add-class]').isDisabled(),true);
   await pick(p,'Сабти профил').click();await pick(p,'Пӯшидан').first().click();assert.equal(await p.locator('#workspaceSchool').textContent(),'МТМУ № 1');
-  await p.locator('#workspaceSettingsToggle').click();const rows=p.locator('#teacherSubjectRows li');assert.equal(await rows.count(),3);
+  await p.locator('#workspaceSettingsToggle').click();await p.locator('details[data-acc-target="teacherSubjects"] > summary').click();const rows=p.locator('#teacherSubjectRows li');assert.equal(await rows.count(),3);
   await rows.filter({hasText:'Математика'}).locator('[data-book-shortcut]').click();assert.match(await p.locator('#teacherBookNote').textContent(),/ёфт нашуд/);
   await backView(p);await rows.filter({hasText:/^5 · Технологияи иттилоотӣ/}).locator('[data-book-shortcut]').click();assert.equal(await p.locator('#teacherBooks a').count(),2);assert.match(await p.locator('#teacherBooks a').first().getAttribute('href'),/^https:\/\/raw\.githubusercontent\.com\/sharipovip\/books\//);
   assert.deepEqual(remote,[]);await p.goto(uri('teacher','demo-b'));assert.equal(await p.locator('#teacherSubjectRows li').count(),0);assert.equal(await p.locator('#workspaceSchool').textContent(),'МТМУ № 4');assert.deepEqual(errors,[]);
@@ -59,7 +59,7 @@ test('PDF reader is loaded only on request, renders pages and handles an unreach
   await p.addInitScript(()=>sessionStorage.setItem('smartmaktab.demo.teacher.v1.demo-a',JSON.stringify({language:'tg',teaching:[{classCode:'5А',subject:'informatics'}]})));
   await p.route('https://raw.githubusercontent.com/sharipovip/books/**',route=>route.fulfill({status:fail?404:200,headers:{'Content-Type':'application/pdf','Access-Control-Allow-Origin':'*'},body:fail?'':pdf()}));
   p.on('request',r=>requests.push(r.url()));await p.goto(uri('teacher'));
-  await homeView(p);await p.locator('#workspaceSettingsToggle').click();await p.locator('[data-book-shortcut]').click();assert.ok(!requests.some(url=>url.includes('/vendor/pdf/')||url.includes('raw.githubusercontent')));
+  await homeView(p);await p.locator('#workspaceSettingsToggle').click();await p.locator('details[data-acc-target="teacherSubjects"] > summary').click();await p.locator('[data-book-shortcut]').click();assert.ok(!requests.some(url=>url.includes('/vendor/pdf/')||url.includes('raw.githubusercontent')));
   const readers=p.locator('[data-reader-launch]');await readers.first().click();await p.locator('.pdf-reader output').getByText('1 / 2').waitFor();await p.waitForFunction(()=>document.querySelector('.pdf-stage canvas')?.width>0);await pick(p,'Саҳифаи баъдӣ').click();await p.locator('.pdf-reader output').getByText('2 / 2').waitFor();
   assert.ok(requests.some(url=>url.endsWith('pdf.worker.min.mjs')));await pick(p,'Пӯшидани китоб').click();
   fail=true;await readers.last().click();await p.locator('.pdf-reader [role=status]').getByText(/кушода нашуд/).waitFor();assert.equal(await p.locator('#teacherBooks a').count(),2);

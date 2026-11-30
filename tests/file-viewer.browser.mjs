@@ -66,6 +66,7 @@ test('standalone start opens the primary job, remembers selected schools, and sw
   assert.equal(await cabinet.locator('html').getAttribute('data-theme'),'dark');
   assert.match(await cabinet.locator('#profileClasses').textContent(),/^5 · /);
   await cabinet.locator('#workspaceSettingsToggle').click();
+  await cabinet.locator('details[data-acc-target="teacherWorkplaces"] > summary').click();
   await cabinet.locator('#teacherSchoolSearch').fill('88');
   await cabinet.locator('#teacherSchoolChecks input[value=demo-88]').check();
   await cabinet.locator('#teacherSaveWorkplaces').click();
@@ -77,12 +78,14 @@ test('standalone start opens the primary job, remembers selected schools, and sw
   await cabinet.locator('#themeToggle').click();
   assert.equal(await cabinet.locator('#workspaceSchool').textContent(),'МТМУ № 8');
   await cabinet.locator('#workspaceSettingsToggle').click();
+  await cabinet.locator('details[data-acc-target="smUnifiedProfileCard"] > summary').click();
   assert.equal(await cabinet.locator('#profLast').inputValue(),'Омӯзгор');
   await cabinet.locator('#smUnifiedProfileCard select').first().selectOption('school-library-head');
-  await cabinet.locator('#smUnifiedProfileCard input[type=checkbox]').uncheck();
+  await cabinet.locator('#smUnifiedProfileCard input[type=checkbox]').first().uncheck();
   await cabinet.locator('#profLast').fill('Китобхона');
   await cabinet.locator('#saveUnifiedProfileBtn').click();
   assert.equal(await cabinet.locator('#profLast').inputValue(),'Китобхона');
+  await cabinet.locator('details[data-acc-target="libraryProfilePanel"] > summary').click();
   await cabinet.locator('#libraryZone').selectOption('reading');
   await cabinet.locator('#libraryProfile input[type=checkbox]').first().check();
   await cabinet.locator('#libraryProfile').getByRole('button',{name:'Сабти профил'}).click();

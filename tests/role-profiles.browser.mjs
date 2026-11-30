@@ -85,6 +85,7 @@ test('role home exposes unified profile drawer, Phase 2 cards, and role forms wi
   await page.locator('#schoolForms').waitFor();
   await backView(page);
   await page.getByRole('button',{name:/Профил/}).click();
+  await page.locator('details[data-acc-target="roleIntake"] > summary').click();
   const picker=page.locator('#roleIntake [data-role-class]');
   await picker.locator('[data-class-grade]').selectOption('5');
   assert.deepEqual(await picker.locator('[data-class-letter] option').evaluateAll(nodes=>nodes.map(node=>node.value).slice(1,7)),['А','Б','В','Г','Ғ','Д']);

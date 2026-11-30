@@ -32,7 +32,9 @@ test('three physically separate synthetic workspaces work in Chromium',async()=>
     await page.locator('#smMainModules').waitFor();
     assert.equal(await page.locator('#smMainModules [data-open-phase2]').count(),3);
     assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(),0);
-    await page.locator('#workspaceSettingsToggle').click();await page.getByRole('button',{name:'Тағйири профил'}).click();
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.getByRole('button',{name:'Тағйири профил'}).click();
     await page.locator('#instructionLanguage').selectOption('ru');
     await page.locator('#teacherProfileClasses li').filter({hasText:'8А'}).getByRole('button',{name:'Хориҷ кардан',exact:true}).click();
     await page.getByRole('button',{name:'Сабти профил'}).click();

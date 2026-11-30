@@ -919,3 +919,177 @@ test('Admin: auto-refreshes expired token on 401 when saving manager and user Al
     await browser.close();
   }
 });
+
+test('Stage 5: cabinet pre-boot splash, collapsed profile accordions + language checkboxes, and Admin OCR analytics/blacklist/preview work cleanly', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+
+    await mockSupabaseRoutes(page, { isSuperAdmin: false, aliyaEnabled: false });
+    await homeView(page, `${base}/cabinets/school/teacher.html`);
+
+    // 1. Pre-boot splash sets html.sm-workspace-ready once workspace boots
+    const isReady = await page.evaluate(() => document.documentElement.classList.contains('sm-workspace-ready'));
+    assert.equal(isReady, true);
+
+    // 2. Profile & Settings: all accordions collapsed by default + language checkboxes instead of text box
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('#smUnifiedProfileCard').waitFor({ state: 'visible' });
+    const openAccordions = await page.locator('details[data-acc-target][open]').count();
+    assert.equal(openAccordions, 0, 'all profile accordions must be collapsed by default');
+
+    await page.locator('details[data-acc-target="smUnifiedProfileCard"] > summary').click();
+    const langCheckCount = await page.locator('#profLangsGroup input[type="checkbox"]').count();
+    assert.ok(langCheckCount >= 4, 'profLangsGroup must render language checkboxes');
+
+    // 3. Admin Console: login portal, Raesat/Maorif filter, OCR search, SVG charts, receipt preview & Blacklist
+    const admPage = await context.newPage();
+    admPage.on('pageerror', e => errors.push(String(e)));
+
+    const orgId = '11111111-1111-4111-8111-111111111111';
+    const payId = '22222222-2222-4222-8222-222222222222';
+    const bannedUserId = '33333333-3333-4333-8333-333333333333';
+    let unblockedPayload = null;
+
+    await admPage.route('https://*.supabase.co/**', async route => {
+      const url = route.request().url();
+      const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (url.includes('/rpc/get_my_workspace_context')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({
+            user_id: '03702b73-a307-4aca-b28f-680f4f453726',
+            is_super_admin: true,
+            is_admin_manager: false,
+            admin_permissions: ['orgs', 'verifications', 'roles', 'licenses', 'plans', 'payments', 'documents', 'managers'],
+            memberships: [],
+          }),
+        });
+      }
+      if (url.includes('/rest/v1/organizations')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([
+            { id: orgId, name: 'МТМУ №12', kind: 'school', region_name: 'Суғд', district_name: 'Хуҷанд' },
+            { id: '44444444-4444-4444-8444-444444444444', name: 'Раёсати маорифи Суғд', kind: 'education_authority', authority_tier: 'raesat', region_name: 'Суғд' },
+          ]),
+        });
+      }
+      if (url.includes('/rpc/admin_list_payment_submissions')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([
+            {
+              id: payId,
+              organization_id: orgId,
+              organization_name: 'МТМУ №12',
+              region_name: 'Суғд',
+              submitted_by: bannedUserId,
+              login_name: 'teacher_khujand',
+              full_name: 'Устод Каримов',
+              provider_code: 'amonat',
+              amount_declared: 80,
+              expected_amount: 65,
+              overpaid_amount: 15,
+              currency: 'TJS',
+              sender_account: '+992928884455',
+              recipient_account: '992907972295',
+              transaction_id: 'AMN-778899',
+              status_confirmed: true,
+              include_aliya: true,
+              storage_pack_count: 0,
+              has_image: true,
+              status: 'verified',
+              ocr_payload: { primary_position: 'school-teacher', months: 1 },
+              ocr_text: 'Амонат Мобайл 80 сомони Успешно',
+              created_at: '2026-11-29T10:00:00Z',
+            },
+          ]),
+        });
+      }
+      if (url.includes('/rpc/admin_get_payment_receipt_image')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='),
+        });
+      }
+      if (url.includes('/rpc/admin_list_blacklist')) {
+        return route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify([
+            {
+              user_id: bannedUserId,
+              login_name: 'fraud_user_99',
+              full_name: 'Корбар Тест',
+              fraud_strike_count: 3,
+              is_blacklisted: true,
+              blacklist_reason: '3 попытки отправки чужого чека',
+              organizations: [{ organization_name: 'МТМУ №12' }],
+              strikes: [{ reason: 'duplicate_other_user', matched_user_login: 'te***nd', transaction_id: 'AMN-778899', created_at: '2026-11-29T10:05:00Z' }],
+            },
+          ]),
+        });
+      }
+      if (url.includes('/rpc/admin_set_blacklist_status')) {
+        unblockedPayload = JSON.parse(route.request().postData() || '{}');
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true }) });
+      }
+      if (url.includes('/functions/v1/admin-users')) {
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ users: [] }) });
+      }
+      return route.fulfill({ status: 200, headers, body: '[]' });
+    });
+
+    // Verify redesigned login card before login session is set
+    await admPage.goto(`${base}/admin/index.html`);
+    await admPage.locator('#admLoginCard.adm-login-portal').waitFor({ state: 'visible' });
+
+    // Now inject session and reload into Admin Workspace
+    await admPage.evaluate(() => {
+      localStorage.setItem('smartmaktab.admin.session.v1', JSON.stringify({
+        access_token: 'valid-tok',
+        refresh_token: 'ref-1',
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: '03702b73-a307-4aca-b28f-680f4f453726' },
+      }));
+    });
+    await admPage.reload();
+    await admPage.locator('#admWorkspace').waitFor({ state: 'visible' });
+
+    // Switch to Payments (OCR) tab
+    await admPage.locator('.adm-tabs button[data-tab="payments"]').click();
+    await admPage.locator('#admPaymentsChartsGrid svg').first().waitFor({ state: 'visible' });
+    assert.ok((await admPage.locator('#admPaymentsChartsGrid svg').count()) >= 2, 'should render SVG revenue charts');
+    assert.match(await admPage.locator('#paymentsTbody').innerText(), /907 972295/);
+
+    // Search by sender phone number
+    await admPage.locator('#paySearchInput').fill('928884455');
+    assert.equal(await admPage.locator('#paymentsTbody tr').count(), 1);
+
+    // Open receipt image preview modal
+    await admPage.locator('#paymentsTbody button', { hasText: /Посмотреть чек|Дидани чек/ }).click();
+    await admPage.locator('#admReceiptImageModal').waitFor({ state: 'visible' });
+    await admPage.locator('#admReceiptModalBody img').waitFor({ state: 'visible' });
+    await admPage.locator('#admReceiptModalCloseBtn').click();
+
+    // Blacklist table shows 3/3 blocked user and allows Admin to unblock
+    assert.match(await admPage.locator('#blacklistTbody').innerText(), /fraud_user_99/);
+    await admPage.locator('#blacklistTbody button', { hasText: /Разблокировать|Кушодан/ }).click();
+    assert.ok(unblockedPayload, 'admin_set_blacklist_status RPC should be called');
+    assert.equal(unblockedPayload.p_user_id, bannedUserId);
+    assert.equal(unblockedPayload.p_blacklisted, false);
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

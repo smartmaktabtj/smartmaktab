@@ -5,7 +5,7 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f5f8f6",
+  "background_color": "#0b2e26",
   "theme_color": "#103c37",
   "lang": "tg",
   "icons": [
@@ -22,5 +22,20 @@
       "purpose": "any"
     }
   ],
+  "share_target": {
+    "action": "./index.html?share_receipt=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "files": [
+        {
+          "name": "receipt",
+          "accept": ["image/*", "application/pdf", ".jpg", ".jpeg", ".png", ".webp", ".pdf"]
+        }
+      ]
+    }
+  },
   "id": "./"
 }

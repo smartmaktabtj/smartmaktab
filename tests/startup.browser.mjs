@@ -152,12 +152,14 @@ test('teacher marks multiple workplaces and class profiles stay separate across 
   await page.locator('#begin').click();
   await page.waitForURL(`**/teacher.html?school=${TEST_SCHOOL_UUID_1}&lang=tg`);
   await page.locator('#workspaceSettingsToggle').click();
+  await page.locator('details[data-acc-target="teacherWorkplaces"] > summary').click();
   await page.locator('#teacherSchoolChecks input[value=demo-b]').check();
   await page.locator('#teacherSaveWorkplaces').click();
   assert.deepEqual(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('smartmaktab.demo.teacher-workplaces.v1'))),[TEST_SCHOOL_UUID_1,'demo-b']);
   assert.equal(await page.locator('#teacherSchoolLinks a').count(),1);
   async function settings(classCode,lang){
    if(!await page.locator('#workspaceSettings').isVisible())await page.locator('#workspaceSettingsToggle').click();
+   if(!await page.locator('#teacherProfileClasses').isVisible())await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
    await pickClass(page.locator('#teacherProfileClasses'),classCode);
    await page.locator('#instructionLanguage').selectOption(lang);
    await page.locator('#teacherProfile').getByRole('button',{name:'Сабти профил'}).click();
@@ -171,9 +173,11 @@ test('teacher marks multiple workplaces and class profiles stay separate across 
   await page.locator('#teacherSchoolLinks a').click();
   await page.waitForURL(`**/teacher.html?school=${TEST_SCHOOL_UUID_1}&lang=tg`);
   await page.locator('#workspaceSettingsToggle').click();
+  await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
   await page.locator('#teacherProfileSummary').waitFor();
   assert.equal(await page.locator('#profileClasses').textContent(),'5Б · Технологияи иттилоотӣ');
   assert.equal(await page.locator('#profileInstruction').textContent(),'Тоҷикӣ');
+  await page.locator('details[data-acc-target="teacherWorkplaces"] > summary').click();
   await page.locator('#teacherSchoolLinks a').click();
   await page.waitForURL('**/teacher.html?school=demo-b&lang=tg');
   await page.locator('#workspaceSwitch').selectOption('school-library-head');
