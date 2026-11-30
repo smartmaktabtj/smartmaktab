@@ -1151,4 +1151,77 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
   border-radius: 8px;
 }
 
+/* Underpaid (Shortfall) Red Alert Section & Account Notification Badges */
+.adm-underpaid-alert-box {
+  margin-bottom: 16px;
+  border: 1.5px solid #dc2626 !important;
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.09), rgba(220, 38, 38, 0.03)) !important;
+  box-shadow: 0 8px 22px rgba(220, 38, 38, 0.10);
+}
+.adm-underpaid-alert-box h3 {
+  color: #b91c1c;
+}
+:root[data-theme="dark"] .adm-underpaid-alert-box h3 {
+  color: #fca5a5;
+}
+.adm-underpaid-acct-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+  flex-shrink: 0;
+}
+.adm-row-underpaid {
+  background: rgba(220, 38, 38, 0.065) !important;
+}
+.adm-row-underpaid td:first-child {
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+.adm-underpaid-pill {
+  cursor: pointer;
+  font-weight: 750;
+  border: 1px solid #dc2626 !important;
+  background: rgba(220, 38, 38, 0.14) !important;
+  color: #b91c1c !important;
+}
+:root[data-theme="dark"] .adm-underpaid-pill {
+  background: rgba(239, 68, 68, 0.22) !important;
+  color: #fecaca !important;
+}
+.adm-tab-badge.is-danger-alert {
+  background: #dc2626 !important;
+  color: #fff !important;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.28);
+}
+.adm-stat.is-danger-stat {
+  border-color: #dc2626 !important;
+  background: rgba(220, 38, 38, 0.08) !important;
+}
+.adm-stat.is-danger-stat strong {
+  color: #dc2626 !important;
+}
+:root[data-theme="dark"] .adm-stat.is-danger-stat strong {
+  color: #f87171 !important;
+}
+.adm-shortfall-breakdown {
+  display: grid;
+  gap: 3px;
+  font-size: 0.84rem;
+}
+.adm-shortfall-missing {
+  color: #dc2626;
+  font-weight: 800;
+}
+:root[data-theme="dark"] .adm-shortfall-missing {
+  color: #f87171;
+}
+
 [hidden] { display: none !important; }

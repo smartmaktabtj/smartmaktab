@@ -210,7 +210,9 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
         cb.value = pos.id;
         cb.dataset.posGroup = pos.group;
         cb.checked = checkedSet.has(pos.id);
-        if (prefix === 'tpl') {
+        if (prefix === 'cat') {
+          cb.addEventListener('change', () => syncCategoryTargetUi());
+        } else if (prefix === 'tpl') {
           cb.addEventListener('change', () => syncTemplateTargetUi());
         }
         const numSpan = document.createElement('span');
@@ -242,78 +244,180 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
     for (const cb of box.querySelectorAll('input[type="checkbox"]')) {
       cb.checked = set.has(cb.value);
     }
-    if (containerId === 'docTplPositionsBox') {
+    if (containerId === 'docCatPositionsBox') {
+      syncCategoryTargetUi();
+    } else if (containerId === 'docTplPositionsBox') {
       syncTemplateTargetUi();
     }
   }
 
-  function renderSubjectChecks(defaultCheckedSubjects = []) {
-    const box = $('docTplSubjectsBox');
-    if (!box) return;
-    const checkedSet = new Set(defaultCheckedSubjects);
-    box.replaceChildren(...ORDERED_SUBJECTS.map((sub, idx) => {
-      const lbl = document.createElement('label');
-      lbl.className = 'adm-pos-check';
-      lbl.dataset.subjectSearchText = sub.titleTg.toLowerCase();
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.value = sub.code;
-      cb.checked = checkedSet.has(sub.code);
-      cb.addEventListener('change', () => {
-        syncSubjectCounterAndError(false);
-      });
-      const numSpan = document.createElement('span');
-      numSpan.className = 'adm-pos-num';
-      numSpan.textContent = `${idx + 1}.`;
-      const span = document.createElement('span');
-      span.textContent = sub.titleTg;
-      lbl.append(cb, numSpan, span);
-      return lbl;
-    }));
-    syncSubjectCounterAndError(false);
-    filterSubjectCheckboxes();
-  }
+  function createSubjectPicker({ sectionId, boxId, searchId, badgeId, errorId, pickAllId, clearId }) {
+    let touchedByUser = false;
 
-  function getSelectedSubjects() {
-    const box = $('docTplSubjectsBox');
-    if (!box) return [];
-    return [...box.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value);
-  }
-
-  function setSelectedSubjects(codes = []) {
-    const box = $('docTplSubjectsBox');
-    if (!box) return;
-    const set = new Set(codes || []);
-    for (const cb of box.querySelectorAll('input[type="checkbox"]')) {
-      cb.checked = set.has(cb.value);
+    function getSelected() {
+      const box = $(boxId);
+      if (!box) return [];
+      return [...box.querySelectorAll('input[type="checkbox"]:checked')].map((el) => el.value);
     }
-    syncSubjectCounterAndError(false);
+
+    function syncCounterAndError(forceShowError = false) {
+      const selected = getSelected();
+      const badge = $(badgeId);
+      if (badge) {
+        badge.textContent = selected.length === ORDERED_SUBJECTS.length
+          ? `Интихоб шуд: ҳамаи ${selected.length} фан`
+          : `Интихоб шуд: ${selected.length} фан`;
+        badge.className = `pill${selected.length > 0 ? '' : ' warn'}`;
+      }
+      const sec = $(sectionId);
+      const errEl = $(errorId);
+      const showErr = forceShowError && selected.length === 0;
+      if (sec) sec.classList.toggle('has-error', showErr);
+      if (errEl) errEl.hidden = !showErr;
+    }
+
+    function filterCheckboxes() {
+      const box = $(boxId);
+      if (!box) return;
+      const q = ($(searchId)?.value || '').trim().toLowerCase();
+      for (const lbl of box.querySelectorAll('label.adm-pos-check')) {
+        const txt = lbl.dataset.subjectSearchText || '';
+        lbl.hidden = Boolean(q && !txt.includes(q));
+      }
+    }
+
+    function render(defaultCheckedSubjects = []) {
+      const box = $(boxId);
+      if (!box) return;
+      const checkedSet = new Set(defaultCheckedSubjects);
+      box.replaceChildren(...ORDERED_SUBJECTS.map((sub, idx) => {
+        const lbl = document.createElement('label');
+        lbl.className = 'adm-pos-check';
+        lbl.dataset.subjectSearchText = sub.titleTg.toLowerCase();
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = sub.code;
+        cb.checked = checkedSet.has(sub.code);
+        cb.addEventListener('change', () => {
+          touchedByUser = true;
+          syncCounterAndError(false);
+        });
+        const numSpan = document.createElement('span');
+        numSpan.className = 'adm-pos-num';
+        numSpan.textContent = `${idx + 1}.`;
+        const span = document.createElement('span');
+        span.textContent = sub.titleTg;
+        lbl.append(cb, numSpan, span);
+        return lbl;
+      }));
+      syncCounterAndError(false);
+      filterCheckboxes();
+    }
+
+    function setSelected(codes = [], { markTouched = false } = {}) {
+      const box = $(boxId);
+      if (!box) return;
+      touchedByUser = Boolean(markTouched);
+      const set = new Set(codes || []);
+      for (const cb of box.querySelectorAll('input[type="checkbox"]')) {
+        cb.checked = set.has(cb.value);
+      }
+      syncCounterAndError(false);
+    }
+
+    function setSectionVisible(visible) {
+      const sec = $(sectionId);
+      if (!sec) return;
+      sec.hidden = !visible;
+      if (!visible) {
+        sec.classList.remove('has-error');
+        if ($(errorId)) $(errorId).hidden = true;
+      }
+      syncCounterAndError(false);
+    }
+
+    $(searchId)?.addEventListener('input', filterCheckboxes);
+    $(pickAllId)?.addEventListener('click', () => {
+      setSelected(ORDERED_SUBJECTS.map((s) => s.code), { markTouched: true });
+    });
+    $(clearId)?.addEventListener('click', () => {
+      setSelected([], { markTouched: true });
+    });
+
+    return {
+      render,
+      getSelected,
+      setSelected,
+      filterCheckboxes,
+      syncCounterAndError,
+      setSectionVisible,
+      isTouched: () => touchedByUser,
+      resetSearch: () => {
+        if ($(searchId)) $(searchId).value = '';
+        filterCheckboxes();
+      },
+    };
   }
 
-  function filterSubjectCheckboxes() {
-    const box = $('docTplSubjectsBox');
-    if (!box) return;
-    const q = ($('docTplSubjectSearch')?.value || '').trim().toLowerCase();
-    for (const lbl of box.querySelectorAll('label.adm-pos-check')) {
-      const txt = lbl.dataset.subjectSearchText || '';
-      lbl.hidden = Boolean(q && !txt.includes(q));
-    }
+  const catSubjectPicker = createSubjectPicker({
+    sectionId: 'docCatSubjectsSection',
+    boxId: 'docCatSubjectsBox',
+    searchId: 'docCatSubjectSearch',
+    badgeId: 'docCatSubjectsCountBadge',
+    errorId: 'docCatSubjectsError',
+    pickAllId: 'docCatPickAllSubjects',
+    clearId: 'docCatClearSubjects',
+  });
+
+  const subSubjectPicker = createSubjectPicker({
+    sectionId: 'docSubSubjectsSection',
+    boxId: 'docSubSubjectsBox',
+    searchId: 'docSubSubjectSearch',
+    badgeId: 'docSubSubjectsCountBadge',
+    errorId: 'docSubSubjectsError',
+    pickAllId: 'docSubPickAllSubjects',
+    clearId: 'docSubClearSubjects',
+  });
+
+  const tplSubjectPicker = createSubjectPicker({
+    sectionId: 'docTplSubjectsSection',
+    boxId: 'docTplSubjectsBox',
+    searchId: 'docTplSubjectSearch',
+    badgeId: 'docTplSubjectsCountBadge',
+    errorId: 'docTplSubjectsError',
+    pickAllId: 'docTplPickAllSubjects',
+    clearId: 'docTplClearSubjects',
+  });
+
+  function formatSubjectPillHtml(subjects = []) {
+    const arr = Array.isArray(subjects) ? subjects.filter(Boolean) : [];
+    if (!arr.length) return '';
+    const subLabel = arr.length >= ORDERED_SUBJECTS.length
+      ? 'Фан: ҳамаи фанҳо'
+      : `Фан: ${arr.slice(0, 3).map(subjectTitleTg).join('، ')}${arr.length > 3 ? ` +${arr.length - 3}` : ''}`;
+    return `<span class="pill">${smIcon('bookOpen', 12)}<span>${escapeHtml(subLabel)}</span></span>`;
   }
 
-  function syncSubjectCounterAndError(forceShowError = false) {
-    const selected = getSelectedSubjects();
-    const badge = $('docTplSubjectsCountBadge');
-    if (badge) {
-      badge.textContent = selected.length === ORDERED_SUBJECTS.length
-        ? `Интихоб шуд: ҳамаи ${selected.length} фан`
-        : `Интихоб шуд: ${selected.length} фан`;
-      badge.className = `pill${selected.length > 0 ? '' : ' warn'}`;
+  function syncCategoryTargetUi() {
+    const posCodes = getSelectedPositions('docCatPositionsBox');
+    catSubjectPicker.setSectionVisible(posCodes.includes('school-teacher'));
+  }
+
+  function getParentCategoryForSubForm() {
+    const catId = $('docSubCatSelect')?.value || '';
+    return (catalog.categories || []).find((c) => c.id === catId) || null;
+  }
+
+  function syncSubcategoryTargetUi({ inheritIfFresh = false } = {}) {
+    const parentCat = getParentCategoryForSubForm();
+    const targetsTeacher = Array.isArray(parentCat?.position_codes) && parentCat.position_codes.includes('school-teacher');
+    subSubjectPicker.setSectionVisible(targetsTeacher);
+    if (targetsTeacher && inheritIfFresh && !editingSubId && !subSubjectPicker.isTouched()) {
+      const inherited = Array.isArray(parentCat?.target_subjects) ? parentCat.target_subjects : [];
+      if (inherited.length > 0) {
+        subSubjectPicker.setSelected(inherited, { markTouched: false });
+      }
     }
-    const sec = $('docTplSubjectsSection');
-    const errEl = $('docTplSubjectsError');
-    const showErr = forceShowError && selected.length === 0;
-    if (sec) sec.classList.toggle('has-error', showErr);
-    if (errEl) errEl.hidden = !showErr;
   }
 
   function getEffectiveTemplatePositions() {
@@ -324,7 +428,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
     return Array.isArray(cat?.position_codes) ? cat.position_codes : [];
   }
 
-  function syncTemplateTargetUi() {
+  function syncTemplateTargetUi({ inheritIfFresh = false } = {}) {
     const overrides = getSelectedPositions('docTplPositionsBox');
     const effective = getEffectiveTemplatePositions();
     const summaryEl = $('docTplEffectivePosSummary');
@@ -341,15 +445,19 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
     }
 
     const targetsTeacher = effective.includes('school-teacher');
-    const subSec = $('docTplSubjectsSection');
-    if (subSec) {
-      subSec.hidden = !targetsTeacher;
-      if (!targetsTeacher) {
-        subSec.classList.remove('has-error');
-        if ($('docTplSubjectsError')) $('docTplSubjectsError').hidden = true;
+    tplSubjectPicker.setSectionVisible(targetsTeacher);
+    if (targetsTeacher && inheritIfFresh && !editingTplId && !tplSubjectPicker.isTouched()) {
+      const subId = $('docTplSubSelect')?.value || '';
+      const catId = $('docTplCatSelect')?.value || '';
+      const subObj = (catalog.subcategories || []).find((s) => s.id === subId);
+      const catObj = (catalog.categories || []).find((c) => c.id === catId);
+      const inherited = (Array.isArray(subObj?.target_subjects) && subObj.target_subjects.length > 0)
+        ? subObj.target_subjects
+        : (Array.isArray(catObj?.target_subjects) ? catObj.target_subjects : []);
+      if (inherited.length > 0) {
+        tplSubjectPicker.setSelected(inherited, { markTouched: false });
       }
     }
-    syncSubjectCounterAndError(false);
   }
 
   function renderCatalogFilterSelects() {
@@ -382,6 +490,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
       subCatSel.replaceChildren(...catOpts.map((o) => o.cloneNode(true)));
       if (cats.some((c) => c.id === prev)) subCatSel.value = prev;
     }
+    syncSubcategoryTargetUi({ inheritIfFresh: true });
 
     const tplCatSel = $('docTplCatSelect');
     if (tplCatSel) {
@@ -390,7 +499,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
       if (cats.some((c) => c.id === prev)) tplCatSel.value = prev;
       syncTplSubcategorySelect();
     }
-    syncTemplateTargetUi();
+    syncTemplateTargetUi({ inheritIfFresh: true });
   }
 
   function syncTplSubcategorySelect() {
@@ -402,7 +511,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
       subSel.replaceChildren(...matching.map((s) => new Option(s.title_tg || s.title_ru || '—', s.id)));
       if (matching.some((s) => s.id === prev)) subSel.value = prev;
     }
-    syncTemplateTargetUi();
+    syncTemplateTargetUi({ inheritIfFresh: true });
   }
 
   function resetCategoryForm() {
@@ -411,6 +520,8 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
     $('docCatIcon').value = 'folder';
     $('docCatSort').value = '100';
     $('docCatActive').checked = true;
+    catSubjectPicker.resetSearch();
+    catSubjectPicker.setSelected([], { markTouched: false });
     setSelectedPositions('docCatPositionsBox', []);
     $('docCatCancelBtn').hidden = true;
   }
@@ -421,6 +532,9 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
     $('docSubTitleRu').value = '';
     $('docSubSort').value = '100';
     $('docSubActive').checked = true;
+    subSubjectPicker.resetSearch();
+    subSubjectPicker.setSelected([], { markTouched: false });
+    syncSubcategoryTargetUi({ inheritIfFresh: true });
     $('docSubCancelBtn').hidden = true;
   }
 
@@ -443,10 +557,9 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
     $('docTplSort').value = '100';
     $('docTplStrictNative').checked = false;
     $('docTplFileInput').value = '';
-    if ($('docTplSubjectSearch')) $('docTplSubjectSearch').value = '';
+    tplSubjectPicker.resetSearch();
     setSelectedPositions('docTplPositionsBox', []);
-    setSelectedSubjects([]);
-    filterSubjectCheckboxes();
+    tplSubjectPicker.setSelected([], { markTouched: false });
     $('docTplCancelBtn').hidden = true;
     const ed = ensureWordEditor();
     if (ed) {
@@ -454,7 +567,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
       ed.setHtml('<p style="text-align:center"><strong>{{school.name}}</strong></p><p><br></p>');
     }
     syncDocFormatUi();
-    syncTemplateTargetUi();
+    syncTemplateTargetUi({ inheritIfFresh: true });
   }
 
   function renderCatalogTree() {
@@ -494,7 +607,8 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
       left.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
       const posNames = catPos.slice(0, 3).map(posTitleTg).join('، ')
         + (catPos.length > 3 ? ` +${catPos.length - 3}` : '');
-      left.innerHTML = `${catIconSvg}<span>${escapeHtml(catLabelText)}</span> <span class="pill">${escapeHtml(posNames || '—')}</span>`;
+      const catSubjectPill = formatSubjectPillHtml(cat.target_subjects);
+      left.innerHTML = `${catIconSvg}<span>${escapeHtml(catLabelText)}</span> <span class="pill">${escapeHtml(posNames || '—')}</span> ${catSubjectPill}`;
       if (!cat.is_active) left.innerHTML += ' <span class="pill warn">ғайрифаъол</span>';
 
       const catBtns = document.createElement('span');
@@ -515,6 +629,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
         $('docCatSort').value = String(cat.sort_order ?? 100);
         $('docCatActive').checked = cat.is_active !== false;
         setSelectedPositions('docCatPositionsBox', catPos);
+        catSubjectPicker.setSelected(cat.target_subjects || [], { markTouched: true });
         $('docCatCancelBtn').hidden = false;
         $('docCatForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
@@ -552,15 +667,24 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
       let visibleSubCount = 0;
 
       for (const sub of catSubs) {
+        const subSubjects = Array.isArray(sub.target_subjects) ? sub.target_subjects : [];
+        const catSubjects = Array.isArray(cat.target_subjects) ? cat.target_subjects : [];
         const subTpls = tpls.filter((t) => {
           if (t.subcategory_id !== sub.id) return false;
           const effPos = (t.position_codes && t.position_codes.length) ? t.position_codes : catPos;
           if (posFilter && !effPos.includes(posFilter)) return false;
-          if (subFilter && !(t.target_subjects || []).includes(subFilter)) return false;
+          if (subFilter) {
+            const tSubs = Array.isArray(t.target_subjects) ? t.target_subjects : [];
+            const matchesSubject = tSubs.includes(subFilter)
+              || (!tSubs.length && subSubjects.includes(subFilter))
+              || (!tSubs.length && !subSubjects.length && catSubjects.includes(subFilter));
+            if (!matchesSubject) return false;
+          }
           if (needle && !catMatchesSearch && !`${t.title_tg} ${t.title_ru} ${sub.title_tg} ${sub.title_ru}`.toLowerCase().includes(needle)) return false;
           return true;
         });
-        if ((needle || subFilter) && !subTpls.length && (subFilter || (!catMatchesSearch && !`${sub.title_tg} ${sub.title_ru}`.toLowerCase().includes(needle)))) {
+        const subDirectlyMatchesSubject = subFilter && (subSubjects.includes(subFilter) || (!subSubjects.length && catSubjects.includes(subFilter)));
+        if ((needle || subFilter) && !subTpls.length && !subDirectlyMatchesSubject && (subFilter || (!catMatchesSearch && !`${sub.title_tg} ${sub.title_ru}`.toLowerCase().includes(needle)))) {
           continue;
         }
         visibleSubCount += 1;
@@ -570,11 +694,9 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
         const subHead = document.createElement('div');
         subHead.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:650;font-size:0.88rem;';
         const subLbl = document.createElement('span');
-        subLbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
-        subLbl.innerHTML = smIcon('folderOpen', 15);
-        const subLblTxt = document.createElement('span');
-        subLblTxt.textContent = `${sub.title_tg || sub.title_ru || '—'}${sub.is_active ? '' : ' (ғайрифаъол)'}`;
-        subLbl.append(subLblTxt);
+        subLbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
+        const subSubjectPill = formatSubjectPillHtml(subSubjects);
+        subLbl.innerHTML = `${smIcon('folderOpen', 15)}<span>${escapeHtml(`${sub.title_tg || sub.title_ru || '—'}${sub.is_active ? '' : ' (ғайрифаъол)'}`)}</span> ${subSubjectPill}`;
         const subBtns = document.createElement('span');
         subBtns.className = 'adm-row';
         subBtns.style.marginTop = '0';
@@ -591,6 +713,8 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
           $('docSubTitleRu').value = sub.title_ru || '';
           $('docSubSort').value = String(sub.sort_order ?? 100);
           $('docSubActive').checked = sub.is_active !== false;
+          syncSubcategoryTargetUi({ inheritIfFresh: false });
+          subSubjectPicker.setSelected(sub.target_subjects || [], { markTouched: true });
           $('docSubCancelBtn').hidden = false;
           $('docSubForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
@@ -684,8 +808,8 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
             $('docTplSort').value = String(tpl.sort_order ?? 100);
             $('docTplStrictNative').checked = Boolean(tpl.strict_native_only);
             setSelectedPositions('docTplPositionsBox', tpl.position_codes || []);
-            setSelectedSubjects(tpl.target_subjects || []);
-            syncTemplateTargetUi();
+            tplSubjectPicker.setSelected(tpl.target_subjects || [], { markTouched: true });
+            syncTemplateTargetUi({ inheritIfFresh: false });
             $('docTplCancelBtn').hidden = false;
 
             if (!isPdf) {
@@ -804,18 +928,12 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
   });
   $('docTplPickClear')?.addEventListener('click', () => setSelectedPositions('docTplPositionsBox', []));
 
-  $('docTplSubjectSearch')?.addEventListener('input', filterSubjectCheckboxes);
-  $('docTplPickAllSubjects')?.addEventListener('click', () => {
-    setSelectedSubjects(ORDERED_SUBJECTS.map((s) => s.code));
-  });
-  $('docTplClearSubjects')?.addEventListener('click', () => {
-    setSelectedSubjects([]);
-  });
-
   $('docCatCancelBtn')?.addEventListener('click', resetCategoryForm);
   $('docSubCancelBtn')?.addEventListener('click', resetSubcategoryForm);
   $('docTplCancelBtn')?.addEventListener('click', resetTemplateForm);
+  $('docSubCatSelect')?.addEventListener('change', () => syncSubcategoryTargetUi({ inheritIfFresh: true }));
   $('docTplCatSelect')?.addEventListener('change', syncTplSubcategorySelect);
+  $('docTplSubSelect')?.addEventListener('change', () => syncTemplateTargetUi({ inheritIfFresh: true }));
   $('docTplFormat')?.addEventListener('change', syncDocFormatUi);
   $('docCatalogPosFilter')?.addEventListener('change', renderCatalogTree);
   $('docCatalogSubjectFilter')?.addEventListener('change', renderCatalogTree);
@@ -898,6 +1016,15 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
       setStatus('Ақаллан як вазифаро интихоб намоед', 'error');
       return;
     }
+    const requiresTeacherSubject = posCodes.includes('school-teacher');
+    const targetSubjects = requiresTeacherSubject ? catSubjectPicker.getSelected() : [];
+    if (requiresTeacherSubject && targetSubjects.length === 0) {
+      catSubjectPicker.setSectionVisible(true);
+      catSubjectPicker.syncCounterAndError(true);
+      $('docCatSubjectsSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setStatus('Барои вазифаи «Омӯзгор» дар категория ҳадди ақал як фанро (ё «Ҳамаи фанҳо»-ро) интихоб намоед!', 'error');
+      return;
+    }
     const saveBtn = $('docCatSaveBtn');
     setBtnLoading(saveBtn, true);
     try {
@@ -909,6 +1036,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
         p_icon: $('docCatIcon').value.trim() || 'folder',
         p_sort_order: Number($('docCatSort').value || 100),
         p_is_active: Boolean($('docCatActive').checked),
+        p_target_subjects: targetSubjects,
       });
       resetCategoryForm();
       await refreshCatalog();
@@ -922,6 +1050,16 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
 
   $('docSubForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const parentCat = getParentCategoryForSubForm();
+    const requiresTeacherSubject = Array.isArray(parentCat?.position_codes) && parentCat.position_codes.includes('school-teacher');
+    const targetSubjects = requiresTeacherSubject ? subSubjectPicker.getSelected() : [];
+    if (requiresTeacherSubject && targetSubjects.length === 0) {
+      subSubjectPicker.setSectionVisible(true);
+      subSubjectPicker.syncCounterAndError(true);
+      $('docSubSubjectsSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setStatus('Барои зеркатегорияи «Омӯзгор» ҳадди ақал як фанро (ё «Ҳамаи фанҳо»-ро) интихоб намоед!', 'error');
+      return;
+    }
     const saveBtn = $('docSubSaveBtn');
     setBtnLoading(saveBtn, true);
     try {
@@ -932,6 +1070,7 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
         p_title_ru: $('docSubTitleRu').value.trim(),
         p_sort_order: Number($('docSubSort').value || 100),
         p_is_active: Boolean($('docSubActive').checked),
+        p_target_subjects: targetSubjects,
       });
       resetSubcategoryForm();
       await refreshCatalog();
@@ -950,16 +1089,13 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
     const posOverrides = getSelectedPositions('docTplPositionsBox');
     const effectivePos = getEffectiveTemplatePositions();
     const requiresTeacherSubject = effectivePos.includes('school-teacher');
-    const targetSubjects = requiresTeacherSubject ? getSelectedSubjects() : [];
+    const targetSubjects = requiresTeacherSubject ? tplSubjectPicker.getSelected() : [];
     const saveBtn = $('docTplSaveBtn');
 
     if (requiresTeacherSubject && targetSubjects.length === 0) {
-      const subSec = $('docTplSubjectsSection');
-      if (subSec) {
-        subSec.hidden = false;
-        subSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-      syncSubjectCounterAndError(true);
+      tplSubjectPicker.setSectionVisible(true);
+      tplSubjectPicker.syncCounterAndError(true);
+      $('docTplSubjectsSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       setStatus('Интихоби фанни омӯзгор ҳатмист! Лутфан ҳадди ақал як фанро интихоб намоед.', 'error');
       return;
     }
@@ -1131,21 +1267,29 @@ export function setupAdminDocumentsPanel({ client, setStatus }) {
 
   renderPositionChecks('docCatPositionsBox', 'cat');
   renderPositionChecks('docTplPositionsBox', 'tpl');
-  renderSubjectChecks([]);
+  catSubjectPicker.render([]);
+  subSubjectPicker.render([]);
+  tplSubjectPicker.render([]);
   ensureWordEditor();
   syncDocFormatUi();
-  syncTemplateTargetUi();
+  syncCategoryTargetUi();
+  syncSubcategoryTargetUi({ inheritIfFresh: false });
+  syncTemplateTargetUi({ inheritIfFresh: false });
 
   return {
     refresh: refreshCatalog,
     rerenderLabels: () => {
       renderPositionChecks('docCatPositionsBox', 'cat', getSelectedPositions('docCatPositionsBox'));
       renderPositionChecks('docTplPositionsBox', 'tpl', getSelectedPositions('docTplPositionsBox'));
-      renderSubjectChecks(getSelectedSubjects());
+      catSubjectPicker.render(catSubjectPicker.getSelected());
+      subSubjectPicker.render(subSubjectPicker.getSelected());
+      tplSubjectPicker.render(tplSubjectPicker.getSelected());
       renderCatalogFilterSelects();
       renderCatalogTree();
       syncDocFormatUi();
-      syncTemplateTargetUi();
+      syncCategoryTargetUi();
+      syncSubcategoryTargetUi({ inheritIfFresh: false });
+      syncTemplateTargetUi({ inheritIfFresh: false });
     },
   };
 }

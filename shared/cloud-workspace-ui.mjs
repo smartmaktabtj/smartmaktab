@@ -48,12 +48,19 @@ const roleLabels = {
 };
 
 const copy = {
-  trigger: ['Система ва обуна', 'Система и подписка'],
+  trigger: ['Система', 'Система'],
+  subscriptionTrigger: ['Обуна', 'Подписка'],
   verifyTrigger: ['Верификатсия', 'Верификация'],
-  heading: ['Ҳамоҳангсозии система, верификатсия ва обуна', 'Синхронизация с системой, верификация и подписка'],
+  heading: ['Пайваст ба система, верификатсия ва дастгоҳҳо', 'Подключение к системе, верификация и устройства'],
+  headingPayment: ['Обуна ва пардохти тарофа', 'Подписка и оплата тарифа'],
+  headingVerify: ['Верификатсияи ҳисоб', 'Верификация аккаунта'],
   note: [
-    'Барои ҳамоҳангсозии маълумот бо пойгоҳи додаҳо, тасдиқи ҳисоб ва обуна ворид шавед.',
-    'Войдите для синхронизации с базой данных, верификации аккаунта и управления подпиской.',
+    'Ҳамоҳангсозии маълумот бо пойгоҳи додаҳо, тасдиқи ҳисоб ва идоракунии дастгоҳҳо.',
+    'Синхронизация с базой данных, верификация аккаунта и управление устройствами.',
+  ],
+  notePayment: [
+    'Дар ин равзана вазифаҳои интихобшудаи шумо ва маблағи дақиқи тарофа нишон дода мешаванд. Чекро замима намуда тугмаи ирсолро пахш кунед.',
+    'Здесь отображаются ваши уже выбранные должности и точная сумма оплаты. Прикрепите чек перевода и нажмите кнопку отправки.',
   ],
   email: ['Логин, телефон ё Email', 'Логин, телефон или Email'],
   password: ['Рамз', 'Пароль'],
@@ -195,15 +202,20 @@ export function setupCloudWorkspace(article, group, school) {
   verifBannerHost.hidden = true;
   gateHost.after(verifBannerHost);
 
-  const triggerWrap = make('div', 'control');
+  const triggerWrap = make('div', 'control sm-cloud-split-triggers');
   const trigger = make('button', 'button alt');
   trigger.type = 'button';
+  trigger.id = 'cloudSystemTriggerBtn';
   trigger.dataset.cloudPanelTrigger = '';
+  const subTrigger = make('button', 'button');
+  subTrigger.type = 'button';
+  subTrigger.id = 'cloudSubscriptionTriggerBtn';
+  subTrigger.dataset.subscriptionPanelTrigger = '';
   const verifyQuickBtn = make('button', 'button');
   verifyQuickBtn.type = 'button';
   verifyQuickBtn.id = 'accountVerifyTriggerBtn';
   verifyQuickBtn.hidden = true;
-  triggerWrap.append(trigger, verifyQuickBtn);
+  triggerWrap.append(trigger, subTrigger, verifyQuickBtn);
   group.append(triggerWrap);
 
   const panel = make('section', 'section no-print');
@@ -345,62 +357,102 @@ export function setupCloudWorkspace(article, group, school) {
   payNoticeBox.id = 'cloudPayPrimaryOnlyNotice';
   payNoticeBox.hidden = true;
 
+  const underpaidBalanceCard = make('div', 'sm-underpaid-card school-field-wide');
+  underpaidBalanceCard.id = 'smUnderpaidBalanceCard';
+  underpaidBalanceCard.setAttribute('role', 'alert');
+  underpaidBalanceCard.hidden = true;
+
   const receiptForm = make('form', 'school-fields');
   receiptForm.id = 'cloudReceiptForm';
   const recTitle = make('h3', 'school-field-wide');
-  const reqBox = make('div', 'notice school-field-wide');
-  const reqTitle = make('strong');
-  const reqDetail = make('p', 'small');
-  const copyPhoneBtn = make('button', 'button alt');
-  copyPhoneBtn.type = 'button';
-  reqBox.append(reqTitle, reqDetail, copyPhoneBtn);
+  recTitle.style.margin = '0 0 4px';
 
-  const posWrap = make('label', 'field');
-  const posLbl = make('span');
-  const posSelect = make('select');
-  posWrap.append(posLbl, posSelect);
+  const obunaSummaryCard = make('div', 'sm-obuna-card school-field-wide');
+  obunaSummaryCard.id = 'smObunaSummaryCard';
 
+  // 1. Locked User Positions (Read-Only Summary — no arbitrary position picking during payment)
+  const lockedPosBlock = make('div');
+  const lockedPosLbl = make('span', 'sm-obuna-block-lbl');
+  const lockedPosList = make('div', 'sm-obuna-pos-list');
+  lockedPosList.id = 'smObunaLockedPosList';
+  lockedPosBlock.append(lockedPosLbl, lockedPosList);
+
+  // 2. Subscription Period + Cumulative Time-Stacking Note
   const periodWrap = make('label', 'field');
-  const periodLbl = make('span');
+  periodWrap.style.margin = '0';
+  const periodLbl = make('span', 'sm-obuna-block-lbl');
   const periodSelect = make('select');
   periodSelect.id = 'cloudSubscriptionMonths';
-  periodWrap.append(periodLbl, periodSelect);
+  const stackHintBox = make('div', 'sm-obuna-stack-hint');
+  stackHintBox.id = 'smObunaStackHint';
+  stackHintBox.hidden = true;
+  periodWrap.append(periodLbl, periodSelect, stackHintBox);
 
-  const extraWrap = make('div', 'field school-field-wide');
-  const extraLbl = make('span');
-  const extraListBox = make('div');
-  extraListBox.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:8px 0;';
-  const aliyaLabel = make('label');
-  aliyaLabel.style.cssText = 'display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#d1d5db);border-radius:10px;cursor:pointer;margin:6px 0;font-size:13px;font-weight:600;';
+  // 3. Optional Aliya Checkbox + Compact Pro Document Pack
+  const addonsBlock = make('div');
+  addonsBlock.style.cssText = 'display:grid;gap:8px;';
+  const addonsLbl = make('span', 'sm-obuna-block-lbl');
+  const aliyaLabel = make('label', 'sm-obuna-addon-row');
+  const aliyaLeft = make('span');
+  aliyaLeft.style.cssText = 'display:inline-flex;align-items:center;gap:9px;';
   const aliyaToggle = make('input');
   aliyaToggle.type = 'checkbox';
   aliyaToggle.id = 'cloudAliyaAddonToggle';
   aliyaToggle.style.cssText = 'width:18px;height:18px;flex-shrink:0;cursor:pointer;';
   const aliyaTxt = make('span');
-  aliyaLabel.append(aliyaToggle, aliyaTxt);
-  const storagePackLabel = make('label');
-  storagePackLabel.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line,#d1d5db);border-radius:10px;margin:6px 0;font-size:13px;font-weight:600;flex-wrap:wrap;';
+  aliyaLeft.append(aliyaToggle, aliyaTxt);
+  const aliyaOptBadge = make('small');
+  aliyaOptBadge.style.cssText = 'opacity:.75;font-weight:700;white-space:nowrap;';
+  aliyaLabel.append(aliyaLeft, aliyaOptBadge);
+
+  const storagePackLabel = make('label', 'sm-obuna-addon-row');
   const storagePackTxt = make('span');
   const storagePackSelect = make('select');
   storagePackSelect.id = 'cloudStoragePackSelect';
-  storagePackSelect.style.cssText = 'border:1px solid #bcd3c5;border-radius:8px;padding:4px 8px;background:#fff;color:#0f172a;';
+  storagePackSelect.style.cssText = 'border:1px solid var(--line,#bcd3c5);border-radius:8px;padding:4px 8px;background:var(--paper,#fff);color:var(--ink,#0f172a);';
   for (let i = 0; i <= 5; i += 1) {
     storagePackSelect.append(new Option(i === 0 ? '0' : `+${i} (+${i * STORAGE_PACK_FOLDERS}/${i * STORAGE_PACK_DRAFTS} · +${i * STORAGE_PACK_PRICE_TJS} TJS)`, String(i)));
   }
   storagePackLabel.append(storagePackTxt, storagePackSelect);
-  const tariffCalcLine = make('div', 'notice');
-  tariffCalcLine.style.cssText = 'margin-top:8px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;';
-  extraWrap.append(extraLbl, extraListBox, aliyaLabel, storagePackLabel, tariffCalcLine);
+  addonsBlock.append(addonsLbl, aliyaLabel, storagePackLabel);
 
-  const fileWrap = make('label', 'field school-field-wide');
+  // 4. Total Price Summary Bar
+  const totalBar = make('div', 'sm-obuna-total-bar');
+  totalBar.id = 'smObunaTotalBar';
+  const tariffCalcLine = make('div');
+  tariffCalcLine.style.cssText = 'font-size:13px;font-weight:650;line-height:1.4;';
+  const totalAmountBadge = make('div', 'sm-obuna-total-amount');
+  totalAmountBadge.id = 'smObunaTotalAmount';
+  totalBar.append(tariffCalcLine, totalAmountBadge);
+
+  // 5. Payment Requisites (907972295)
+  const reqBox = make('div', 'notice');
+  reqBox.style.cssText = 'border:1px solid #fecaca;background:#fef2f2;color:#991b1b;padding:12px 14px;border-radius:11px;display:grid;gap:7px;margin:0;';
+  const reqTitle = make('strong');
+  reqTitle.style.color = '#991b1b';
+  const reqDetail = make('p', 'small');
+  reqDetail.style.cssText = 'color:#991b1b;font-size:13px;font-weight:500;margin:0;';
+  const copyPhoneBtn = make('button', 'button alt');
+  copyPhoneBtn.type = 'button';
+  copyPhoneBtn.style.justifySelf = 'start';
+  reqBox.append(reqTitle, reqDetail, copyPhoneBtn);
+
+  obunaSummaryCard.append(lockedPosBlock, periodWrap, addonsBlock, totalBar, reqBox);
+
+  // 6. Receipt File Upload & Submit Button Right Below
+  const uploadBox = make('div', 'sm-obuna-upload-box school-field-wide');
+  uploadBox.id = 'smObunaUploadBox';
+  const fileWrap = make('label', 'field');
+  fileWrap.style.margin = '0';
   const fileLbl = make('span');
+  fileLbl.style.fontWeight = '700';
   const fileInput = make('input');
   fileInput.type = 'file';
   fileInput.accept = 'image/*,application/pdf';
   const scanSummaryLine = make('small', 'small');
   scanSummaryLine.id = 'smReceiptScanSummary';
   scanSummaryLine.hidden = true;
-  const receiptPreviewBox = make('div', 'school-field-wide');
+  const receiptPreviewBox = make('div');
   receiptPreviewBox.id = 'smReceiptPreviewBox';
   receiptPreviewBox.hidden = true;
   receiptPreviewBox.style.cssText = 'margin-top:8px;padding:10px;border:1px dashed var(--line,#cbd5e1);border-radius:12px;display:flex;align-items:center;gap:12px;background:var(--surface-soft,#f8fafc);';
@@ -412,6 +464,23 @@ export function setupCloudWorkspace(article, group, school) {
   receiptPreviewMeta.style.cssText = 'font-weight:600;line-height:1.4;';
   receiptPreviewBox.append(receiptPreviewImg, receiptPreviewMeta);
   fileWrap.append(fileLbl, fileInput, scanSummaryLine, receiptPreviewBox);
+
+  const overpayWarnBox = make('div', 'notice');
+  overpayWarnBox.id = 'smOverpayWarn';
+  overpayWarnBox.setAttribute('role', 'alert');
+  overpayWarnBox.hidden = true;
+  overpayWarnBox.style.cssText = 'border:1.5px solid #d97706;background:#fffbeb;color:#92400e;padding:12px 14px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.45;';
+
+  const submitActionRow = make('div', 'control');
+  submitActionRow.style.marginTop = '2px';
+  const sendReceiptBtn = make('button', 'button');
+  sendReceiptBtn.type = 'submit';
+  sendReceiptBtn.id = 'cloudSubmitReceiptBtn';
+  const closePaymentBtn = make('button', 'button alt');
+  closePaymentBtn.type = 'button';
+  closePaymentBtn.id = 'cloudClosePaymentBtn';
+  submitActionRow.append(sendReceiptBtn, closePaymentBtn);
+  uploadBox.append(fileWrap, overpayWarnBox, submitActionRow);
 
   const receiptResultCard = make('div', 'notice school-field-wide');
   receiptResultCard.id = 'cloudReceiptResultCard';
@@ -430,12 +499,6 @@ export function setupCloudWorkspace(article, group, school) {
   myReceiptsList.id = 'cloudMyReceiptsList';
   myReceiptsList.style.cssText = 'margin:0;padding:0;list-style:none;display:grid;gap:8px;';
   myReceiptsBox.append(myReceiptsTitle, myReceiptsList);
-
-  const overpayWarnBox = make('div', 'notice school-field-wide');
-  overpayWarnBox.id = 'smOverpayWarn';
-  overpayWarnBox.setAttribute('role', 'alert');
-  overpayWarnBox.hidden = true;
-  overpayWarnBox.style.cssText = 'border:1.5px solid #d97706;background:#fffbeb;color:#92400e;padding:12px 14px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.45;';
 
   const provWrap = make('label', 'field');
   const provLbl = make('span');
@@ -465,74 +528,18 @@ export function setupCloudWorkspace(article, group, school) {
   amtWrap.hidden = true;
   ocrWrap.hidden = true;
 
-  reqBox.style.cssText = 'border:1px solid #fecaca;background:#fef2f2;color:#991b1b;padding:12px 14px;border-radius:10px;display:grid;gap:8px;';
-  reqTitle.style.color = '#991b1b';
-  reqDetail.style.cssText = 'color:#991b1b;font-size:13px;font-weight:500;margin:0;';
-
-  let payStep = 1;
-  const step1Nav = make('div', 'control school-field-wide');
-  const payNext1Btn = make('button', 'button');
-  payNext1Btn.type = 'button';
-  payNext1Btn.textContent = !tg() ? 'Далее: доп. должности →' : 'Идома: вазифаҳои иловагӣ →';
-  step1Nav.append(payNext1Btn);
-
-  const step2Nav = make('div', 'control school-field-wide');
-  const payBack2Btn = make('button', 'button alt');
-  payBack2Btn.type = 'button';
-  payBack2Btn.textContent = !tg() ? '← Назад' : '← Бозгашт';
-  const paySkip2Btn = make('button', 'button alt');
-  paySkip2Btn.type = 'button';
-  paySkip2Btn.textContent = !tg() ? 'Пропустить →' : 'Гузаштан →';
-  const payNext2Btn = make('button', 'button');
-  payNext2Btn.type = 'button';
-  payNext2Btn.textContent = !tg() ? 'Перейти к оплате →' : 'Гузаштан ба пардохт →';
-  step2Nav.append(payBack2Btn, paySkip2Btn, payNext2Btn);
-
-  const step3Nav = make('div', 'control school-field-wide');
-  const payBack3Btn = make('button', 'button alt');
-  payBack3Btn.type = 'button';
-  payBack3Btn.textContent = !tg() ? '← Назад' : '← Бозгашт';
-
-  const sendReceiptBtn = make('button', 'button');
-  sendReceiptBtn.type = 'submit';
-  sendReceiptBtn.id = 'cloudSubmitReceiptBtn';
-  step3Nav.append(payBack3Btn, sendReceiptBtn);
-
-  function syncPayWizardStep() {
-    posWrap.hidden = payStep !== 1;
-    periodWrap.hidden = payStep !== 1;
-    step1Nav.hidden = payStep !== 1;
-    extraWrap.hidden = payStep !== 2;
-    step2Nav.hidden = payStep !== 2;
-    reqBox.hidden = payStep !== 3;
-    fileWrap.hidden = payStep !== 3;
-    if (payStep !== 3) overpayWarnBox.hidden = true;
-    else updateOverpayWarning();
-    step3Nav.hidden = payStep !== 3;
-  }
-  payNext1Btn.addEventListener('click', () => { payStep = 2; syncPayWizardStep(); });
-  payBack2Btn.addEventListener('click', () => { payStep = 1; syncPayWizardStep(); });
-  paySkip2Btn.addEventListener('click', () => { selectedExtras.clear(); rebuildPositionSelectors(); payStep = 3; syncPayWizardStep(); });
-  payNext2Btn.addEventListener('click', () => { payStep = 3; syncPayWizardStep(); });
-  payBack3Btn.addEventListener('click', () => { payStep = 2; syncPayWizardStep(); });
-
   receiptForm.append(
     recTitle,
-    posWrap,
-    periodWrap,
-    step1Nav,
-    extraWrap,
-    step2Nav,
-    reqBox,
-    fileWrap,
-    overpayWarnBox,
+    obunaSummaryCard,
+    uploadBox,
     provWrap,
     amtWrap,
     ocrWrap,
-    step3Nav,
   );
 
-  sessionBox.append(
+  const systemContentBox = make('div');
+  systemContentBox.id = 'cloudSystemContentBox';
+  systemContentBox.append(
     orgWrap,
     licLine,
     scopeLine,
@@ -542,10 +549,25 @@ export function setupCloudWorkspace(article, group, school) {
     verifBox,
     reviewQueueBox,
     cloudList,
+  );
+
+  const paymentContentBox = make('div');
+  paymentContentBox.id = 'cloudPaymentContentBox';
+  const secondaryNoticeCloseBtn = make('button', 'button alt');
+  secondaryNoticeCloseBtn.type = 'button';
+  secondaryNoticeCloseBtn.hidden = true;
+  paymentContentBox.append(
+    underpaidBalanceCard,
     payNoticeBox,
+    secondaryNoticeCloseBtn,
     receiptResultCard,
     receiptForm,
     myReceiptsBox,
+  );
+
+  sessionBox.append(
+    systemContentBox,
+    paymentContentBox,
   );
   panel.append(head, note, status, loginForm, sessionBox);
 
@@ -558,8 +580,6 @@ export function setupCloudWorkspace(article, group, school) {
   let selectedOrgId = safeReadKey(persistentStore, LAST_ORG_KEY);
   let statusMessage = t('signedOut');
   let roleTariffs = [...POSITION_CATALOG];
-  let selectedExtras = new Set();
-  let extraCheckboxes = [];
   let activePlan = {
     code: DEFAULT_PAYMENT_TARIFF.code,
     price_tjs: DEFAULT_PAYMENT_TARIFF.priceTjs,
@@ -571,13 +591,15 @@ export function setupCloudWorkspace(article, group, school) {
   let receiptBase64 = '';
   let receiptPreviewDataUrl = '';
   let myPaymentRows = [];
+  let lastLicenseRes = null;
+  let receiptBannerTimer = null;
   let cloudNotifTimer = null;
   let receiptConfidence = null;
   let manualAmountOverride = false;
   let pendingVerifQueue = [];
   let myDeviceSessions = [];
   let lastDeviceStats = { maxTotal: 2, maxPerKind: 1, activeTotal: 1, activeMobile: 0, activeDesktop: 0 };
-  let panelFocusMode = 'all';
+  let panelFocusMode = 'system';
 
   function activeOrg() {
     return (ctx?.memberships || []).find(m => m.organization_id === selectedOrgId) || null;
@@ -704,11 +726,7 @@ export function setupCloudWorkspace(article, group, school) {
         : undefined,
       onSignOut: performFullSignOut,
       onOpenPayment: isPrimary ? () => {
-        panelFocusMode = 'payment';
-        panel.hidden = false;
-        renderLabels();
-        openWorkspaceView(panel.id, trigger);
-        try { receiptForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {}
+        openSubscriptionPanel();
       } : undefined,
     });
 
@@ -797,6 +815,58 @@ export function setupCloudWorkspace(article, group, school) {
     return state;
   }
 
+  function resolveLockedPositions() {
+    const m = activeOrg();
+    let localProf = null;
+    let localWs = null;
+    try { localProf = JSON.parse(safeReadKey(persistentStore, 'smartmaktab.profile.v1') || 'null'); } catch {}
+    try { localWs = JSON.parse(safeReadKey(persistentStore, 'smartmaktab.demo.workspace.v1') || 'null'); } catch {}
+
+    const primary = String(
+      m?.primary_position
+      || localWs?.primary
+      || localProf?.primaryPosition
+      || cabinetId
+      || 'school-teacher',
+    ).trim();
+
+    let rawExtras = [];
+    if (m) {
+      rawExtras = Array.isArray(m.extra_positions) ? m.extra_positions : [];
+    } else if (Array.isArray(localProf?.extraPositions)) {
+      rawExtras = localProf.extraPositions;
+    } else if (localWs?.schools && typeof localWs.schools === 'object') {
+      rawExtras = Object.keys(localWs.schools);
+    }
+    const extras = [...new Set(rawExtras.map(x => String(x || '').trim()).filter(x => x && x !== primary))];
+    return { primary, extras };
+  }
+
+  function getActiveUnderpaidState() {
+    const rows = (Array.isArray(myPaymentRows) ? myPaymentRows : []).filter(r => r.status === 'underpaid');
+    if (!rows.length) return null;
+    const paidTotal = rows.reduce((s, r) => s + (Number(r.amount_declared) || 0), 0);
+    const expectedAmt = Math.max(0, ...rows.map(r => Number(r.expected_amount || 0)));
+    const explicitShortfall = Math.max(0, ...rows.map(r => Number(r.shortfall_amount || 0)));
+    const shortfall = expectedAmt > paidTotal
+      ? Number((expectedAmt - paidTotal).toFixed(2))
+      : Number(explicitShortfall.toFixed(2));
+    const targetIso = rows[0]?.target_expires_at || '';
+    return {
+      rows,
+      paidTotal: Number(paidTotal.toFixed(2)),
+      expectedAmt: Number(expectedAmt.toFixed(2)),
+      shortfall,
+      targetIso,
+    };
+  }
+
+  function lookupTariffRow(posCode) {
+    return roleTariffs.find(r => (r.position_code || r.id) === posCode)
+      || POSITION_CATALOG.find(p => p.id === posCode)
+      || null;
+  }
+
   function rebuildPeriodSelector() {
     const prevVal = periodSelect.value || '1';
     periodSelect.replaceChildren(...SUBSCRIPTION_PERIOD_PACKAGES.map(pkg => {
@@ -811,58 +881,29 @@ export function setupCloudWorkspace(article, group, school) {
 
   function rebuildPositionSelectors() {
     const lang = langCode();
-    const m = activeOrg();
-    const orgLike = m ? { kind: m.kind, authority_tier: m.authority_tier } : { kind: 'school' };
-    const available = getPositionsForOrg(orgLike, roleTariffs).filter(r => r.is_active !== false);
-    const currentPos = posSelect.value || m?.primary_position || cabinetId || available[0]?.position_code || 'school-director';
-    posSelect.replaceChildren(...available.map(r => new Option(
-      `${lang === 'ru' ? r.title_ru : r.title_tg} (${Number(r.base_price_tjs ?? 10).toFixed(2)} TJS)`,
-      r.position_code,
-    )));
-    if (available.some(r => r.position_code === currentPos)) {
-      posSelect.value = currentPos;
-    }
-
+    const { primary, extras } = resolveLockedPositions();
     rebuildPeriodSelector();
 
-    extraCheckboxes = [];
-    const compatible = getCompatibleExtraPositions(posSelect.value, available);
-    const compatibleIds = new Set(compatible.map(r => r.position_code));
-    for (const oldExtra of [...selectedExtras]) {
-      if (!compatibleIds.has(oldExtra)) selectedExtras.delete(oldExtra);
+    const pills = [];
+    const primRow = lookupTariffRow(primary);
+    const primPrice = Number(primRow?.base_price_tjs ?? primRow?.defaultBasePrice ?? 10);
+    const primPill = make('span', 'sm-obuna-pos-pill is-primary');
+    primPill.innerHTML = `${smIcon('briefcase', 14)}<span>${formatPositionTitle(primary, lang, roleTariffs)}</span><small>· ${primPrice} TJS/${tg() ? 'моҳ' : 'мес'}</small>`;
+    pills.push(primPill);
+
+    for (const code of extras) {
+      const exRow = lookupTariffRow(code);
+      const exPrice = Number(exRow?.extra_price_tjs ?? exRow?.defaultExtraPrice ?? exRow?.base_price_tjs ?? 10);
+      const exPill = make('span', 'sm-obuna-pos-pill');
+      exPill.innerHTML = `<span>+ ${formatPositionTitle(code, lang, roleTariffs)}</span><small>· +${exPrice} TJS/${tg() ? 'моҳ' : 'мес'}</small>`;
+      pills.push(exPill);
     }
-    const nodes = compatible.map(r => {
-      const lbl = make('label');
-      lbl.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border:1px solid var(--line,#d1d5db);border-radius:10px;cursor:pointer;font-size:13px;background:rgba(255,255,255,0.02);';
-      const left = make('span');
-      left.style.cssText = 'display:flex;align-items:center;gap:8px;';
-      const cb = make('input');
-      cb.type = 'checkbox';
-      cb.value = r.position_code;
-      cb.checked = selectedExtras.has(r.position_code);
-      cb.style.cssText = 'width:17px;height:17px;flex-shrink:0;cursor:pointer;';
-      cb.addEventListener('change', () => {
-        if (cb.checked) selectedExtras.add(r.position_code);
-        else selectedExtras.delete(r.position_code);
-        updateTariffSummary();
-      });
-      const titleEl = make('span');
-      titleEl.textContent = lang === 'ru' ? r.title_ru : r.title_tg;
-      left.append(cb, titleEl);
-      const priceEl = make('strong');
-      priceEl.style.cssText = 'font-size:12px;white-space:nowrap;opacity:0.85;';
-      priceEl.textContent = `+${Number(r.extra_price_tjs ?? r.base_price_tjs ?? 10).toFixed(0)} TJS`;
-      lbl.append(left, priceEl);
-      extraCheckboxes.push(cb);
-      return lbl;
-    });
-    extraListBox.replaceChildren(...nodes);
+    lockedPosList.replaceChildren(...pills);
     updateTariffSummary();
   }
 
   function updateTariffSummary() {
-    const primary = posSelect.value;
-    const extras = [...selectedExtras].filter(code => code !== primary);
+    const { primary, extras } = resolveLockedPositions();
     const includeAliya = Boolean(aliyaToggle.checked);
     const storagePackCount = Math.max(0, Number(storagePackSelect.value || 0));
     const months = Number(periodSelect.value || 1);
@@ -877,22 +918,63 @@ export function setupCloudWorkspace(article, group, school) {
     if (!manualAmountOverride) {
       amtInput.value = String(pkgCalc.totalTjs);
     }
+    const extrasPart = extras.length > 0
+      ? (tg() ? ` + ${extras.length} иловагӣ (${calc.extrasPrice} TJS)` : ` + ${extras.length} доп. (${calc.extrasPrice} TJS)`)
+      : '';
     const aliyaPart = includeAliya ? ` + Алия (${calc.aliyaPrice} TJS)` : '';
     const packPart = storagePackCount > 0 ? ` + Pro (${calc.storagePackPrice} TJS)` : '';
     const discPart = pkgCalc.discountPct > 0
       ? (tg()
-        ? ` · ${pkgCalc.months} моҳ (-${pkgCalc.discountPct}%, сарфа ${pkgCalc.savedTjs} TJS)`
-        : ` · ${pkgCalc.months} мес. (-${pkgCalc.discountPct}%, экономия ${pkgCalc.savedTjs} TJS)`)
-      : (tg() ? ` · ${pkgCalc.months} моҳ` : ` · ${pkgCalc.months} мес.`);
+        ? ` × ${pkgCalc.months} моҳ (-${pkgCalc.discountPct}%, сарфа ${pkgCalc.savedTjs} TJS)`
+        : ` × ${pkgCalc.months} мес. (-${pkgCalc.discountPct}%, скидка ${pkgCalc.savedTjs} TJS)`)
+      : (tg() ? ` × ${pkgCalc.months} моҳ` : ` × ${pkgCalc.months} мес.`);
+
+    const underpaid = getActiveUnderpaidState();
     tariffCalcLine.textContent = tg()
-      ? `Тарофаи моҳона: ${calc.basePrice} + ${extras.length} иловагӣ (${calc.extrasPrice})${aliyaPart}${packPart} = ${calc.totalTjs} TJS/моҳ${discPart} → Ҳамагӣ: ${pkgCalc.totalTjs} TJS`
-      : `Месячный тариф: ${calc.basePrice} + ${extras.length} доп. (${calc.extrasPrice})${aliyaPart}${packPart} = ${calc.totalTjs} TJS/мес${discPart} → Итого: ${pkgCalc.totalTjs} TJS`;
+      ? `Тарофа: ${calc.basePrice} TJS${extrasPart}${aliyaPart}${packPart}${discPart}`
+      : `Тариф: ${calc.basePrice} TJS${extrasPart}${aliyaPart}${packPart}${discPart}`;
+
+    if (underpaid && underpaid.shortfall > 0 && Math.abs(underpaid.expectedAmt - pkgCalc.totalTjs) < 0.01) {
+      totalAmountBadge.textContent = tg()
+        ? `Боқимонда: ${underpaid.shortfall} сомонӣ (аз ${pkgCalc.totalTjs} с.)`
+        : `Доплатить: ${underpaid.shortfall} сомони (из ${pkgCalc.totalTjs} с.)`;
+    } else {
+      totalAmountBadge.textContent = tg()
+        ? `${pkgCalc.totalTjs} сомонӣ`
+        : `${pkgCalc.totalTjs} сомони`;
+    }
+
+    // Cumulative extension preview when user already has remaining active days
+    const m = activeOrg();
+    const curExpIso = lastLicenseRes?.expires_at || m?.subscription_expires_at || '';
+    const curExpMs = curExpIso ? Date.parse(curExpIso) : NaN;
+    const nowMs = Date.now();
+    const hasRemainingActive = Number.isFinite(curExpMs)
+      && curExpMs > nowMs
+      && (lastLicenseRes?.effective_status === 'active' || m?.subscription_status === 'active');
+    if (hasRemainingActive) {
+      const daysLeft = Math.max(1, Math.ceil((curExpMs - nowMs) / 86_400_000));
+      const pkgDays = months >= 12 ? 365 : months * 30;
+      const nextExpIso = new Date(curExpMs + pkgDays * 86_400_000).toISOString();
+      const pad = n => String(n).padStart(2, '0');
+      const fmtDate = iso => {
+        const d = new Date(iso);
+        return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+      };
+      stackHintBox.hidden = false;
+      stackHintBox.textContent = tg()
+        ? `✓ Шумо ҳоло ${daysLeft} рӯз муҳлати фаъол доред (то ${fmtDate(curExpIso)}) — муҳлати нав ба ҳамин сана зам карда мешавад (то ${fmtDate(nextExpIso)}), рӯзҳои шумо намесӯзанд!`
+        : `✓ У вас активно ещё ${daysLeft} дн. (до ${fmtDate(curExpIso)}) — новый период прибавится к текущей дате (до ${fmtDate(nextExpIso)}), оставшиеся дни не сгорают!`;
+    } else {
+      stackHintBox.hidden = true;
+      stackHintBox.textContent = '';
+    }
+
     updateOverpayWarning();
   }
 
   function getExpectedTariffTotal() {
-    const primary = posSelect.value || cabinetId || 'school-teacher';
-    const extras = [...selectedExtras].filter(code => code !== primary);
+    const { primary, extras } = resolveLockedPositions();
     const includeAliya = Boolean(aliyaToggle.checked);
     const storagePackCount = Math.max(0, Number(storagePackSelect.value || 0));
     const months = Number(periodSelect.value || 1);
@@ -942,7 +1024,6 @@ export function setupCloudWorkspace(article, group, school) {
       overpayWarnBox.hidden = true;
     }
   }
-  syncPayWizardStep();
 
   function renderVerificationSection() {
     const m = activeOrg();
@@ -1072,20 +1153,89 @@ export function setupCloudWorkspace(article, group, school) {
     reviewQueueList.replaceChildren(...items);
   }
 
+  function dismissReceiptResultBanner() {
+    if (receiptBannerTimer) {
+      clearTimeout(receiptBannerTimer);
+      receiptBannerTimer = null;
+    }
+    receiptResultCard.hidden = true;
+    receiptResultCard.replaceChildren();
+  }
+
+  function clearAttachedReceiptDraft() {
+    fileInput.value = '';
+    receiptBytes = null;
+    receiptBase64 = '';
+    receiptPreviewDataUrl = '';
+    receiptConfidence = null;
+    receiptPreviewImg.removeAttribute('src');
+    receiptPreviewBox.hidden = true;
+    scanSummaryLine.textContent = '';
+    scanSummaryLine.hidden = true;
+    ocrInput.value = '';
+    ocrParsedLine.textContent = '';
+    manualAmountOverride = false;
+    lastScannedAmount = null;
+    overpayWarnBox.hidden = true;
+    overpayWarnBox.textContent = '';
+    updateTariffSummary();
+  }
+
+  function openSystemPanel() {
+    panelFocusMode = 'system';
+    dismissReceiptResultBanner();
+    panel.hidden = false;
+    renderLabels();
+    openWorkspaceView(panel.id, trigger);
+  }
+
+  function openSubscriptionPanel() {
+    panelFocusMode = 'payment';
+    dismissReceiptResultBanner();
+    panel.hidden = false;
+    rebuildPositionSelectors();
+    renderMyPaymentSubmissions();
+    renderLabels();
+    openWorkspaceView(panel.id, subTrigger);
+    try { (receiptForm.hidden ? payNoticeBox : receiptForm).scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {}
+  }
+
   function updatePaymentVisibility() {
+    const signedIn = Boolean(client.session?.access_token);
     const m = activeOrg();
-    if (panelFocusMode === 'verify') {
-      receiptForm.hidden = true;
+
+    if (!signedIn) {
+      loginForm.hidden = false;
+      sessionBox.hidden = panelFocusMode !== 'payment';
+      systemContentBox.hidden = true;
+      paymentContentBox.hidden = panelFocusMode !== 'payment';
+      receiptForm.hidden = panelFocusMode !== 'payment';
       payNoticeBox.hidden = true;
+      secondaryNoticeCloseBtn.hidden = true;
+      underpaidBalanceCard.hidden = true;
       return;
     }
-    const isPrimary = isCurrentCabinetPrimary();
-    receiptForm.hidden = !isPrimary;
-    payNoticeBox.hidden = isPrimary || !m;
-    if (!isPrimary && m) {
-      const primName = m.primary_position ? formatPositionTitle(m.primary_position, langCode()) : m.role;
-      payNoticeBox.textContent = `${t('payPrimaryOnlyBox')} ${primName}`;
+
+    loginForm.hidden = true;
+    sessionBox.hidden = false;
+
+    if (panelFocusMode === 'payment') {
+      systemContentBox.hidden = true;
+      paymentContentBox.hidden = false;
+      const isPrimary = isCurrentCabinetPrimary();
+      receiptForm.hidden = !isPrimary;
+      payNoticeBox.hidden = isPrimary || !m;
+      secondaryNoticeCloseBtn.hidden = isPrimary || !m;
+      if (!isPrimary && m) {
+        const primName = m.primary_position ? formatPositionTitle(m.primary_position, langCode()) : m.role;
+        payNoticeBox.textContent = `${t('payPrimaryOnlyBox')} ${primName}`;
+      }
+      return;
     }
+
+    // 'system' or 'verify'
+    systemContentBox.hidden = false;
+    paymentContentBox.hidden = true;
   }
 
   function renderMyDevices() {
@@ -1178,6 +1328,7 @@ export function setupCloudWorkspace(article, group, school) {
       } catch {}
 
       const res = await client.getLicenseStatus(selectedOrgId);
+      lastLicenseRes = res;
       const isBlockedDevice = devRes?.allowed === false && devRes?.reason === 'device_limit_reached';
       const isDisabledAccount = devRes?.allowed === false && devRes?.reason === 'account_disabled';
       const isDisallowedPos = devRes?.allowed === false && devRes?.reason === 'position_not_allowed';
@@ -1375,17 +1526,35 @@ export function setupCloudWorkspace(article, group, school) {
     startNotificationPolling();
   }
 
+  function renderSubscriptionTriggerLabel() {
+    const underpaid = getActiveUnderpaidState();
+    subTrigger.replaceChildren();
+    const txtSpan = make('span');
+    txtSpan.textContent = t('subscriptionTrigger');
+    subTrigger.append(txtSpan);
+    if (underpaid && underpaid.shortfall > 0) {
+      const dot = make('span', 'sm-obuna-sub-dot');
+      dot.title = tg()
+        ? `Барои фаъолсозии ҳисоб боз ${underpaid.shortfall} сомонӣ намерасад`
+        : `Для активации аккаунта не хватает ещё ${underpaid.shortfall} сомони`;
+      subTrigger.append(dot);
+    }
+  }
+
   function renderLabels() {
     trigger.textContent = t('trigger');
+    renderSubscriptionTriggerLabel();
     verifyQuickBtn.textContent = t('verifyTrigger');
-    head.textContent = t('heading');
-    note.textContent = t('note');
+    head.textContent = panelFocusMode === 'payment' ? t('headingPayment') : t('heading');
+    note.textContent = panelFocusMode === 'payment' ? t('notePayment') : t('note');
     emailLbl.textContent = t('email');
     passLbl.textContent = t('password');
     signInBtn.textContent = t('signIn');
     signOutBtn.textContent = t('signOut');
     closeLoginBtn.textContent = t('close');
     closeSessionBtn.textContent = t('close');
+    closePaymentBtn.textContent = t('close');
+    secondaryNoticeCloseBtn.textContent = t('close');
     orgLbl.textContent = t('orgSelect');
     checkLicBtn.textContent = t('checkLicense');
     syncUpBtn.textContent = t('syncUp');
@@ -1397,24 +1566,25 @@ export function setupCloudWorkspace(article, group, school) {
     vPassLbl.textContent = t('verifPassport');
     vSubmitBtn.textContent = t('verifSubmit');
     recTitle.textContent = t('receiptHeading');
+    lockedPosLbl.textContent = tg() ? 'Вазифаҳои интихобшудаи шумо' : 'Ваши выбранные должности';
+    periodLbl.textContent = t('periodLbl');
+    addonsLbl.textContent = tg() ? 'Иловагиҳо (бо хоҳиши шумо)' : 'Дополнения (по желанию)';
+    aliyaTxt.textContent = tg()
+      ? `Функсияи Алия (+${ALIYA_ADDON_PRICE_TJS} сомонӣ / моҳ)`
+      : `Функция Алия (+${ALIYA_ADDON_PRICE_TJS} сомони / мес)`;
+    aliyaOptBadge.textContent = tg() ? 'бо хоҳиши шумо' : 'по желанию';
+    storagePackTxt.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+    storagePackTxt.innerHTML = `${smIcon('folderPlus', 15)}<span>${tg()
+      ? `Бастаи Pro ҳуҷҷатҳо (+${STORAGE_PACK_FOLDERS} папка, +${STORAGE_PACK_DRAFTS} лоиҳа / +${STORAGE_PACK_PRICE_TJS} сомонӣ/моҳ)`
+      : `Pro-пакет документов (+${STORAGE_PACK_FOLDERS} папок, +${STORAGE_PACK_DRAFTS} черновиков / +${STORAGE_PACK_PRICE_TJS} сомони/мес)`}</span>`;
     reqTitle.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
     reqTitle.innerHTML = `${smIcon('creditCard', 16)}<span>${tg()
       ? `Пардохт ба рақами: ${activePlan.recipient_phone}`
       : `Оплата на номер: ${activePlan.recipient_phone}`}</span>`;
     reqDetail.textContent = tg()
-      ? `Барои пардохти хизматрасонӣ ба рақамҳои ${activePlan.recipient_phone} (Душанбе Сити ё Амонатбонк) пардохт намоед, баъдан чеки худро ба мо фиристед. Агар чекро нафиристед, ҳарчанде ки пардохт намудед, система пардохти шуморо намебинад.`
-      : `Для оплаты услуги переведите средства на номер ${activePlan.recipient_phone} (Душанбе Сити или Амонатбонк), затем отправьте нам чек. Если не отправить чек, даже при оплате система не увидит ваш платёж.`;
+      ? `Барои пардохти хизматрасонӣ ба рақами ${activePlan.recipient_phone} (Душанбе Сити ё Амонатбонк) маблағро фиристед ва дар поён чекро замима карда ирсол намоед.`
+      : `Переведите сумму тарифа на номер ${activePlan.recipient_phone} (Душанбе Сити или Амонатбонк), затем прикрепите чек ниже и нажмите «Отправить чек».`;
     copyPhoneBtn.textContent = t('copyPhone');
-    posLbl.textContent = t('primaryPosLbl');
-    periodLbl.textContent = t('periodLbl');
-    extraLbl.textContent = t('extraPosLbl');
-    aliyaTxt.textContent = tg()
-      ? ` Функсияи Алия (+${ALIYA_ADDON_PRICE_TJS} сомонӣ / моҳ)`
-      : ` Функция Алия (+${ALIYA_ADDON_PRICE_TJS} сомони / мес)`;
-    storagePackTxt.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
-    storagePackTxt.innerHTML = `${smIcon('folderPlus', 15)}<span>${tg()
-      ? `Бастаи Pro ҳуҷҷатҳо (+${STORAGE_PACK_FOLDERS} папка, +${STORAGE_PACK_DRAFTS} лоиҳа / +${STORAGE_PACK_PRICE_TJS} сомонӣ/моҳ)`
-      : `Pro-пакет документов (+${STORAGE_PACK_FOLDERS} папок, +${STORAGE_PACK_DRAFTS} черновиков / +${STORAGE_PACK_PRICE_TJS} сомони/мес)`}</span>`;
     for (const opt of provSelect.options) {
       const pair = providerLabels[opt.value];
       if (pair) opt.textContent = pair[tg() ? 0 : 1];
@@ -1424,8 +1594,8 @@ export function setupCloudWorkspace(article, group, school) {
     amtLbl.textContent = t('amount');
     ocrLbl.textContent = t('ocrText');
     sendReceiptBtn.textContent = t('sendReceipt');
-    status.textContent = statusMessage;
-    if (payStep === 3) updateOverpayWarning();
+    status.textContent = panelFocusMode === 'payment' ? '' : statusMessage;
+    updateTariffSummary();
     renderMyDevices();
     renderVerificationSection();
     updatePaymentVisibility();
@@ -1457,7 +1627,7 @@ export function setupCloudWorkspace(article, group, school) {
       });
       const m = activeOrg();
       if (m) m.verification_status = 'pending';
-      panelFocusMode = 'all';
+      panelFocusMode = 'system';
       verifForm.hidden = true;
       const sentLabel = tg() ? 'Дархост фиристода шуд' : 'Заявка отправлена';
       vSubmitBtn.textContent = sentLabel;
@@ -1473,30 +1643,20 @@ export function setupCloudWorkspace(article, group, school) {
 
   copyPhoneBtn.addEventListener('click', async () => {
     try { await navigator.clipboard?.writeText(activePlan.recipient_phone); } catch {}
-    statusMessage = `${t('copiedPhone')} ${activePlan.recipient_phone}`;
-    renderLabels();
+    setReceiptResultBanner('info', `${t('copiedPhone')} ${activePlan.recipient_phone}`);
   });
 
-  trigger.addEventListener('click', () => {
-    panelFocusMode = 'all';
-    panel.hidden = false;
-    renderLabels();
-    openWorkspaceView(panel.id, trigger);
-  });
+  trigger.addEventListener('click', openSystemPanel);
+  subTrigger.addEventListener('click', openSubscriptionPanel);
   verifyQuickBtn.addEventListener('click', openCloudToVerification);
 
-  for (const b of [closeLoginBtn, closeSessionBtn]) {
+  for (const b of [closeLoginBtn, closeSessionBtn, closePaymentBtn, secondaryNoticeCloseBtn]) {
     b.addEventListener('click', () => {
+      dismissReceiptResultBanner();
       closeWorkspaceView(panel.id);
       panel.hidden = true;
     });
   }
-
-  posSelect.addEventListener('change', () => {
-    selectedExtras.delete(posSelect.value);
-    manualAmountOverride = false;
-    rebuildPositionSelectors();
-  });
 
   periodSelect.addEventListener('change', () => {
     manualAmountOverride = false;
@@ -1610,7 +1770,11 @@ export function setupCloudWorkspace(article, group, school) {
     return `${posTitle} (${extras})`;
   }
 
-  function setReceiptResultBanner(tone, titleTxt, bodyTxt = '') {
+  function setReceiptResultBanner(tone, titleTxt, bodyTxt = '', opts = {}) {
+    if (receiptBannerTimer) {
+      clearTimeout(receiptBannerTimer);
+      receiptBannerTimer = null;
+    }
     receiptResultCard.hidden = false;
     const palette = tone === 'success'
       ? 'border:1.5px solid #10b981;background:#ecfdf5;color:#065f46;'
@@ -1619,52 +1783,109 @@ export function setupCloudWorkspace(article, group, school) {
         : tone === 'warn'
           ? 'border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;'
           : 'border:1.5px solid #0284c7;background:#f0f9ff;color:#075985;';
-    receiptResultCard.style.cssText = `padding:14px 16px;border-radius:12px;font-size:14px;font-weight:600;line-height:1.5;margin-top:6px;display:grid;gap:6px;${palette}`;
+    receiptResultCard.style.cssText = `padding:13px 15px;border-radius:12px;font-size:13.5px;font-weight:600;line-height:1.5;margin-top:6px;display:grid;gap:6px;${palette}`;
+
+    const headRow = make('div');
+    headRow.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:10px;';
     const h = make('div');
-    h.style.fontWeight = '700';
+    h.style.cssText = 'font-weight:700;flex:1;';
     h.textContent = titleTxt;
-    receiptResultCard.replaceChildren(h);
+    headRow.append(h);
+
+    if (tone !== 'info') {
+      const dismissBtn = make('button');
+      dismissBtn.type = 'button';
+      dismissBtn.id = 'cloudReceiptResultDismissBtn';
+      dismissBtn.setAttribute('aria-label', t('close'));
+      dismissBtn.style.cssText = 'border:0;background:transparent;color:inherit;font-size:15px;font-weight:800;line-height:1;cursor:pointer;padding:2px 4px;opacity:0.75;flex-shrink:0;';
+      dismissBtn.textContent = '✕';
+      dismissBtn.addEventListener('click', dismissReceiptResultBanner);
+      headRow.append(dismissBtn);
+    }
+
+    receiptResultCard.replaceChildren(headRow);
     if (bodyTxt) {
       const sub = make('div');
-      sub.style.cssText = 'font-weight:500;font-size:13.5px;';
+      sub.style.cssText = 'font-weight:500;font-size:13px;';
       sub.textContent = bodyTxt;
       receiptResultCard.append(sub);
+    }
+
+    const autoMs = Number(opts.autoDismissMs || 0);
+    if (autoMs > 0) {
+      receiptBannerTimer = setTimeout(() => {
+        dismissReceiptResultBanner();
+      }, autoMs);
     }
     try { receiptResultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {}
   }
 
+  function renderUnderpaidBalanceCard() {
+    const underpaid = getActiveUnderpaidState();
+    renderSubscriptionTriggerLabel();
+    if (!client.session?.access_token || !underpaid || underpaid.shortfall <= 0) {
+      underpaidBalanceCard.hidden = true;
+      underpaidBalanceCard.replaceChildren();
+      return;
+    }
+
+    const pkgDays = Math.max(1, Number(periodSelect.value || 1)) >= 12
+      ? 365
+      : Math.max(1, Number(periodSelect.value || 1)) * 30;
+    const baseMs = Math.max(
+      Date.now(),
+      Date.parse(lastLicenseRes?.expires_at || '') || 0,
+    );
+    const fallbackTargetIso = new Date(baseMs + pkgDays * 86_400_000).toISOString();
+    const targetStr = formatDateShort(underpaid.targetIso || fallbackTargetIso);
+
+    const headEl = make('strong');
+    headEl.innerHTML = `${smIcon('alertTriangle', 16)}<span>${tg()
+      ? `Пардохти нопурра: боз ${underpaid.shortfall} сомонӣ намерасад`
+      : `Неполная оплата: не хватает ещё ${underpaid.shortfall} сомони`}</span>`;
+
+    const msgEl = make('p', 'small');
+    msgEl.style.margin = '0';
+    msgEl.textContent = !tg()
+      ? `Возможно, вы не знаете, но ваш тариф стоит ${underpaid.expectedAmt} сомони — вам не хватает ещё оплатить ${underpaid.shortfall} сомони, чтобы ваш аккаунт заработал до ${targetStr}. (Уже зачтено: ${underpaid.paidTotal} сомони — отправьте чек на оставшиеся ${underpaid.shortfall} сомони ниже.)`
+      : `Шояд шумо намедонед, аммо тарофаи шумо ${underpaid.expectedAmt} сомонӣ арзиш дорад — барои он ки ҳисоби шумо то ${targetStr} фаъол гардад, ба шумо боз ${underpaid.shortfall} сомонӣ пардохт кардан намерасад. (Аллакай ба ҳисоб гирифта шуд: ${underpaid.paidTotal} сомонӣ — чеки ${underpaid.shortfall} сомонии боқимондаро дар поён фиристед.)`;
+
+    underpaidBalanceCard.replaceChildren(headEl, msgEl);
+    underpaidBalanceCard.hidden = false;
+  }
+
   function renderMyPaymentSubmissions() {
-    if (!client.session?.access_token || !myPaymentRows.length || panelFocusMode === 'verify') {
+    renderUnderpaidBalanceCard();
+    updateTariffSummary();
+
+    // Only keep valid, approved ('verified') receipts in history — never rejected/invalid ones
+    const verifiedRows = (Array.isArray(myPaymentRows) ? myPaymentRows : []).filter(r => r.status === 'verified');
+    if (!client.session?.access_token || !verifiedRows.length || panelFocusMode !== 'payment') {
       myReceiptsBox.hidden = true;
+      myReceiptsList.replaceChildren();
       return;
     }
     myReceiptsBox.hidden = false;
-    myReceiptsTitle.innerHTML = `${smIcon('creditCard', 16)}<span>${tg() ? 'Чекҳои ман ва ҳолати пардохт' : 'Мои чеки и статус оплаты'}</span>`;
-    const items = myPaymentRows.slice(0, 8).map(r => {
+    myReceiptsTitle.innerHTML = `${smIcon('creditCard', 16)}<span>${tg() ? 'Чекҳои тасдиқшудаи ман' : 'Мои подтверждённые чеки'}</span>`;
+    const items = verifiedRows.slice(0, 8).map(r => {
       const li = make('li');
       li.style.cssText = 'padding:10px 12px;border-radius:10px;border:1px solid var(--line,#cbd5e1);background:var(--surface,#fff);display:grid;gap:4px;font-size:13px;';
-      const st = String(r.status || 'pending');
-      const badge = st === 'verified'
-        ? (tg()
-          ? `✅ Тасдиқ шуд${r.subscription_expires_at ? ` (то ${formatDateShort(r.subscription_expires_at)})` : ''}`
-          : `✅ Одобрен${r.subscription_expires_at ? ` (до ${formatDateShort(r.subscription_expires_at)})` : ''}`)
-        : st === 'rejected'
-          ? (tg() ? '❌ Рад карда шуд' : '❌ Отклонён')
-          : (tg() ? '⏳ Дар интизори тасдиқи маъмурият' : '⏳ Ожидает одобрения администратора');
+      const badge = tg()
+        ? `✅ Тасдиқ шуд${r.subscription_expires_at ? ` (то ${formatDateShort(r.subscription_expires_at)})` : ''}`
+        : `✅ Одобрен${r.subscription_expires_at ? ` (до ${formatDateShort(r.subscription_expires_at)})` : ''}`;
       const top = make('div');
       top.style.cssText = 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700;';
       const planSpan = make('span');
       planSpan.textContent = `${describePlanLabel(r)}${r.amount_declared ? ` · ${r.amount_declared} TJS` : ''}`;
       const badgeSpan = make('span');
-      badgeSpan.style.color = st === 'verified' ? '#047857' : st === 'rejected' ? '#b91c1c' : '#b45309';
+      badgeSpan.style.color = '#047857';
       badgeSpan.textContent = badge;
       top.append(planSpan, badgeSpan);
 
       const meta = make('div', 'small');
       meta.textContent = [
-        `${tg() ? 'Фиристода шуд' : 'Отправлен'}: ${formatDateTimeShort(r.created_at)}`,
+        `${tg() ? 'Сана' : 'Дата'}: ${formatDateTimeShort(r.created_at)}`,
         r.transaction_id ? `TX: ${r.transaction_id}` : '',
-        r.review_note && r.review_note !== 'auto_verified_ocr' ? `${tg() ? 'Эзоҳ' : 'Примечание'}: ${r.review_note}` : '',
       ].filter(Boolean).join(' · ');
       li.append(top, meta);
       return li;
@@ -1714,14 +1935,9 @@ export function setupCloudWorkspace(article, group, school) {
   });
 
   async function attachReceiptFile(file, sourceHint = '') {
+    dismissReceiptResultBanner();
     if (!file) {
-      receiptBytes = null;
-      receiptBase64 = '';
-      receiptPreviewDataUrl = '';
-      receiptPreviewBox.hidden = true;
-      scanSummaryLine.textContent = '';
-      scanSummaryLine.hidden = true;
-      updateOverpayWarning(null);
+      clearAttachedReceiptDraft();
       return;
     }
     scanSummaryLine.hidden = false;
@@ -1781,17 +1997,21 @@ export function setupCloudWorkspace(article, group, school) {
       setReceiptResultBanner(
         'warn',
         tg() ? 'Лутфан аввал ба ҳисоби худ ворид шавед.' : 'Пожалуйста, сначала войдите в свой аккаунт.',
+        '',
+        { autoDismissMs: 7000 },
       );
       return;
     }
     if (!isCurrentCabinetPrimary()) {
-      setReceiptResultBanner('warn', payNoticeBox.textContent || t('payPrimaryOnlyBox'));
+      setReceiptResultBanner('warn', payNoticeBox.textContent || t('payPrimaryOnlyBox'), '', { autoDismissMs: 7000 });
       return;
     }
     if (!receiptBytes && !ocrInput.value.trim()) {
       setReceiptResultBanner(
         'warn',
         tg() ? 'Лутфан аввал акси чек ё PDF-ро интихоб намоед.' : 'Пожалуйста, сначала прикрепите скриншот или PDF чека.',
+        '',
+        { autoDismissMs: 7000 },
       );
       return;
     }
@@ -1802,6 +2022,7 @@ export function setupCloudWorkspace(article, group, school) {
       tg() ? '⏳ Чеки шумо фиристода ва тафтиш шуда истодааст...' : '⏳ Отправка и автоматическая проверка вашего чека...',
     );
     try {
+      const { primary: lockedPrimary, extras: lockedExtras } = resolveLockedPositions();
       const payloadBytes = receiptBytes || new TextEncoder().encode(ocrInput.value.trim());
       const res = await submitReceiptForVerification({
         client,
@@ -1815,14 +2036,16 @@ export function setupCloudWorkspace(article, group, school) {
         ocrText: ocrInput.value,
         ocrConfidence: receiptConfidence,
         planCode: activePlan.code,
-        primaryPosition: posSelect.value || cabinetId || null,
-        extraPositions: [...selectedExtras],
+        primaryPosition: lockedPrimary,
+        extraPositions: lockedExtras,
         includeAliya: Boolean(aliyaToggle.checked),
         storagePackCount: Math.max(0, Number(storagePackSelect.value || 0)),
         months: Number(periodSelect.value || 1),
       });
 
       if (res && res.ok === false) {
+        // Immediately purge invalid/rejected receipt attachment & preview so nothing rejected remains in the UI
+        clearAttachedReceiptDraft();
         const code = String(res.code || '');
         if (code === 'duplicate_own_receipt') {
           const prevLabel = describePlanLabel(res);
@@ -1830,8 +2053,7 @@ export function setupCloudWorkspace(article, group, school) {
           const msg = !tg()
             ? `⚠️ Вы уже использовали этот чек для покупки «${prevLabel}» (${prevWhen}).`
             : `⚠️ Шумо аллакай ин чекро барои хариди «${prevLabel}» (${prevWhen}) истифода бурдаед.`;
-          statusMessage = msg;
-          setReceiptResultBanner('warn', msg);
+          setReceiptResultBanner('warn', msg, '', { autoDismissMs: 9000 });
         } else if (code === 'fraud_other_user') {
           const strikes = Number(res.strike_count || 1);
           const blocked = Boolean(res.blacklisted || strikes >= 3);
@@ -1843,8 +2065,7 @@ export function setupCloudWorkspace(article, group, school) {
             : (!tg()
               ? `🚨 Этот чек уже был отправлен пользователем ${other}. При повторной попытке вы нарушаете соглашение — имейте в виду, ваш аккаунт может быть заблокирован (предупреждение ${strikes}/3).`
               : `🚨 Ин чек аллакай аз ҷониби корбар ${other} фиристода шудааст. Ҳангоми такрор шумо шартномаро вайрон мекунед — ҳисоби шумо метавонад маҳкам шавад (огоҳӣ ${strikes}/3).`);
-          statusMessage = msg;
-          setReceiptResultBanner('danger', msg);
+          setReceiptResultBanner('danger', msg, '', { autoDismissMs: 11000 });
           await loadCloudNotifications();
           if (blocked) await checkLicenseOnline();
         } else if (code === 'fraud_before_account') {
@@ -1858,8 +2079,7 @@ export function setupCloudWorkspace(article, group, school) {
             : (!tg()
               ? `🚨 Этот чек был оплачен (${paidAtStr}) раньше открытия вашего аккаунта и не может быть принят. При повторной попытке вы нарушаете соглашение — ваш аккаунт может быть заблокирован (предупреждение ${strikes}/3).`
               : `🚨 Ин чек (${paidAtStr}) пеш аз кушодани ҳисоби шумо пардохт шудааст ва қабул намешавад. Ҳангоми такрор ҳисоби шумо метавонад маҳкам шавад (огоҳӣ ${strikes}/3).`);
-          statusMessage = msg;
-          setReceiptResultBanner('danger', msg);
+          setReceiptResultBanner('danger', msg, '', { autoDismissMs: 11000 });
           await loadCloudNotifications();
           if (blocked) await checkLicenseOnline();
         } else if (code === 'wrong_recipient') {
@@ -1873,47 +2093,60 @@ export function setupCloudWorkspace(article, group, school) {
             : (!tg()
               ? `⚠️ Уважаемый пользователь, средства по этому чеку отправлены на другой номер (${gotRecip}), а не на наш номер 907972295 (992907972295). Возможно, вы перепутали чек или пытаетесь совершить злоумышленное действие. При 3-й попытке ваш аккаунт заблокируется (попытка ${strikes}/3).`
               : `⚠️ Корбари муҳтарам, маблағи ин чек ба рақами дигар (${gotRecip}) фиристода шудааст, на ба рақами расмии мо 907972295 (992907972295). Шояд шумо иштибоҳан чекро омехта кардаед ё кӯшиши сӯиистифода ҷой дорад. Ҳангоми кӯшиши 3-юм ҳисоби шумо маҳкам мешавад (огоҳӣ ${strikes}/3).`);
-          statusMessage = msg;
-          setReceiptResultBanner('danger', msg);
+          setReceiptResultBanner('danger', msg, '', { autoDismissMs: 11000 });
           await loadCloudNotifications();
           if (blocked) await checkLicenseOnline();
         } else if (code === 'missing_recipient') {
           const msg = !tg()
             ? '⚠️ Чек не принят: на изображении не найден счёт получателя 907972295 (992907972295). Прикрепите полный скриншот чека перевода именно на наш номер 907972295.'
             : '⚠️ Чек қабул нашуд: дар тасвир суратҳисоби қабулкунанда 907972295 (992907972295) ёфт нашуд. Лутфан скриншоти пурраи чеки ба рақами 907972295 фиристодашударо замима намоед.';
-          statusMessage = msg;
-          setReceiptResultBanner('warn', msg);
+          setReceiptResultBanner('warn', msg, '', { autoDismissMs: 9000 });
         } else if (code === 'dcity_status_not_successful') {
           const msg = !tg()
             ? '⚠️ Чек не принят: в чеке Душанбе Сити (DC City) внизу обязательно должен быть указан «Статус: Успешный». Чеки со статусом «В ожидании», «Отказ» или без строки «Статус: Успешный» не принимаются.'
             : '⚠️ Чек қабул нашуд: дар чеки Душанбе Сити (DC City) дар поён ҳатман бояд «Статус: Успешный» навишта шуда бошад. Чекҳои дар ҳолати интизорӣ ё радшуда қабул намешаванд.';
-          statusMessage = msg;
-          setReceiptResultBanner('warn', msg);
+          setReceiptResultBanner('warn', msg, '', { autoDismissMs: 9000 });
         } else if (code === 'unconfirmed_receipt_status') {
           const msg = !tg()
             ? '⚠️ Чек не принят: на чеке не подтверждён успешный статус оплаты («Статус: Успешный» / «Исполнен»). Прикрепите полный чек выполненной операции.'
             : '⚠️ Чек қабул нашуд: дар чек ҳолати иҷрои бомуваффақияти пардохт («Статус: Успешный» / «Исполнен») тасдиқ нашуд. Лутфан чеки пурраи амалиёти иҷрошударо замима намоед.';
-          statusMessage = msg;
-          setReceiptResultBanner('warn', msg);
+          setReceiptResultBanner('warn', msg, '', { autoDismissMs: 9000 });
         } else if (code === 'account_blacklisted') {
           const msg = !tg()
             ? '⛔ Ваш аккаунт находится в чёрном списке. Обратитесь к администратору SmartMaktab.'
             : '⛔ Ҳисоби шумо дар рӯйхати сиёҳ қарор дорад. Ба маъмурияти SmartMaktab муроҷиат намоед.';
-          statusMessage = msg;
-          setReceiptResultBanner('danger', msg);
+          setReceiptResultBanner('danger', msg, '', { autoDismissMs: 11000 });
         } else {
           const msg = String(res.error || t('authError'));
-          statusMessage = msg;
-          setReceiptResultBanner('danger', msg);
+          setReceiptResultBanner('danger', msg, '', { autoDismissMs: 9000 });
         }
+        renderLabels();
+        return;
+      }
+
+      // Shortfall / Underpayment handling
+      if (res?.status === 'underpaid') {
+        const expectedTotal = Number(res.expected_amount || getExpectedTariffTotal() || 0);
+        const shortfallAmt = Number(res.shortfall_amount || Math.max(0, expectedTotal - Number(res.paid_total_towards_plan || res.amount_declared || 0)));
+        const targetStr = formatDateShort(res.target_expires_at || res.expires_at);
+        const msg = !tg()
+          ? `Возможно, вы не знаете, но ваш тариф стоит ${expectedTotal} сомони — вам не хватает ещё оплатить ${shortfallAmt} сомони, чтобы ваш аккаунт заработал до ${targetStr}.`
+          : `Шояд шумо намедонед, аммо тарофаи шумо ${expectedTotal} сомонӣ арзиш дорад — барои он ки ҳисоби шумо то ${targetStr} фаъол гардад, ба шумо боз ${shortfallAmt} сомонӣ пардохт кардан намерасад.`;
+        clearAttachedReceiptDraft();
+        setReceiptResultBanner('danger', msg);
+        await Promise.all([
+          checkLicenseOnline(),
+          loadMyPaymentSubmissions(),
+          loadCloudNotifications(),
+        ]);
         renderLabels();
         return;
       }
 
       const declaredAmt = Number(res?.amount_declared ?? res?.parsed?.amount_declared ?? (amtInput.value ? Number(amtInput.value) : 0));
       const calc = computePositionTariffTotal({
-        primaryPosition: posSelect.value || cabinetId || 'school-teacher',
-        extraPositions: [...selectedExtras],
+        primaryPosition: lockedPrimary,
+        extraPositions: lockedExtras,
         tariffs: roleTariffs,
         includeAliya: Boolean(aliyaToggle.checked),
         storagePackCount: Math.max(0, Number(storagePackSelect.value || 0)),
@@ -1931,11 +2164,11 @@ export function setupCloudWorkspace(article, group, school) {
 
       const mainMsg = isVerifiedNow
         ? (!tg()
-          ? `✅ Ваш чек одобрен, спасибо что вы с нами!${expStr ? ` Вы можете забыть об оплате до ${expStr}.` : ''}`
-          : `✅ Чеки шумо тасдиқ шуд, ташаккур ки бо мо ҳастед!${expStr ? ` Шумо метавонед дар бораи пардохт то ${expStr} фаромӯш кунед.` : ''}`)
+          ? `✅ Ваш чек одобрен, спасибо что вы с нами!${expStr ? ` Подписка активна до ${expStr}.` : ''}`
+          : `✅ Чеки шумо тасдиқ шуд, ташаккур ки бо мо ҳастед!${expStr ? ` Обунаи шумо то ${expStr} фаъол аст.` : ''}`)
         : (!tg()
-          ? '📩 Чек успешно отправлен! Ожидайте одобрения администратора — уведомление придёт в колокольчик 🔔.'
-          : '📩 Чек бо муваффақият фиристода шуд! Тасдиқи маъмуриятро интизор шавед — огоҳинома ба зангӯлача 🔔 меояд.');
+          ? '📩 Чек отправлен на проверку администратору — уведомление придёт в колокольчик 🔔.'
+          : '📩 Чек барои санҷиши маъмурият фиристода шуд — огоҳинома ба зангӯлача 🔔 меояд.');
 
       const overpaySub = overpaid > 2
         ? (!tg()
@@ -1943,23 +2176,10 @@ export function setupCloudWorkspace(article, group, school) {
           : `Корбари муҳтарам, шумо ${overpaid} сомонӣ зиёдтар аз арзиши тариф ирсол кардед. Агар хоҳед фарқиятро баргардонед, ба рақами ${refundPhone} занг занед.`)
         : '';
 
-      statusMessage = overpaySub ? `${mainMsg} ${overpaySub}` : mainMsg;
+      clearAttachedReceiptDraft();
+      rebuildPositionSelectors();
       setReceiptResultBanner(isVerifiedNow ? 'success' : 'info', mainMsg, overpaySub);
 
-      receiptForm.reset();
-      payStep = 1;
-      syncPayWizardStep();
-      manualAmountOverride = false;
-      lastScannedAmount = null;
-      overpayWarnBox.hidden = true;
-      receiptPreviewBox.hidden = true;
-      scanSummaryLine.textContent = '';
-      scanSummaryLine.hidden = true;
-      selectedExtras.clear();
-      rebuildPositionSelectors();
-      receiptBytes = null;
-      receiptBase64 = '';
-      receiptPreviewDataUrl = '';
       await Promise.all([
         checkLicenseOnline(),
         loadMyPaymentSubmissions(),
@@ -1967,9 +2187,9 @@ export function setupCloudWorkspace(article, group, school) {
       ]);
       renderLabels();
     } catch (err) {
+      clearAttachedReceiptDraft();
       const msg = err?.code === 'duplicate_receipt' ? t('receiptDup') : (err?.message || t('authError'));
-      statusMessage = msg;
-      setReceiptResultBanner('danger', msg);
+      setReceiptResultBanner('danger', msg, '', { autoDismissMs: 9000 });
       renderLabels();
     } finally {
       setBtnLoading(sendReceiptBtn, false);
@@ -1980,13 +2200,7 @@ export function setupCloudWorkspace(article, group, school) {
   async function checkSharedReceiptInbox() {
     const shared = await consumePendingSharedReceipt().catch(() => null);
     if (!shared?.file) return;
-    panelFocusMode = 'payment';
-    panel.hidden = false;
-    payStep = 3;
-    syncPayWizardStep();
-    updateTariffSummary();
-    renderLabels();
-    openWorkspaceView(panel.id, trigger);
+    openSubscriptionPanel();
     await attachReceiptFile(shared.file, 'shared');
     setReceiptResultBanner(
       'info',
@@ -1994,7 +2208,6 @@ export function setupCloudWorkspace(article, group, school) {
         ? '📲 Чек аз барномаи бонкӣ бор шуд! Барои тасдиқи пардохт тугмаи «Фиристодани чек»-ро пахш кунед.'
         : '📲 Чек из банковского приложения загружен! Нажмите «Отправить чек» для подтверждения оплаты.',
     );
-    try { receiptForm.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {}
   }
 
   globalThis.window?.addEventListener?.('sm:shared-receipt-arrived', () => {
@@ -2007,33 +2220,17 @@ export function setupCloudWorkspace(article, group, school) {
 
   document.addEventListener('sm:open-account-verification', openCloudToVerification);
   document.addEventListener('sm:open-payment-wizard', (ev) => {
-    panelFocusMode = 'payment';
-    panel.hidden = false;
-    let jumpToStep2 = false;
     if (ev?.detail?.preselectAliya) {
       aliyaToggle.checked = true;
       manualAmountOverride = false;
-      jumpToStep2 = true;
     }
     if (ev?.detail?.preselectStoragePack) {
       const packs = Math.max(1, Number(ev.detail.preselectStoragePack) || 1);
       storagePackSelect.value = String(Math.min(5, packs));
       manualAmountOverride = false;
-      jumpToStep2 = true;
     }
-    if (ev?.detail?.jumpToStep3) {
-      payStep = 3;
-      syncPayWizardStep();
-      updateTariffSummary();
-    } else if (jumpToStep2) {
-      payStep = 2;
-      syncPayWizardStep();
-      updateTariffSummary();
-    }
+    openSubscriptionPanel();
     void loadMyPaymentSubmissions();
-    renderLabels();
-    openWorkspaceView(panel.id, trigger);
-    try { (receiptForm.hidden ? payNoticeBox : receiptForm).scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch {}
   });
   document.addEventListener('cabinet:language', () => {
     rebuildPositionSelectors();

@@ -908,6 +908,34 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   .sm-prof-lang-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface,#fff);font-size:.84rem;font-weight:600;cursor:pointer;user-select:none;transition:border-color .16s ease,background .16s ease}
   .sm-prof-lang-pill:has(input:checked){border-color:#059669;background:rgba(5,150,105,.1);color:#047857}
   [data-theme="dark"] .sm-prof-lang-pill:has(input:checked){color:#6ee7b7;background:rgba(16,185,129,.16)}
+
+  /* Split Система & Обуна Buttons + Single-Screen Locked-Position Обуна Card */
+  .sm-cloud-split-triggers{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .sm-cloud-split-triggers .button{display:inline-flex;align-items:center;gap:7px;font-weight:700}
+  .sm-obuna-sub-dot{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;line-height:1;box-shadow:0 0 0 2px rgba(220,38,38,.25)}
+  .sm-obuna-card{display:grid;gap:12px;padding:16px;border:1px solid var(--line,#cbd5e1);border-radius:14px;background:var(--paper,#fff);box-shadow:var(--sm-shadow-xs)}
+  [data-theme="dark"] .sm-obuna-card{background:#172620;border-color:#355044}
+  .sm-obuna-block-lbl{font-size:.78rem;font-weight:750;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:5px;display:block}
+  .sm-obuna-pos-list{display:flex;flex-wrap:wrap;gap:8px}
+  .sm-obuna-pos-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:10px;border:1px solid rgba(15,98,72,.28);background:var(--tint,#eaf6f0);color:var(--ink);font-size:.86rem;font-weight:680}
+  .sm-obuna-pos-pill.is-primary{border-color:var(--brand,#0f6248);font-weight:750}
+  .sm-obuna-pos-pill small{opacity:.82;font-weight:650}
+  [data-theme="dark"] .sm-obuna-pos-pill{background:#1f352c;border-color:#426a59;color:#ecfdf5}
+  .sm-obuna-stack-hint{margin-top:6px;padding:8px 11px;border-radius:10px;border:1px solid rgba(16,185,129,.35);background:rgba(16,185,129,.09);color:#065f46;font-size:.82rem;font-weight:650;line-height:1.4}
+  [data-theme="dark"] .sm-obuna-stack-hint{background:rgba(16,185,129,.16);border-color:rgba(110,231,183,.35);color:#a7f3d0}
+  .sm-obuna-addon-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border:1px solid var(--line,#d1d5db);border-radius:11px;background:var(--surface-alt,#f8faf9);cursor:pointer;font-size:.87rem;font-weight:650;transition:border-color .15s,background .15s}
+  .sm-obuna-addon-row:has(input[type="checkbox"]:checked){border-color:var(--brand,#0f6248);background:var(--tint,#eaf6f0)}
+  [data-theme="dark"] .sm-obuna-addon-row{background:#13201b;border-color:#355044}
+  [data-theme="dark"] .sm-obuna-addon-row:has(input[type="checkbox"]:checked){background:#1f352c;border-color:#9ce2bd}
+  .sm-obuna-total-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 15px;border-radius:12px;border:1.5px solid var(--brand,#0f6248);background:linear-gradient(135deg,rgba(15,98,72,.10),rgba(15,98,72,.03))}
+  [data-theme="dark"] .sm-obuna-total-bar{border-color:#9ce2bd;background:linear-gradient(135deg,rgba(156,226,189,.14),rgba(156,226,189,.04))}
+  .sm-obuna-total-amount{font-size:1.22rem;font-weight:800;color:var(--brand,#0f6248);white-space:nowrap}
+  [data-theme="dark"] .sm-obuna-total-amount{color:#9ce2bd}
+  .sm-underpaid-card{padding:14px 16px;border-radius:13px;border:1.5px solid #dc2626;background:linear-gradient(180deg,rgba(220,38,38,.09),rgba(220,38,38,.03));color:#991b1b;display:grid;gap:6px;margin-bottom:10px}
+  [data-theme="dark"] .sm-underpaid-card{background:rgba(220,38,38,.16);border-color:#f87171;color:#fecaca}
+  .sm-obuna-upload-box{display:grid;gap:10px;padding:14px 16px;border:1.5px dashed var(--line-strong,#94a3b8);border-radius:14px;background:var(--surface-alt,#f8faf9)}
+  [data-theme="dark"] .sm-obuna-upload-box{background:#13201b;border-color:#426a59}
+
   @media (max-width:700px){
     header.top .sm-docs-drawer-btn,header.top #smAliyaHeaderBtn{display:none!important}
     header.top .actions{gap:6px}
