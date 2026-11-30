@@ -463,6 +463,7 @@ export function openKitobkhonaBookModal(book, options = {}) {
   readerUrl.searchParams.set('embed', '1');
   readerUrl.searchParams.set('smTheme', 'light');
   if (book.title) readerUrl.searchParams.set('name', book.title);
+  if (book.cover && !/^data:/i.test(String(book.cover))) readerUrl.searchParams.set('cover', String(book.cover));
   if (snap.orgId) readerUrl.searchParams.set('orgId', snap.orgId);
   if (snap.activePosition) readerUrl.searchParams.set('pos', snap.activePosition);
 

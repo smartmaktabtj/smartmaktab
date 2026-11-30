@@ -4,7 +4,9 @@ import {initWorkspaceViews} from './workspace-view.mjs';
 import {setupCloudWorkspace} from './cloud-workspace-ui.mjs';
 import {setupPhase2Panels} from './phase2-panels.mjs';
 import {setupDocumentSidebar} from './doc-sidebar.mjs';
-import {mountAliyaHeaderTrigger,openAliyaSchoolModal} from './aliya-school-assistant.mjs';
+import {mountAliyaHeaderTrigger,openAliyaSchoolModal,openKitobkhonaBookModal,isHttpRuntime} from './aliya-school-assistant.mjs';
+import {allSchoolBooks} from './teacher-books.mjs';
+import {readableSize} from './book-transfer.mjs';
 import {createCloudClient} from './cloud-client.mjs';
 import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
@@ -752,17 +754,141 @@ export function setupWorkspace({configured,school}){
  const homeMain=document.createElement('div');homeMain.id='smHomeMain';homeLayout.className='sm-home-layout no-print';homeMain.className='sm-home-main';
  const homeSplitGrid=document.createElement('div');homeSplitGrid.id='smHomeSplitGrid';homeSplitGrid.className='sm-home-split-grid';
  const homeLeftCol=document.createElement('div');homeLeftCol.id='smHomeLeftCol';homeLeftCol.className='sm-home-left-col';
+ const homeCenterCol=document.createElement('div');homeCenterCol.id='smHomeCenterCol';homeCenterCol.className='sm-home-center-col';
  const homeRightCol=document.createElement('div');homeRightCol.id='smHomeRightCol';homeRightCol.className='sm-home-right-col';
  const mainModules=document.createElement('section');mainModules.id='smMainModules';mainModules.className='sm-module-grid no-print';
  const homeFolderBarHost=document.createElement('div');homeFolderBarHost.id='smHomeFolderBarHost';
- homeRightCol.append(mainModules,homeFolderBarHost);
- homeSplitGrid.append(homeLeftCol,homeRightCol);
+ homeRightCol.append(mainModules);
+
+ const teacher=!!$('teacherSubjects');
+ if(!teacher){
+  const centerCard=document.createElement('div');
+  centerCard.className='sm-right-switcher-card sm-home-dual-grid no-print';
+  centerCard.id='smHomeDualGrid';
+  const segTabs=document.createElement('div');
+  segTabs.className='sm-doc-tabs sm-right-seg-tabs';
+  segTabs.setAttribute('role','tablist');
+  const tabBooksBtn=document.createElement('button');
+  tabBooksBtn.type='button';
+  tabBooksBtn.className='sm-doc-tab active';
+  tabBooksBtn.dataset.rightTab='books';
+  tabBooksBtn.setAttribute('role','tab');
+  tabBooksBtn.setAttribute('aria-selected','true');
+  const tabFoldersBtn=document.createElement('button');
+  tabFoldersBtn.type='button';
+  tabFoldersBtn.className='sm-doc-tab';
+  tabFoldersBtn.dataset.rightTab='folders';
+  tabFoldersBtn.setAttribute('role','tab');
+  tabFoldersBtn.setAttribute('aria-selected','false');
+  segTabs.append(tabBooksBtn,tabFoldersBtn);
+
+  const booksPane=document.createElement('section');
+  booksPane.className='sm-center-books-panel no-print';
+  const filterRow=document.createElement('div');
+  filterRow.className='sm-center-books-toolbar';
+  const searchInp=document.createElement('input');
+  searchInp.type='search';
+  searchInp.className='sm-hub-search sm-center-books-search';
+  const gradeRow=document.createElement('div');
+  gradeRow.className='sm-hub-grade-pills';
+  const booksListEl=document.createElement('ul');
+  booksListEl.className='sm-center-books-list';
+  filterRow.append(searchInp,gradeRow);
+  booksPane.append(filterRow,booksListEl);
+
+  const catalogBooks=allSchoolBooks();
+  let selectedGrade=0;
+  let searchQuery='';
+
+  function renderCenterBooks(){
+   const q=searchQuery.trim().toLowerCase();
+   const filtered=catalogBooks.filter(b=>{
+    if(selectedGrade>0&&(selectedGrade<b.firstGrade||selectedGrade>b.lastGrade))return false;
+    if(q&&!b.title.toLowerCase().includes(q))return false;
+    return true;
+   });
+   gradeRow.replaceChildren();
+   for(const g of [0,1,2,3,4,5,6,7,8,9,10,11]){
+    const pill=document.createElement('button');
+    pill.type='button';
+    pill.className=`sm-hub-grade-pill${selectedGrade===g?' is-active':''}`;
+    pill.textContent=g===0?label('Все','Ҳама'):String(g);
+    pill.addEventListener('click',()=>{selectedGrade=g;renderCenterBooks();});
+    gradeRow.append(pill);
+   }
+   booksListEl.replaceChildren();
+   if(!filtered.length){
+    const emptyLi=document.createElement('li');
+    emptyLi.className='small';
+    emptyLi.style.padding='8px 4px';
+    emptyLi.textContent=label('Учебники не найдены.','Китоби мувофиқ ёфт нашуд.');
+    booksListEl.append(emptyLi);
+    return;
+   }
+   for(const b of filtered){
+    const li=document.createElement('li');
+    li.className='sm-center-book-row';
+    const info=document.createElement('div');
+    info.className='sm-hub-book-info';
+    const titleEl=document.createElement('strong');
+    titleEl.textContent=b.title;
+    const subEl=document.createElement('small');
+    const gradeTxt=b.firstGrade===b.lastGrade?`${label('Класс','Синфи')} ${b.firstGrade}`:`${label('Классы','Синфҳои')} ${b.firstGrade}–${b.lastGrade}`;
+    subEl.textContent=`${gradeTxt}${b.size?` · ${readableSize(b.size)}`:''}`;
+    info.append(titleEl,subEl);
+    const readBtn=document.createElement('button');
+    readBtn.type='button';
+    readBtn.className='button sm-compact-btn';
+    readBtn.innerHTML=`${smIcon('bookOpen',14)}<span>${label('Читать','Хондан')}</span>`;
+    readBtn.addEventListener('click',()=>{
+     if(isHttpRuntime()){
+      openKitobkhonaBookModal(b,{orgId:school?.()?.id||'',activePosition:cabinetId,trigger:readBtn});
+     }else{
+      window.open(b.url,'_blank','noopener,noreferrer');
+     }
+    });
+    li.append(info,readBtn);
+    booksListEl.append(li);
+   }
+  }
+
+  function syncCenterSegLabels(){
+   tabBooksBtn.innerHTML=`${smIcon('bookOpen',13)}<span>${label('Мои учебники','Китобҳои дарсии ман')}</span>`;
+   tabFoldersBtn.innerHTML=`${smIcon('folder',13)}<span>${label('Мои папки и документы','Папкаҳои ман ва ҳуҷҷатҳо')}</span>`;
+   searchInp.placeholder=label('Поиск учебника…','Ҷустуҷӯи китоби дарсӣ…');
+   renderCenterBooks();
+  }
+  searchInp.addEventListener('input',()=>{searchQuery=searchInp.value||'';renderCenterBooks();});
+  document.addEventListener('cabinet:language',syncCenterSegLabels);
+
+  homeFolderBarHost.dataset.inSwitcher='1';
+  homeFolderBarHost.hidden=true;
+  centerCard.append(segTabs,booksPane,homeFolderBarHost);
+
+  const setCenterTab=(which)=>{
+   const isBooks=which!=='folders';
+   tabBooksBtn.classList.toggle('active',isBooks);
+   tabBooksBtn.setAttribute('aria-selected',String(isBooks));
+   tabFoldersBtn.classList.toggle('active',!isBooks);
+   tabFoldersBtn.setAttribute('aria-selected',String(!isBooks));
+   booksPane.hidden=!isBooks;
+   homeFolderBarHost.hidden=isBooks;
+  };
+  tabBooksBtn.addEventListener('click',()=>setCenterTab('books'));
+  tabFoldersBtn.addEventListener('click',()=>setCenterTab('folders'));
+  syncCenterSegLabels();
+  homeCenterCol.append(centerCard);
+ }else{
+  homeFolderBarHost.dataset.inSwitcher='1';
+  homeCenterCol.append(homeFolderBarHost);
+ }
+
+ homeSplitGrid.append(homeLeftCol,homeCenterCol,homeRightCol);
  homeMain.append(homeSplitGrid);
  homeLayout.append(homeMain);
  if(!mainFrame)homeLayout.prepend(docSidebarHost);
  article.prepend(drawer,homeLayout);
 
- const teacher=!!$('teacherSubjects');
  if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,keepInitialIntakeOpen,'personal'));
 
  const settingsFooter=document.createElement('div');

@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0D1B2A">
+<title>Китобхона — Китобҳо</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+
+<script src="config.js?v=184"></script>
+<script>
+/* Запасной мост: если в приложении AndroidBridge не создался (ошибка в JS-шиме старой сборки),
+   подключаемся к нативному каналу KitobkhonaNative напрямую — те же методы, тот же формат. */
+(function () {
+  try {
+    if (!window.KitobkhonaNative || typeof window.KitobkhonaNative.postMessage !== 'function') return;
+    var bridge = window.AndroidBridge || {};
+    var map = { saveBase64File: 'saveFile', saveFile: 'saveFile', saveSymbolFile: 'saveFile', openFile: 'openFile', shareFile: 'shareFile',
+      shareText: 'shareText', shareTextWithWhatsAppChooser: 'shareTextWithWhatsAppChooser', shareImageWithText: 'shareImageWithText',
+      shareRemoteImage: 'shareRemoteImage', shareRemoteImages: 'shareRemoteImages', saveUserId: 'saveUserId', saveAuthToken: 'saveAuthToken',
+      openExternalUrl: 'openExternalUrl', openOfficialSite: 'openOfficialSite' };
+    Object.keys(map).forEach(function (name) {
+      if (typeof bridge[name] === 'function') return;
+      bridge[name] = function () {
+        try { window.KitobkhonaNative.postMessage(JSON.stringify({ method: map[name], args: Array.prototype.slice.call(arguments) })); }
+        catch (e) { console.warn('Native feature is unavailable', e); }
+      };
+    });
+    window.AndroidBridge = bridge;
+  } catch (e) {}
+})();
+</script>
+<script src="cache.js?v=45"></script>
+
+
+
+  <link rel="stylesheet" href="assets/css/desktop-layout.css">
+<link rel="stylesheet" href="assets/css/catalog.css?v=clean-catalog-1">
+<script src="assets/js/catalog-icons.js"></script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</head>
+<body>
+
+<div class="app-container">
+
+  
+  <div class="content-wrapper" id="contentWrapper">
+
+    
+    <header class="catalog-heading"><a href="index.html" aria-label="Асосӣ">‹</a><div><h1>Китобҳо</h1><p>Беҳтарин ганҷи шумо</p></div><span class="catalog-tag">Каталог</span></header>
+    <div class="sticky-header">
+      <form class="catalog-search" role="search" onsubmit="event.preventDefault();document.getElementById('searchInput').dispatchEvent(new Event('input',{bubbles:true}))">
+        <input type="search" id="searchInput" placeholder="Китоб ё муаллифро ҷустуҷӯ намоед" aria-label="Китоб ё муаллифро ҷустуҷӯ намоед">
+        <button type="submit" aria-label="Ҷустуҷӯ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><span>Ҷустуҷӯ</span></button>
+      </form>
+      
+      <div class="catalog-categories-heading"><h2>Категорияҳо</h2><button class="catalog-category-picker" id="catalogCategoryPicker" type="button">Ҳамаи категорияҳо →</button></div>
+      <div class="shelf-section">
+        <div class="shelf-wrap">
+          <div class="shelf-row" id="shelfRow"><div class="loader" style="margin:10px auto;"></div></div>
+          <div class="shelf-fade"></div>
+        </div>
+        <div class="shelf-board"></div>
+      </div>
+
+      
+      <div class="subcategories-section" id="subcatContainer">
+
+      </div>
+    </div>
+
+    
+    <div class="books-section">
+      <div class="catalog-results-toolbar"><div class="catalog-results-copy"><h2 id="catalogResultsTitle">Китобҳо</h2><p id="catalogResultCount" class="catalog-result-count" role="status" aria-live="polite">Боргирӣ...</p></div><div class="catalog-view-switch" role="group" aria-label="Намуди китобҳо"><button type="button" data-catalog-view="grid" aria-label="Шабака" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button><button type="button" data-catalog-view="list" aria-label="Рӯйхат" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4v4H3zM11 7h10M3 15h4v4H3zM11 17h10"/></svg></button></div></div>
+      <div class="books-grid12" id="booksGrid">
+        <div class="loader" style="grid-column:1/-1;"></div>
+      </div>
+    </div>
+  </div>
+
+  
+  
+
+</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    if (typeof CacheManager !== 'undefined') {
+      CacheManager.init();
+    }
+  });
+
+  (function initTheme() {
+    const saved = localStorage.getItem('kk_theme') || 'dark';
+    if (saved === 'light') document.body.classList.add('light-theme');
+  })();
+
+  const BOOKS_REPO = 'sharipovip/books';
+  const BOOKS_BRANCH = 'main';
+  const BOOKS_JSON_TTL_MS = 5 * 60 * 1000;
+  const BOOKS_JSON_CACHE_KEY = 'kk_booksjson_cache_v3';
+  const BOOKS_JSON_URLS = [
+    'books.json?t=' + Date.now(),
+    'https://cdn.jsdelivr.net/gh/' + BOOKS_REPO + '@' + BOOKS_BRANCH + '/books.json?t=' + Date.now(),
+    'https://raw.githubusercontent.com/' + BOOKS_REPO + '/' + BOOKS_BRANCH + '/books.json?t=' + Date.now()
+  ];
+  const $ = id => document.getElementById(id);
+  const enc = p => String(p || '').split('/').map(encodeURIComponent).join('/');
+  let DATA = null, CATS = [], cat = null, sub = null, books = [], manifestCache = new Map();
+  let booksJsonLoadedAt = 0;
+  let activeBookElement = null;
+  let catalogSearchSequence=0;
+
+  function getCoverCacheMap() {
+    try {
+      const map1 = JSON.parse(localStorage.getItem('kk_cover_cache') || '{}');
+      const map2 = JSON.parse(localStorage.getItem('kk_cache_covers') || '{}');
+      return Object.assign({}, map1, map2);
+    } catch(e) { return {}; }
+  }
+  function setCoverCacheMap(map) {
+    try { localStorage.setItem('kk_cover_cache', JSON.stringify(map)); } catch(e) {}
+  }
+  function getCachedCoverDataUrl(url) {
+    if (!url) return '';
+    const map = getCoverCacheMap();
+    const item = map[url];
+    if (item && item.dataUrl && (Date.now() - (item.ts || 0) < 7 * 24 * 60 * 60 * 1000)) return item.dataUrl;
+    return '';
+  }
+  function setCachedCoverDataUrl(url, dataUrl) {
+    if (!url || !dataUrl) return;
+    const map = getCoverCacheMap();
+    map[url] = { dataUrl, ts: Date.now() };
+    setCoverCacheMap(map);
+  }
+  function blobToDataUrl(blob) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result || '');
+      reader.readAsDataURL(blob);
+    });
+  }
+  async function ensureCoverDataUrl(url, imgEl) {
+    if (!url) return '';
+    const cached = getCachedCoverDataUrl(url);
+    if (cached) {
+      if (imgEl && imgEl.getAttribute('src') !== cached) imgEl.setAttribute('src', cached);
+      return cached;
+    }
+    try {
+      const r = await fetch(url); // Используем стандартный кэш браузера для обложек
+      if (!r.ok) return '';
+      const blob = await r.blob();
+      const dataUrl = await blobToDataUrl(blob);
+      setCachedCoverDataUrl(url, dataUrl);
+      if (imgEl) imgEl.setAttribute('src', dataUrl);
+      return dataUrl;
+    } catch(e) {
+      return '';
+    }
+  }
+  const COVER_PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  function getBookAccessState(url) {
+    const cached = isCached(url);
+    const online = navigator.onLine;
+    if (!online) {
+        return cached
+        ? { show: false, icon: '', bg: '', dim: false }
+        : { show: true, icon: '🔒', bg: 'rgba(220,80,80,0.9)', dim: true };
+    }
+    return { show: false, icon: '', bg: '', dim: false };
+  }
+  function hydrateBookCardCovers(root = document) {
+    const nodes = root.querySelectorAll('img[data-cover-url]');
+    nodes.forEach(img => {
+      const cover = img.getAttribute('data-cover-url') || '';
+      const bookUrl = img.getAttribute('data-book-url') || '';
+      const state = getBookAccessState(bookUrl);
+      const cached = getCachedCoverDataUrl(cover);
+      if (cached) {
+        if (img.getAttribute('src') !== cached) img.setAttribute('src', cached);
+      } else if (cover && !img.dataset.coverQueued) {
+        // v133: обложка аз CDN танҳо ПАС аз load-и саҳифа бор мешавад — индикатори
+        // боркунии браузер доимо намечархад ва саҳифа тезтар кушода мешавад.
+        img.dataset.coverQueued = '1';
+        const assign = () => {
+          const cur = img.getAttribute('src') || '';
+          if (cur && cur.indexOf('data:image/gif') !== 0) return;
+          let list = [];
+          try { list = JSON.parse(img.getAttribute('data-covers') || '[]'); } catch(e) {}
+          img.setAttribute('src', list[0] || cover);
+        };
+        if (document.readyState === 'complete') setTimeout(assign, 0);
+        else window.addEventListener('load', assign, { once: true });
+      }
+      if (state.show) {
+        const badge = img.parentElement?.querySelector('[data-book-badge]');
+        if (badge) {
+          badge.style.display = 'flex';
+          badge.textContent = state.icon;
+          badge.style.background = state.bg;
+        }
+        if (state.dim && img.style.filter !== 'brightness(0.72)') img.style.filter = 'brightness(0.72)';
+      } else {
+        const badge = img.parentElement?.querySelector('[data-book-badge]');
+        if (badge) badge.style.display = 'none';
+        img.style.filter = '';
+      }
+      // v99: ensureCoverDataUrl (загрузка каждой обложки в localStorage) УДАЛЁН —
+      // он подвешивал большие категории. Обложку грузит сам <img loading="lazy">
+      // с CDN; при ошибке onerror перебирает зеркала. Из кэша подставляем выше.
+    });
+  }
+
+  async function fetchJsonFast(u, ms = 4500) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const r = await fetch(u, { cache: 'no-store', signal: ctrl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } finally { clearTimeout(t); }
+  }
+  function validBooksCatalog(value) {
+    return !!value && Array.isArray(value.categories);
+  }
+  function readBooksCatalogCache() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(BOOKS_JSON_CACHE_KEY) || 'null');
+      if (saved && validBooksCatalog(saved.data)) return { data: saved.data, ts: Number(saved.ts) || 0 };
+    } catch(e) {}
+    // Existing installs stored books.json directly. Keep it as an offline fallback,
+    // but never treat this legacy entry as fresh: remote categories must be rechecked.
+    try {
+      const legacy = JSON.parse(localStorage.getItem('kk_booksjson_cache_v2') || 'null');
+      if (validBooksCatalog(legacy)) return { data: legacy, ts: 0 };
+    } catch(e) {}
+    return null;
+  }
+  function writeBooksCatalogCache(data) {
+    try { localStorage.setItem(BOOKS_JSON_CACHE_KEY, JSON.stringify({ ts: Date.now(), data })); } catch(e) {}
+  }
+  async function loadBooksJson(force = false) {
+    const now = Date.now();
+    if (!force && validBooksCatalog(DATA) && now - booksJsonLoadedAt < BOOKS_JSON_TTL_MS) return DATA;
+    const cached = readBooksCatalogCache();
+    if (!force && cached && ((cached.ts && now - cached.ts < BOOKS_JSON_TTL_MS) || navigator.onLine === false)) {
+      DATA = cached.data;
+      booksJsonLoadedAt = cached.ts || now;
+      return DATA;
+    }
+    for (const u of BOOKS_JSON_URLS) {
+      try {
+        const data = await fetchJsonFast(u, 6500);
+        if (!validBooksCatalog(data)) continue;
+        DATA = data;
+        booksJsonLoadedAt = Date.now();
+        writeBooksCatalogCache(DATA);
+        return DATA;
+      } catch(e) {}
+    }
+    if (cached && validBooksCatalog(cached.data)) {
+      DATA = cached.data;
+      booksJsonLoadedAt = cached.ts || now;
+      return DATA;
+    }
+    throw new Error('Пайвастшавӣ дастрас нест. Интернетро санҷед.');
+  }
+
+  function rawUrl(folder, file) {
+    return `https://raw.githubusercontent.com/${DATA.repo || 'sharipovip/books'}/${DATA.branch || 'main'}/${enc(folder)}/${encodeURIComponent(file)}`;
+  }
+
+  function coverCandidates(folder, file) {
+    // ВАЖНО: обложка строится по имени ФАЙЛА книги (робот сохраняет covers/<папка>/<файл>.jpg).
+    // Пешвакӣ танҳо .pdf иваз мешуд — барои epub/fb2 URL бо «.epub» мемонад ва обложка 404 мешавад.
+    const jpg = encodeURIComponent(file.replace(/\.(pdf|epub|fb2|docx?|mp4|m4v|webm|txt|zip)$/i, '.jpg'));
+    const clean = String(folder).replace(/^books\//, '');
+    const repo = DATA.repo || 'sharipovip/books', branch = DATA.branch || 'main';
+    // v99: ЯКУМ манбаъ — CDN jsdelivr (барои телефонҳо хеле тезтар, чун raw.githubusercontent
+    // дар Тоҷикистон суст аст); агар 404/хато шуд — img ба зеркали оянда мегузарад (onerror).
+    return [
+      `https://cdn.jsdelivr.net/gh/${repo}@${branch}/covers/${enc(clean)}/${jpg}`,
+      `https://fastly.jsdelivr.net/gh/${repo}@${branch}/covers/${enc(clean)}/${jpg}`,
+      `https://raw.githubusercontent.com/${repo}/${branch}/covers/${enc(clean)}/${jpg}`,
+      `https://raw.githubusercontent.com/${repo}/${branch}/covers/books/${enc(clean)}/${jpg}`,
+      `https://raw.githubusercontent.com/${repo}/${branch}/covers/${enc(folder)}/${jpg}`
+    ];
+  }
+
+  const MANIFEST_CACHE_TTL_MS = 3 * 60 * 1000;
+  const EMPTY_MANIFEST_CACHE_TTL_MS = 60 * 1000;
+  const SUPPORTED_BOOK_FILE = /\.(pdf|epub|fb2|docx?|mp4|m4v|webm|txt|zip)$/i;
+  function readManifestCacheEntry(key) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('kk_manifest_cache_v3') || 'null');
+      const saved = parsed && parsed[key];
+      if (saved && Array.isArray(saved.items)) return { items: saved.items, ts: Number(saved.ts) || 0 };
+    } catch(e) {}
+    // Legacy cache values were plain arrays and had no timestamp; regard them as stale.
+    try {
+      const parsed = JSON.parse(localStorage.getItem('kk_manifest_cache_v2') || 'null');
+      if (parsed && Array.isArray(parsed[key])) return { items: parsed[key], ts: 0 };
+    } catch(e) {}
+    return null;
+  }
+  function isManifestEntryFresh(entry, now = Date.now()) {
+    if (!entry || !entry.ts) return false;
+    const ttl = entry.items.length ? MANIFEST_CACHE_TTL_MS : EMPTY_MANIFEST_CACHE_TTL_MS;
+    return now - entry.ts < ttl;
+  }
+  function writeManifestCacheEntry(key, items) {
+    const entry = { ts: Date.now(), items };
+    manifestCache.set(key, entry);
+    try {
+      const parsed = JSON.parse(localStorage.getItem('kk_manifest_cache_v3') || '{}');
+      parsed[key] = entry;
+      localStorage.setItem('kk_manifest_cache_v3', JSON.stringify(parsed));
+    } catch(e) {}
+    return entry;
+  }
+  async function fetchJsonWithTimeout(url, timeoutMs = 7000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
+    } finally { clearTimeout(timer); }
+  }
+  async function fetchManifest(su, force = false) {
+    const key = String(su && su.folder || '');
+    if (!key) return [];
+    const now = Date.now();
+    let cached = manifestCache.get(key);
+    if (Array.isArray(cached)) cached = { items: cached, ts: 0 };
+    if (!cached) cached = readManifestCacheEntry(key);
+    if (!force && isManifestEntryFresh(cached, now)) {
+      manifestCache.set(key, cached);
+      return cached.items;
+    }
+    if (!cached) cached = readManifestCacheEntry(key);
+    if (navigator.onLine === false && cached && Array.isArray(cached.items)) {
+      manifestCache.set(key, cached);
+      return cached.items;
+    }
+
+    const repo = DATA?.repo || BOOKS_REPO;
+    const branch = DATA?.branch || BOOKS_BRANCH;
+    const base = `https://raw.githubusercontent.com/${repo}/${branch}/${enc(key)}/manifest.json`;
+    const cdn = `https://cdn.jsdelivr.net/gh/${repo}@${branch}/${enc(key)}/manifest.json`;
+    let list = [];
+    let manifestLoaded = false;
+    for (const url of [base + '?t=' + Date.now(), cdn + '?t=' + Date.now()]) {
+      try {
+        const json = await fetchJsonWithTimeout(url, 8000);
+        if (Array.isArray(json.books)) {
+          list = json.books;
+          manifestLoaded = true;
+          break;
+        }
+      } catch(e) {}
+    }
+    // GitHub's anonymous Contents API is only a last-resort fallback (it is rate limited).
+    // A current generated manifest is the authoritative, cache-friendly source.
+    if (!manifestLoaded || !list.length) {
+      try {
+        const api = `https://api.github.com/repos/${repo}/contents/${enc(key)}?ref=${encodeURIComponent(branch)}`;
+        const arr = await fetchJsonWithTimeout(api, 6000);
+        if (Array.isArray(arr)) {
+          const fromApi = arr.filter(x => x.type === 'file' && SUPPORTED_BOOK_FILE.test(x.name))
+            .map(x => ({ name: x.name.replace(SUPPORTED_BOOK_FILE, ''), file: x.name, size: x.size || 0 }));
+          if (fromApi.length || !manifestLoaded) { list = fromApi; manifestLoaded = true; }
+        }
+      } catch(e) {}
+    }
+    if (!manifestLoaded && cached && Array.isArray(cached.items)) {
+      manifestCache.set(key, cached);
+      return cached.items;
+    }
+    return writeManifestCacheEntry(key, list).items;
+  }
+
+  async function getBookStats(bookId) {
+    if (!bookId) return null;
+    // v104: через общий 30-минутный кэш статистики (см. config.js)
+    try {
+      const m = await cachedBookStatsBatch([bookId]);
+      return m[bookId] || null;
+    } catch(e) { return null; }
+  }
+
+  async function getBookStatsBatch(bookIds) {
+    if (!bookIds.length) return {};
+    // v104: через общий 30-минутный кэш статистики (см. config.js)
+    try {
+      return await cachedBookStatsBatch(bookIds);
+    } catch(e) { return {}; }
+  }
+
+  function toast(msg, d = 2400) {
+    let t = document.querySelector('.toast');
+    if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), d);
+  }
+
+  function cachedMap() {
+    try { return JSON.parse(localStorage.getItem('kk_cached_books') || '{}'); } catch(e) { return {}; }
+  }
+  function isCached(url) { const wanted=canonicalBookUrl(url),map=cachedMap();return Object.keys(map).some(key=>canonicalBookUrl(key)===wanted); }
+  function setCachedMap(o) { try { localStorage.setItem('kk_cached_books', JSON.stringify(o)); } catch(e) {} }
+  async function deleteCached(url) {
+    const canonical=canonicalBookUrl(url);
+    try { if ('caches' in window) { const c = await caches.open('kitobkhona-pdf-cache-v1'); for(const req of await c.keys())if(canonicalBookUrl(req.url)===canonical)await c.delete(req); } } catch(e) {}
+    const m = cachedMap(); for(const key of Object.keys(m))if(canonicalBookUrl(key)===canonical)delete m[key]; setCachedMap(m);
+  }
+
+  function cleanCatalogBookTitle(value) {
+    let title = String(value ?? '').replace(/\s+/g, ' ').trim();
+    if (!title) return '';
+    title = title.replace(/^(?:subject|title|book\s*title|document\s*title|name|тема|название)\s*[:：]\s*/iu, '').trim();
+    if (!title || /^(?:subject|title|book\s*title|document\s*title|name|тема|название|untitled|unknown|n\/a|na|none|null|undefined|no\s+title|not\s+available)[\s:：.!?_-]*$/iu.test(title)) return '';
+    return title;
+  }
+  function catalogBookTitle(book, file) {
+    const candidates = [book?.name, book?.title, book?.book_title, book?.bookTitle, book?.display_name, book?.displayName];
+    for (const candidate of candidates) { const title = cleanCatalogBookTitle(candidate); if (title) return title; }
+    let fileName = String(file || book?.filename || book?.file_name || '').split(/[\\/]/).pop() || '';
+    try { fileName = decodeURIComponent(fileName); } catch (e) {}
+    return cleanCatalogBookTitle(fileName.replace(/\.(?:pdf|epub|fb2|docx?|txt|mp4|m4v|webm|mp3)$/i, '')) || 'Китоб';
+  }
+
+  function updateCatalogResults(count, status) {
+    const title=document.getElementById('catalogResultsTitle'),counter=document.getElementById('catalogResultCount');
+    if(title)title.textContent=document.getElementById('searchInput').value.trim()?'Натиҷаи ҷустуҷӯ':cat?displayCategoryName(cat):'Китобҳо';
+    if(counter)counter.textContent=status||(Number(count)||0)+' китоб';
+  }
+  function renderBooks(list) {
+    const grid = document.getElementById('booksGrid');
+    closeActiveActions();
+    if (window.__bookRenderObserver) { try { window.__bookRenderObserver.disconnect(); } catch(e) {} window.__bookRenderObserver = null; }
+    updateCatalogResults(list?.length||0);
+    if (!list || !list.length) {
+      grid.innerHTML = '<div class="empty">Дар ин бахш ҳоло китоб дастрас нест</div>';
+      return;
+    }
+    grid.innerHTML = '';
+    const renderList = list;
+    let renderStart = 0;
+    let renderingBatch = false;
+    const RENDER_BATCH = 48;
+
+    function appendBatch() {
+      if (renderingBatch) return;
+      renderingBatch = true;
+      try {
+        const sentinel = document.getElementById('renderMore');
+        if (sentinel) sentinel.remove();
+        // Порционный рендер: 48 корт дар як бор — саҳифа не ҳанг мекунад (гузоришҳои калон 700+ китоб)
+        const html = renderList.slice(renderStart, renderStart + RENDER_BATCH).map((b) => {
+      const file = b.file || ((b.name || 'book') + '.pdf');
+      const name = catalogBookTitle(b, file);
+      const folderFull = b.folder || sub?.folder || '';
+      const url = rawUrl(folderFull, file);
+      const coverList = coverCandidates(folderFull, file);
+      const cover = coverList[0] || '';
+      const coverSrc = getCachedCoverDataUrl(cover) || COVER_PLACEHOLDER;
+      const state = getBookAccessState(url);
+      const rawBookId = folderFull ? (folderFull.replace(/\/+$/, '') + '/' + file) : (b.file || file);
+      const bookId = rawBookId.replace(/^books\//i, '');
+      const bgColor = randomColor();
+      const sizeMB = b.size ? (b.size / (1024*1024)).toFixed(1) : null;
+      const fmt = (String(file).match(/\.([a-z0-9]+)$/i) || [])[1] || 'pdf';
+
+      return `<div class="bk" data-url="${encodeURIComponent(url)}" data-name="${encodeURIComponent(name)}" data-cover="${encodeURIComponent(cover)}" data-folder="${encodeURIComponent(b.folder || sub?.folder || '')}" data-bookid="${encodeURIComponent(bookId)}" data-bookjson="${encodeURIComponent(JSON.stringify(b))}">
+        <div class="bk-cover" role="button" tabindex="0" aria-label="${esc(name)} — амалҳо" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleBookActions(this.closest('.bk'))}" onclick="toggleBookActions(this.closest('.bk'))" style="background:${bgColor};position:relative;">
+          <img src="${coverSrc}" alt="${esc(name)}" data-no-translate loading="lazy" data-i="0" data-covers='${esc(JSON.stringify(coverList))}' data-cover-url="${esc(cover)}" data-book-url="${esc(url)}" onload="if(this.naturalWidth>2)this.closest('.bk-cover').classList.add('has-cover')" onerror="let a=JSON.parse(this.dataset.covers||'[]'),i=(+this.dataset.i||0)+1;this.dataset.i=i;if(a[i])this.src=a[i];else{this.style.display='none';this.closest('.bk-cover').classList.remove('has-cover')}">
+          <div data-book-badge style="display:${state.show ? 'flex' : 'none'};position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;padding:6px 9px;border-radius:999px;background:${state.bg};color:#fff;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,0.2)">${state.icon}</div>
+          <div class="bk-ribbon" style="${Math.random() > 0.5 ? 'background:var(--gold);' : 'background:var(--gold2);'}"></div>
+          <div class="bk-foil"><span class="marquee-text" data-no-translate>${esc(name)}</span></div>
+          <div class="rating-badge">⭐ ...</div>
+          <div class="size-badge fmt-${fmt.toLowerCase()}">${fmt.toUpperCase()}</div>
+          ${sizeMB ? `<div class="size-mb">${sizeMB} МБ</div>` : ''}
+          
+          <div class="bk-actions" data-url="${encodeURIComponent(url)}" data-name="${encodeURIComponent(name)}" data-cover="${encodeURIComponent(cover)}" data-bookid="${encodeURIComponent(bookId)}">
+            <button class="btn btn-close-actions" onclick="event.stopPropagation(); closeActiveActions();">✕</button>
+            <button class="btn btn-primary btn-read">📖 Хондан</button>
+            <button class="btn btn-ghost btn-mybook">${isMyBook(bookId) ? '📌 Дар бахши ман' : '➕ Ба бахши ман'}</button>
+            <button class="btn btn-ghost btn-favorite">❤️ Дӯстдошта</button>
+            <button class="btn btn-success btn-complete">✅ Хатм</button>
+            <button class="btn btn-ghost btn-download">⬇ Скачать</button>
+            <button class="btn btn-ghost btn-share">↗ Мубодила</button>
+          </div>
+        </div>
+        <div class="bk-meta">
+          <button class="bk-title" type="button" onclick="toggleBookActions(this.closest('.bk'))"><span data-no-translate>${esc(name)}</span></button>
+          ${(b.author||b.book_author)?`<div class="bk-author" data-no-translate>${esc(b.author||b.book_author)}</div>`:''}
+          <div class="bk-footer"><span class="bk-file-meta">${esc(fmt.toUpperCase())}${sizeMB?' · '+esc(sizeMB)+' МБ':''}</span><button type="button" class="bk-more" aria-label="Амалҳои китоб: ${esc(name)}" onclick="toggleBookActions(this.closest('.bk'))">···</button></div>
+        </div>
+      </div>`;
+        }).join('');
+        grid.insertAdjacentHTML('beforeend', html);
+        renderStart += RENDER_BATCH;
+        bindNewCards();
+        if (renderStart < renderList.length) {
+          grid.insertAdjacentHTML('beforeend', '<div class="render-more" id="renderMore">⏳ Боркунии китобҳо...</div>');
+          const s = document.getElementById('renderMore');
+          const io = new IntersectionObserver((es) => {
+            if (es[0] && es[0].isIntersecting) { io.disconnect(); appendBatch(); }
+          }, { rootMargin: '700px' });
+          io.observe(s);
+          window.__bookRenderObserver = io;
+        }
+      } finally { renderingBatch = false; }
+    }
+
+    function bindNewCards() {
+    hydrateBookCardCovers(grid);
+
+    // preloadCover ҲАМЧУНИН хориҷ шуд: он ҳар обложкаро алоҳида мегирифт ва ба localStorage
+    // менавишт — дар категорияҳои калон (700+ китоб) ин барои телефон хеле вазнин буд.
+    // Акнун обложка оддӣ тавассути <img loading="lazy"> бор мешавад.
+
+    const bookCards = Array.from(grid.querySelectorAll('.bk:not([data-bound])'));
+    bookCards.forEach(c => c.dataset.bound = '1');
+    const ratingDbId = id => String(id||'').replace(/^books\//i,'').split('/').map(part=>{try{return encodeURIComponent(decodeURIComponent(part))}catch(e){return encodeURIComponent(part)}}).join('/');
+    const bookIds = bookCards.map(card => ratingDbId(decodeURIComponent(card.dataset.bookid))).filter(Boolean);
+    const catalogStar='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5 14.1 9.1H20l-4.8 3.5 1.4 5.9-4.6-3.3-4.6 3.3 1.4-5.9L4 9.1h5.9z"/></svg>';
+    const applyStats = (statsMap) => bookCards.forEach(card => {
+      const bookId=ratingDbId(decodeURIComponent(card.dataset.bookid)),stats=statsMap[bookId],badge=card.querySelector('.rating-badge');
+      if(!badge)return;const value=stats?.avg_rating?`${parseFloat(stats.avg_rating).toFixed(1)} (${stats.ratings_count||0})`:'—';badge.innerHTML=catalogStar+`<span>${value}</span>`;
+    });
+    try{const cached=JSON.parse(localStorage.getItem('kk_catalog_rating_cache_v2')||'{}');applyStats(cached)}catch(e){}
+    getBookStatsBatch(bookIds).then(statsMap=>{applyStats(statsMap);try{const prev=JSON.parse(localStorage.getItem('kk_catalog_rating_cache_v2')||'{}');localStorage.setItem('kk_catalog_rating_cache_v2',JSON.stringify(Object.assign({},prev,statsMap)))}catch(e){}});
+
+    grid.querySelectorAll('.bk-actions:not([data-bound])').forEach(actions => {
+      actions.dataset.bound = '1';
+      const url = decodeURIComponent(actions.dataset.url);
+      const name = decodeURIComponent(actions.dataset.name);
+      const cover = decodeURIComponent(actions.dataset.cover);
+      const bookId = decodeURIComponent(actions.dataset.bookid);
+      const bk = actions.closest('.bk');
+      let book = {};
+      try { book = JSON.parse(decodeURIComponent(bk.dataset.bookjson)); } catch(e) {}
+
+      actions.querySelector('.btn-read').addEventListener('click', function(e) {
+        e.stopPropagation();
+        openReader(url, name, cover);
+      });
+      const myBtn = actions.querySelector('.btn-mybook');
+      if (myBtn) {
+        myBtn.addEventListener('click', function(e) {
+          e.stopPropagation();
+          const bookFolder = book.folder || '';
+          const bookFile = book.file || '';
+          handleToggleMyBook(bookId, book, name, bookFolder, bookFile, cover, this);
+        });
+      }
+      actions.querySelector('.btn-favorite').addEventListener('click', function(e) {
+        e.stopPropagation();
+        handleFavorite(bookId, book, name, this);
+      });
+      actions.querySelector('.btn-complete').addEventListener('click', function(e) {
+        e.stopPropagation();
+        handleComplete(bookId, book, name, url);
+      });
+      actions.querySelector('.btn-download').addEventListener('click', function(e) {
+        e.stopPropagation();
+        handleDownload(url, name);
+      });
+      actions.querySelector('.btn-share').addEventListener('click', function(e) {
+        e.stopPropagation();
+        handleShare(url, name);
+      });
+    });
+    }
+
+    appendBatch();
+  }
+
+  
+    function normalizeBookKey(val) {
+    if (!val) return '';
+    var s = String(val).trim().toLowerCase();
+    try { s = decodeURIComponent(s); } catch(e) {}
+    s = s.replace(/^books\//i, '');
+    if (s.indexOf('/') !== -1) {
+      var parts = s.split('/');
+      s = parts[parts.length - 1] || s;
+    }
+    s = s.replace(/\.pdf$/i, '').trim();
+    return s;
+  }
+
+  function matchesBook(bookObj, queryVal) {
+    if (!bookObj || !queryVal) return false;
+    var targetKey = typeof queryVal === 'object'
+      ? (normalizeBookKey(queryVal.id) || normalizeBookKey(queryVal.bookId) || normalizeBookKey(queryVal.file) || normalizeBookKey(queryVal.name) || normalizeBookKey(queryVal.title))
+      : normalizeBookKey(queryVal);
+    if (!targetKey) return false;
+
+    var k1 = normalizeBookKey(bookObj.id);
+    var k2 = normalizeBookKey(bookObj.bookId);
+    var k3 = normalizeBookKey(bookObj.file);
+    var k4 = normalizeBookKey(bookObj.name);
+    var k5 = normalizeBookKey(bookObj.title);
+
+    return k1 === targetKey || k2 === targetKey || k3 === targetKey || k4 === targetKey || k5 === targetKey;
+  }
+
+  function isMyBook(queryVal) {
+    try {
+      const raw = localStorage.getItem('kk_my_books_v1');
+      const list = raw ? JSON.parse(raw) : [];
+      return list.some(b => matchesBook(b, queryVal));
+    } catch(e) {
+      return false;
+    }
+  }
+
+  function handleToggleMyBook(bookId, book, name, folder, file, cover, btn) {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem('kk_my_books_v1') || '[]'); } catch(e) {}
+    const bookTitle = name || book.name || book.title || 'Китоб';
+    const bookFolder = folder || book.folder || (sub && sub.folder) || '';
+    const bookFile = file || book.file || (bookTitle + '.pdf');
+    const targetUrl = book.url || rawUrl(bookFolder, bookFile);
+    const cleanId = normalizeBookKey(bookId || bookFile || bookTitle);
+
+    const existsIndex = list.findIndex(b => matchesBook(b, cleanId));
+
+    if (existsIndex >= 0) {
+      list.splice(existsIndex, 1);
+      localStorage.setItem('kk_my_books_v1', JSON.stringify(list));
+      btn.textContent = '➕ Ба бахши ман';
+      btn.classList.remove('btn-success');
+      btn.classList.add('btn-ghost');
+      toast('Аз «Китобҳои ман» хориҷ шуд');
+    } else {
+      list.unshift({
+        id: cleanId,
+        bookId: cleanId,
+        name: bookTitle,
+        title: bookTitle,
+        author: book.author || '',
+        folder: bookFolder,
+        file: bookFile,
+        cover: cover || '',
+        url: targetUrl,
+        added_at: Date.now()
+      });
+      localStorage.setItem('kk_my_books_v1', JSON.stringify(list));
+      btn.textContent = '✓ Дар бахши ман';
+      btn.classList.remove('btn-ghost');
+      btn.classList.add('btn-success');
+      toast('Ба «Китобҳои ман» илова шуд ⭐');
+    }
+  }
+
+  function handleFavorite(bookId, book, name, btn) {
+    const token = localStorage.getItem('kk_token');
+    if (!token) { toast('Лутфан ворид шавед'); return; }
+    const isFaved = btn.textContent.includes('✔');
+    (async () => {
+      try {
+        if (isFaved) {
+          const resp = await fetch(KITOB_CONFIG.EDGE_API_BASE + '/api/favorites/' + encodeURIComponent(bookId || book.file), {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + token }
+          });
+          if (resp.ok) { btn.textContent = '❤️ Дӯстдошта'; toast('Аз дӯстдошта хориҷ шуд'); }
+          else toast('Хатогӣ');
+        } else {
+          const resp = await fetch(KITOB_CONFIG.EDGE_API_BASE + '/api/favorites', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ book_id: bookId || book.file, book_title: name, book_author: book.author || '' })
+          });
+          if (resp.ok) { btn.textContent = '❤️ Дӯстдошта (✔)'; toast('Ба дӯстдошта илова шуд'); }
+          else toast('Хатогӣ');
+        }
+        const uid = (typeof AUTH !== 'undefined' && AUTH.getUser) ? AUTH.getUser()?.data?.user?.id : null;
+        if (uid && typeof CacheManager !== 'undefined') {
+          CacheManager.invalidateKey('kk_cache_favorites');
+          CacheManager.invalidateKey('kk_cache_sessions');
+        }
+      } catch(e) { toast('Хатогӣ'); }
+    })();
+  }
+  function handleComplete(bookId, book, name, url) {
+    const token = localStorage.getItem('kk_token');
+    if (!token) { toast('Лутфан ворид шавед'); return; }
+    (async () => {
+      try {
+        const allProgress = JSON.parse(localStorage.getItem('kk_reader_progress') || '{}');
+        const progress = allProgress[url] || Object.values(allProgress).find(p => p && p.name && String(p.name).trim().toLowerCase() === String(name).trim().toLowerCase()) || null;
+        if (!progress || !progress.pages) {
+          toast('Аввал китобро хонед. Пешрафти саҳифа ёфт нашуд.');
+          return;
+        }
+        const resp = await fetch(KITOB_CONFIG.NEON_API_BASE + '/api/reading-sessions', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            book_id: bookId || book.file,
+            book_title: name,
+            book_author: book.author || '',
+            duration: 0,
+            status: 'completed',
+            pages_read: Number(progress.page || 0),
+            total_pages: Number(progress.pages || 0)
+          })
+        });
+        const result = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(result.error || 'Сервер қабул накард');
+        const uid = localStorage.getItem('kk_user_id');
+        if (typeof CacheManager !== 'undefined') {
+          CacheManager.invalidateKey('kk_cache_sessions');
+          if (uid) CacheManager.invalidateKey('kk_cache_sessions_' + encodeURIComponent(uid));
+        }
+        if (result.completed) {
+          toast('✅ Китоб пурра хонда шуд ва ҳамчун хатмшуда сабт шуд');
+          if (uid) localStorage.removeItem('kk_avatar_eligibility_' + uid);
+        } else {
+          const hours = (Number(result.total_reading_seconds || 0) / 3600).toFixed(1);
+          const pct = Math.round(Number(result.progress_percent || 0));
+          toast(`Ҳоло хатм нашуд: ${hours}/1 соат · ${pct}/95%`);
+        }
+      } catch(e) { toast('Хатогӣ: ' + e.message); }
+    })();
+  }
+
+  function handleDownload(url, name) {
+    (async () => {
+      const cached = isCached(url);
+      if (cached) {
+        if (await showConfirmDialog('Ин китоб аллакай ҳифз шудааст. Нест карда шавад?', 'Ҳифз', 'Нест кунед')) {
+          await deleteCached(url);
+          toast('Аз ҳифзшудаҳо нест шуд');
+          renderBooks(books);
+        }
+        return;
+      }
+      await downloadFile(url, name, true);
+    })();
+  }
+  function handleShare(url, name) {
+    shareFile(url, name);
+  }
+  function openReader(url, name, cover = '') {
+    url = decodeURIComponent(url); name = decodeURIComponent(name); cover = decodeURIComponent(cover || '');
+    if (!navigator.onLine && !isCached(url)) { toast('Ин китоб ҳоло дастрас нест, зеро интернет нест ва китоб ҳифз нашудааст.'); return; }
+    const coverValue = String(cover || '').trim();
+    const coverParam = coverValue && !/^data:/i.test(coverValue)
+      ? `&cover=${encodeURIComponent(coverValue)}`
+      : '';
+    location.href = `reader.html?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}${coverParam}`;
+  }
+
+  function randomColor() {
+    const colors = ['#4A3A5C','#1E5C58','#5C2A2A','#2E3A5C','#6B4A2A','#2A4D2E','#4D2A4D','#1E3350','#5C4720','#3A2E4A','#1E4D4A','#4A2A2A'];
+    return colors[Math.floor(Math.random() * colors.length)];
+  }
+
+  // Move the ORIGINAL action nodes into a native top-layer dialog. No cloned
+  // buttons: their existing real API/download/share listeners stay attached.
+  let actionsPortal = null;
+  const actionsDialog = document.createElement('dialog');
+  actionsDialog.className = 'catalog-actions-dialog';
+  actionsDialog.setAttribute('aria-labelledby', 'catalogActionsTitle');
+  const actionsTitle = document.createElement('h2');
+  actionsTitle.id = 'catalogActionsTitle'; actionsTitle.className = 'catalog-actions-title';
+  const dialogClose = document.createElement('button');
+  dialogClose.type = 'button'; dialogClose.className = 'catalog-dialog-close';
+  dialogClose.textContent = '×'; dialogClose.setAttribute('aria-label', 'Пӯшидан');
+  dialogClose.addEventListener('click', closeActiveActions);
+  actionsDialog.append(actionsTitle, dialogClose); document.body.appendChild(actionsDialog);
+  function restoreActions() {
+    if (actionsPortal) {
+      const {node, parent, next} = actionsPortal;
+      node.classList.remove('open');
+      if (parent.isConnected) parent.insertBefore(node, next && next.parentNode === parent ? next : null);
+      actionsPortal = null;
+    }
+    activeBookElement = null;
+  }
+  function closeActiveActions() {
+    if (actionsDialog.open) actionsDialog.close();
+    restoreActions();
+  }
+  function toggleBookActions(bk) {
+    if (!bk) return;
+    if (activeBookElement === bk) { closeActiveActions(); return; }
+    closeActiveActions();
+    const actions = bk.querySelector('.bk-actions');
+    if (!actions) return;
+    actionsPortal = {node:actions, parent:actions.parentNode, next:actions.nextSibling};
+    actionsTitle.textContent = decodeURIComponent(bk.dataset.name || 'Китоб');
+    activeBookElement = bk; actionsDialog.appendChild(actions); actions.classList.add('open');
+    actionsDialog.showModal();
+  }
+  actionsDialog.addEventListener('close', () => { if (!actionsDialog.open) restoreActions(); });
+  actionsDialog.addEventListener('cancel', event => { event.preventDefault(); closeActiveActions(); });
+  actionsDialog.addEventListener('click', event => {
+    if (event.target !== actionsDialog) return;
+    const r = actionsDialog.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeActiveActions();
+  });
+  document.getElementById('contentWrapper').addEventListener('scroll', closeActiveActions);
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.bk') && !e.target.closest('.catalog-actions-dialog')) closeActiveActions();
+  });
+
+  function displayCategoryName(c) {
+    return c.id === 'peshvoi_millat' ? 'Китобҳои Президент' : c.id === 'kitobhoi_darsi' ? 'Китобҳои дарсӣ' : (c.name || c.folder_raw || '');
+  }
+
+  // v161: тартиби категорияҳо — 1) Китобҳои Президент (Пешвои Миллат), 2) Китобҳои дарсӣ, баъд — бо алифбои тоҷикӣ
+  const TG_ALPHABET = 'абвгғдеёжзиӣйкқлмнопрстуӯфхҳчҷшъэюя';
+  function tgSortKey(str) {
+    return String(str || '').toLowerCase().replace(/ў/g, 'ӯ').replace(/ё/g, 'ё').split('').map(ch => {
+      const i = TG_ALPHABET.indexOf(ch);
+      if (i >= 0) return String.fromCharCode(0x4E00 + i);       // ҳарфҳои тоҷикӣ бо тартиби алифбо
+      if (/[0-9]/.test(ch)) return String.fromCharCode(0x3000 + ch.charCodeAt(0));
+      if (/[a-z]/.test(ch)) return String.fromCharCode(0x5000 + ch.charCodeAt(0)); // лотинӣ — баъд аз кириллӣ
+      return /[\s.,\-–—«»"']/.test(ch) ? ' ' : String.fromCharCode(0x6000 + ch.charCodeAt(0));
+    }).join('');
+  }
+  const CATEGORY_PINNED = ['peshvoi_millat', 'kitobhoi_darsi'];
+  function sortCategories(list) {
+    const seen = new Set();
+    const uniq = (list || []).filter(c => {
+      const k = (c.id || '') + '|' + (c.name || '');
+      if (seen.has(k)) return false; seen.add(k); return true;
+    });
+    return uniq.map((c, i) => ({ c, i })).sort((a, b) => {
+      const pa = CATEGORY_PINNED.indexOf(a.c.id), pb = CATEGORY_PINNED.indexOf(b.c.id);
+      if (pa !== pb) return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
+      const ka = tgSortKey(displayCategoryName(a.c)), kb = tgSortKey(displayCategoryName(b.c));
+      return ka < kb ? -1 : ka > kb ? 1 : a.i - b.i;
+    }).map(x => x.c);
+  }
+
+  function displaySubcategoryName(s) {
+    const m = String(s.id || s.folder_raw || '').match(/(?:^|_)sinfi_(\d+)$/i);
+    return m ? `Синфи ${m[1]}` : (s.name || s.folder || '');
+  }
+
+  function renderCategories(cats) {
+    const row = document.getElementById('shelfRow');
+    row.innerHTML = cats.map((c, i) => {
+      const active = i === 0 ? 'active' : '';
+      const subsCount = (c.subs || []).length;
+      const label = esc(displayCategoryName(c));
+      return `<button class="spine ${active}" data-cat-id="${esc(c.id)}">
+        <span class="icon" aria-hidden="true">${catalogCategoryIcon(c.id)}</span><div class="label-wrap"><span class="label">${label}</span></div>
+        <div class="count">${subsCount}</div>
+      </button>`;
+    }).join('');
+
+    const params = new URLSearchParams(window.location.search);
+    const urlCat = params.get('cat');
+    const savedCatId = localStorage.getItem('kk_selected_category');
+    let targetCat = null;
+    if (urlCat) {
+      targetCat = cats.find(c =>
+        c.id === urlCat ||
+        c.folder === urlCat ||
+        c.folder_raw === urlCat ||
+        c.name === urlCat ||
+        c.slug === urlCat
+      );
+      if (targetCat) {
+        localStorage.setItem('kk_selected_category', targetCat.id);
+      }
+    }
+    if (!targetCat && savedCatId) targetCat = cats.find(c => c.id === savedCatId);
+    if (!targetCat && cats.length) targetCat = cats[0];
+
+    row.querySelectorAll('.spine').forEach(btn => {
+      btn.addEventListener('click', function() {
+        row.querySelectorAll('.spine').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        const catId = this.dataset.catId;
+        localStorage.setItem('kk_selected_category', catId);
+        const selected = CATS.find(c => c.id === catId);
+        if (selected) {
+          cat = selected;
+          sub = selected.subs?.[0] || null;
+          renderSubcategories(selected);
+          if (!sub) document.getElementById('booksGrid').innerHTML = '<div class="empty">Дар ин категория китоб нест</div>';
+        }
+      });
+    });
+
+    if (targetCat) {
+      const btn = row.querySelector(`[data-cat-id="${targetCat.id}"]`);
+      if (btn) {
+        row.querySelectorAll('.spine').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        cat = targetCat;
+        sub = targetCat.subs?.[0] || null;
+        renderSubcategories(targetCat);
+        if (!sub) document.getElementById('booksGrid').innerHTML = '<div class="empty">Дар ин категория китоб нест</div>';
+      }
+    } else if (cats.length) {
+      const first = cats[0];
+      const firstBtn = row.querySelector(`[data-cat-id="${first.id}"]`);
+      if (firstBtn) {
+        firstBtn.classList.add('active');
+        cat = first;
+        sub = first.subs?.[0] || null;
+        renderSubcategories(first);
+        if (!sub) document.getElementById('booksGrid').innerHTML = '<div class="empty">Дар ин категория китоб нест</div>';
+      }
+    }
+  }
+
+  function renderSubcategories(cat) {
+    const search=document.getElementById('searchInput');
+    if(search.value){search.value='';catalogSearchSequence++;clearTimeout(searchDebounceTimer);}
+    const container = document.getElementById('subcatContainer');
+    container.innerHTML = '';
+    const popChip = document.createElement('button');
+    popChip.type='button';
+    popChip.className = 'subcategory-chip';
+    popChip.style.borderColor = 'rgba(220,181,94,0.45)';
+    popChip.style.color = 'var(--gold2)';
+    popChip.innerHTML = '🔥 Серхонандатарин';
+    popChip.title = 'Китобҳои серхонандатарин';
+    popChip.onclick = () => location.href = 'serkhonandatarin.html';
+    container.appendChild(popChip);
+    if (!cat.subs || !cat.subs.length) {
+      container.innerHTML = '<span style="color:var(--muted);font-size:10px;padding:4px 0;">—</span>';
+      return;
+    }
+
+    const savedSubIdx = parseInt(localStorage.getItem('kk_selected_sub_index')) || 0;
+    let activeIdx = 0;
+    if (!isNaN(savedSubIdx) && savedSubIdx < cat.subs.length) activeIdx = savedSubIdx;
+
+    const ordered = cat.subs.map((item, originalIndex) => ({ item, originalIndex })).sort((a, b) => {
+      const number = x => { const m = String(x.item.id || x.item.folder_raw || '').match(/(?:^|_)sinfi_(\d+)$/i); return m ? Number(m[1]) : Infinity; };
+      return number(a) - number(b);
+    });
+    ordered.forEach(({item: s, originalIndex: sourceIndex}, idx) => {
+      const chip = document.createElement('button');
+      chip.type='button';
+      chip.className = 'subcategory-chip' + (idx === activeIdx ? ' active' : '');
+      chip.textContent = displaySubcategoryName(s);
+      chip.dataset.subIndex = idx;
+      chip.addEventListener('click', function() {
+        container.querySelectorAll('.subcategory-chip').forEach(ch => ch.classList.remove('active'));
+        this.classList.add('active');
+        const idx = parseInt(this.dataset.subIndex);
+        localStorage.setItem('kk_selected_sub_index', idx);
+        sub = ordered[idx].item;
+        loadBooksForSubcategory(sub);
+      });
+      container.appendChild(chip);
+    });
+
+    if (ordered[activeIdx]) {
+      sub = ordered[activeIdx].item;
+      loadBooksForSubcategory(sub);
+    }
+  }
+
+  let catalogLoadSequence=0;
+  async function loadBooksForSubcategory(sub) {
+    const requestSequence=++catalogLoadSequence;
+    const grid = document.getElementById('booksGrid');
+    const cacheKey = 'kk_books_' + sub.folder;
+    let list = CacheManager ? CacheManager.get(cacheKey) : null;
+    if (list && list.length) {
+      books = list;
+      if(!document.getElementById('searchInput').value.trim())renderBooks(list);
+      fetchManifest(sub).then(fresh => {
+        if (requestSequence===catalogLoadSequence && Array.isArray(fresh)) {
+          if (CacheManager) CacheManager.set(cacheKey, fresh);
+          books = fresh;
+          if(!document.getElementById('searchInput').value.trim())renderBooks(fresh);
+        }
+      }).catch(() => {});
+      return;
+    }
+    if(!document.getElementById('searchInput').value.trim())updateCatalogResults(0,'Боргирӣ...');
+    if(!document.getElementById('searchInput').value.trim())grid.innerHTML = '<div class="loader" style="grid-column:1/-1;"></div>';
+    try {
+      list = await fetchManifest(sub);
+      if(requestSequence!==catalogLoadSequence)return;
+      books = list;
+      if(!document.getElementById('searchInput').value.trim())renderBooks(list);
+      if (CacheManager) CacheManager.set(cacheKey, list);
+    } catch(e) {
+      if(requestSequence!==catalogLoadSequence||document.getElementById('searchInput').value.trim())return;
+      updateCatalogResults(0,'Хатогии боргирӣ');
+      grid.innerHTML = '<div class="empty">Хатогӣ: ' + esc(e.message) + '</div>';
+    }
+  }
+
+  let globalBooksIndex = null;
+  let globalBooksIndexLoadedAt = 0;
+  let globalBooksIndexPromise = null;
+  const GLOBAL_BOOK_INDEX_TTL_MS = 5 * 60 * 1000;
+  async function fetchRepositorySearchIndex() {
+    const repo = DATA?.repo || BOOKS_REPO;
+    const branch = DATA?.branch || BOOKS_BRANCH;
+    const urls = [
+      `https://raw.githubusercontent.com/${repo}/${branch}/search-index.json?t=${Date.now()}`,
+      `https://cdn.jsdelivr.net/gh/${repo}@${branch}/search-index.json?t=${Date.now()}`
+    ];
+    for (const url of urls) {
+      try {
+        const data = await fetchJsonWithTimeout(url, 8000);
+        if (data && Array.isArray(data.items)) return data.items;
+      } catch(e) {}
+    }
+    return null;
+  }
+  async function getGlobalBooksIndex(force = false) {
+    const now = Date.now();
+    if (!force && Array.isArray(globalBooksIndex) && now - globalBooksIndexLoadedAt < GLOBAL_BOOK_INDEX_TTL_MS) return globalBooksIndex;
+    if (globalBooksIndexPromise) return globalBooksIndexPromise;
+    const cacheKey = 'kk_global_books_search_v3';
+    let cached = null;
+    try {
+      cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+      if (!cached || !Array.isArray(cached.items)) cached = JSON.parse(localStorage.getItem('kk_global_books_search_v2') || 'null');
+    } catch (e) { cached = null; }
+    if (!force && cached && Array.isArray(cached.items) && cached.ts && now - cached.ts < GLOBAL_BOOK_INDEX_TTL_MS) {
+      globalBooksIndex = cached.items;
+      globalBooksIndexLoadedAt = cached.ts;
+      return globalBooksIndex;
+    }
+    if (navigator.onLine === false && cached && Array.isArray(cached.items)) {
+      globalBooksIndex = cached.items;
+      globalBooksIndexLoadedAt = cached.ts || now;
+      return globalBooksIndex;
+    }
+    globalBooksIndexPromise = (async () => {
+      const remoteItems = await fetchRepositorySearchIndex();
+      if (remoteItems) {
+        globalBooksIndex = remoteItems;
+      } else {
+        const subcategories = (DATA?.categories || []).flatMap(category => category.subs || []);
+        const groups = await Promise.all(subcategories.map(async categorySub => {
+          try {
+            const list = await fetchManifest(categorySub);
+            return (list || []).map(book => ({ ...book, folder: categorySub.folder || book.folder || '', category: categorySub.name || '' }));
+          } catch (e) { return []; }
+        }));
+        const seen = new Set();
+        globalBooksIndex = groups.flat().filter(book => {
+          const key = String(book.folder || '') + '/' + String(book.file || book.name || '');
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      }
+      globalBooksIndexLoadedAt = Date.now();
+      try { localStorage.setItem(cacheKey, JSON.stringify({ ts: globalBooksIndexLoadedAt, items: globalBooksIndex })); } catch (e) {}
+      return globalBooksIndex;
+    })().catch(() => {
+      if (cached && Array.isArray(cached.items)) {
+        globalBooksIndex = cached.items;
+        globalBooksIndexLoadedAt = cached.ts || Date.now();
+        return globalBooksIndex;
+      }
+      return [];
+    }).finally(() => { globalBooksIndexPromise = null; });
+    return globalBooksIndexPromise;
+  }
+
+  async function searchAllBooks(query) {
+    const q = query.toLowerCase();
+    const allBooks = await getGlobalBooksIndex();
+    return allBooks.filter(book => {
+      const haystack = [book.name, book.file, book.author, book.book_author, book.category]
+        .filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }
+
+  const searchInput = document.getElementById('searchInput');
+  let searchDebounceTimer = null;
+  searchInput.addEventListener('input', function() {
+    const searchSequence=++catalogSearchSequence;
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(async () => {
+      const q = this.value.trim().toLowerCase();
+      if (!q) {
+        renderBooks(books);
+        return;
+      }
+      const grid = document.getElementById('booksGrid');
+      grid.innerHTML = '<div class="loader" style="grid-column:1/-1"></div>';
+      updateCatalogResults(0,'Ҷустуҷӯ...');
+      try {
+        const filtered = await searchAllBooks(q);
+        if(searchSequence!==catalogSearchSequence||searchInput.value.trim().toLowerCase()!==q)return;
+        renderBooks(filtered);
+      } catch(e) {
+        if(searchSequence!==catalogSearchSequence||searchInput.value.trim().toLowerCase()!==q)return;
+        updateCatalogResults(0,'Хатогии ҷустуҷӯ');
+        grid.innerHTML='<div class="empty">Хатогӣ: '+esc(e.message)+'</div>';
+      }
+    }, 180);
+  });
+
+  (async function init() {
+    try {
+      await loadBooksJson();
+      CATS = sortCategories(DATA.categories || []);
+      if (!CATS.length) throw new Error('Категория нест');
+      renderCategories(CATS);
+    } catch(e) {
+      document.getElementById('booksGrid').innerHTML = '<div class="empty">'+esc(e.message)+'</div>';
+    }
+  })();
+
+  function esc(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+</script>
+<script src="assets/js/catalog-presentation.js"></script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</body>
+</html>

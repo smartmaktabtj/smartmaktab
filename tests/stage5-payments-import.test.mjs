@@ -471,8 +471,10 @@ test('built index.html, cabinet HTML, PWA manifest, and Android manifest include
   const inlineJs = Buffer.from(b64Match[1], 'base64').toString('utf8');
   assert.match(inlineJs, /profLangsGroup/);
   assert.match(inlineJs, /sm-workspace-ready/);
-  assert.match(inlineJs, /sm-right-seg-tabs/, 'teacher right column must bundle segmented switcher');
-  assert.match(inlineJs, /sm-kk-hero/, 'left column must bundle compact Kitobkhona v3 hub');
+  assert.match(inlineJs, /sm-right-seg-tabs/, 'teacher center column must bundle segmented switcher');
+  assert.match(inlineJs, /smHomeCenterCol/, 'cabinet home must bundle 3-column layout with dedicated center column');
+  assert.match(inlineJs, /smKitobkhonaPortalFrame/, 'left column must mount real Kitobkhona portal iframe');
+  assert.match(inlineJs, /sm-kitobkhona-open-news/, 'parent window must bridge in-app news viewer');
 
   const ocrSrc = await fs.readFile(path.join(ROOT, 'shared', 'ocr-receipt.mjs'), 'utf8');
   assert.match(ocrSrc, /image\/webp/, 'receipt preview compression must encode lightweight WebP');

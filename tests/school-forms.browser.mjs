@@ -46,18 +46,25 @@ test('legacy Варақаҳои корӣ / Маълумотнома DOCX are rem
     const geom=await page.evaluate(()=>{
      const split=document.getElementById('smHomeSplitGrid')?.getBoundingClientRect();
      const left=document.getElementById('smHomeLeftCol')?.getBoundingClientRect();
+     const center=document.getElementById('smHomeCenterCol')?.getBoundingClientRect();
      const right=document.getElementById('smHomeRightCol')?.getBoundingClientRect();
      const hub=document.getElementById('smKitobkhonaHub')?.getBoundingClientRect();
+     const dual=document.getElementById('smHomeDualGrid')?.getBoundingClientRect();
      return {
-      splitX:split?.x??0,splitW:split?.width??0,
-      leftX:left?.x??0,leftW:left?.width??0,
-      rightX:right?.x??0,rightW:right?.width??0,
-      hubH:hub?.height??0,
+      splitX:split?.x??0,splitW:split?.width??0,splitH:split?.height??0,
+      leftX:left?.x??0,leftW:left?.width??0,leftH:left?.height??0,
+      centerX:center?.x??0,centerW:center?.width??0,centerH:center?.height??0,
+      rightX:right?.x??0,rightW:right?.width??0,rightH:right?.height??0,
+      hubH:hub?.height??0,dualY:dual?.y??0,rightY:right?.y??0,
      };
     });
-    assert.ok(geom.leftW>400,'left Kitobkhona column should occupy half the desktop screen');
-    assert.ok(geom.rightX>=geom.splitX+geom.splitW*0.47,'right module buttons column should start at half screen');
-    assert.ok(geom.hubH>=480,`Kitobkhona hub should be tall and spacious, got ${geom.hubH}px`);
+    assert.ok(geom.leftW>=270&&geom.leftW<=420,`left narrow Kitobkhona column expected 270..420px, got ${geom.leftW}px`);
+    assert.ok(geom.centerX>=geom.leftX+geom.leftW-2,'center textbooks/folders column sits to the right of Kitobkhona');
+    assert.ok(geom.centerW>=300,`center textbooks/folders column should fill middle width, got ${geom.centerW}px`);
+    assert.ok(geom.rightX>=geom.centerX+geom.centerW-2,'right module buttons column sits to the right of center column');
+    assert.ok(geom.rightW>=190&&geom.rightW<=290,`right module buttons column should be compact, got ${geom.rightW}px`);
+    assert.ok(Math.abs(geom.dualY-geom.rightY)<24,'textbooks/folders card must align at the top of center column, NOT stacked below right buttons');
+    assert.ok(geom.hubH>=480,`Kitobkhona hub should be full height, got ${geom.hubH}px`);
    }
   }
   assert.deepEqual(errors,[]);

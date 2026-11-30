@@ -17,7 +17,7 @@ test('mobile fullscreen Kitobkhona reader has a file size, download feedback and
   const body=textPdf();let wait,go;const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>sessionStorage.setItem('smartmaktab.demo.teacher.v1.demo-a',JSON.stringify({language:'tg',teaching:[{classCode:'1А',subject:'mathematics'}]})));
   await p.route('https://raw.githubusercontent.com/sharipovip/books/**',async route=>{if(wait)await wait;await route.fulfill({status:200,headers:{'Content-Type':'application/pdf','Access-Control-Allow-Origin':'*'},body});});
-  p.on('request',r=>requests.push(r.url()));await p.goto(`${base}/cabinets/school/teacher.html?school=demo-a&lang=tg`);
+  p.on('request',r=>{if(r.frame()===p.mainFrame()||r.url().includes('/vendor/pdf/')||r.url().endsWith('.pdf'))requests.push(r.url());});await p.goto(`${base}/cabinets/school/teacher.html?school=demo-a&lang=tg`);
   await homeView(p);await p.locator('[data-teacher-library]').click();assert.match(await p.locator('.book-file-size').innerText(),/26[.,]9 МБ/);
   assert.ok(!requests.some(x=>x.includes('raw.githubusercontent')||x.includes('pdf.min.mjs')));
   wait=new Promise(resolve=>go=resolve);await p.locator('[data-book-download]').click();

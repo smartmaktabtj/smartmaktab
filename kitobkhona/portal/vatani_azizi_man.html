@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<title>Озмуни «Тоҷикистон - Ватани азизи ман» · Низомнома</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+
+<style>
+  :root{
+    --bg:#0a0e1a;
+    --bg2:#11172a;
+    --panel:#151b30;
+    --panel2:#1a2240;
+    --line:#243154;
+    --text:#e7ecf7;
+    --muted:#8a94b8;
+    --gold:#f0c674;
+    --gold2:#ffd989;
+    --gold-soft:rgba(240,198,116,.15);
+    --indigo:#6366f1;
+    --indigo2:#818cf8;
+    --indigo-soft:rgba(99,102,241,.12);
+    --green:#10b981;
+    --red:#ef4444;
+    --shadow:0 8px 32px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:"Vazirmatn","Segoe UI",system-ui,-apple-system,sans-serif;
+    line-height:1.7;font-size:16px;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+  #stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+  .wrap{position:relative;z-index:1;max-width:820px;margin:0 auto;
+    padding:calc(env(safe-area-inset-top,0) + 12px) 16px calc(env(safe-area-inset-bottom,0) + 80px);}
+
+  
+  .flag-stripe{position:fixed;top:0;left:0;right:0;height:3px;z-index:50;
+    background:linear-gradient(90deg,
+      var(--red) 0%, var(--red) 33%,
+      #fff 33%, #fff 50%,
+      #fcd34d 50%, #fcd34d 56%,
+      #fff 56%, #fff 67%,
+      var(--green) 67%, var(--green) 100%);}
+
+  .topbar{position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:10px;
+    padding:10px 14px;margin:-12px -16px 16px;
+    background:rgba(10,14,26,.85);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);}
+  .back-btn{display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel);color:var(--indigo2);
+    border:1px solid var(--line);padding:8px 14px;border-radius:12px;
+    font-size:15px;font-weight:600;cursor:pointer;transition:.2s;}
+  .back-btn:hover,.back-btn:active{background:var(--panel2);transform:translateX(-2px)}
+  .topbar-title{flex:1;text-align:center;font-size:14px;font-weight:600;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .hero{text-align:center;padding:8px 0 16px;animation:fadeUp .7s ease both;}
+  .hero img{max-width:min(100%,340px);height:auto;
+    filter:drop-shadow(0 12px 28px rgba(99,102,241,.4));
+    border-radius:50%;background:radial-gradient(ellipse at center,#fff 0%,#eef2ff 60%,transparent 100%);
+    padding:6px;}
+  .hero h1{margin:18px 0 4px;font-size:22px;line-height:1.3;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 50%,#fff4d4 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    font-weight:800;letter-spacing:.3px;}
+  .hero h2{margin:6px 0;font-size:17px;color:var(--text);font-weight:600;}
+  .hero .meta{margin-top:10px;color:var(--muted);font-size:13px;}
+  .hero .meta b{color:var(--indigo2)}
+
+  .card{background:linear-gradient(180deg,var(--panel) 0%,var(--bg2) 100%);
+    border:1px solid var(--line);border-radius:18px;
+    padding:18px;margin:16px 0;box-shadow:var(--shadow);
+    animation:fadeUp .6s ease both;}
+
+  .toc-title{text-align:center;font-size:18px;color:var(--gold);font-weight:700;
+    margin:6px 0 16px;letter-spacing:.4px;}
+  .toc{display:grid;gap:8px}
+  .toc a{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;
+    background:var(--bg2);border:1px solid var(--line);
+    color:var(--text);text-decoration:none;font-size:15px;transition:.2s;}
+  .toc a:hover,.toc a:active{background:var(--gold-soft);border-color:var(--gold);
+    color:var(--gold2);transform:translateX(3px);}
+  .toc-num{flex-shrink:0;width:30px;height:30px;border-radius:9px;
+    background:var(--gold);color:#1a1303;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;}
+  .toc-zam .toc-num{background:var(--indigo);color:#fff}
+
+  section{scroll-margin-top:80px;margin:24px 0;}
+  h2.section-title{display:flex;align-items:center;gap:12px;
+    font-size:18px;color:var(--gold);font-weight:700;
+    margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid var(--gold);letter-spacing:.3px;}
+  h2.section-title .num{flex-shrink:0;width:34px;height:34px;border-radius:10px;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 100%);
+    color:#1a1303;display:flex;align-items:center;justify-content:center;
+    font-size:16px;font-weight:800;box-shadow:0 4px 12px rgba(240,198,116,.25);}
+  .section-title.zam{color:var(--indigo2);border-bottom-color:var(--indigo)}
+  .section-title.zam .num{background:linear-gradient(135deg,var(--indigo),var(--indigo2));color:#fff;
+    box-shadow:0 4px 12px rgba(99,102,241,.3);}
+
+  p{margin:10px 0;color:var(--text);text-align:justify}
+  .num-p{display:flex;gap:12px;margin:14px 0;
+    padding:12px 14px;border-radius:12px;
+    background:rgba(255,255,255,.02);
+    border-left:3px solid var(--gold);}
+  .num-p .n{flex-shrink:0;color:var(--gold);font-weight:700;font-size:15px;min-width:28px;}
+  .num-p .t{flex:1;text-align:justify}
+
+  ul.dash{list-style:none;padding:0;margin:10px 0}
+  ul.dash li{position:relative;padding:6px 0 6px 22px;color:var(--text);}
+  ul.dash li::before{content:"";position:absolute;left:0;top:14px;
+    width:10px;height:2px;background:var(--gold);border-radius:2px;}
+  ol.cyr{padding-left:22px;margin:10px 0}
+  ol.cyr li{margin:6px 0}
+
+  .note{margin:14px 0;padding:12px 14px;border-radius:12px;
+    background:var(--indigo-soft);border-left:3px solid var(--indigo);
+    color:var(--text);font-size:14.5px;}
+  .note b{color:var(--indigo2)}
+
+  .warn{margin:14px 0;padding:12px 14px;border-radius:12px;
+    background:rgba(239,68,68,.08);border-left:3px solid var(--red);
+    color:var(--text);font-size:14.5px;}
+  .warn b{color:#fca5a5}
+
+  
+  .nom-card{margin:14px 0;padding:16px;border-radius:14px;
+    background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(240,198,116,.05));
+    border:1px solid rgba(129,140,248,.3);}
+  .nom-card .head{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  .nom-card .emoji{font-size:24px}
+  .nom-card .name{font-weight:800;color:var(--indigo2);font-size:16px;flex:1;min-width:0}
+  .nom-card .badge{background:var(--gold);color:#1a1303;padding:3px 10px;border-radius:99px;
+    font-size:11.5px;font-weight:800;white-space:nowrap}
+  .nom-card .badge.age{background:var(--indigo);color:#fff}
+
+  
+  .tbl-title{margin:18px 0 8px;font-weight:700;color:var(--gold2);
+    font-size:15px;padding-left:8px;border-left:3px solid var(--gold);}
+  .grp-sub{margin:12px 0 6px;font-weight:700;color:var(--indigo2);
+    font-size:13.5px;padding-left:8px;border-left:3px solid var(--indigo);}
+  .tbl-wrap{overflow-x:auto;margin:8px 0 14px;border-radius:12px;
+    border:1px solid var(--line);background:var(--bg2)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:480px;}
+  thead th{background:linear-gradient(180deg,var(--panel2) 0%,var(--panel) 100%);
+    color:var(--gold);text-align:left;padding:9px 10px;font-weight:700;
+    border-bottom:2px solid var(--gold);white-space:nowrap;}
+  tbody td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(255,255,255,.03)}
+  tbody tr.subheader td{background:rgba(99,102,241,.1);font-weight:700;color:var(--indigo2)}
+  tfoot td{padding:9px 10px;background:var(--gold-soft);
+    font-weight:700;color:var(--gold2);border-top:2px solid var(--gold);}
+  .num-cell{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  
+  details{margin:10px 0;border:1px solid var(--line);border-radius:12px;
+    background:var(--bg2);overflow:hidden;transition:.2s;}
+  details[open]{border-color:var(--indigo)}
+  details summary{cursor:pointer;list-style:none;padding:14px 16px;
+    font-weight:700;color:var(--indigo2);display:flex;align-items:center;gap:10px;
+    user-select:none;transition:.2s;}
+  details summary::-webkit-details-marker{display:none}
+  details summary::after{content:"▼";margin-left:auto;font-size:11px;
+    transition:transform .25s;color:var(--muted)}
+  details[open] summary::after{transform:rotate(180deg);color:var(--indigo2)}
+  details summary:hover{background:rgba(99,102,241,.06)}
+  details .body{padding:0 16px 16px;color:var(--text);font-size:14.5px;line-height:1.75;text-align:justify}
+
+  .to-top{display:inline-flex;align-items:center;gap:6px;
+    margin-top:14px;padding:8px 14px;border-radius:10px;
+    background:transparent;border:1px solid var(--line);
+    color:var(--muted);font-size:13px;text-decoration:none;transition:.2s;}
+  .to-top:hover{color:var(--gold);border-color:var(--gold)}
+  #scrollTop{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom,0) + 18px);z-index:30;
+    width:48px;height:48px;border-radius:50%;border:none;
+    background:linear-gradient(135deg,var(--indigo) 0%,var(--indigo2) 100%);
+    color:#fff;font-size:22px;font-weight:800;cursor:pointer;
+    box-shadow:0 6px 20px rgba(99,102,241,.45);
+    opacity:0;pointer-events:none;transition:.3s;}
+  #scrollTop.show{opacity:1;pointer-events:auto}
+  #scrollTop:hover{transform:translateY(-3px)}
+
+  footer{margin:30px 0 0;padding:18px 0;text-align:center;
+    color:var(--muted);font-size:13px;border-top:1px solid var(--line);}
+  footer .gold{color:var(--gold)}
+  footer .indigo{color:var(--indigo2)}
+
+  .budget-final{text-align:center;margin:20px 0;padding:20px;
+    background:linear-gradient(135deg,var(--gold-soft),var(--indigo-soft));
+    border:2px solid var(--gold);border-radius:18px;}
+  .budget-final .label{color:var(--muted);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+  .budget-final .sum{margin-top:8px;font-size:28px;font-weight:800;
+    background:linear-gradient(135deg,var(--gold),var(--gold2),#fff4d4);
+    -webkit-background-clip:text;background-clip:text;color:transparent;}
+  .budget-final .words{margin-top:6px;color:var(--gold);font-size:13.5px;font-style:italic}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+  @media (max-width:480px){
+    body{font-size:15px}
+    .hero h1{font-size:19px}
+    .hero h2{font-size:15px}
+    h2.section-title{font-size:16px}
+    .toc a{font-size:14px;padding:11px 12px}
+    .num-p{padding:10px 12px;font-size:14.5px}
+    .budget-final .sum{font-size:23px}
+  }
+</style>
+
+<style id="app-scrollbar-policy">
+html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
+*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent!important}
+</style>
+<style id="kk-content-protection">body,button,a,*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable="true"],.allow-select{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}img{-webkit-user-drag:none}</style>  <link rel="stylesheet" href="assets/css/desktop-layout.css">
+<script src="config.js"></script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</head>
+<body>
+
+<div class="flag-stripe"></div>
+<canvas id="stars"></canvas>
+
+<div class="wrap">
+
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack()">← Бозгашт</button>
+    <div class="topbar-title">«Тоҷикистон - Ватани азизи ман» · 2025</div>
+  </div>
+
+  <div class="hero">
+    <img src="vatan_banner.jpg" alt="Озмуни ҷумҳуриявии Тоҷикистон - Ватани азизи ман">
+    <h1>НИЗОМНОМАИ</h1>
+    <h2>Озмуни ҷумҳуриявии «Тоҷикистон - Ватани азизи ман»</h2>
+    <div class="meta">
+      🎵 Соли <b>2025</b> · Ҷумҳурии Тоҷикистон<br>
+      Санъати мусиқӣ · сарояндагӣ · тасвирӣ · дизайн
+    </div>
+  </div>
+
+  <div class="card" id="toc">
+    <div class="toc-title">📑 МУНДАРИҶА</div>
+    <nav class="toc">
+      <a href="#s1"><span class="toc-num">1</span> Муқаррароти умумӣ</a>
+      <a href="#s2"><span class="toc-num">2</span> Сарпараст ва масъулони Озмун</a>
+      <a href="#s3"><span class="toc-num">3</span> Комиссияи Озмун</a>
+      <a href="#s4"><span class="toc-num">4</span> Тартиби баргузории Озмун</a>
+      <a href="#s5"><span class="toc-num">5</span> Шартҳои иштирок дар Озмун</a>
+      <a href="#s6"><span class="toc-num">6</span> Номинатсияҳо ва талабот</a>
+      <a href="#s7"><span class="toc-num">7</span> Ҳайати ҳакамон</a>
+      <a href="#s8"><span class="toc-num">8</span> Таъминоти молиявӣ</a>
+      <a href="#s9"><span class="toc-num">9</span> Тартиби иштирок дар даври сеюм</a>
+      <a href="#s10"><span class="toc-num">10</span> Тартиби дарёфти Шоҳҷоиза</a>
+      <a href="#s11"><span class="toc-num">11</span> Имтиёзҳо</a>
+      <a href="#zam1" class="toc-zam"><span class="toc-num">З1</span> Ҳайати комиссияи Озмун</a>
+      <a href="#zam2" class="toc-zam"><span class="toc-num">З2</span> Ҷоизаҳои Озмун</a>
+    </nav>
+  </div>
+
+  
+  <section id="s1" class="card">
+    <h2 class="section-title"><span class="num">1</span> МУҚАРРАРОТИ УМУМӢ</h2>
+
+    <div class="num-p"><span class="n">1.</span><span class="t">Озмуни ҷумҳуриявии «Тоҷикистон - Ватани азизи ман» (минбаъд — Озмун) бо мақсади <b>дарёфти истеъдодҳои нав</b> дар соҳаҳои санъати мусиқӣ, сарояндагӣ, тасвирӣ ва дизайн, баланд бардоштани маҳорати касбӣ ва зебоишиносӣ, тақвият бахшидан ба ҳунари баланди иҷрокунандагӣ, таблиғ ва эҳёи ҳунарҳои мардумӣ, муаррифии фарҳанги волои миллати тоҷик, эҳтиром ва арҷгузорӣ ба суннатҳои неки аҷдодӣ, сатҳи касбии асарҳои нави мусиқӣ, офарандагӣ, интихоби намунаҳои беҳтарини оҳангу суруд ва асарҳои рассомӣ гузаронида мешавад.</span></div>
+
+    <div class="num-p"><span class="n">2.</span><span class="t">Мазмун ва ғояи асосии суруду оҳанг, асарҳои мусиқӣ, санъати тасвирӣ ва дизайн, ки ба Озмун пешниҳод мешаванд, <b>тараннуми шахсиятҳои барҷастаи халқи тоҷик</b>, дастовардҳои замони <b>Истиқлоли давлатӣ</b>, арҷ гузоштан ба <b>анъанаҳои милливу мероси пурғановати ниёгон</b>, табиати зебоманзари Тоҷикистон ва эҳё намудани ҳунарҳои мардумиро дар бар мегирад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s2" class="card">
+    <h2 class="section-title"><span class="num">2</span> САРПАРАСТ ВА МАСЪУЛОНИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">3.</span><span class="t">Сарпарасти Озмун — <b>Президенти Ҷумҳурии Тоҷикистон</b>.</span></div>
+
+    <div class="num-p"><span class="n">4.</span><span class="t">Масъулони баргузории Озмун: Вазорати фарҳанг, Вазорати маориф ва илм, Кумитаи телевизион ва радио, иттифоқҳои композиторон, рассомон ва дизайнерони Тоҷикистон.</span></div>
+
+    <div class="num-p"><span class="n">5.</span><span class="t">Кумитаҳои кор бо ҷавонон ва варзиш, занон ва оила ҷиҳати ҷалби наврасон, ҷавонон ва занони боистеъдод ба Озмун мусоидат менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">6.</span><span class="t">Дар ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳо раёсат, шуъба ва бахшҳои рушди иҷтимоӣ ва робита бо ҷомеа, фарҳанг, маориф, ҷавонон ва варзиш, занон ва оилаи мақомоти иҷроияи маҳаллӣ масъули ташкил ва баргузории Озмун мебошанд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s3" class="card">
+    <h2 class="section-title"><span class="num">3</span> КОМИССИЯИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">7.</span><span class="t">Барои гузаронидани Озмуни ҷумҳуриявии «Тоҷикистон - Ватани азизи ман» комиссияи ҷумҳуриявӣ таъсис дода мешавад, ки ҳайати он бо амри Президенти Ҷумҳурии Тоҷикистон муқаррар мегардад.</span></div>
+
+    <div class="num-p"><span class="n">8.</span><span class="t">Ваколати комиссияи Озмун:
+      <ul class="dash">
+        <li>таҳияи ҷадвали баргузории Озмун ва назорати он;</li>
+        <li>тасдиқи тартиб, талабот ва тавзеҳот оид ба Озмун;</li>
+        <li>пешниҳоди ҳайати ҳакамон барои даврҳои дуюм ва сеюм;</li>
+        <li>якҷо бо ҳайати ҳакамон гузаронидани семинари машваратӣ;</li>
+        <li>муайян намудани ҷойи баргузории даврҳои дуюм ва сеюм;</li>
+        <li>назорати риояи талабот ва пешниҳоди тавсияҳо ба довталабон;</li>
+        <li>омӯзиш ва тавсияи ҳуҷҷатҳои иштирокчиёни Озмун ба даври сеюм;</li>
+        <li>баррасии пешниҳодҳои ҳайати ҳакамон ва арзу шикоятҳо;</li>
+        <li>тасдиқи протокол ва эълони натиҷаи хулосаи ҳайати ҳакамони даври сеюм;</li>
+        <li>ҷамъбасти натиҷа ва пешниҳоди он ба Президенти Ҷумҳурии Тоҷикистон.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">9.</span><span class="t">Комиссияи Озмун дар ҳолати ҷавобгӯ набудани хулосаи ҳайати ҳакамон ба талаботи Низомнома, инчунин ҳолатҳои истисноӣ ё иштибоҳҳои техникӣ — <b>ҳуқуқи бекор кардани онро дорад</b>.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s4" class="card">
+    <h2 class="section-title"><span class="num">4</span> ТАРТИБИ БАРГУЗОРИИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">10.</span><span class="t">Озмун дар <b>се давр</b> гузаронида мешавад:
+      <ul class="dash">
+        <li><b>Даври якум</b> — аз 1-уми апрел то 10-уми майи соли 2025 дар маркази шаҳру ноҳияҳо;</li>
+        <li><b>Даври дуюм</b> — аз 10-уми июн то 30-юми июни соли 2025 дар ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ;</li>
+        <li><b>Даври сеюм</b> — нимаи дуюми моҳи сентябри соли 2025 дар шаҳри Душанбе бо супоридани ҷоизаву дипломҳо ҷамъбаст мешавад.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">11.</span><span class="t">Корҳои ташкилӣ барои баргузор кардани даврҳои якум ва дуюм ба зиммаи мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳо вогузор мегардад.</span></div>
+
+    <div class="num-p"><span class="n">12.</span><span class="t">Протоколи даври дуюм бо имзои раиси ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе, шаҳру ноҳияҳо ва раиси ҳакамон ба комиссияи Озмун пешниҳод мешавад.</span></div>
+
+    <div class="num-p"><span class="n">13.</span><span class="t">Ҳуҷҷатҳои ғолибони даври дуюм аз ҷониби ҳайати ҳакамон бо протоколҳои расмӣ тасдиқ шуда, барои иштирок дар даври сеюм ба комиссияи Озмун пешниҳод карда мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">14.</span><span class="t">Муҳлати пешниҳоди ҳуҷҷатҳои ғолибони даври дуюм ба даври сеюм — <b>то 1 август</b>.</span></div>
+
+    <div class="num-p"><span class="n">15.</span><span class="t">Рафти даврҳои Озмун тавассути воситаҳои ахбори омма ва шабакаҳои телевизиону радио ба таври васеъ инъикос мешавад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s5" class="card">
+    <h2 class="section-title"><span class="num">5</span> ШАРТҲОИ ИШТИРОК ДАР ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">16.</span><span class="t">Ба Озмун, қабл аз ҳама, <b>асарҳои тозаэҷоди</b> оҳангсозон-бастакорон, рассомон ва дизайнерон, инчунин асарҳо аз осори беҳтарини мусиқии классикӣ ва беҳтарин мусаввараҳои классикии санъати тасвирӣ ва ҳунарҳои мардумии ватаниву ҷаҳонӣ дар жанрҳои мусиқии анъанавӣ, академӣ ва эстрадӣ пешниҳод мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">17.</span><span class="t">Озмун дар байни гурӯҳҳои зерин доир мегардад:
+      <ul class="dash">
+        <li>хонандагон, донишҷӯён ва магистрантони муассисаҳои таълимии мусиқии касбӣ, мактабҳои санъат ва рассомии бачагона, коллеҷҳои санъат ва рассомӣ, муассисаҳои олии касбӣ, сарояндагону навозандагони филармонияҳои халқӣ, театрҳои халқӣ, дастаҳои ҳунарии назди раёсат, ансамблҳои ҳунарӣ ва оилавӣ;</li>
+        <li>хонандагон, донишҷӯёни таҳсилоти миёнаи умумӣ, ибтидоӣ, миёна ва олии касбӣ ва баъд аз муассисаҳои таҳсилоти олии касбии <b>ғайриихтисос</b>, новобаста аз шакли ташкилию ҳуқуқӣ, намояндагони касбу кори гуногуни ғайрисоҳавӣ;</li>
+        <li><b>шаҳрвандони хориҷӣ</b>, ки дар Ҷумҳурии Тоҷикистон таҳсил ё кору фаъолият доранд.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">18.</span><span class="t">Барои ҳар як гурӯҳ меъёрҳои Озмунро <b>комиссияи Озмун</b> муқаррар менамояд.</span></div>
+
+    <div class="num-p"><span class="n">19.</span><span class="t">Довталабоне, ки дар даври якум тибқи раддабандии синнусолӣ ба қайд гирифта шудаанд, то даври сеюм ба ҳамин тартиб иштирок менамоянд.</span></div>
+
+    <div class="warn"><b>⚠️ Банди 20:</b> Дар Озмун <b>шахсони шинохтаи</b> санъати мусиқӣ, санъати тасвирӣ ва дизайн, оҳангсозону бастакорон, сарояндагону навозандагон, рассомону дизайнерони <b>унвондору касбӣ</b>, омӯзгорони фанҳои тахассусии муассисаҳои таҳсилоти миёна ва олии касбии соҳаи фарҳанг <b>иштирок карда наметавонанд</b>.</div>
+
+    <div class="num-p"><span class="n">21.</span><span class="t">Як шахс <b>дар ду номинатсия ширкат варзида наметавонад</b>.</span></div>
+
+    <div class="num-p"><span class="n">22.</span><span class="t">Ғолибони Озмун бо <b>Шоҳҷоиза, ҷоизаҳои якум, дуюм ва сеюм</b>, диплом ва мукофотпулиҳо сарфароз гардонида мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">23.</span><span class="t">Ғолибони Озмун (лауреатҳои Шоҳҷоиза, ҷоизаҳои якум, дуюм ва сеюм) <b>ҳуқуқи иштирок дар солҳои минбаъдаи Озмунро надоранд</b>.</span></div>
+
+    <div class="num-p"><span class="n">24.</span><span class="t">Раддабандии синнусолӣ ба таври зайл сурат мегирад:
+      <ol class="cyr">
+        <li><b>Номинатсияи оҳангсозӣ-бастакорӣ:</b> аз 18 то 35-сола;</li>
+        <li><b>Номинатсияҳои сарояндагӣ, навозандагӣ, санъати тасвирӣ ва дизайн:</b>
+          <ul class="dash">
+            <li>аз 12 то 17-сола;</li>
+            <li>аз 18 то 35-сола.</li>
+          </ul>
+        </li>
+      </ol>
+    </span></div>
+
+    <div class="warn"><b>⚠️ Банди 25:</b> Дар Озмун истифодаи <b>фонограмма манъ аст</b>.</div>
+
+    <div class="num-p"><span class="n">26.</span><span class="t">Теъдоди иштирокчиёни даври якум беҳудуд буда, ғолибони даври якум ба даври дуюм ва ғолибони даври дуюм ба даври сеюм роҳ меёбанд.</span></div>
+
+    <div class="num-p"><span class="n">27.</span><span class="t">Миёни роҳбари муассисаи таълимӣ, омӯзгор ва довталаб (дар шахси падару модар ё сарпарасти ӯ) шартнома ҷиҳати омода намудани довталаб ба имзо расонида мешавад.</span></div>
+
+    <div class="num-p"><span class="n">28.</span><span class="t">Масъулини мақомоти иҷроияи маҳаллӣ барои иҷро накардани муқаррароти Низомнома оид ба вайрон намудани талаботи синнусолӣ, таҳрифи маълумоти иштирокчиён <b>масъулият доранд</b>.</span></div>
+
+    <div class="num-p"><span class="n">29.</span><span class="t">Ғолибони Озмун <b>уҳдадоранд</b>, ки минбаъд тибқи шартнома тӯли <b>5 сол</b> дар муассисаҳои консертӣ, эҷодӣ ё таълимии соҳаи фарҳангу санъат кору фаъолият намоянд.</span></div>
+
+    <div class="num-p"><span class="n">30.</span><span class="t">Иштирокчиёни номинатсияҳои санъати тасвирӣ ва дизайн дар ҳама даврҳои Озмун асарҳои худро пешниҳод менамоянд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s6" class="card">
+    <h2 class="section-title"><span class="num">6</span> НОМИНАТСИЯҲО ВА ТАЛАБОТ</h2>
+
+    <div class="num-p"><span class="n">31.</span><span class="t">Озмун аз рӯйи <b>панҷ номинатсия</b> гузаронида мешавад:
+      <ul class="dash">
+        <li>🎼 оҳангсозӣ-бастакорӣ;</li>
+        <li>🎤 сарояндагӣ;</li>
+        <li>🎻 навозандагӣ;</li>
+        <li>🎨 санъати тасвирӣ;</li>
+        <li>✏️ дизайн.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">32.</span><span class="t">Дар панҷ номинатсия асарҳое пешниҳод мегарданд, ки дар мавзуи зебоии табиати Тоҷикистон, <b>ишқу ҷавонӣ</b>, васфи <b>Ватану ватандӯстӣ</b>, ғояҳои Истиқлолу озодӣ, сулҳу субот, ваҳдату якпорчагии Тоҷикистон, тараннуми симоҳои барҷастаи миллат, ҷашнҳои <b>Наврӯзи байналмилалӣ, Меҳргон, Сада, об ҳамчун манбаи ҳаёт</b>, эҳёи ҳунарҳои мардумӣ таълиф шудаанд.</span></div>
+
+    <div class="num-p"><span class="n">33.</span><span class="t">Ба Озмун дар номинатсияи <b>санъати тасвирӣ</b> асарҳое қабул карда мешаванд, ки дар рӯйи матоъ (холст) ё коғаз офарида шудаанд. Масолеҳҳои иҷозатшуда: чӯб, металл, хокаи махсус, гил, гуаш, акрил, рангҳои равғанӣ, акварел, пастел, қаламҳои ранга ва сиёҳ.</span></div>
+
+    <div class="warn"><b>⚠️ Банди 34:</b> Нусхабардории асарҳои рассоми дигар <b>қатъиян манъ аст</b>. Асари офаридашуда бояд бе ёрии падару модар ва устод тартиб дода шавад. Дар пушти асар бояд номинатсия, номи асар, ному насаб, синну сол, муассиса, суроға ва номи роҳбар (омӯзгор) сабт бошад.</div>
+
+    <div class="num-p"><span class="n">35.</span><span class="t">Ҳаҷми корҳои пешниҳодшаванда — <b>50×60, 50×70, 60×80, 70×90 ё 80×100 см</b>.</span></div>
+
+    <div class="num-p"><span class="n">36.</span><span class="t">Ҳар як иштирокчӣ ба ҳар давр <b>як асар</b> (ҳамагӣ <b>3 асар</b>) пешниҳод менамояд.</span></div>
+
+    <div class="num-p"><span class="n">37.</span><span class="t">Аз иштирокчиёни номинатсияҳои санъати тасвирӣ ва дизайн ба таври ҳатмӣ <b>имтиҳони маҳорати касбӣ</b> (то як соат) дар назди ҳайати ҳакамон гирифта мешавад.</span></div>
+
+    <div class="num-p"><span class="n">38.</span><span class="t">Асарҳое, ки соҳиби Шоҳҷоиза, ҷойҳои якум, дуюм ва сеюм гардидаанд, <b>ба соҳибонашон баргардонида намешаванд</b>.</span></div>
+
+    <div class="num-p"><span class="n">39.</span><span class="t">Асарҳои ғолибони даври сеюм ба <b>Муассисаи давлатии «Осорхонаи миллӣ»</b>-и Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон супорида мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">40.</span><span class="t">Дар Озмун ба <b>асарҳои тозаэҷод</b>, симои зоҳирӣ ва сарулибоси саҳнавии иштирокчиён афзалият дода шуда, ба <b>такрори</b> суруду оҳангҳо ва асарҳои рассомӣ/дизайнерӣ роҳ дода намешавад.</span></div>
+
+    
+    <h3 style="color:var(--gold);margin:24px 0 8px;font-size:16px">📋 Талаботи махсуси ҳар номинатсия (банди 41):</h3>
+
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎼</span><div class="name">1. Оҳангсозӣ-бастакорӣ</div><span class="badge age">18-35</span></div>
+      <ul class="dash">
+        <li>иштирокчиён бояд дорои <b>таҳсилоти миёнаи махсус ва олии мусиқӣ</b>, ё намояндагони мактаби суннатии устод-шогирд (бо нишондоди мушаххас);</li>
+        <li>асарҳо дар жанрҳои <b>камеравӣ, сюита, сонатино, вариатсия, пиеса, романс, суруд, кантата</b>, инчунин мусиқии анъанавӣ ва эстрадӣ;</li>
+        <li>ба ҳар давр <b>1 асар</b> (ҳамагӣ 3 асар), бо <b>санҷиши тахассусӣ</b>;</li>
+        <li>асарҳо дар шакли <b>клавир, партитура ё сабти нотавӣ</b>;</li>
+        <li>дар даври дуюм ва сеюм — <b>иҷрои зинда</b>;</li>
+        <li>ба техникаи оҳангсозӣ, мутобиқати мавзуъ ба жанр, ҳамоҳангии шеър ба мусиқӣ — аҳаммияти ҷиддӣ;</li>
+        <li><b>ҳаваскорон</b> метавонанд бо ариза муроҷиат намуда, баъди санҷиши тахассусӣ иштирок намоянд.</li>
+      </ul>
+    </div>
+
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎤</span><div class="name">2. Сарояндагӣ</div><span class="badge age">12-17</span><span class="badge age">18-35</span></div>
+      <ul class="dash">
+        <li>маҳорати касбӣ, <b>талаффузи бурро</b>, нафаси равон, диапазони васеи овоз, саҳназебӣ, либоси саҳнавӣ, одоб ва ҳаракати саҳнавӣ ба эътибор гирифта мешавад;</li>
+        <li>ба ҳар даври Озмун <b>як асар</b> дар жанрҳои гуногун (ҳамагӣ 3);</li>
+        <li>барномаро аз асарҳо дар жанрҳои <b>суруд, романс, ария, ариозо</b>, мусиқии камеравии вокалӣ, инчунин <b>шашмақом, фалак, мақомҳои маҳаллӣ</b> ва мусиқии эстрадӣ (поп, диско, ҷаз ва ғ.) мураттаб созад;</li>
+        <li>дар номинатсияи жанри эстрадӣ — созҳои аврупоиасос ва миллӣ ҳардуи;</li>
+        <li>пешниҳоди силсилавӣ иҷозат дода мешавад;</li>
+        <li>тарҷумаи таҳтуллафзии сурудҳои бо забонҳои дигар <b>ҳатман</b> пешниҳод шавад;</li>
+        <li>ба <b>шеърҳои муосир</b> (хусусан аз баёзҳои тозанашр) афзалият дода мешавад.</li>
+      </ul>
+    </div>
+
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎻</span><div class="name">3. Навозандагӣ</div><span class="badge age">12-17</span><span class="badge age">18-35</span></div>
+      <ul class="dash">
+        <li>маҳорати касбӣ, хушсадоӣ, техникаи садобарорӣ, дилнишинии сабк, одоби саҳнавӣ ба эътибор;</li>
+        <li>ба ҳар давр <b>1 асар</b> (ҳамагӣ 3) аз жанрҳои гуногун;</li>
+        <li>барномаро аз жанрҳои <b>полифонӣ, соната, вариатсия, консерт, пйесаи консертӣ</b>, инчунин мусиқии анъанавӣ (шашмақом, фалак, мақомҳои маҳаллӣ) ва эстрадӣ мураттаб созад;</li>
+        <li>дар жанри академӣ — <b>1 асари мураккаб</b> (лирикӣ ё техникӣ) + 1 калонҳаҷм (соната, вариатсия, консерт). Асарҳо <b>аз ёд</b> навохта мешаванд. <b>1 асар ҳатман бояд аз композиторони тоҷик</b> бошад;</li>
+        <li>иҷро бо <b>фортепиано, ансамбли камеравӣ, оркестрҳои симфонӣ ва созҳои миллӣ</b> ё консермейстер.</li>
+      </ul>
+
+      <details style="margin-top:10px;background:rgba(99,102,241,.05)">
+        <summary>🎵 Созҳои аврупоиасос ва миллӣ</summary>
+        <div class="body">
+          <p><b>Созҳои аврупоиасос:</b></p>
+          <ul class="dash">
+            <li>фортепиано;</li>
+            <li>созҳои <b>торӣ-камонӣ</b>: скрипка, виолончел, контрабас;</li>
+            <li>созҳои <b>нафасӣ</b>: флейта, фагот, гобой, труба, туба, тромбон, валторна, саксофон, кларнет ва ғайра;</li>
+            <li>созҳои <b>зарбӣ</b>: ксилофон, металлофон, литавра, нағораҳои хурду калон ва ғайра.</li>
+          </ul>
+          <p style="margin-top:10px"><b>Созҳои миллӣ:</b></p>
+          <ul class="dash">
+            <li>созҳои <b>мизробӣ</b>: рубоб, тор, тарбӯр, дутор, думбра, дутор бас, соз, сетор, уд, рубоби бадахшонӣ, қонун ва ғайра;</li>
+            <li>созҳои <b>торӣ-камонӣ</b>: ғижак, қобуз, сато;</li>
+            <li>созҳои <b>нафасӣ</b>: най, қушнай, сурнай, карнай, тутак ва ғайра;</li>
+            <li>созҳои <b>торӣ-зарбӣ</b>: чанг, лабчанг ва ғайра.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎨</span><div class="name">4. Санъати тасвирӣ</div><span class="badge age">12-17</span><span class="badge age">18-35</span></div>
+      <ul class="dash">
+        <li>маҳорати эҷодӣ, интихоби асар, мазмуни асар, масолеҳи истифодашуда;</li>
+        <li>ба ҳар давр <b>1 асар</b> (ҳамагӣ 3), бахшида ба мавзуъҳои гуногун;</li>
+        <li>равияҳо: <b>мусаввирӣ, мусаввирии монументалӣ, ҳайкалтарошӣ, графикаи дастгоҳӣ, миниатюра</b> ва <b>санъати ороиши амалӣ</b> (наққошӣ, кулолгарӣ, маҳсулоти бадеӣ аз металл, коркарди бадеии чӯб, масолеҳи сангӣ, гаҷкорӣ).</li>
+      </ul>
+    </div>
+
+    <div class="nom-card">
+      <div class="head"><span class="emoji">✏️</span><div class="name">5. Дизайн</div><span class="badge age">18-35</span></div>
+      <ul class="dash">
+        <li>маҳорати эҷодӣ, <b>диди нав, навоварӣ</b>, эҷоди асарҳои мубрам;</li>
+        <li>ба ҳар давр <b>1 асар</b> (ҳамагӣ 3), бахшида ба мавзуъҳои гуногун;</li>
+        <li>равияҳо: <b>дизайни графикӣ, реклама, ороиши дохили бино, меъмории манзаравӣ, мӯди либос ва бофандагии бадеӣ</b> (батика, гобелен).</li>
+      </ul>
+    </div>
+
+    <div class="num-p"><span class="n">42.</span><span class="t">Вақти баромади довталаб дар <b>даври дуюм — то 10 дақиқа</b>, дар <b>даври сеюм — то 20 дақиқа</b>.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s7" class="card">
+    <h2 class="section-title"><span class="num">7</span> ҲАЙАТИ ҲАКАМОН</h2>
+
+    <div class="num-p"><span class="n">43.</span><span class="t">Ҳайати ҳакамони даври якум аз тарафи мақомоти иҷроияи ҳокимияти давлатии маҳаллӣ аз ҳисоби мутахассисони мусиқишинос, санъатшинос, рассомон, омӯзгорон дар мувофиқа бо <b>Вазорати фарҳанг</b> интихоб гардида, ҳайати ҳакамони даврҳои дуюму сеюм бо пешниҳоди Вазорати фарҳанг, иттифоқҳои композиторон, рассомон ва дизайнерон аз ҷониби комиссияи Озмун тасдиқ карда мешавад.
+      <br><br>
+      <b>Шахсе, ки шогирд ё узви оилаи ӯ дар Озмун иштирок мекунад, ҳуқуқи ба ҳайати ҳакамон шомил гардиданро надорад.</b>
+    </span></div>
+
+    <div class="num-p"><span class="n">44.</span><span class="t">Ҳайати ҳакамон аз рӯйи меъёри <b>то 10 хол</b> ғолибонро муайян мекунад.</span></div>
+
+    <div class="num-p"><span class="n">45.</span><span class="t">Ҳайати ҳакамон барои <b>ҷобаҷогузории дурусти</b> асарҳои мусиқӣ, рақс, санъати тасвирӣ ва дизайн дар жанрҳои мувофиқ вобаста ба номинатсияҳои Озмун <b>уҳдадор</b> мебошанд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s8" class="card">
+    <h2 class="section-title"><span class="num">8</span> ТАЪМИНОТИ МОЛИЯВИИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">46.</span><span class="t">Хароҷоти даврҳои якум, дуюм ва сеюми Озмун, сафарбаркунии ғолибон ва омӯзгорони онҳо, буду бош — аз ҳисоби буҷети мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе, шаҳру ноҳияҳо ва сарчашмаҳои дигари маблағгузории бо қонунгузорӣ манънагардида пардохт карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">47.</span><span class="t">Ғолибони даври якуму дуюм ва омӯзгорони онҳо аз ҷониби мақомоти иҷроияи ҳокимияти давлатии маҳаллӣ ва ташкилоту муассисаҳо ба таври моддию маънавӣ ҳавасманд гардонида мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">48.</span><span class="t">Омӯзгоре, ки шогирди ӯ дар даври сеюм сазовори <b>Шоҳҷоиза</b> ё <b>ҷойи якум</b> мегардад, бо нишони фахрии <b>«Аълочии фарҳанги Ҷумҳурии Тоҷикистон»</b> сарфароз гардонида мешавад.</span></div>
+
+    <div class="num-p"><span class="n">49.</span><span class="t">Ғолибони Шоҳҷоиза, ҷойҳои 1, 2, 3 даври сеюм аз номинатсияи <b>оҳангсозӣ-бастакорӣ</b> пас аз хатми муассисаи олии касбии соҳавӣ ба <b>аъзогии Иттифоқи композиторони Тоҷикистон</b> пешниҳод мегарданд.</span></div>
+
+    <div class="num-p"><span class="n">50.</span><span class="t">Омӯзгоре, ки шогирди худро дар синнусоли <b>12-17 сола</b> аз даври якум то даври сеюм омода менамояд ва дар даври ниҳоӣ ӯ соҳиби Шоҳҷоиза ё ҷойҳои 1, 2, 3 мешавад, аз ҳисоби <b>фонди захиравии Президенти</b> Ҷумҳурии Тоҷикистон бо мукофотҳои пулӣ қадрдонӣ мегардад.</span></div>
+
+    <div class="num-p"><span class="n">51.</span><span class="t">Омӯзгорони ғолибони Озмун дар он сурат ҳавасманд гардонида мешаванд, ки <b>ҳуҷҷати тасдиқкунандаи муассисаро</b> дар хусуси омӯзгори воқеӣ будан пешниҳод намоянд.</span></div>
+
+    <div class="num-p"><span class="n">52.</span><span class="t">Ба ғолибони даври сеюм ва омӯзгорони онҳо аз ҳисоби маблағҳои <b>фонди захиравии Президенти Ҷумҳурии Тоҷикистон</b> ҷоиза ва мукофоти пулӣ дода мешавад.</span></div>
+
+    <div class="num-p"><span class="n">53.</span><span class="t">Дар маҳалҳо тартиби додани мукофот ва ҷоизаро барои ғолибони даври якум ва дуюм <b>раисони ВМКБ, вилоятҳо, шаҳр ва ноҳияҳо</b> тасдиқ ва амалӣ менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">54.</span><span class="t">Ҷиҳати ҳавасмандгардонии ғолибон ҷалби <b>сарпарастон</b> тибқи қонунгузорӣ иҷозат дода мешавад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s9" class="card">
+    <h2 class="section-title"><span class="num">9</span> ТАРТИБИ ИШТИРОК ДАР ДАВРИ СЕЮМ</h2>
+
+    <div class="num-p"><span class="n">55.</span><span class="t">Барои иштирок дар даври сеюм ҳуҷҷатҳои зерин ба таври ҳатмӣ дар шакли <b>хаттӣ ва электронӣ</b> пешниҳод карда мешаванд:
+      <p style="margin-top:8px"><b style="color:var(--indigo2)">🎨 Барои рассомон ва дизайнерон:</b></p>
+      <ul class="dash">
+        <li>маълумот дар бораи довталаб;</li>
+        <li>нусхаи шиноснома (шаҳодатномаи таваллуд);</li>
+        <li>маълумотнома аз роҳбари муассисаи таълимӣ;</li>
+        <li>4 дона сурати 3×4;</li>
+        <li>асарҳое, ки аз даврҳои якум ва дуюм гузаштаанд;</li>
+        <li>нусхаи диплом оид ба таҳсилоти махсуси миёна ё олии рассомӣ, санъати тасвирӣ ва дизайн (барои гурӯҳи касбӣ).</li>
+      </ul>
+
+      <p style="margin-top:8px"><b style="color:var(--indigo2)">🎼 Барои оҳангсозон, сарояндагон ва навозандагон:</b></p>
+      <ul class="dash">
+        <li>маълумот дар бораи довталаб;</li>
+        <li>нусхаи шиноснома (шаҳодатномаи таваллуд);</li>
+        <li>асарҳо дар шакли ҳомили электронӣ;</li>
+        <li>сабти нотавӣ (тибқи талаботи Озмун);</li>
+        <li>матни шеърҳо дар <b>се нусха</b>;</li>
+        <li>нусхаи диплом оид ба таҳсилоти махсуси миёна ё олии мусиқӣ (барои гурӯҳи касбӣ).</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">56.</span><span class="t">Ҳуҷҷатҳо оид ба ҷамъбасти даври сеюм бо протоколҳои расмӣ аз ҷониби ҳайати ҳакамон тасдиқ гардида, комиссияи Озмун онро баррасӣ менамояд.</span></div>
+
+    <div class="num-p"><span class="n">57.</span><span class="t">Довталабоне, ки дар даври сеюм ғолиб намегарданд, бо <b>диплом ва ифтихорнома</b> сарфароз гардонида мешаванд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s10" class="card">
+    <h2 class="section-title"><span class="num">10</span> ТАРТИБИ ДАРЁФТИ ШОҲҶОИЗА</h2>
+
+    <div class="num-p"><span class="n">58.</span><span class="t">Дар даври сеюм ба ҳар як номинатсия <b>як Шоҳҷоиза</b> ҷудо карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">59.</span><span class="t">Ба ғолиби <b>беҳтарин</b> Шоҳҷоиза дода мешавад.</span></div>
+
+    <div class="num-p"><span class="n">60.</span><span class="t">Шоҳҷоиза ба иштирокчие дода мешавад, ки дар оҳангсозӣ-бастакорӣ, суруд хондану мусиқӣ навохтан, офаридани асарҳои тасвирӣ ё дизайнерӣ <b>маҳорат ва истеъдоди фавқулода</b> дошта, маҳорату истеъдод ва касбияти ӯ <b>аз ғолиби ҷойи якум болотар аст</b>.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s11" class="card">
+    <h2 class="section-title"><span class="num">11</span> ИМТИЁЗҲО</h2>
+
+    <div class="num-p"><span class="n">61.</span><span class="t">Ғолибони Шоҳҷоиза, ҷойҳои 1, 2, 3 тавассути <b>барномаҳои телевизионӣ ва радиоӣ</b> муаррифӣ шуда, ҳуқуқи иштирок дар чорабиниҳои сатҳи <b>ҷумҳуриявӣ ва байналмилалӣ</b>-ро пайдо менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">62.</span><span class="t">Хонандагони муассисаҳои таҳсилоти миёнаи умумӣ ва ибтидоии касбӣ, донишҷӯёни таҳсилоти миёна ва олии касбӣ, ки ғолибони Шоҳҷоиза ё ҷойҳои 1, 2, 3 шудаанд, барои таҳсил дар марказҳои бачагонаи рассомӣ, муассисаҳои таҳсилоти миёнаи махсус, миёнаи касбӣ ва олии касбии соҳаи фарҳанг, инчунин ба ихтисосҳои омӯзгории равияи санъати тасвирӣ ва мусиқӣ ба муҳлати <b>се сол</b> <b>бе супоридани имтиҳон</b> дар гурӯҳҳои <b>ройгон</b> ҳуқуқи таҳсил доранд.</span></div>
+
+    <div class="num-p"><span class="n">63.</span><span class="t">Иштирокчиёни даври сеюм (хонандагони синфҳои 9 ва 11) дар соли ҷорӣ ба ихтисосҳои соҳаи фарҳанг ва омӯзгории равияи санъати тасвирӣ ва мусиқӣ <b>бе супоридани имтиҳон ба гурӯҳҳои ройгон</b> қабул карда мешаванд.
+      <br><br>
+      Хонандагон ва донишҷӯёне, ки дар гурӯҳҳои <b>пулакӣ</b> таҳсил мекунанд, дар сурати ғолиб шудан, ба гурӯҳи <b>ройгон</b> гузаронида мешаванд.
+    </span></div>
+
+    <div class="num-p"><span class="n">64.</span><span class="t">Вазорати фарҳанг ҳуҷҷатҳои Озмунро тибқи тартиби муқарраршуда ба муҳлати <b>10 сол</b> нигоҳдорӣ намуда, баъдан ба бойгонӣ месупорад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="zam1" class="card">
+    <h2 class="section-title zam"><span class="num">З1</span> ҲАЙАТИ КОМИССИЯИ ОЗМУН</h2>
+
+    <p style="margin-top:14px"><b style="color:var(--indigo2)">Раёсати комиссия:</b></p>
+    <ul class="dash">
+      <li>Муовини Сарвазири Ҷумҳурии Тоҷикистон (сарпарасти соҳа) — <b>раиси комиссияи Озмун</b>;</li>
+      <li>Вазири фарҳанги Ҷумҳурии Тоҷикистон — <b>муовини раиси комиссия</b>;</li>
+      <li>Раиси Кумитаи телевизион ва радиои назди Ҳукумати Ҷумҳурии Тоҷикистон — <b>муовини раиси комиссия</b>;</li>
+      <li>Муовини вазири фарҳанги Ҷумҳурии Тоҷикистон — <b>котиби Комиссия</b>.</li>
+    </ul>
+
+    <p style="margin-top:14px"><b style="color:var(--indigo2)">Аъзои комиссияи Озмун:</b></p>
+    <ul class="dash">
+      <li>Сардори раёсати маориф, фарҳанг ва иттилооти Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон;</li>
+      <li>Мушовири бахши ёрдамчии Президенти Ҷумҳурии Тоҷикистон оид ба масъалаҳои рушди иҷтимоӣ ва робита бо ҷомеа;</li>
+      <li>Раиси Кумита оид ба таҳсилоти ибтидоӣ ва миёнаи касбӣ;</li>
+      <li>Раиси Кумитаи кор бо ҷавонон ва варзиши назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Раиси Кумитаи кор бо занон ва оилаи назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Муовини вазири маориф ва илми Ҷумҳурии Тоҷикистон;</li>
+      <li>Ректори <b>Консерваторияи миллии Тоҷикистон</b>;</li>
+      <li>Ректори <b>Донишкадаи давлатии фарҳанг ва санъати ба номи Мирзо Турсунзода</b>;</li>
+      <li>Ректори <b>Донишкадаи давлатии санъати тасвирӣ ва дизайни Тоҷикистон</b>;</li>
+      <li>Раиси <b>Иттифоқи композиторони Тоҷикистон</b>;</li>
+      <li>Раиси <b>Иттифоқи рассомони Тоҷикистон</b>;</li>
+      <li>Раиси <b>Иттифоқи дизайнерони Тоҷикистон</b>.</li>
+    </ul>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="zam2" class="card">
+    <h2 class="section-title zam"><span class="num">З2</span> ҶОИЗАҲОИ ОЗМУН</h2>
+
+    <p>Ҷоизаҳои Озмун аз рӯйи <b>номинатсияҳо ва раддабандии синнусолӣ</b>. Дар ҳар як жанр — 6 ҷоизагир (ҷойи 1: 1 нафар × 70 000; ҷойи 2: 2 × 50 000; ҷойи 3: 3 × 30 000 = <b>260 000 сомонӣ</b>).</p>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎼</span><div class="name">1. Оҳангсозӣ-бастакорӣ</div><span class="badge age">18-35</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Нафар</th><th class="num-cell">Маблағи умумӣ</th></tr></thead>
+        <tbody>
+          <tr class="subheader"><td colspan="4">🎵 Жанри академӣ</td></tr>
+          <tr><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+          <tr><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+          <tr><td>Сеюм</td><td class="num-cell">30 000</td><td class="num-cell">3</td><td class="num-cell">90 000</td></tr>
+          <tr><td colspan="2">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">260 000</td></tr>
+          <tr class="subheader"><td colspan="4">🎶 Жанри анъанавӣ</td></tr>
+          <tr><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+          <tr><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+          <tr><td>Сеюм</td><td class="num-cell">30 000</td><td class="num-cell">3</td><td class="num-cell">90 000</td></tr>
+          <tr><td colspan="2">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">260 000</td></tr>
+          <tr class="subheader"><td colspan="4">🎤 Жанри эстрадӣ</td></tr>
+          <tr><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+          <tr><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+          <tr><td>Сеюм</td><td class="num-cell">30 000</td><td class="num-cell">3</td><td class="num-cell">90 000</td></tr>
+          <tr><td colspan="2">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">260 000</td></tr>
+        </tbody>
+        <tfoot><tr><td colspan="2">📊 Ҷамъ</td><td class="num-cell">18</td><td class="num-cell">780 000</td></tr></tfoot>
+      </table></div>
+    </div>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎤</span><div class="name">2. Сарояндагӣ</div><span class="badge age">12-17</span></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">3 жанр (академӣ, анъанавӣ, эстрадӣ) × 6 ҷоизагир × 260 000</p>
+      <div class="grp-sub">📊 Ҷамъ: <b style="color:var(--gold)">18 нафар · 780 000 сомонӣ</b></div>
+    </div>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎤</span><div class="name">3. Сарояндагӣ</div><span class="badge age">18-35</span></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">3 жанр (академӣ, анъанавӣ, эстрадӣ) × 6 ҷоизагир × 260 000</p>
+      <div class="grp-sub">📊 Ҷамъ: <b style="color:var(--gold)">18 нафар · 780 000 сомонӣ</b></div>
+    </div>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎻</span><div class="name">4. Навозандагӣ</div><span class="badge age">12-17</span></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">3 жанр (академӣ, анъанавӣ, эстрадӣ) × 6 ҷоизагир × 260 000</p>
+      <div class="grp-sub">📊 Ҷамъ: <b style="color:var(--gold)">18 нафар · 780 000 сомонӣ</b></div>
+    </div>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎻</span><div class="name">5. Навозандагӣ</div><span class="badge age">18-35</span></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">4 жанр: академӣ (созҳои аврупоиасос), академӣ (созҳои миллӣ), анъанавӣ, эстрадӣ</p>
+      <div class="grp-sub">📊 Ҷамъ: <b style="color:var(--gold)">24 нафар · 1 040 000 сомонӣ</b></div>
+    </div>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎨</span><div class="name">6. Санъати тасвирӣ</div><span class="badge age">12-17</span></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">2 жанр (рассомӣ, санъати ороиши амалӣ) × 6 ҷоизагир × 260 000</p>
+      <div class="grp-sub">📊 Ҷамъ: <b style="color:var(--gold)">12 нафар · 520 000 сомонӣ</b></div>
+    </div>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">🎨</span><div class="name">7. Санъати тасвирӣ</div><span class="badge age">18-35</span></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">2 жанр (рассомӣ, санъати ороиши амалӣ) × 6 ҷоизагир × 260 000</p>
+      <div class="grp-sub">📊 Ҷамъ: <b style="color:var(--gold)">12 нафар · 520 000 сомонӣ</b></div>
+    </div>
+
+    
+    <div class="nom-card">
+      <div class="head"><span class="emoji">✏️</span><div class="name">8. Дизайн</div><span class="badge age">18-35</span></div>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">2 жанр: дизайни графикӣ/реклама/ороиш/меъморӣ ва мӯди либос/бофандагии бадеӣ</p>
+      <div class="grp-sub">📊 Ҷамъ: <b style="color:var(--gold)">12 нафар · 520 000 сомонӣ</b></div>
+    </div>
+
+    
+    <div class="tbl-title">👨‍🏫 9. Маблағ барои омӯзгороне, ки шогирдонашон ҷоиза мегиранд</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Таъинот</th><th class="num-cell">Маблағ</th><th class="num-cell">Нафар</th><th class="num-cell">Маблағи умумӣ</th></tr></thead>
+      <tbody>
+        <tr><td>🏆 Шоҳҷоиза</td><td class="num-cell">20 000</td><td class="num-cell">5</td><td class="num-cell">100 000</td></tr>
+        <tr><td>Ҷойи якум</td><td class="num-cell">20 000</td><td class="num-cell">8</td><td class="num-cell">160 000</td></tr>
+        <tr><td>Ҷойи дуюм</td><td class="num-cell">20 000</td><td class="num-cell">16</td><td class="num-cell">320 000</td></tr>
+        <tr><td>Ҷойи сеюм</td><td class="num-cell">20 000</td><td class="num-cell">24</td><td class="num-cell">480 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="2">Ҳамагӣ</td><td class="num-cell">53</td><td class="num-cell">1 060 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">🏆 10. ШОҲҶОИЗА</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Номинатсия</th><th class="num-cell">Маблағ</th><th class="num-cell">Нафар</th><th class="num-cell">Маблағи умумӣ</th></tr></thead>
+      <tbody>
+        <tr><td>🎼 Оҳангсозӣ-бастакорӣ</td><td class="num-cell">100 000</td><td class="num-cell">1</td><td class="num-cell">100 000</td></tr>
+        <tr><td>🎤 Сарояндагӣ</td><td class="num-cell">100 000</td><td class="num-cell">1</td><td class="num-cell">100 000</td></tr>
+        <tr><td>🎻 Навозандагӣ</td><td class="num-cell">100 000</td><td class="num-cell">1</td><td class="num-cell">100 000</td></tr>
+        <tr><td>🎨 Санъати тасвирӣ</td><td class="num-cell">100 000</td><td class="num-cell">1</td><td class="num-cell">100 000</td></tr>
+        <tr><td>✏️ Дизайн</td><td class="num-cell">100 000</td><td class="num-cell">1</td><td class="num-cell">100 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="2">Ҳамагӣ</td><td class="num-cell">5</td><td class="num-cell">500 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">➕ 11. ХАРОҶОТИ ИЛОВАГӢ</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Таъинот</th><th class="num-cell">Маблағи умумӣ</th></tr></thead>
+      <tbody>
+        <tr><td>Омода кардани ҷоми Шоҳҷоизаҳо, дипломҳо, сафари ҳайати ҳакамони даври дуюм, ҳавасмандгардонии ҳайати ҳакамони даври сеюм ва хароҷоти дигар</td><td class="num-cell">400 000</td></tr>
+      </tbody>
+    </table></div>
+
+    
+    <div class="tbl-title">💰 12. МАБЛАҒИ УМУМӢ</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Таъинот</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>Ҷоизаҳо аз рӯйи номинатсияҳо</td><td class="num-cell">132</td><td class="num-cell">5 720 000</td></tr>
+        <tr><td>🏆 Шоҳҷоиза</td><td class="num-cell">5</td><td class="num-cell">500 000</td></tr>
+        <tr><td>Барои омӯзгорони ғолибомада</td><td class="num-cell">53</td><td class="num-cell">1 060 000</td></tr>
+        <tr><td>Хароҷоти иловагӣ</td><td class="num-cell">—</td><td class="num-cell">400 000</td></tr>
+      </tbody>
+      <tfoot><tr><td>ҲАМАГӢ</td><td class="num-cell">228</td><td class="num-cell">7 680 000</td></tr></tfoot>
+    </table></div>
+
+    <div class="budget-final">
+      <div class="label">💰 БУҶЕТИ УМУМИИ ОЗМУН</div>
+      <div class="sum">7 680 000 сомонӣ</div>
+      <div class="words">(ҳафт миллиону шашсаду ҳаштод ҳазор)</div>
+    </div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  <footer>
+    <div>🎵🎨 <span class="indigo">Низомномаи Озмуни «Тоҷикистон - Ватани азизи ман»</span></div>
+    <div style="margin-top:6px">Соли <span class="gold">2025</span> · Ҷумҳурии Тоҷикистон</div>
+    <div style="margin-top:8px;font-size:12px">© 2026 Sharipov · Китобхона · Манбаи дониш</div>
+  </footer>
+
+</div>
+
+<button id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Ба боло">↑</button>
+
+<script>
+  function goBack(){
+    if (history.length > 1) history.back();
+    else location.href = 'index.html';
+  }
+
+  const stBtn = document.getElementById('scrollTop');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 600) stBtn.classList.add('show');
+    else stBtn.classList.remove('show');
+  }, {passive:true});
+
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      const id = a.getAttribute('href').slice(1);
+      const el = document.getElementById(id);
+      if (el){ e.preventDefault(); el.scrollIntoView({behavior:'smooth', block:'start'}); history.replaceState(null,'','#'+id); }
+    });
+  });
+
+  const cv = document.getElementById('stars');
+  const ctx = cv.getContext('2d');
+  let W, H, stars=[], shooters=[], paused=false;
+  const COLORS = ['#ffffff','#bfe3ff','#fff4d4','#c7d2fe'];
+
+  function resize(){
+    W = cv.width = innerWidth * devicePixelRatio;
+    H = cv.height = innerHeight * devicePixelRatio;
+    cv.style.width = innerWidth+'px';
+    cv.style.height = innerHeight+'px';
+    const n = Math.min(120, Math.floor(innerWidth*innerHeight/12000));
+    stars = Array.from({length:n}, () => ({
+      x: Math.random()*W, y: Math.random()*H,
+      r: (Math.random()*1.4 + 0.3) * devicePixelRatio,
+      a: Math.random()*Math.PI*2,
+      sp: 0.008 + Math.random()*0.02,
+      c: COLORS[Math.floor(Math.random()*COLORS.length)],
+      big: Math.random() < 0.06
+    }));
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  function draw(){
+    if (paused){ requestAnimationFrame(draw); return; }
+    ctx.clearRect(0,0,W,H);
+    for (const s of stars){
+      s.a += s.sp;
+      const tw = 0.5 + 0.5*Math.sin(s.a);
+      ctx.globalAlpha = 0.35 + tw*0.55;
+      ctx.fillStyle = s.c;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * (s.big? 1.8 : 1), 0, Math.PI*2);
+      ctx.fill();
+      if (s.big && tw > 0.85){
+        ctx.globalAlpha = (tw-0.85)*2;
+        ctx.fillRect(s.x - s.r*4, s.y - s.r*0.3, s.r*8, s.r*0.6);
+        ctx.fillRect(s.x - s.r*0.3, s.y - s.r*4, s.r*0.6, s.r*8);
+      }
+    }
+    if (Math.random() < 0.002) shooters.push({
+      x: Math.random()*W*0.7, y: Math.random()*H*0.4,
+      vx: (4+Math.random()*4)*devicePixelRatio, vy: (1.5+Math.random()*2)*devicePixelRatio,
+      life: 1
+    });
+    for (let i=shooters.length-1;i>=0;i--){
+      const sh = shooters[i];
+      sh.x += sh.vx; sh.y += sh.vy; sh.life -= 0.015;
+      if (sh.life<=0){ shooters.splice(i,1); continue; }
+      ctx.globalAlpha = sh.life;
+      const g = ctx.createLinearGradient(sh.x, sh.y, sh.x-sh.vx*8, sh.y-sh.vy*8);
+      g.addColorStop(0,'rgba(255,255,255,1)');
+      g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2*devicePixelRatio;
+      ctx.beginPath(); ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(sh.x-sh.vx*8, sh.y-sh.vy*8); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+  draw();
+  document.addEventListener('visibilitychange', () => { paused = document.hidden; });
+</script>
+
+<script src="smartmaktab-portal-bridge.js"></script>
+</body>
+</html>

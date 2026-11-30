@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<title>Озмуни ҷумҳуриявии «Шоҳномахонӣ» · Низомнома</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+
+<style>
+  
+  :root{
+    --bg:#0a0e1a;
+    --bg2:#11172a;
+    --panel:#151b30;
+    --panel2:#1a2240;
+    --line:#243154;
+    --text:#e7ecf7;
+    --muted:#8a94b8;
+    --gold:#f0c674;
+    --gold2:#ffd989;
+    --gold-soft:rgba(240,198,116,.15);
+    --accent:#7dd3fc;
+    --shadow:0 8px 32px rgba(0,0,0,.45);
+  }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:"Vazirmatn","Segoe UI",system-ui,-apple-system,sans-serif;
+    line-height:1.7;font-size:16px;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+
+  
+  #stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+  
+  .wrap{
+    position:relative;z-index:1;
+    max-width:820px;margin:0 auto;
+    padding:calc(env(safe-area-inset-top,0) + 12px) 16px calc(env(safe-area-inset-bottom,0) + 80px);
+  }
+
+  
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:10px;
+    padding:10px 14px;margin:-12px -16px 16px;
+    background:rgba(10,14,26,.85);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .back-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel);color:var(--gold);
+    border:1px solid var(--line);
+    padding:8px 14px;border-radius:12px;
+    font-size:15px;font-weight:600;cursor:pointer;
+    transition:.2s;
+  }
+  .back-btn:hover,.back-btn:active{background:var(--panel2);transform:translateX(-2px)}
+  .topbar-title{
+    flex:1;text-align:center;font-size:14px;font-weight:600;
+    color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+
+  
+  .hero{
+    text-align:center;padding:8px 0 16px;
+    animation:fadeUp .7s ease both;
+  }
+  .hero img{
+    max-width:min(100%,420px);height:auto;
+    filter:drop-shadow(0 12px 28px rgba(0,0,0,.55));
+    border-radius:18px;
+  }
+  .hero h1{
+    margin:18px 0 4px;font-size:22px;line-height:1.3;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 50%,#fff4d4 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    font-weight:800;letter-spacing:.3px;
+  }
+  .hero h2{
+    margin:6px 0;font-size:17px;color:var(--text);font-weight:600;
+  }
+  .hero .meta{
+    margin-top:10px;color:var(--muted);font-size:13px;
+  }
+  .hero .meta b{color:var(--gold)}
+
+  
+  .card{
+    background:linear-gradient(180deg,var(--panel) 0%,var(--bg2) 100%);
+    border:1px solid var(--line);border-radius:18px;
+    padding:18px 18px;margin:16px 0;
+    box-shadow:var(--shadow);
+    animation:fadeUp .6s ease both;
+  }
+
+  
+  .toc-title{
+    text-align:center;font-size:18px;color:var(--gold);font-weight:700;
+    margin:6px 0 16px;letter-spacing:.4px;
+  }
+  .toc{display:grid;gap:8px}
+  .toc a{
+    display:flex;align-items:center;gap:12px;
+    padding:12px 14px;border-radius:12px;
+    background:var(--bg2);border:1px solid var(--line);
+    color:var(--text);text-decoration:none;
+    font-size:15px;transition:.2s;
+  }
+  .toc a:hover,.toc a:active{
+    background:var(--gold-soft);border-color:var(--gold);
+    color:var(--gold2);transform:translateX(3px);
+  }
+  .toc-num{
+    flex-shrink:0;width:30px;height:30px;border-radius:9px;
+    background:var(--gold);color:#1a1303;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:14px;
+  }
+  .toc-zam .toc-num{background:#7dd3fc;color:#0a1f33}
+
+  
+  section{
+    scroll-margin-top:80px;
+    margin:24px 0;
+  }
+  h2.section-title{
+    display:flex;align-items:center;gap:12px;
+    font-size:18px;color:var(--gold);font-weight:700;
+    margin:0 0 14px;padding-bottom:10px;
+    border-bottom:2px solid var(--gold);
+    letter-spacing:.3px;
+  }
+  h2.section-title .num{
+    flex-shrink:0;width:34px;height:34px;border-radius:10px;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 100%);
+    color:#1a1303;display:flex;align-items:center;justify-content:center;
+    font-size:16px;font-weight:800;
+    box-shadow:0 4px 12px rgba(240,198,116,.25);
+  }
+  .section-title.zam .num{background:linear-gradient(135deg,#7dd3fc,#bae6fd);color:#0a1f33;
+    box-shadow:0 4px 12px rgba(125,211,252,.25);}
+
+  p{margin:10px 0;color:var(--text);text-align:justify}
+  p.lead{font-size:15.5px}
+
+  
+  .num-p{
+    display:flex;gap:12px;margin:14px 0;
+    padding:12px 14px;border-radius:12px;
+    background:rgba(255,255,255,.02);
+    border-left:3px solid var(--gold);
+  }
+  .num-p .n{
+    flex-shrink:0;color:var(--gold);font-weight:700;font-size:15px;
+    min-width:28px;
+  }
+  .num-p .t{flex:1;text-align:justify}
+
+  
+  ul.dash{list-style:none;padding:0;margin:10px 0}
+  ul.dash li{
+    position:relative;padding:6px 0 6px 22px;color:var(--text);
+  }
+  ul.dash li::before{
+    content:"";position:absolute;left:0;top:14px;
+    width:10px;height:2px;background:var(--gold);border-radius:2px;
+  }
+  ol.cyr{padding-left:22px;margin:10px 0}
+  ol.cyr li{margin:6px 0}
+
+  
+  .note{
+    margin:14px 0;padding:12px 14px;border-radius:12px;
+    background:rgba(125,211,252,.08);border-left:3px solid var(--accent);
+    color:var(--text);font-size:14.5px;
+  }
+  .note b{color:var(--accent)}
+
+  
+  .tbl-title{
+    margin:18px 0 8px;font-weight:700;color:var(--gold2);
+    font-size:15px;padding-left:8px;border-left:3px solid var(--gold);
+  }
+  .tbl-wrap{overflow-x:auto;margin:8px 0 16px;border-radius:12px;
+    border:1px solid var(--line);background:var(--bg2)}
+  table{
+    width:100%;border-collapse:collapse;font-size:14px;
+    min-width:480px;
+  }
+  thead th{
+    background:linear-gradient(180deg,var(--panel2) 0%,var(--panel) 100%);
+    color:var(--gold);text-align:left;
+    padding:10px 12px;font-weight:700;
+    border-bottom:2px solid var(--gold);
+    white-space:nowrap;
+  }
+  tbody td{
+    padding:10px 12px;border-bottom:1px solid var(--line);
+    vertical-align:top;
+  }
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(255,255,255,.03)}
+  tfoot td{
+    padding:10px 12px;background:var(--gold-soft);
+    font-weight:700;color:var(--gold2);
+    border-top:2px solid var(--gold);
+  }
+  .num-cell{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  
+  .to-top{
+    display:inline-flex;align-items:center;gap:6px;
+    margin-top:14px;padding:8px 14px;border-radius:10px;
+    background:transparent;border:1px solid var(--line);
+    color:var(--muted);font-size:13px;text-decoration:none;
+    transition:.2s;
+  }
+  .to-top:hover{color:var(--gold);border-color:var(--gold)}
+
+  
+  #scrollTop{
+    position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom,0) + 18px);z-index:30;
+    width:48px;height:48px;border-radius:50%;border:none;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 100%);
+    color:#1a1303;font-size:22px;font-weight:800;cursor:pointer;
+    box-shadow:0 6px 20px rgba(240,198,116,.45);
+    opacity:0;pointer-events:none;transition:.3s;
+  }
+  #scrollTop.show{opacity:1;pointer-events:auto}
+  #scrollTop:hover{transform:translateY(-3px)}
+
+  
+  footer{
+    margin:30px 0 0;padding:18px 0;text-align:center;
+    color:var(--muted);font-size:13px;border-top:1px solid var(--line);
+  }
+  footer .gold{color:var(--gold)}
+
+  
+  @keyframes fadeUp{
+    from{opacity:0;transform:translateY(14px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+
+  
+  @media (max-width:480px){
+    body{font-size:15px}
+    .hero h1{font-size:19px}
+    .hero h2{font-size:15px}
+    h2.section-title{font-size:16px}
+    .toc a{font-size:14px;padding:11px 12px}
+    .num-p{padding:10px 12px;font-size:14.5px}
+  }
+</style>
+
+<style id="app-scrollbar-policy">
+html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
+*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent!important}
+</style>
+<style id="kk-content-protection">body,button,a,*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable="true"],.allow-select{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}img{-webkit-user-drag:none}</style>  <link rel="stylesheet" href="assets/css/desktop-layout.css">
+<script src="config.js"></script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<div class="wrap">
+
+  
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack()">← Бозгашт</button>
+    <div class="topbar-title">Озмуни «Шоҳномахонӣ» · 2026</div>
+  </div>
+
+  
+  <div class="hero">
+    <img src="shohnoma_banner.jpg" alt="Озмуни ҷумҳуриявии Шоҳномахонӣ 2026">
+    <h1>НИЗОМНОМАИ</h1>
+    <h2>Озмуни ҷумҳуриявии «Шоҳномахонӣ»</h2>
+    <div class="meta">
+      Замимаи <b>1</b> ба амри Президенти Ҷумҳурии Тоҷикистон<br>
+      аз <b>«29» августи соли 2025</b>, №АП-862
+    </div>
+  </div>
+
+  
+  <div class="card" id="toc">
+    <div class="toc-title">📑 МУНДАРИҶА</div>
+    <nav class="toc">
+      <a href="#s1"><span class="toc-num">1</span> Муқаррароти умумӣ</a>
+      <a href="#s2"><span class="toc-num">2</span> Сарпараст ва масъулони Озмун</a>
+      <a href="#s3"><span class="toc-num">3</span> Комиссияи Озмун</a>
+      <a href="#s4"><span class="toc-num">4</span> Тартиби баргузории Озмун</a>
+      <a href="#s5"><span class="toc-num">5</span> Шартҳои иштирок дар Озмун</a>
+      <a href="#s6"><span class="toc-num">6</span> Талабот ба иштирокдорони Озмун</a>
+      <a href="#s7"><span class="toc-num">7</span> Меъёри арзёбии ғолибони Озмун</a>
+      <a href="#s8"><span class="toc-num">8</span> Ҳайати ҳакамон</a>
+      <a href="#s9"><span class="toc-num">9</span> Таъминоти молиявии Озмун</a>
+      <a href="#s10"><span class="toc-num">10</span> Тартиби дарёфти Шоҳҷоиза</a>
+      <a href="#s11"><span class="toc-num">11</span> Имтиёзҳо</a>
+      <a href="#zam2" class="toc-zam"><span class="toc-num">З2</span> Ҳайати комиссияи Озмун</a>
+      <a href="#zam3" class="toc-zam"><span class="toc-num">З3</span> Ҷоизаҳои Озмун</a>
+    </nav>
+  </div>
+
+  
+  <section id="s1" class="card">
+    <h2 class="section-title"><span class="num">1</span> МУҚАРРАРОТИ УМУМӢ</h2>
+
+    <div class="num-p"><span class="n">1.</span><span class="t">Озмуни ҷумҳуриявии «Шоҳномахонӣ» (минбаъд – Озмун) бо мақсади арҷгузорӣ ба хизматҳои шоири классики тоҷик Абулқосим Фирдавсӣ ва омӯзиши осору таърихи пурғановату пурифтихори миллати тоҷик, омӯзиши амиқу ҳамаҷонибаи корномаҳои шоистаи ниёгони миллат дар тули таърих, тақвияти ҳисси худогоҳӣ ва худшиносии миллӣ, ифтихори ватандорӣ, таҳкими ҳофизаи аҳолӣ ва ба ин васила, шинохти нақши халқи куҳанбунёду фарҳангсолори тоҷик дар рушди тамаддуни инсоният, ки бо далелҳои раднопазир ва бо такя ба сарчашмаҳои илмию таърихӣ дар китоби «Шоҳнома»-и безаволи Абулқосим Фирдавсӣ инъикос ёфтааст, таҳти сарпарастии Президенти Ҷумҳурии Тоҷикистон дар соли 2026 доир мегардад.</span></div>
+
+    <div class="num-p"><span class="n">2.</span><span class="t">Озмуни ҷумҳуриявии «Шоҳномахонӣ» бо мақсади баланд бардоштани завқи китобхонӣ, тақвияти неруи зеҳнӣ, дарёфти чеҳраҳои нави суханвару сухандон, арҷ гузоштан ба арзишҳои миллию фарҳангӣ, инкишофи қобилияти эҷодӣ, таҳкими эҳсоси худогоҳию худшиносӣ, такмили захираи луғавӣ, тақвияти ҷаҳони маънавӣ миёни ҳамаи қишрҳои ҷомеа гузаронида мешавад.</span></div>
+
+    <div class="num-p"><span class="n">3.</span><span class="t">Иштирокдорони Озмун ба гурӯҳҳои зерин ҷудо карда мешаванд:
+      <ol class="cyr" style="margin-top:8px">
+        <li>хонандагони муассисаҳои таҳсилоти миёнаи умумӣ ва ибтидоии касбӣ (иборат аз се зергурӯҳ):
+          <ul class="dash">
+            <li>хонандагони синфҳои 1-4 муассисаҳои таҳсилоти миёнаи умумӣ;</li>
+            <li>хонандагони синфҳои 5-8;</li>
+            <li>хонандагони синфҳои 9-11 ва хонандагони муассисаҳои таҳсилоти ибтидоии касбӣ (синфҳои 9-11);</li>
+          </ul>
+        </li>
+        <li>донишҷӯёни муассисаҳои таҳсилоти миёна ва олии касбӣ (бакалавр, магистр);</li>
+        <li>омӯзгорони ҳамаи зинаҳои таҳсилот, ходимони илмию адабии муассисаҳои илмиву эҷодӣ, фарҳангу санъат, аспирантон, унвонҷӯён, номзадони илм ва докторантҳои муассисаҳои таҳсилоти олии касбӣ ва муассисаҳои илмӣ (ба истиснои олимону донишмандоне, ки вобаста ба «Шоҳнома»-и Абулқосим Фирдавсӣ кори илмӣ ё дигар тадқиқот анҷом додаанд, аъзои вобаста ва пайвастаи Академияи миллии илмҳо ва академияҳои соҳавӣ);</li>
+        <li>калонсолон ва намояндагони касбу кори гуногун.</li>
+      </ol>
+    </span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s2" class="card">
+    <h2 class="section-title"><span class="num">2</span> САРПАРАСТ ВА МАСЪУЛОНИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">4.</span><span class="t">Сарпарасти Озмун Президенти Ҷумҳурии Тоҷикистон мебошад.</span></div>
+
+    <div class="num-p"><span class="n">5.</span><span class="t">Масъулони баргузории Озмун вазоратҳои маориф ва илм, фарҳанг, Кумитаи телевизион ва радиои назди Ҳукумати Ҷумҳурии Тоҷикистон, Академияи миллии илмҳои Тоҷикистон, Муассисаи давлатии «Китобхонаи миллӣ»-и Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон мебошанд.</span></div>
+
+    <div class="num-p"><span class="n">6.</span><span class="t">Кумитаҳои оид ба таҳсилоти ибтидоӣ ва миёнаи касбӣ, кор бо ҷавонон ва варзиш, телевизион ва радио, кор бо занон ва оила, Иттифоқи нависандагони Тоҷикистон дар тарғиб, ҷалб ва ҷараёни баргузории Озмун иштирок мекунанд.</span></div>
+
+    <div class="num-p"><span class="n">7.</span><span class="t">Мақомоти иҷроияи ҳокимияти давлатии Вилояти Мухтори Кӯҳистони Бадахшон, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ ҷиҳати дар сатҳи баланд ташкил ва баргузор кардани даврҳои якум, дуюм ва сеюми Озмун масъул буда, ғолибон ва омӯзгорони онҳоро аз ҷиҳати моддӣ ва маънавӣ ҳавасманд мегардонанд.</span></div>
+
+    <div class="num-p"><span class="n">8.</span><span class="t">Дар Вилояти Мухтори Кӯҳистони Бадахшон, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ, раёсат, шуъбаҳо, бахшҳои маориф, рушди иҷтимоӣ ва робита бо ҷомеа, фарҳанг, ҷавонон ва варзиш масъулони ташкил ва баргузории Озмун мебошанд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s3" class="card">
+    <h2 class="section-title"><span class="num">3</span> КОМИССИЯИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">9.</span><span class="t">Барои гузаронидани Озмун комиссияи Озмуни ҷумҳуриявӣ (минбаъд – комиссияи Озмун) таъсис дода шуда, ҳайати он бо амри Президенти Ҷумҳурии Тоҷикистон тасдиқ карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">10.</span><span class="t">Комиссия аз раис, муовин, аъзо ва котиб иборат мебошад.</span></div>
+
+    <div class="num-p"><span class="n">11.</span><span class="t">Ваколати комиссияи Озмун:
+      <ul class="dash">
+        <li>таҳияи ҷадвали баргузории Озмун ва назорати он;</li>
+        <li>тасдиқи тартиб, талабот ва тавзеҳот оид ба Озмун;</li>
+        <li>пешниҳоди ҳайати ҳакамон барои даврҳои сеюм ва чоруми Озмун;</li>
+        <li>якҷо бо ҳайати ҳакамон гузаронидани семинари машваратӣ;</li>
+        <li>назорати риояи талабот ва пешниҳоди тавсияҳо ба довталабони Озмун;</li>
+        <li>омӯзиш ва тавсияи ҳуҷҷатҳои пешниҳодшудаи иштирокдорони Озмун ба даври ниҳоӣ;</li>
+        <li>баррасии пешниҳодҳои ҳайати ҳакамон ва арзу шикоятҳои иштирокчиён;</li>
+        <li>тасдиқ ва эълони натиҷаи хулосаи ҳайати ҳакамони даври чоруми Озмун;</li>
+        <li>ҷамъбасти натиҷаи ниҳоӣ ва пешниҳоди он ба Президенти Ҷумҳурии Тоҷикистон барои шиносоӣ ва маълумот.</li>
+      </ul>
+    </span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s4" class="card">
+    <h2 class="section-title"><span class="num">4</span> ТАРТИБИ БАРГУЗОРИИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">12.</span><span class="t">Озмун аз чор давр иборат буда, аз моҳи марти соли 2026 то моҳи декабри соли 2026 ба таври зайл ташкил ва гузаронида мешавад:
+      <ul class="dash">
+        <li><b>Даври якум</b> – моҳи марти соли 2026 дар муассисаҳои таълимӣ, муассисаҳои илмӣ ва дигар ташкилотҳо;</li>
+        <li><b>Даври дуюм</b> – моҳи апрели соли 2026 дар маркази шаҳр ва ноҳияҳо (ба истиснои шаҳри Душанбе);</li>
+        <li><b>Даври сеюм</b> – нимаи дуюми моҳи сентябри соли 2026 дар марказҳои Вилояти Мухтори Кӯҳистони Бадахшон, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ;</li>
+        <li><b>Даври чорум</b> – нимаи якуми моҳи декабр дар Муассисаи давлатии «Китобхонаи миллӣ»-и Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон.</li>
+      </ul>
+    </span></div>
+
+    <div class="note"><b>Эзоҳ:</b> Донишҷӯён, аспирантон, унвонҷӯён ва докторантҳои муассисаҳои таълимӣ, илмӣ танҳо дар маҳалле иштирок карда метавонанд, ки муассисаи таълимӣ ва ё илмиашон дар ҳамон маҳал қарор дорад.</div>
+
+    <div class="num-p"><span class="n">13.</span><span class="t">Протоколи ҳайати ҳакамон ба Комиссияи ҷумҳуриявӣ ба даври чорум бо имзои раиси Вилояти Мухтори Кӯҳистони Бадахшон, раисони вилоятҳои Суғду Хатлон, шаҳри Душанбе, шаҳру ноҳияҳои тобеи ҷумҳурӣ ва раисони ҳакамони даври сеюм пешниҳод мешавад.</span></div>
+
+    <div class="num-p"><span class="n">14.</span><span class="t">Ҷойи баргузории даврҳои Озмун дар деҳот, шаҳрак, марказҳои ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе, шаҳру ноҳияҳои тобеи ҷумҳурӣ аз ҷониби мақомоти иҷроияи маҳаллии ҳокимияти давлатӣ муайян карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">15.</span><span class="t">Масъулияти корҳои ташкилӣ, баргузории даврҳои якум, дуюм ва сеюм ба зиммаи мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ вогузор карда мешавад. Шумораи ғолибони даври сеюми Озмун, ки ба даври чорум пешниҳод мешаванд, иштирокчиён аз гурӯҳҳо набояд аз 6 нафар зиёд бошад.</span></div>
+
+    <div class="num-p"><span class="n">16.</span><span class="t">Ҷараёни баргузории даврҳои якум, дуюм, сеюм ва чоруми Озмун тавассути шабакаҳои телевизионӣ, иҷтимоӣ ва воситаҳои ахбори омма ба таври васеъ инъикос ва пахш карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">17.</span><span class="t">Муҳлати пешниҳоди ҳуҷҷатҳои ғолибони даври сеюм барои иштирок дар даври чорум аз ҷониби ҳайати ҳакамон бо протоколҳо расмӣ тасдиқ шуда, ба Комиссияи озмун то <b>20 октябри соли 2026</b> муқаррар карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">18.</span><span class="t">Вазоратҳои маориф ва илм, фарҳанг, Академияи миллии илмҳои Тоҷикистон, Муассисаи давлатии «Китобхонаи миллӣ» ва Кумитаи телевизион ва радиои назди Ҳукумати Ҷумҳурии Тоҷикистон масъулони гузаронидани маросими тантанавии супоридани ҷоизаҳо ба ғолибони Озмун мебошанд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s5" class="card">
+    <h2 class="section-title"><span class="num">5</span> ШАРТҲОИ ИШТИРОК ДАР ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">19.</span><span class="t">Дар Озмун аҳолии кишвар, аз ҷумла хонандагони муассисаҳои таҳсилоти миёнаи умумӣ, ибтидоии касбӣ ва донишҷӯёни муассисаҳои таҳсилоти миёна ва олии касбӣ, шунавандагони муассисаҳои таҳсилоти касбии баъд аз муассисаи олии таълимӣ, аспирантон, унвонҷӯён ва докторантҳо, ходимони илм, омӯзгорони ҳамаи зинаҳои таҳсилот, кормандони фарҳангу санъат, калонсолон ва намояндагони касбу кори гуногун (ба истиснои олимону муҳаққиқоне, ки вобаста ба «Шоҳнома»-и безаволи Абулқосим Фирдавсӣ тадқиқот анҷом додаанд ё рисолаҳои илмӣ навишта ҳимоя карда, узви вобаста ва пайвастаи Академияи миллии илмҳои Тоҷикистон мебошанд) иштирок карда метавонанд.</span></div>
+
+    <div class="num-p"><span class="n">20.</span><span class="t">Забони баргузории Озмун <b>забони тоҷикӣ</b> мебошад.</span></div>
+
+    <div class="num-p"><span class="n">21.</span><span class="t">Иштирокдорон ба даври чоруми Озмун дафтар омода намуда, шарҳи ҳоли мухтасари худ, нусхаи чопии достонҳои азбаркардаи «Шоҳнома», маълумот аз хусуси иштирок дар Озмуну олимпиадаҳо (бо пешниҳоди нусхаи ифтихорномаю ҷоизаҳои ишғолнамуда), нусхаи протоколи даври сеюми Озмунро ба комиссияи Озмун ба таври хаттӣ пешниҳод менамоянд. Агар довталаб ба ҳайси хонандаи муассисаи таҳсилоти миёнаи умумӣ дар даврҳои якуму дуюм ва сеюм ба қайд гирифта шуда бошад ва дар даври чорум донишҷӯйи муассисаҳои таҳсилоти миёна ва олии касбӣ шуда бошад, ҳамчун хонандаи муассисаи таҳсилоти миёнаи умумӣ ва ибтидоии касбӣ дар даври чорум иштирок мекунад.</span></div>
+
+    <div class="num-p"><span class="n">22.</span><span class="t">Иштирокдорон барои иштирок дар Озмун нусхаи шиноснома ва ё шаҳодатномаи таваллуд пешниҳод менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">23.</span><span class="t">Мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ дар назди раёсат ва шуъбаҳои маориф комиссияи қабули ҳуҷҷатҳои довталабони Озмунро таъсис дода, як нафарро котиби масъул таъин менамоянд. Котибони масъули комиссияҳои қабул ҳуҷҷатҳои довталабонро дар асоси банди 21 Низомномаи мазкур санҷида, дар асоси санад онро ба Комиссияи ҷумҳуриявӣ пешниҳод мекунанд. Котибони масъули комиссияҳои қабул суроға, рӯз ва ҷойи баргузории Озмунро ба иштирокдорон тавассути воситаҳои ахбори омма ва масъулон эълон менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">24.</span><span class="t">Ғолибони даври чоруми Озмун, ки сазовори ҷойҳои якум, дуюм, сеюм ва барандаи Шоҳҷоиза гардиданд, ҳуқуқи дар <b>ду Озмуни солҳои дигар</b> иштирок карданро надоранд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s6" class="card">
+    <h2 class="section-title"><span class="num">6</span> ТАЛАБОТ БА ИШТИРОКДОРОНИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">25.</span><span class="t">Савияи донишҳои иштирокдорони Озмун нахуст аз рӯйи дафтари довталаб, ки дар се нусха ба ҳакамон пешниҳод мешавад ва дурусту беғалат будани қайдҳои довталаб дар ин дафтар муайян ва минбаъд баҳогузорӣ карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">26.</span><span class="t"><b>Талабот ба хонандагони синфҳои ибтидоӣ (1-4):</b>
+      <ul class="dash">
+        <li>аз ёд донистани на кам аз <b>500 мисраъ</b>, шоҳбайт ва ё порчаҳо аз «Шоҳнома»;</li>
+        <li>донистани шарҳи ҳоли мухтасари Абулқосим Фирдавсӣ;</li>
+        <li>аз ёд донистани байт ва порчаҳои алоҳида дар васфи ақлу хирад, Ватану ватандӯстӣ, сулҳу ваҳдат, ростӣ, донишу варзиш ва ғайра;</li>
+        <li>қироати ифоданоку таъсирбахши порчаҳо;</li>
+        <li>нақли равон ва ифоданок;</li>
+        <li>донистани на камтар аз <b>10 қаҳрамон</b> ва корномаи мухтасари онҳо.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">27.</span><span class="t"><b>Талабот ба хонандагони синфҳои 5-8:</b>
+      <ul class="dash">
+        <li>аз ёд донистани на кам аз <b>1000 байт</b>, шоҳбайт ва ё порчаҳо аз «Шоҳнома»;</li>
+        <li>шарҳ дода тавонистани мазмуни маводде, ки аз ёд кардааст;</li>
+        <li>донистани шарҳи ҳоли Абулқосим Фирдавсӣ;</li>
+        <li>аз ёд донистани байт ва порчаҳои алоҳида дар васфи ақлу хирад, Ватану ватандӯстӣ, сулҳу ваҳдат, ростӣ, донишу варзиш ва ғайра;</li>
+        <li>қироати ифоданоку таъсирбахши порчаҳо;</li>
+        <li>нақли равон ва ифоданок;</li>
+        <li>донистани луғат;</li>
+        <li>донистани на камтар аз <b>40 қаҳрамон</b> ва корномаи мухтасари онҳо;</li>
+        <li>баён кардан ва шарҳ дода тавонистани корномаи қаҳрамонони асосии «Шоҳнома».</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">28.</span><span class="t"><b>Талабот ба хонандагони синфҳои 9-11 ва ибтидоии касбӣ:</b>
+      <ul class="dash">
+        <li>аз ёд донистани на кам аз <b>1500 байт</b>, шоҳбайт ва ё порчаҳо аз «Шоҳнома» ва як достони мукаммал;</li>
+        <li>шарҳ дода тавонистани мазмуни маводде, ки аз ёд кардааст;</li>
+        <li>донистани шарҳи ҳоли Абулқосим Фирдавсӣ;</li>
+        <li>аз ёд донистани байт ва порчаҳои алоҳида дар васфи ақлу хирад, Ватану ватандӯстӣ, сулҳу ваҳдат, ростӣ, донишу варзиш ва ғайра;</li>
+        <li>қироати ифоданоку таъсирбахши порчаҳо;</li>
+        <li>нақли равон ва ифоданок;</li>
+        <li>донистани луғат;</li>
+        <li>донистани на камтар аз <b>60 қаҳрамон</b> ва корномаи мухтасари онҳо;</li>
+        <li>баён кардан ва шарҳ дода тавонистани корномаи мухтасари қаҳрамонони «Шоҳнома»;</li>
+        <li>донистани таърихи эҷоди «Шоҳнома», манбаъҳо ва зарурати эҷоди асар;</li>
+        <li>баён кардан ва шарҳ дода тавонистани корномаи қаҳрамонони асосии «Шоҳнома»;</li>
+        <li>донистани тартиби баргузор шудани муҳимтарин ҳодисот дар «Шоҳнома».</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">29.</span><span class="t"><b>Талабот ба донишҷӯён, омӯзгорон, олимон (гурӯҳи 2 ва 3):</b>
+      <ul class="dash">
+        <li>аз ёд донистани на кам аз <b>2000 байт</b>, шоҳбайт ва ё порчаҳо аз «Шоҳнома» ва як ё ду достони мукаммал;</li>
+        <li>шарҳ дода тавонистани мазмуни пурраи маводде, ки аз ёд кардааст;</li>
+        <li>донистани шарҳи ҳоли мукаммали Абулқосим Фирдавсӣ;</li>
+        <li>аз ёд донистани байт ва порчаҳои алоҳида дар васфҳои мазкур;</li>
+        <li>қироати ифоданоку таъсирбахши порчаҳо;</li>
+        <li>нақли равон ва ифоданок;</li>
+        <li>донистани луғат;</li>
+        <li>донистани на камтар аз <b>70 қаҳрамон</b> ва корномаи онҳо;</li>
+        <li>баён кардан ва шарҳ дода тавонистани шарҳи ҳоли қаҳрамонони «Шоҳнома»;</li>
+        <li>донистани таърихи эҷоди «Шоҳнома», манбаъҳо ва зарурати эҷоди асар;</li>
+        <li>донистани тартиби баргузор шудани муҳимтарин ҳодисот дар «Шоҳнома»;</li>
+        <li>донистани вазъи адабӣ, фарҳангӣ, вазъи сиёсии замони зиндагии Абулқосим Фирдавсӣ ва ҳамзамонони машҳури ӯ;</li>
+        <li>мутолиаи бештари мақола, рисола, тадқиқотҳои дигари илмию эҷодӣ;</li>
+        <li>донистани нақши таърихии шоҳони «Шоҳнома».</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">30.</span><span class="t"><b>Талабот ба калонсолон (гурӯҳи 4):</b>
+      <ul class="dash">
+        <li>аз ёд донистани на кам аз <b>1000 байт</b>, шоҳбайт ва ё порчаҳо аз «Шоҳнома» ва як достони мукаммал;</li>
+        <li>шарҳ дода тавонистани мазмуни пурраи маводде, ки аз ёд кардааст;</li>
+        <li>донистани шарҳи ҳоли Абулқосим Фирдавсӣ;</li>
+        <li>аз ёд донистани байт ва порчаҳои алоҳида;</li>
+        <li>қироати ифоданоку таъсирбахши порчаҳо;</li>
+        <li>нақли равон ва ифоданок;</li>
+        <li>донистани луғат;</li>
+        <li>донистани на камтар аз <b>40 қаҳрамон</b> ва корномаи онҳо;</li>
+        <li>баён кардан ва шарҳ дода тавонистани шарҳи ҳоли баъзе қаҳрамонони «Шоҳнома»;</li>
+        <li>донистани таърихи эҷоди «Шоҳнома», манбаъҳо ва зарурати эҷоди асар;</li>
+        <li>донистани тартиби баргузор шудани муҳимтарин ҳодисот;</li>
+        <li>мухтасар донистани вазъи адабӣ, фарҳангӣ, вазъи сиёсии замони зиндагии Фирдавсӣ ва баъзе ҳамзамонони машҳури ӯ;</li>
+        <li>донистани нақши таърихии шоҳони «Шоҳнома»;</li>
+        <li>донистани шуҳрати «Шоҳнома» миёни мардуми дигари олам.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">31.</span><span class="t">Иштирокдорон дар хондани дигар паҳлуҳои «Шоҳнома» вобаста ба номинатсия озод мебошанд, то холҳои бештар ба даст оваранд.</span></div>
+
+    <div class="num-p"><span class="n">32.</span><span class="t">Ба иштирокдорон барои муаррифии асари безаволи «Шоҳнома»-и Абулқосим Фирдавсӣ <b>25-30 дақиқа</b> дода мешавад.</span></div>
+
+    <div class="num-p"><span class="n">33.</span><span class="t">Барои донистани байт, порча, достонҳои «Шоҳнома» бо забонҳои дигари олам ба иштирокдорон имтиёзи махсус дода мешавад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s7" class="card">
+    <h2 class="section-title"><span class="num">7</span> МЕЪЁРИ АРЗЁБИИ ҒОЛИБОНИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">34.</span><span class="t">Ҳайати ҳакамони Озмун савияи дониши иштирокдоронро чунин арзёбӣ мекунанд:
+      <ul class="dash">
+        <li>миқдори байти азёдкарда;</li>
+        <li>қироати дурусти шеър;</li>
+        <li>шарҳи маънии мисраъ, байт, порча ё достон, ки пешниҳод мешавад;</li>
+        <li>риояи одоби тартиб додан ва дурусту мухтасар будани дафтаре, ки довталаб пешниҳод кардааст ва беғалат будани он;</li>
+        <li>баёни ҳодисаҳои асар ва дурустии силсилаи воқеаҳо;</li>
+        <li>нақли бурро ва равон;</li>
+        <li>донистани луғат;</li>
+        <li>ҷавоб дода тавонистан ба дигар шарт ва талаботе, ки дар боби 6 ҳамин Низомнома зикр шудаанд.</li>
+      </ul>
+    </span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s8" class="card">
+    <h2 class="section-title"><span class="num">8</span> ҲАЙАТИ ҲАКАМОН</h2>
+
+    <div class="num-p"><span class="n">35.</span><span class="t">Ҳайати ҳакамони даврҳои якум ва дуюм аз тарафи мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ аз ҳисоби омӯзгорон, адибон, олимону рӯзноманигорон, роҳбарони китобхонаҳо, аъзои ҷамъияти китобдӯстон ва муаллимони сол дар мувофиқа бо комиссияи Озмун интихоб гардида, ҳайати ҳакамони даврҳои сеюм ва чорум бо пешниҳоди вазоратҳои маориф ва илм, фарҳанг, Академияи миллии илмҳо, Муассисаи давлатии «Китобхонаи миллӣ» ва Кумитаи телевизион ва радио аз ҷониби комиссияи Озмун тасдиқ карда мешавад. Ҳайати ҳакамон амалҳои зеринро иҷро мекунад:
+      <ul class="dash">
+        <li>тибқи пешниҳоди комиссияи Озмун маҳорату истеъдод ва дараҷаи дониши иштирокдоронро натиҷагирӣ мекунад;</li>
+        <li>холҳоро муайян карда, бо овоздиҳии кушода ғолибро муайян менамояд;</li>
+        <li>натиҷаи Озмунро дар протокол дарҷ карда, бо имзои аъзои ҳакамон онро тасдиқ менамояд.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">36.</span><span class="t">Хулосаи ҳайати ҳакамони даври чорум дар комиссияи Озмун баррасӣ ва тасдиқ карда мешавад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s9" class="card">
+    <h2 class="section-title"><span class="num">9</span> ТАЪМИНОТИ МОЛИЯВИИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">37.</span><span class="t">Хароҷоти даврҳои якум, дуюм, сеюм ва хароҷоти вобаста ба сафарбаркунии ғолибон ва омӯзгорони онҳо ба даври чоруми Озмун, будубоши онҳо дар маҳалли баргузории Озмун аз ҳисоби буҷети мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ ва сарчашмаҳои дигари маблағгузории бо қонунгузорӣ манънагардида пардохт карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">38.</span><span class="t">Ғолибони даврҳои якум, дуюм, сеюми Озмун ва омӯзгорони онҳо аз ҷониби мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе, шаҳру ноҳияҳои тобеи ҷумҳурӣ ва ташкилотҳо ба таври моддию маънавӣ ҳавасманд гардонида мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">39.</span><span class="t">Хароҷоти баргузории чорабинии даври чоруми Озмун аз суратҳисоби махсуси Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон пардохт карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">40.</span><span class="t">Ба ғолибони даври чоруми Озмун ва ба хонандагони муассисаҳои таҳсилоти миёнаи умумӣ, ки дар даври чорум ҷойҳои якум, дуюм, сеюм ва Шоҳҷоизаро сазовор гардидаанд, ба омӯзгорони онҳо тибқи тартиби муқарраргардида аз ҳисоби маблағҳои фонди захиравии Президенти Ҷумҳурии Тоҷикистон ҷоиза ва мукофоти пулӣ дода мешавад.</span></div>
+
+    <div class="num-p"><span class="n">41.</span><span class="t">Ғолибони даври 1, 2 ва 3 аз ҷониби мақомоти иҷроияи ҳокимияти давлатии ВМКБ, вилоятҳои Суғду Хатлон, шаҳри Душанбе ва шаҳру ноҳияҳои тобеи ҷумҳурӣ ба таври моддию маънавӣ ҳавасманд гардонида мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">42.</span><span class="t">Омӯзгороне, ки шогирдони онҳо дар даври ниҳоӣ сазовори ҷойи якум мешаванд, бо нишони «Аълочии маориф ва илми Ҷумҳурии Тоҷикистон» қадр карда мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">43.</span><span class="t">Барои ҳавасмандгардонии ғолибони ҳамаи даврҳои Озмун ва омӯзгорони онҳо тибқи қонунгузории Ҷумҳурии Тоҷикистон ҷалби сарпарастон иҷозат дода мешавад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s10" class="card">
+    <h2 class="section-title"><span class="num">10</span> ТАРТИБИ ДАРЁФТИ ШОҲҶОИЗА</h2>
+
+    <div class="num-p"><span class="n">44.</span><span class="t">Барои дарёфти Шоҳҷоиза довталабоне метавонанд иштирок намоянд, ки дар даври ҷумҳуриявӣ аз рӯйи гурӯҳҳои синну солии пешниҳодшуда ҷойҳои ифтихориро сазовор гардидаанд.</span></div>
+
+    <div class="num-p"><span class="n">45.</span><span class="t">Шоҳҷоиза ба иштирокдоре дода мешавад, ки <b>беш аз 70 фоизи</b> асари «Шоҳнома»-и Абулқосим Фирдавсиро мутолиа ва ҳифз намудааст ва хуб қироат менамояд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s11" class="card">
+    <h2 class="section-title"><span class="num">11</span> ИМТИЁЗҲО</h2>
+
+    <div class="num-p"><span class="n">46.</span><span class="t">Ғолибони даври чорум (ҷойҳои 1, 2, 3) ва барандаи Шоҳҷоиза баъди хатми муассисаи таҳсилоти миёнаи умумӣ, ибтидоии касбӣ, ба ихтисоси интихобкардаи худ <b>бе Озмун ва ба тариқи ройгон</b> ба муассисаҳои таҳсилоти миёна ва олии касбии кишвар қабул карда мешаванд. Тартиби қабули ғолибони даври чоруми Озмун ва барандаи Шоҳҷоизаро Вазорати маориф ва илм, Кумита оид ба таҳсилоти ибтидоӣ ва миёнаи касбӣ муайян менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">47.</span><span class="t">Вазорати маориф ва илм протокол ва санадҳои ғолибони Озмунро дар асоси таҳияи тартиби махсус барои <b>10 сол</b> нигоҳдорӣ намуда, баъдан ба бойгонӣ месупорад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="zam2" class="card">
+    <h2 class="section-title zam"><span class="num">З2</span> ҲАЙАТИ КОМИССИЯИ ОЗМУН</h2>
+
+    <p style="text-align:center;color:var(--muted);font-size:13.5px">
+      Замимаи 2 ба амри Президенти Ҷумҳурии Тоҷикистон<br>
+      аз «29» августи соли 2025, №АП-862
+    </p>
+
+    <p style="margin-top:16px"><b style="color:var(--gold)">Ҳайати комиссияи Озмуни ҷумҳуриявии «Шоҳномахонӣ»:</b></p>
+
+    <ul class="dash">
+      <li>Муовини Сарвазири Ҷумҳурии Тоҷикистон (сарпарасти соҳа), <b>раиси Комиссия</b>;</li>
+      <li>Вазири маориф ва илми Ҷумҳурии Тоҷикистон, <b>муовини раиси Комиссия</b>;</li>
+      <li>Президенти Академияи миллии илмҳои Тоҷикистон, <b>муовини раиси Комиссия</b>;</li>
+      <li>Директори Муассисаи давлатии «Китобхонаи миллӣ»-и Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон, <b>муовини раиси Комиссия</b>;</li>
+      <li>Муовини якуми вазири маориф ва илми Ҷумҳурии Тоҷикистон, <b>котиби Комиссия</b>.</li>
+    </ul>
+
+    <p style="margin-top:14px"><b style="color:var(--gold)">Аъзои Комиссия:</b></p>
+    <ul class="dash">
+      <li>Сардори раёсати маориф, фарҳанг ва иттилооти Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон;</li>
+      <li>Мушовири бахши Ёрдамчии Президенти Ҷумҳурии Тоҷикистон оид ба масъалаҳои рушди иҷтимоӣ ва робита бо ҷомеа;</li>
+      <li>Муовини вазири фарҳанги Ҷумҳурии Тоҷикистон;</li>
+      <li>Раиси Кумита оид ба таҳсилоти ибтидоӣ ва миёнаи касбии назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Раиси Кумитаи телевизион ва радиои назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Раиси Кумитаи кор бо ҷавонон ва варзиши назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Раиси Кумитаи кор бо занон ва оилаи назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Раиси Иттифоқи нависандагони Тоҷикистон;</li>
+      <li>Ректори Донишгоҳи миллии Тоҷикистон;</li>
+      <li>Ректори Донишгоҳи давлатии омӯзгории Тоҷикистон ба номи Садриддин Айнӣ;</li>
+      <li>Директори Институти забон ва адабиёт Академияи миллии илмҳои Тоҷикистон.</li>
+    </ul>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="zam3" class="card">
+    <h2 class="section-title zam"><span class="num">З3</span> ҶОИЗАҲОИ ОЗМУН</h2>
+
+    <p style="text-align:center;color:var(--muted);font-size:13.5px">
+      Замимаи 3 ба амри Президенти Ҷумҳурии Тоҷикистон<br>
+      аз «29» августи соли 2025, №АП-862
+    </p>
+
+    <p style="margin-top:14px">Мукофотҳои пулӣ барои ғолибони Озмун аз рӯйи <b>шаш гурӯҳ ва як номинатсия</b> ба таври зерин муқаррар карда мешаванд:</p>
+
+    
+    <div class="tbl-title">Хонандагони синфҳои 1-4</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+        <tr><td>2</td><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+        <tr><td>3</td><td>Сеюм</td><td class="num-cell">40 000</td><td class="num-cell">3</td><td class="num-cell">120 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">290 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">Хонандагони синфҳои 5-8</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+        <tr><td>2</td><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+        <tr><td>3</td><td>Сеюм</td><td class="num-cell">40 000</td><td class="num-cell">3</td><td class="num-cell">120 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">290 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">Синфҳои 9-11 ва ибтидоии касбӣ</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+        <tr><td>2</td><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+        <tr><td>3</td><td>Сеюм</td><td class="num-cell">40 000</td><td class="num-cell">3</td><td class="num-cell">120 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">290 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">Донишҷӯёни таҳсилоти миёна ва олии касбӣ (бакалавр, магистр)</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+        <tr><td>2</td><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+        <tr><td>3</td><td>Сеюм</td><td class="num-cell">40 000</td><td class="num-cell">3</td><td class="num-cell">120 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">290 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">Омӯзгорон, олимон, аспирантон, унвонҷӯён, докторантҳо</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+        <tr><td>2</td><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+        <tr><td>3</td><td>Сеюм</td><td class="num-cell">40 000</td><td class="num-cell">3</td><td class="num-cell">120 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">290 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">Калонсолон ва намояндагони касбу кори гуногун</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум</td><td class="num-cell">70 000</td><td class="num-cell">1</td><td class="num-cell">70 000</td></tr>
+        <tr><td>2</td><td>Дуюм</td><td class="num-cell">50 000</td><td class="num-cell">2</td><td class="num-cell">100 000</td></tr>
+        <tr><td>3</td><td>Сеюм</td><td class="num-cell">40 000</td><td class="num-cell">3</td><td class="num-cell">120 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">6</td><td class="num-cell">290 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">🏆 ШОҲҶОИЗА</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Гурӯҳ</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Синфҳои 1-4</td><td class="num-cell">140 000</td><td class="num-cell">1</td><td class="num-cell">140 000</td></tr>
+        <tr><td>2</td><td>Синфҳои 5-11</td><td class="num-cell">140 000</td><td class="num-cell">1</td><td class="num-cell">140 000</td></tr>
+        <tr><td>3</td><td>Донишҷӯён, омӯзгорон, калонсолон</td><td class="num-cell">140 000</td><td class="num-cell">1</td><td class="num-cell">140 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">3</td><td class="num-cell">420 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">Маблағ барои омӯзгорони ғолибон</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум, дуюм, сеюм ва Шоҳҷоиза</td><td class="num-cell">20 000</td><td class="num-cell">20</td><td class="num-cell">400 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Ҳамагӣ</td><td class="num-cell">20</td><td class="num-cell">400 000</td></tr></tfoot>
+    </table></div>
+
+    
+    <div class="tbl-title">Хароҷоти иловагӣ</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Хароҷот</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Омода кардани ҷомҳои Шоҳҷоиза, ҷойҳои якум, дуюм, сеюм ва «Диплом»-и ғолибони Озмун ва хароҷоти дигар</td><td class="num-cell">100 000 (сад ҳазор)</td></tr>
+      </tbody>
+    </table></div>
+
+    
+    <div class="tbl-title">💰 МАБЛАҒИ УМУМӢ</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷоиза ва хароҷот</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ (сомонӣ)</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Барои ҷоизаҳо ва Шоҳҷоиза</td><td class="num-cell">39</td><td class="num-cell">2 160 000</td></tr>
+        <tr><td>2</td><td>Барои омӯзгорон</td><td class="num-cell">18 + 2</td><td class="num-cell">400 000</td></tr>
+        <tr><td>3</td><td>Омода кардани ҷомҳо ва дипломҳо</td><td class="num-cell">39 + 39</td><td class="num-cell">100 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">ҲАМАГӢ</td><td class="num-cell">2 660 000</td></tr></tfoot>
+    </table></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  <footer>
+    <div>📜 <span class="gold">Низомномаи Озмуни ҷумҳуриявии «Шоҳномахонӣ»</span></div>
+    <div style="margin-top:6px">Соли 2026 · Ҷумҳурии Тоҷикистон</div>
+    <div style="margin-top:8px;font-size:12px">© 2026 Sharipov · Китобхона · Манбаи дониш</div>
+  </footer>
+
+</div>
+
+<button id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Ба боло">↑</button>
+
+<script>
+  function goBack(){
+    if (history.length > 1) history.back();
+    else location.href = 'index.html';
+  }
+
+  const stBtn = document.getElementById('scrollTop');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 600) stBtn.classList.add('show');
+    else stBtn.classList.remove('show');
+  }, {passive:true});
+
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      const id = a.getAttribute('href').slice(1);
+      const el = document.getElementById(id);
+      if (el){ e.preventDefault(); el.scrollIntoView({behavior:'smooth', block:'start'}); history.replaceState(null,'','#'+id); }
+    });
+  });
+
+  const cv = document.getElementById('stars');
+  const ctx = cv.getContext('2d');
+  let W, H, stars=[], shooters=[], raf, paused=false;
+  const COLORS = ['#ffffff','#ffe9b8','#bfe3ff','#fff4d4'];
+
+  function resize(){
+    W = cv.width = innerWidth * devicePixelRatio;
+    H = cv.height = innerHeight * devicePixelRatio;
+    cv.style.width = innerWidth+'px';
+    cv.style.height = innerHeight+'px';
+    const n = Math.min(120, Math.floor(innerWidth*innerHeight/12000));
+    stars = Array.from({length:n}, () => ({
+      x: Math.random()*W, y: Math.random()*H,
+      r: (Math.random()*1.4 + 0.3) * devicePixelRatio,
+      a: Math.random()*Math.PI*2,
+      sp: 0.008 + Math.random()*0.02,
+      c: COLORS[Math.floor(Math.random()*COLORS.length)],
+      big: Math.random() < 0.06
+    }));
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  function draw(){
+    if (paused){ raf = requestAnimationFrame(draw); return; }
+    ctx.clearRect(0,0,W,H);
+    for (const s of stars){
+      s.a += s.sp;
+      const tw = 0.5 + 0.5*Math.sin(s.a);
+      ctx.globalAlpha = 0.35 + tw*0.55;
+      ctx.fillStyle = s.c;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * (s.big? 1.8 : 1), 0, Math.PI*2);
+      ctx.fill();
+      if (s.big && tw > 0.85){
+        ctx.globalAlpha = (tw-0.85)*2;
+        ctx.fillRect(s.x - s.r*4, s.y - s.r*0.3, s.r*8, s.r*0.6);
+        ctx.fillRect(s.x - s.r*0.3, s.y - s.r*4, s.r*0.6, s.r*8);
+      }
+    }
+    if (Math.random() < 0.002) shooters.push({
+      x: Math.random()*W*0.7, y: Math.random()*H*0.4,
+      vx: (4+Math.random()*4)*devicePixelRatio, vy: (1.5+Math.random()*2)*devicePixelRatio,
+      life: 1
+    });
+    for (let i=shooters.length-1;i>=0;i--){
+      const sh = shooters[i];
+      sh.x += sh.vx; sh.y += sh.vy; sh.life -= 0.015;
+      if (sh.life<=0){ shooters.splice(i,1); continue; }
+      ctx.globalAlpha = sh.life;
+      const g = ctx.createLinearGradient(sh.x, sh.y, sh.x-sh.vx*8, sh.y-sh.vy*8);
+      g.addColorStop(0,'rgba(255,255,255,1)');
+      g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2*devicePixelRatio;
+      ctx.beginPath(); ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(sh.x-sh.vx*8, sh.y-sh.vy*8); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    raf = requestAnimationFrame(draw);
+  }
+  draw();
+
+  document.addEventListener('visibilitychange', () => {
+    paused = document.hidden;
+  });
+</script>
+
+<script src="smartmaktab-portal-bridge.js"></script>
+</body>
+</html>

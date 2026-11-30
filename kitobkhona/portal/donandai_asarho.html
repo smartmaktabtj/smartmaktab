@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="tg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<title>Озмуни «Донандаи беҳтарини асарҳои Пешвои миллат» · Низомнома</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+
+<style>
+  :root{
+    --bg:#0a0e1a;
+    --bg2:#11172a;
+    --panel:#151b30;
+    --panel2:#1a2240;
+    --line:#243154;
+    --text:#e7ecf7;
+    --muted:#8a94b8;
+    --gold:#f0c674;
+    --gold2:#ffd989;
+    --gold-soft:rgba(240,198,116,.15);
+    --red:#dc2626;
+    --red2:#ef4444;
+    --green:#10b981;
+    --green2:#34d399;
+    --green-soft:rgba(16,185,129,.12);
+    --red-soft:rgba(220,38,38,.12);
+    --shadow:0 8px 32px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:"Vazirmatn","Segoe UI",system-ui,-apple-system,sans-serif;
+    line-height:1.7;font-size:16px;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+  #stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+  
+  .flag-stripe{position:fixed;top:0;left:0;right:0;height:3px;z-index:50;
+    background:linear-gradient(90deg,
+      var(--red) 0%, var(--red) 33%,
+      #fff 33%, #fff 50%,
+      var(--gold) 50%, var(--gold) 56%,
+      #fff 56%, #fff 67%,
+      var(--green) 67%, var(--green) 100%);}
+
+  .wrap{position:relative;z-index:1;max-width:820px;margin:0 auto;
+    padding:calc(env(safe-area-inset-top,0) + 12px) 16px calc(env(safe-area-inset-bottom,0) + 80px);}
+
+  .topbar{position:sticky;top:0;z-index:20;
+    display:flex;align-items:center;gap:10px;
+    padding:10px 14px;margin:-12px -16px 16px;
+    background:rgba(10,14,26,.85);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);}
+  .back-btn{display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel);color:var(--green2);
+    border:1px solid var(--line);padding:8px 14px;border-radius:12px;
+    font-size:15px;font-weight:600;cursor:pointer;transition:.2s;}
+  .back-btn:hover,.back-btn:active{background:var(--panel2);transform:translateX(-2px)}
+  .topbar-title{flex:1;text-align:center;font-size:14px;font-weight:600;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  .hero{text-align:center;padding:8px 0 16px;animation:fadeUp .7s ease both;}
+  .hero img{max-width:min(100%,360px);height:auto;
+    filter:drop-shadow(0 12px 28px rgba(16,185,129,.4));
+    border-radius:50%;
+    background:radial-gradient(ellipse at center,#fffbe8 0%,#fef3c7 70%,transparent 100%);
+    padding:8px;}
+  .hero h1{margin:18px 0 4px;font-size:22px;line-height:1.3;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 50%,#fff4d4 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    font-weight:800;letter-spacing:.3px;}
+  .hero h2{margin:6px 0;font-size:17px;color:var(--text);font-weight:600;}
+  .hero .meta{margin-top:10px;color:var(--muted);font-size:13px;}
+  .hero .meta b{color:var(--green2)}
+  .hero .anniv{display:inline-block;margin-top:10px;padding:6px 16px;border-radius:99px;
+    background:linear-gradient(135deg,var(--red),var(--green));color:#fff;font-weight:700;font-size:13px;
+    box-shadow:0 4px 14px rgba(220,38,38,.3);}
+
+  .card{background:linear-gradient(180deg,var(--panel) 0%,var(--bg2) 100%);
+    border:1px solid var(--line);border-radius:18px;
+    padding:18px;margin:16px 0;box-shadow:var(--shadow);
+    animation:fadeUp .6s ease both;}
+
+  .toc-title{text-align:center;font-size:18px;color:var(--gold);font-weight:700;
+    margin:6px 0 16px;letter-spacing:.4px;}
+  .toc{display:grid;gap:8px}
+  .toc a{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;
+    background:var(--bg2);border:1px solid var(--line);
+    color:var(--text);text-decoration:none;font-size:15px;transition:.2s;}
+  .toc a:hover,.toc a:active{background:var(--gold-soft);border-color:var(--gold);
+    color:var(--gold2);transform:translateX(3px);}
+  .toc-num{flex-shrink:0;width:30px;height:30px;border-radius:9px;
+    background:var(--gold);color:#1a1303;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;}
+  .toc-zam .toc-num{background:var(--green);color:#fff}
+  .toc-q .toc-num{background:var(--red);color:#fff}
+
+  section{scroll-margin-top:80px;margin:24px 0;}
+  h2.section-title{display:flex;align-items:center;gap:12px;
+    font-size:18px;color:var(--gold);font-weight:700;
+    margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid var(--gold);letter-spacing:.3px;}
+  h2.section-title .num{flex-shrink:0;width:34px;height:34px;border-radius:10px;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--gold2) 100%);
+    color:#1a1303;display:flex;align-items:center;justify-content:center;
+    font-size:16px;font-weight:800;box-shadow:0 4px 12px rgba(240,198,116,.25);}
+  .section-title.zam{color:var(--green2);border-bottom-color:var(--green)}
+  .section-title.zam .num{background:linear-gradient(135deg,var(--green),var(--green2));color:#fff;
+    box-shadow:0 4px 12px rgba(16,185,129,.3);}
+  .section-title.q{color:#fca5a5;border-bottom-color:var(--red)}
+  .section-title.q .num{background:linear-gradient(135deg,var(--red),var(--red2));color:#fff;
+    box-shadow:0 4px 12px rgba(220,38,38,.3);}
+
+  p{margin:10px 0;color:var(--text);text-align:justify}
+  .num-p{display:flex;gap:12px;margin:14px 0;
+    padding:12px 14px;border-radius:12px;
+    background:rgba(255,255,255,.02);
+    border-left:3px solid var(--gold);}
+  .num-p .n{flex-shrink:0;color:var(--gold);font-weight:700;font-size:15px;min-width:38px;}
+  .num-p .t{flex:1;text-align:justify}
+
+  ul.dash{list-style:none;padding:0;margin:10px 0}
+  ul.dash li{position:relative;padding:6px 0 6px 22px;color:var(--text);}
+  ul.dash li::before{content:"";position:absolute;left:0;top:14px;
+    width:10px;height:2px;background:var(--gold);border-radius:2px;}
+  ol.cyr{padding-left:22px;margin:10px 0}
+  ol.cyr li{margin:6px 0}
+
+  .note{margin:14px 0;padding:12px 14px;border-radius:12px;
+    background:var(--green-soft);border-left:3px solid var(--green);
+    color:var(--text);font-size:14.5px;}
+  .note b{color:var(--green2)}
+
+  
+  .tbl-title{margin:18px 0 8px;font-weight:700;color:var(--gold2);
+    font-size:15px;padding-left:8px;border-left:3px solid var(--gold);}
+  .tbl-wrap{overflow-x:auto;margin:8px 0 14px;border-radius:12px;
+    border:1px solid var(--line);background:var(--bg2)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:480px;}
+  thead th{background:linear-gradient(180deg,var(--panel2) 0%,var(--panel) 100%);
+    color:var(--gold);text-align:left;padding:10px 12px;font-weight:700;
+    border-bottom:2px solid var(--gold);white-space:nowrap;}
+  tbody td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(255,255,255,.03)}
+  tfoot td{padding:10px 12px;background:var(--gold-soft);
+    font-weight:700;color:var(--gold2);border-top:2px solid var(--gold);}
+  .num-cell{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+  
+  details{margin:12px 0;border:1px solid var(--line);border-radius:14px;
+    background:var(--bg2);overflow:hidden;transition:.2s;}
+  details[open]{border-color:var(--red);box-shadow:0 4px 16px rgba(220,38,38,.15)}
+  details summary{cursor:pointer;list-style:none;padding:14px 16px;
+    font-weight:700;color:#fca5a5;display:flex;align-items:center;gap:10px;
+    user-select:none;transition:.2s;}
+  details summary::-webkit-details-marker{display:none}
+  details summary::after{content:"▼";margin-left:auto;font-size:12px;
+    transition:transform .25s;color:var(--muted)}
+  details[open] summary::after{transform:rotate(180deg);color:#fca5a5}
+  details summary:hover{background:rgba(220,38,38,.06)}
+  details .body{padding:0 12px 14px}
+  details .body .q-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+  details .body .q-item{
+    display:flex;gap:10px;padding:10px 12px;border-radius:10px;
+    background:rgba(255,255,255,.025);transition:.15s;
+    font-size:14.5px;line-height:1.65;
+  }
+  details .body .q-item:hover{background:rgba(220,38,38,.06)}
+  details .body .q-item .qn{
+    flex-shrink:0;color:var(--gold);font-weight:800;font-size:13.5px;
+    min-width:30px;text-align:right;
+  }
+  details .body .q-item .qt{flex:1;color:var(--text);text-align:justify}
+
+  .summary-badge{
+    display:inline-block;padding:3px 10px;border-radius:99px;
+    background:var(--red);color:#fff;font-size:11.5px;font-weight:800;
+    margin-left:auto;margin-right:30px;
+  }
+
+  .to-top{display:inline-flex;align-items:center;gap:6px;
+    margin-top:14px;padding:8px 14px;border-radius:10px;
+    background:transparent;border:1px solid var(--line);
+    color:var(--muted);font-size:13px;text-decoration:none;transition:.2s;}
+  .to-top:hover{color:var(--gold);border-color:var(--gold)}
+  #scrollTop{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom,0) + 18px);z-index:30;
+    width:48px;height:48px;border-radius:50%;border:none;
+    background:linear-gradient(135deg,var(--green) 0%,var(--green2) 100%);
+    color:#fff;font-size:22px;font-weight:800;cursor:pointer;
+    box-shadow:0 6px 20px rgba(16,185,129,.45);
+    opacity:0;pointer-events:none;transition:.3s;}
+  #scrollTop.show{opacity:1;pointer-events:auto}
+  #scrollTop:hover{transform:translateY(-3px)}
+
+  footer{margin:30px 0 0;padding:18px 0;text-align:center;
+    color:var(--muted);font-size:13px;border-top:1px solid var(--line);}
+  footer .gold{color:var(--gold)}
+  footer .green{color:var(--green2)}
+
+  .budget-final{text-align:center;margin:20px 0;padding:20px;
+    background:linear-gradient(135deg,var(--gold-soft),var(--green-soft));
+    border:2px solid var(--gold);border-radius:18px;}
+  .budget-final .label{color:var(--muted);font-size:13px;letter-spacing:1px;text-transform:uppercase}
+  .budget-final .sum{margin-top:8px;font-size:28px;font-weight:800;
+    background:linear-gradient(135deg,var(--gold),var(--gold2),#fff4d4);
+    -webkit-background-clip:text;background-clip:text;color:transparent;}
+  .budget-final .words{margin-top:6px;color:var(--gold);font-size:13.5px;font-style:italic}
+
+  
+  .q-search{margin:14px 0;display:flex;gap:8px;align-items:center;
+    background:var(--bg2);border:1px solid var(--line);border-radius:12px;
+    padding:6px 10px;}
+  .q-search input{flex:1;background:transparent;border:none;outline:none;
+    color:var(--text);font-size:15px;padding:8px;
+    font-family:inherit;}
+  .q-search input::placeholder{color:var(--muted)}
+  .q-search .icon{color:var(--gold);font-size:16px}
+  .q-search .count{font-size:12px;color:var(--muted);padding:0 8px}
+  .q-item.hide{display:none}
+  details.empty-block{opacity:.4}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+  @media (max-width:480px){
+    body{font-size:15px}
+    .hero h1{font-size:19px}
+    .hero h2{font-size:15px}
+    h2.section-title{font-size:16px}
+    .toc a{font-size:14px;padding:11px 12px}
+    .num-p{padding:10px 12px;font-size:14.5px}
+    .num-p .n{min-width:32px}
+    .budget-final .sum{font-size:23px}
+    details summary{padding:12px 14px;font-size:14px}
+    details .body .q-item{font-size:14px;padding:9px 11px}
+  }
+</style>
+
+<style id="app-scrollbar-policy">
+html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
+*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important;background:transparent!important}
+</style>
+<style id="kk-content-protection">body,button,a,*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable="true"],.allow-select{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}img{-webkit-user-drag:none}</style>  <link rel="stylesheet" href="assets/css/desktop-layout.css">
+<script src="config.js"></script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</head>
+<body>
+
+<div class="flag-stripe"></div>
+<canvas id="stars"></canvas>
+
+<div class="wrap">
+
+  <div class="topbar">
+    <button class="back-btn" onclick="goBack()">← Бозгашт</button>
+    <div class="topbar-title">«Донандаи беҳтарини асарҳои Пешвои миллат» · 2026</div>
+  </div>
+
+  <div class="hero">
+    <img src="donandai_banner.jpg" alt="Озмуни Донандаи беҳтарини асарҳои Пешвои миллат 2026">
+    <h1>НИЗОМНОМАИ</h1>
+    <h2>Озмуни ҷумҳуриявии «Донандаи беҳтарини асарҳои Пешвои миллат»</h2>
+    <div class="meta">
+      Байни донишҷӯёни муассисаҳои таҳсилоти миёна ва олии касбӣ<br>
+      Бо қарори Шӯрои илмӣ-методии МД «Китобхонаи миллӣ» · соли <b>2026</b>, №___
+    </div>
+    <div class="anniv">🇹🇯 Ба ифтихори 35-солагии Истиқлолияти давлатии Ҷумҳурии Тоҷикистон</div>
+  </div>
+
+  <div class="card" id="toc">
+    <div class="toc-title">📑 МУНДАРИҶА</div>
+    <nav class="toc">
+      <a href="#s1"><span class="toc-num">1</span> Муқаррароти умумӣ</a>
+      <a href="#s2"><span class="toc-num">2</span> Сарпараст ва масъулони Озмун</a>
+      <a href="#s3"><span class="toc-num">3</span> Комиссияи Озмун</a>
+      <a href="#s4"><span class="toc-num">4</span> Тартиби баргузории Озмун</a>
+      <a href="#s5"><span class="toc-num">5</span> Шартҳои иштирок дар Озмун</a>
+      <a href="#s6"><span class="toc-num">6</span> Талабот ба иштирокдорон</a>
+      <a href="#s7"><span class="toc-num">7</span> Меъёри арзёбии ғолибон</a>
+      <a href="#s8"><span class="toc-num">8</span> Ҳайати ҳакамон</a>
+      <a href="#s9"><span class="toc-num">9</span> Таъминоти молиявии Озмун</a>
+      <a href="#s10"><span class="toc-num">10</span> Тартиби дарёфти ҷойи якум</a>
+      <a href="#s11"><span class="toc-num">11</span> Имтиёзҳо</a>
+      <a href="#zam1" class="toc-zam"><span class="toc-num">З1</span> Ҳайати Комиссияи Озмун</a>
+      <a href="#zam2" class="toc-zam"><span class="toc-num">З2</span> Ҷоизаҳои Озмун</a>
+      <a href="#zam3" class="toc-q"><span class="toc-num">❓</span> 300 саволҳои тавсиявӣ</a>
+    </nav>
+  </div>
+
+  
+  <section id="s1" class="card">
+    <h2 class="section-title"><span class="num">1</span> МУҚАРРАРОТИ УМУМӢ</h2>
+
+    <div class="num-p"><span class="n">1.1.</span><span class="t">Озмуни ҷумҳуриявии «Донандаи беҳтарини асарҳои Пешвои миллат» (минбаъд — <b>Озмун</b>) дар асоси Амри Президенти Ҷумҳурии Тоҷикистон аз <b>2 январи соли 2026, №АП-952</b> дар бораи тасдиқи Ҷадвали баргузории ҷашну солгардҳо, фестивалу намоишҳо, иду озмунҳои фарҳангию маърифатӣ ва анъанаю ҳунарҳои мардумӣ дар Ҷумҳурии Тоҷикистон барои соли 2026 ва ба ифтихори <b>35-солагии Истиқлолияти давлатии Ҷумҳурии Тоҷикистон</b> баргузор карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">1.2.</span><span class="t">Озмун бо мақсади арҷгузорӣ ба таърихи пурифтихори миллати тоҷик, омӯзиши амиқу ҳамаҷонибаи корнамоиҳои мондагор ва фаъолияти шоистаи <b>Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат, Президенти Ҷумҳурии Тоҷикистон муҳтарам Эмомалӣ Раҳмон</b> дар роҳи наҷоти давлат, таҳкими ваҳдати миллӣ, эъмори давлати демократӣ, ҳуқуқбунёд, дунявӣ ва ягонаи Тоҷикистон дар шароити нави таърихӣ, дарёфти чеҳраҳои нави суханвару сухандон, арҷ гузоштан ба арзишҳои миллию фарҳангӣ, инкишофи қобилияти эҷодӣ, таҳкими эҳсоси худогоҳию худшиносӣ, ифтихори миллӣ, тақвияти қобилияти кордониву роҳбарӣ, омӯзиши ҳамаҷонибаи <b>Мактаби давлатдории Эмомалӣ Раҳмон</b> миёни қишри ҷавони аҳолии кишвар, бахусус донишҷӯёни муассисаҳои таҳсилоти миёна ва олии касбӣ доир мегардад.</span></div>
+
+    <div class="num-p"><span class="n">1.3.</span><span class="t">Озмун барои рӯй овардан ба ҳувияти миллӣ, зиракии сиёсӣ, худшиносию меҳанпарастӣ ва дар маҷмуъ эҳтирому шукргузорӣ аз истиқлоли сиёсӣ ва ба ин васила ҷалби ҷовонон ба омӯзиши осори пурғановати Пешвои миллат нақши созгор хоҳад дошт.</span></div>
+
+    <div class="num-p"><span class="n">1.4.</span><span class="t">Иштирокчиёни Озмун — <b>донишҷӯёни муассисаҳои таҳсилоти миёнаи касбӣ ва олии касбӣ (бакалавр, магистр)</b> мебошанд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s2" class="card">
+    <h2 class="section-title"><span class="num">2</span> САРПАРАСТ ВА МАСЪУЛОНИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">2.1.</span><span class="t">Сарпарасти Озмун — <b>Муассисаи давлатии «Китобхонаи миллӣ»</b>-и Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон (минбаъд — <b>Китобхонаи миллӣ</b>).</span></div>
+
+    <div class="num-p"><span class="n">2.2.</span><span class="t">Масъулони баргузории Озмун: Китобхонаи миллӣ, вазоратҳои маориф ва илм, фарҳанг, кумитаҳо оид ба таҳсилоти ибтидоӣ ва миёнаи касбӣ, телевизион ва радио, кор бо ҷавонон ва варзиш, Академияи миллии илмҳои Тоҷикистон, Иттифоқи нависандагони Тоҷикистон ва Академияи идоракунии давлатии назди Президенти Ҷумҳурии Тоҷикистон.</span></div>
+
+    <div class="num-p"><span class="n">2.3.</span><span class="t">Вазоратҳои маориф ва илм, фарҳанг, кумитаҳо, Академияи миллии илмҳо ва Иттифоқи нависандагони Тоҷикистон дар тартиб ҷалби иштирокчиён ва таъмини ҳузури ҳайати ҳакамон дар чорабиниҳои баргузории Озмун иштирок мекунанд.</span></div>
+
+    <div class="num-p"><span class="n">2.4.</span><span class="t">Ректорон (директорон)-и муассисаҳои таҳсилоти миёна, олии касбӣ ва роҳбарони мақомоти иҷроияи ҳокимияти давлатии шаҳру ноҳияҳо ҷиҳати дар сатҳи баланд ташкил ва баргузор кардани <b>даври якуми Озмун</b> масъул мебошанд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s3" class="card">
+    <h2 class="section-title"><span class="num">3</span> КОМИССИЯИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">3.1.</span><span class="t">Барои гузаронидани Озмун <b>Комиссияи Озмуни ҷумҳуриявӣ</b> ташкил дода шуда, ҳайати он аз ҷониби директори Китобхонаи миллӣ тасдиқ карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">3.2.</span><span class="t">Комиссия аз <b>раис, муовин, аъзо ва котибот</b> иборат мебошад.</span></div>
+
+    <div class="num-p"><span class="n">3.3.</span><span class="t">Ваколатҳои Комиссияи Озмун:
+      <ul class="dash">
+        <li>таҳияи ҷадвали баргузории Озмун ва назорати он;</li>
+        <li>тасдиқи тартиб, талабот ва тавзеҳот оид ба Озмун;</li>
+        <li>пешниҳоди ҳайати ҳакамон барои даври дуюми Озмун;</li>
+        <li>бо ширкати ҳайати ҳакамон гузаронидани семинари машваратӣ;</li>
+        <li>назорати риояи талабот ва пешниҳоди тавсияҳо ба довталабон;</li>
+        <li>омӯзиш ва тавсияи ҳуҷҷатҳои иштирокдорон ба даври ниҳоӣ;</li>
+        <li>баррасии пешниҳодҳои ҳайати ҳакамон ва арзу шикоятҳои иштирокдорон;</li>
+        <li>тасдиқ ва эълони натиҷаи хулосаи ҳайати ҳакамони даври дуюм.</li>
+      </ul>
+    </span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s4" class="card">
+    <h2 class="section-title"><span class="num">4</span> ТАРТИБИ БАРГУЗОРИИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">4.1.</span><span class="t">Озмун аз <b>ду давр</b> иборат буда, аз моҳи май то октябри соли 2026 ба таври зайл ташкил ва гузаронида мешавад:
+      <ul class="dash">
+        <li><b>Даври якум</b> — моҳи май дар муассисаҳои таҳсилоти миёна ва олии касбӣ;</li>
+        <li><b>Даври дуюм</b> — ҳафтаи якуми моҳи октябр барои ғолибони ҷойҳои якум, дуюм ва сеюми даври якум — дар Китобхонаи миллӣ.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">4.2.</span><span class="t">Протоколи ҷамъбасти даври якум ба Комиссияи Озмун бо тасдиқи ректорон (директорон) ва имзои раисони ҳакамони даври якум пешниҳод мешавад.</span></div>
+
+    <div class="num-p"><span class="n">4.3.</span><span class="t">Шумораи ғолибони даври якум, ки ба даври дуюм пешниҳод мешаванд, набояд <b>аз 3 нафар зиёд</b> бошад.</span></div>
+
+    <div class="num-p"><span class="n">4.4.</span><span class="t">Иштирокдорон новобаста аз зодгоҳ ва маҳалли зисташон <b>аз номи муассисаи таълимӣ</b>, ки дар он донишҷӯ мебошанд, баромад мекунанд.</span></div>
+
+    <div class="num-p"><span class="n">4.5.</span><span class="t">Ҷараёни баргузории даври якум тавассути шабакаҳои иҷтимоии интернетӣ ва телевизиону радиоҳои маҳаллӣ, даври дуюм — тавассути шабакаҳои телевизион ва радиои ҷумҳуриявӣ инъикос карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">4.6.</span><span class="t">Муҳлати пешниҳоди ҳуҷҷатҳои ғолибони даври якум барои иштирок дар даври дуюм ба Комиссияи Озмун — <b>то 14 сентябри соли 2026</b>.</span></div>
+
+    <div class="num-p"><span class="n">4.7.</span><span class="t">Дар даври дуюми Озмун ғолибони даври якум ба <b>ду гурӯҳ</b> ҷудо гардида, иштирок менамоянд:
+      <ol class="cyr">
+        <li><b>Гурӯҳи якум</b> — миёни донишҷӯёни муассисаҳои таҳсилоти миёнаи касбӣ;</li>
+        <li><b>Гурӯҳи дуюм</b> — миёни донишҷӯёни муассисаҳои таҳсилоти олии касбӣ.</li>
+      </ol>
+    </span></div>
+
+    <div class="num-p"><span class="n">4.8.</span><span class="t">Китобхонаи миллӣ, вазоратҳои маориф ва илм, фарҳанг, кумитаҳо, Академияи миллии илмҳо, Иттифоқи нависандагони Тоҷикистон, Донишгоҳи миллии Тоҷикистон ва Академияи идоракунии давлатии назди Президенти Ҷумҳурии Тоҷикистон масъули гузаронидани маросими тантанавии супоридани ҷоизаҳо ба ғолибони Озмун мебошанд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s5" class="card">
+    <h2 class="section-title"><span class="num">5</span> ШАРТҲОИ ИШТИРОК ДАР ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">5.1.</span><span class="t">Дар Озмун <b>донишҷӯёни муассисаҳои таҳсилоти миёна ва олии касбӣ</b> (магистр ва бакалавр) иштирок карда метавонанд.</span></div>
+
+    <div class="num-p"><span class="n">5.2.</span><span class="t">Шартҳои ташкил ва баргузории Озмун аз ҷониби Комиссияи Озмун назорат карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">5.3.</span><span class="t">Дар вақти холгузорӣ ба <b>савияи дониш</b> ва баёни мантиқии муҳтавои асарҳои Пешвои миллат ва амалӣ гардидаи рӯйдодҳои фарҳангии миллӣ, ки бевосита бо ибтикори Президенти Ҷумҳурии Тоҷикистон муҳтарам Эмомалӣ Раҳмон ба вуҷуд пайвастаанд, <b>бартарӣ</b> дода мешавад.</span></div>
+
+    <div class="num-p"><span class="n">5.4.</span><span class="t">Озмун бо забонҳои <b>тоҷикӣ ва русӣ</b> баргузор мегардад.</span></div>
+
+    <div class="num-p"><span class="n">5.5.</span><span class="t">Дар даври дуюм иштирокдорон <b>маълумотномаи худро</b> бо тасдиқи роҳбарияти муассиса ва нусхаи протоколи даври якум ба Комиссияи Озмун ба таври хаттӣ пешниҳод менамоянд (ҳуҷҷатҳои мазкур дар <b>ду нусха</b>).</span></div>
+
+    <div class="num-p"><span class="n">5.6.</span><span class="t">Раёсати муассисаҳои таҳсилоти миёна ва олии касбӣ як нафарро <b>котиби масъул</b>-и даври якуми Озмун таъйин менамоянд. Котиби масъул вақт ва ҷойи баргузории Озмунро ба иштирокдорон хатман хабар медиҳад.</span></div>
+
+    <div class="num-p"><span class="n">5.7.</span><span class="t">Ғолибони даври дуюми Озмун, ки сазовори ҷойҳои якум, дуюм ва сеюм мегарданд, <b>то се соли оянда</b> дар Озмуни «Донандаи беҳтарини асарҳои Пешвои миллат» ҳуқуқи иштирок карданро надоранд.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s6" class="card">
+    <h2 class="section-title"><span class="num">6</span> ТАЛАБОТ БА ИШТИРОКДОРОНИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">6.1.</span><span class="t">Дониши азбарнамудаи иштирокдорони Озмун тибқи мазмуни асарҳои Пешвои миллат муайян карда мешавад, аз ҷумла:
+      <ul class="dash">
+        <li>донистани маълумоти муфассал доир ба <b>асарҳои Пешвои миллат</b>;</li>
+        <li>донистани маълумот оид ба <b>ҳаёт ва фаъолияти</b> Пешвои миллат;</li>
+        <li>баёни порчаҳои муҳимми асарҳо, асосноккунии дастовардҳо, корнамоӣ ва ободкориҳои Пешвои миллат;</li>
+        <li>зикри нуктаҳои муҳим доир ба саҳми Пешвои муаззами миллат дар ҳалли масъалаҳои <b>башарӣ — глобалии сайёра</b>;</li>
+        <li>донистани санадҳои муҳимми меъёрии ҳуқуқӣ оид ба мақоми Пешвои миллат, Президенти Ҷумҳурии Тоҷикистон ва Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+        <li>донистани мероси таърихию фарҳангӣ ва моддиву маънавии халқи тоҷик;</li>
+        <li>донистани сарчашмаҳои таърихӣ ва асарҳои илмиву бадеӣ, ки дар асарҳои Пешвои миллат истифода шудаанд;</li>
+        <li>қобилияти <b>суханварӣ, озодбаёнӣ ва ровигӣ</b>.</li>
+      </ul>
+    </span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s7" class="card">
+    <h2 class="section-title"><span class="num">7</span> МЕЪЁРИ АРЗЁБИИ ҒОЛИБОНИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">7.1.</span><span class="t">Ҳайати ҳакамони Озмун ба савияи дониши сиёсию фарҳангии иштирокдорон аз рӯйи меъёрҳои зерин баҳо медиҳанд:
+      <ul class="dash">
+        <li>ба ҳар як довталаб барои муаррифии ҳаёту фаъолият, мактаби давлатдорӣ, пешниҳодҳои сатҳи ҷаҳонӣ ва китобҳои Пешвои миллат, инчунин асарҳои дигари таърихӣ — <b>то 10 дақиқа</b> вақт дода мешавад;</li>
+        <li>ҷадвали баҳогузорӣ — <b>10-хола</b>:
+          <ul class="dash" style="margin-top:6px">
+            <li><b>10 хол</b> — донистани ҳаёту фаъолият, хизматҳои шоиста ва корнамоиҳои Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат, Президенти Ҷумҳурии Тоҷикистон муҳтарам Эмомалӣ Раҳмон;</li>
+            <li><b>8 хол</b> — ҷавоби аз хуб болотар;</li>
+            <li><b>6 хол</b> — ҷавоби хуб;</li>
+            <li><b>4 хол</b> — ҷавоби аз миёна беҳтар;</li>
+            <li><b>3 хол</b> — ҷавоби миёна;</li>
+            <li>барои ҷавоби <b>ғайриқаноатбахш</b> хол гузошта намешавад.</li>
+          </ul>
+        </li>
+      </ul>
+    </span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s8" class="card">
+    <h2 class="section-title"><span class="num">8</span> ҲАЙАТИ ҲАКАМОН</h2>
+
+    <div class="num-p"><span class="n">8.1.</span><span class="t">Ҳайати ҳакамони даври якуми Озмунро <b>ректорон (директорон)</b>-и муассисаҳои таҳсилоти миёна ва олии касбӣ бо санади дахлдор тасдиқ менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">8.2.</span><span class="t">Ҳайати ҳакамон амалҳои зеринро иҷро мекунанд:
+      <ul class="dash">
+        <li>саводу дониш ва маҳорату истеъдоди довталабонро натиҷагирӣ мекунанд;</li>
+        <li>холҳоро муқаррар карда, бо овоздиҳии кушода ғолибонро муайян менамоянд;</li>
+        <li>натиҷаи Озмунро дар протокол дарҷ карда, бо имзои аъзои ҳакамон тасдиқ менамоянд.</li>
+      </ul>
+    </span></div>
+
+    <div class="num-p"><span class="n">8.3.</span><span class="t">Ба ҳайати ҳакамон <b>олимону адибон, роҳбарони китобхонаҳо ва омӯзгорон</b> ворид мешаванд. Шумораи ҳайати ҳакамон набояд <b>аз 5 нафар зиёд</b> бошад.</span></div>
+
+    <div class="num-p"><span class="n">8.4.</span><span class="t">Хулосаи ҳайати ҳакамони даври дуюм дар Комиссияи Озмун баррасӣ ва тасдиқ карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">8.5.</span><span class="t">Комиссияи Озмун дар ҳолати ҷавобгӯ набудани хулосаи ҳайати ҳакамон ба талаботи Низомнома (ҳолатҳои истисноӣ ё иштибоҳҳои техникӣ) <b>ҳуқуқи бекор кардани онро дорад</b>.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s9" class="card">
+    <h2 class="section-title"><span class="num">9</span> ТАЪМИНОТИ МОЛИЯВИИ ОЗМУН</h2>
+
+    <div class="num-p"><span class="n">9.1.</span><span class="t">Хароҷоти даври якум, сафарбаркунии ғолибон ба даври дуюм ва будубоши онҳо дар шаҳри Душанбе аз суратҳисоби муассисаҳои таҳсилоти миёнаи касбӣ ва олии касбӣ ва дигар сарчашмаҳои маблағгузорӣ пардохт карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">9.2.</span><span class="t">Ғолибони даври якум ва дуюми Озмун, инчунин иштирокдорони фаъоли он аз ҷониби Вазорати маориф ва илм ва муассисаҳои таҳсилоти миёна ва олии касбӣ ба таври моддиву маънавӣ ҳавасманд гардонида мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">9.3.</span><span class="t">Хароҷоти баргузории чорабинии даври дуюми Озмун аз суратҳисоби махсуси <b>Китобхонаи миллӣ</b> пардохт карда мешавад.</span></div>
+
+    <div class="num-p"><span class="n">9.4.</span><span class="t">Ба ғолибон ва иштирокдорони фаъолии даври дуюми Озмун аз ҳисоби маблағҳои пешбинигардидаи Китобхонаи миллӣ, Вазорати маориф ва илм, Кумита оид ба таҳсилоти ибтидоӣ ва миёнаи касбӣ ва Кумитаи иттифоқи касабаи кормандони маориф ва илм <b>ҷоиза ва мукофоти пулӣ</b> дода мешавад.</span></div>
+
+    <div class="num-p"><span class="n">9.5.</span><span class="t">Барои ҳавасмандгардонии ғолибони ҳар ду даври Озмун тибқи қонунгузории Ҷумҳурии Тоҷикистон ҷалби <b>сарпарастон</b> иҷозат дода мешавад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s10" class="card">
+    <h2 class="section-title"><span class="num">10</span> ТАРТИБИ ДАРЁФТИ ҶОЙИ ЯКУМ</h2>
+
+    <div class="num-p"><span class="n">10.1.</span><span class="t">Ҷойи якум ба иштирокдоре дода мешавад, ки <b>беш аз 90% асарҳои</b> Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат, Президенти Ҷумҳурии Тоҷикистон муҳтарам Эмомалӣ Раҳмонро <b>мутолиа ва ҳифз намудааст</b>.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="s11" class="card">
+    <h2 class="section-title"><span class="num">11</span> ИМТИЁЗҲО</h2>
+
+    <div class="num-p"><span class="n">11.1.</span><span class="t">Ғолибони даври дуюм (ҷойҳои <b>1, 2, 3</b>) баъди хатми зинаи бакалавриати муассисаҳои таҳсилоти олии касбӣ <b>бе супоридани имтиҳон</b>, бо тавсияномаи Вазорати маориф ва илми Ҷумҳурии Тоҷикистон барои идомаи таҳсил дар зинаи <b>магистратураи Академияи идоракунии давлатии назди Президенти Ҷумҳурии Тоҷикистон</b> қабул карда мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">11.2.</span><span class="t">Ғолибони даври дуюми Озмун тавассути <b>барномаҳои телевизионӣ ва радиоӣ</b> муаррифӣ гардида, ҳуқуқи иштирок дар чорабиниҳои маърифатию сиёсӣ ва гурӯҳҳои ташвиқотию тарғиботиро пайдо менамоянд.</span></div>
+
+    <div class="num-p"><span class="n">11.3.</span><span class="t">Ғолибони даври ниҳоии Озмун бо <b>корти Узви ифтихории «Китобхонаи миллӣ»</b>, ки ҳуқуқи бемаҳдуди истифодабарӣ аз шӯъбаву бахшҳои МД «Китобхонаи миллӣ» дорад, қадрдонӣ карда мешаванд.</span></div>
+
+    <div class="num-p"><span class="n">11.4.</span><span class="t">МД «Китобхонаи миллӣ»-и Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон протокол ва санадҳои ғолибони Озмунро дар асоси таҳияи тартиби махсус барои <b>5 сол</b> нигоҳдорӣ намуда, сипас ба бойгонӣ месупорад.</span></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="zam1" class="card">
+    <h2 class="section-title zam"><span class="num">З1</span> ҲАЙАТИ КОМИССИЯИ ОЗМУН</h2>
+
+    <p style="text-align:center;color:var(--muted);font-size:13.5px">
+      Замимаи 1 ба Низомномаи Озмуни ҷумҳуриявии<br>
+      «Донандаи беҳтарини асарҳои Пешвои миллат»
+    </p>
+
+    <p style="margin-top:14px"><b style="color:var(--green2)">Раёсати Комиссия:</b></p>
+    <ul class="dash">
+      <li>Мудири бахши раёсати маориф, фарҳанг ва иттилооти Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон — <b>раиси Комиссия</b>;</li>
+      <li>Раиси Кумита оид ба таҳсилоти ибтидоӣ ва миёнаи касбии назди Ҳукумати Ҷумҳурии Тоҷикистон — <b>муовини раиси Комиссия</b>;</li>
+      <li>Муовини якуми вазири маориф ва илми Ҷумҳурии Тоҷикистон — <b>муовини раиси Комиссия</b>;</li>
+      <li>Директори Муассисаи давлатии «Китобхонаи миллӣ»-и Дастгоҳи иҷроияи Президенти Ҷумҳурии Тоҷикистон — <b>котиби Комиссия</b>.</li>
+    </ul>
+
+    <p style="margin-top:14px"><b style="color:var(--green2)">Аъзои Комиссия:</b></p>
+    <ul class="dash">
+      <li>Раиси Кумитаи кор бо ҷавонон ва варзиши назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Президенти Академияи миллии илмҳои Тоҷикистон;</li>
+      <li>Муовини вазири фарҳанги Ҷумҳурии Тоҷикистон;</li>
+      <li>Муовини раиси Кумитаи телевизион ва радиои назди Ҳукумати Ҷумҳурии Тоҷикистон;</li>
+      <li>Раиси Иттифоқи нависандагони Тоҷикистон;</li>
+      <li>Ректори Донишгоҳи миллии Тоҷикистон;</li>
+      <li>Ректори Академияи идоракунии давлатии назди Президенти Ҷумҳурии Тоҷикистон;</li>
+      <li>Директори Институти таърих, бостоншиносӣ ва мардумшиносии ба номи <b>Аҳмади Дониш</b>-и Академияи миллии илмҳои Тоҷикистон;</li>
+      <li>Раиси Кумитаи иттифоқи касабаи кормандони маориф ва илм.</li>
+    </ul>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="zam2" class="card">
+    <h2 class="section-title zam"><span class="num">З2</span> ҶОИЗАҲОИ ОЗМУН</h2>
+
+    <p style="text-align:center;color:var(--muted);font-size:13.5px">
+      Замимаи 2 ба Низомномаи Озмуни ҷумҳуриявии<br>
+      «Донандаи беҳтарини асарҳои Пешвои миллат»
+    </p>
+
+    <p style="margin-top:14px">Ба ғолибони ҷойҳои якум — <b>ҷом, диплом, корти узви ифтихории «Китобхонаи миллӣ» ва мукофоти пулӣ</b> тақдим карда мешавад. Ба ғолибони ҷойҳои дуюм, сеюм ва ифтихорӣ — <b>диплом ва мукофоти пулӣ</b>.</p>
+
+    <p style="margin-top:8px">Ғолибон ба <b>ду гурӯҳ</b> ҷудо карда мешаванд:</p>
+    <ol class="cyr">
+      <li>Ғолибони миёни донишҷӯёни муассисаҳои таҳсилоти <b>миёнаи касбӣ</b>;</li>
+      <li>Ғолибони миёни донишҷӯёни муассисаҳои таҳсилоти <b>олии касбӣ</b>.</li>
+    </ol>
+
+    <div class="tbl-title">💰 Мукофотҳои пулӣ</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>№</th><th>Ҷой</th><th class="num-cell">Маблағ (ба ҳар як ғолиб)</th><th class="num-cell">Шумора</th><th class="num-cell">Маблағи умумӣ</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Якум</td><td class="num-cell">20 000</td><td class="num-cell">2</td><td class="num-cell">40 000</td></tr>
+        <tr><td>2</td><td>Дуюм</td><td class="num-cell">15 000</td><td class="num-cell">2</td><td class="num-cell">30 000</td></tr>
+        <tr><td>3</td><td>Сеюм</td><td class="num-cell">7 500</td><td class="num-cell">4</td><td class="num-cell">30 000</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">ҲАМАГӢ</td><td class="num-cell">8</td><td class="num-cell">100 000</td></tr></tfoot>
+    </table></div>
+
+    <p style="color:var(--muted);font-size:13px"><i>Эзоҳ: Дар ҳар ду гурӯҳ (миёнаи касбӣ ва олии касбӣ) — 1 ҷойи якум, 1 ҷойи дуюм ва 2 ҷойи сеюм муқаррар мегардад.</i></p>
+
+    <div class="budget-final">
+      <div class="label">💰 БУҶЕТИ УМУМИИ ОЗМУН</div>
+      <div class="sum">100 000 сомонӣ</div>
+      <div class="words">(сад ҳазор сомонӣ)</div>
+    </div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  
+  <section id="zam3" class="card">
+    <h2 class="section-title q"><span class="num">❓</span> САВОЛНОМАИ ТАВСИЯВӢ · 300 САВОЛ</h2>
+
+    <p style="text-align:center;color:var(--muted);font-size:13.5px">
+      Замимаи 3 ба Низомномаи Озмуни<br>
+      «Донандаи беҳтарини асарҳои Пешвои миллат» дар с. 2026
+    </p>
+
+    <p style="margin-top:14px">📚 Саволҳо барои омодагӣ ба озмун — <b>300 савол</b> доир ба ҳаёт, фаъолият ва осори Президенти Ҷумҳурии Тоҷикистон, Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат муҳтарам <b>Эмомалӣ Раҳмон</b>.</p>
+
+    
+    <div class="q-search">
+      <span class="icon">🔍</span>
+      <input id="qSearch" type="text" placeholder="Ҷустуҷӯ дар саволҳо... (масалан: Шоҳнома, Сосониён, Истиқлол)">
+      <span class="count" id="qCount">300</span>
+    </div>
+
+    
+    <div id="qBlocks"></div>
+
+    <a class="to-top" href="#toc">↑ Ба мундариҷа</a>
+  </section>
+
+  <footer>
+    <div>📚 <span class="green">Низомномаи Озмуни «Донандаи беҳтарини асарҳои Пешвои миллат»</span></div>
+    <div style="margin-top:6px">Соли <span class="gold">2026</span> · 35-солагии Истиқлолияти Ҷумҳурии Тоҷикистон 🇹🇯</div>
+    <div style="margin-top:8px;font-size:12px">© 2026 Sharipov · Китобхона · Манбаи дониш</div>
+  </footer>
+
+</div>
+
+<button id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Ба боло">↑</button>
+
+<script>
+  function goBack(){
+    if (history.length > 1) history.back();
+    else location.href = 'index.html';
+  }
+
+  const QUESTIONS = [
+    "Кадом сол ва дар кадом чорабинии сиёсӣ Эмомалӣ Раҳмон ҳамчун Сарвари Тоҷикистони соҳибистиқлол интихоб шуданд?",
+    "Сарвари давлати тоҷикон Эмомалӣ Раҳмон дар нахустин суҳбатҳои худ ба мардуми Тоҷикистон кадом масъалаҳоро матраҳ карданд?",
+    "Пешвои миллат Эмомалӣ Раҳмон барои кадом хизматҳои шоён ба унвони олии Қаҳрамони Тоҷикистон мушарраф гардиданд?",
+    "«Ваҳдат, Давлат, Президент» чигуна мазмун аст ва чанд ҷилди он рӯйи нашр омадааст?",
+    "Пешвои миллат Эмомалӣ Раҳмон ба корҳои ҳизбию давлатӣ аз кадом сол ҷалб гардидаанд ва дар кадом вазифаҳои масъули ҳизбию давлатӣ кор кардаанд?",
+    "Сабабҳои асосии рӯ овардани Пешвои миллат Эмомалӣ Раҳмон ба таҳқиқу омӯзиши таърихи халқи тоҷик кадомҳоянд?",
+    "Китоби «Чеҳраҳои мондагор»-и Пешвои миллат Эмомалӣ Раҳмон кай аз чоп баромад ва чанд фаслу чанд бобро дар бар мегирад?",
+    "Теъдоди умумии асару мақолаҳои Пешвои миллат Эмомалӣ Раҳмон чанд ададро ташкил медиҳад?",
+    "Кадом китоби Пешвои миллат Эмомалӣ Раҳмон се маротиба пай дар пай дар шаҳри Москва нашр шуд ва сохтори он чӣ гуна аст?",
+    "«Тоҷикон дар оинаи таърих»-и Пешвои миллат Эмомалӣ Раҳмон бо кадом забонҳо ва дар куҷо чоп шудааст?",
+    "Масъалаҳои ориёҳо ва тамаддуни ориё дар кадом китоби Пешвои миллат муҳтарам Эмомалӣ Раҳмон ба таври муфассал шарҳ ёфтааст?",
+    "Президенти Ҷумҳурии Тоҷикистон муҳтарам Эмомалӣ Раҳмон кай дар баромади худ доир ба нашри тӯҳфавии «Тоҷикон» ва арҷгузорӣ ба асолати он пешниҳод манзур намуданд?",
+    "Дар таълифи «Чеҳраҳои мондагор» аз кадом сарчашмаҳои таърихӣ ва осори кадом забонҳои куҳна истифода шудааст?",
+    "Пешвои миллат кадом сол бинои «Китобхонаи миллӣ»-ро ба истифода супурданд?",
+    "Пешвои миллат кадом байти Манучеҳриро дар баёни истилоҳи порӣ истифода намудаанд?",
+    "Истилои араб ва оқибатҳои он барои забон ва фарҳанги мардуми Эронзаминро Пешвои миллат чӣ гуна тасвир намуданд?",
+    "Назари Пешвои миллат доир ба «Куҳантарин намунаҳои хатти забони тоҷикӣ»-ро кӯтоҳ нақл кунед.",
+    "Нахустин осори хатти назму насри тоҷикӣ дар навишти Пешвои миллат кадом аст?",
+    "Пешвои миллат Эмомалӣ Раҳмон дар кадом сол ҷалб гардидаанд?",
+    "Пешвои миллат истилоҳи «форс»-ро дар асари «Забони миллат — ҳастии миллат» чӣ гуна шарҳ додаанд?",
+    "Пешвои миллат кадом байти Манучеҳриро дар баёни истилоҳи порӣ истифода намудаанд?",
+    "Истилои араб ва оқибатҳои он барои забон ва фарҳанги мардуми Эронзаминро Пешвои миллат чӣ гуна тасвир намуданд?",
+    "Назари Пешвои миллат доир ба «Куҳантарин намунаҳои хатти забони тоҷикӣ»-ро кӯтоҳ нақл кунед.",
+    "Нахустин осори хатти назму насри тоҷикӣ дар навишти Пешвои миллат кадом аст?",
+    "Аввалин намунаи шеърӣ дар асари «Забони миллат — ҳастии миллат»-и Пешвои миллат кадом аст?",
+    "Ақидаи Пешвои миллат оид ба замина ва омилҳои ташаккули забони адабӣ чӣ тавр баён ёфтааст?",
+    "Тавзеҳи «Синдбоднома» аз нигоҳи Пешвои миллат чӣ гуна аст?",
+    "Забони илм ва ташаккули истилоҳот дар шарҳи Пешвои миллатро тасвир намоед.",
+    "Сарвари давлат Эмомалӣ Раҳмон дар раванди баргардонидани гурезаҳо чӣ нақш доранд?",
+    "Президенти Ҷумҳурии Тоҷикистон дар барқарор намудани сулҳ ва ризояти миллӣ дар Тоҷикистон чӣ нақш доранд?",
+    "Дар кадом асарҳои Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат, Президенти Ҷумҳурии Тоҷикистон муҳтарам Эмомалӣ Раҳмон воқеаҳои сиёсии солҳои 90-уми асри ХХ дар ҷумҳурӣ инъикос ёфтаанд?",
+    "Вазъи сиёсии Тоҷикистон дар Паёми аввалини Президенти Ҷумҳурии Тоҷикистон чӣ гуна инъикос ёфтааст?",
+    "Асоси сиёсати хориҷии Ҷумҳурии Тоҷикистон дар кадом асарҳои Президенти Ҷумҳурии Тоҷикистон Эмомалӣ Раҳмон инъикос ёфтааст?",
+    "Пешвои миллат доир ба масъалаҳои Куруши Бузург ва зиндагию марги ӯ дар кадом китоби худ хулосаи мантиқӣ-илмӣ манзур кардаанд?",
+    "Пешвои миллат нақши Иҷлосияи 16-уми Шӯрои Олии Ҷумҳурии Тоҷикистонро дар бунёди давлатдории навини тоҷикон чӣ гуна арзёбӣ намудаанд?",
+    "Нақши Сарвари давлатро дар музокироти байни тоҷикон чӣ гуна тасвир менамоянд?",
+    "Ваҳдати миллӣ кадом сол ва чигуна ба даст омадааст?",
+    "Ҳадафҳои стратегии Ҳукумати Ҷумҳурии Тоҷикистонро номбар намоед ва шарҳ диҳед.",
+    "Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат кист ва дастовардҳои асосии кишвар дар ин самт кадомҳоянд?",
+    "Пешвои миллат афзалиятҳои сиёсати хориҷии Ҷумҳурии Тоҷикистонро кай ва чӣ гуна муайян кардаанд?",
+    "Пешвои миллат зарурати пойдор нигоҳ доштани равобити Ҷумҳурии Тоҷикистонро бо кишварҳои узви Иттиҳоди Давлатҳои Мустақил (ИДМ) дар чӣ мебинанд?",
+    "Бартариятҳои ҳамкориҳои Тоҷикистонро бо Федератсияи Россия Пешвои миллат дар кадом асарҳояш инъикос кардаанд?",
+    "Сарвари давлат равобити Тоҷикистонро бо кишварҳои Осиёи Марказӣ чӣ гуна арзёбӣ намудаанд?",
+    "Пешвои миллат ҳамкориҳои Тоҷикистонро бо Созмони бонуфузи байналхалқӣ ва минтақавӣ чӣ гуна баҳо додаанд?",
+    "Ҳамкориҳои Тоҷикистон бо ташкилоти махсуси Созмони Милали Муттаҳид оид ба масъалаҳои маориф, илм ва фарҳанг (ЮНЕСКО) дар чӣ тақасум мебуд ва аз ҷониби Пешвои миллат чӣ гуна арзёбӣ шудааст?",
+    "Сарвари давлат ҳамкориҳои Тоҷикистонро бо кишварҳои форсизабон чӣ гуна роҳандозӣ намудаанд?",
+    "Нақши Сарвари давлатро дар рушду нумӯи соҳаи фарҳанг чӣ гуна арзёбӣ мекунед?",
+    "Пешвои миллат соҳаи маориф ва илмро дар сиёсати давлатӣ чӣ гуна баҳогузорӣ менамуд?",
+    "Ташаббусҳои сатҳи байналмилалии Ҷумҳурии Тоҷикистон, ки бо ибтикори Пешвои миллат сурат гирифтаанд, номбар намоед.",
+    "Пешвои миллат кадом солро Соли тамаддуни ориё эълон карданд ва барои чӣ?",
+    "Китоби «Бунёди давлатдории навин» кадом сол, дар куҷо нашр шудааст ва муҳтавои он аз чӣ иборат аст?",
+    "Бо ибтикори Пешвои миллат кадом ҷашнҳои миллии Тоҷикистон дар замони истиқлол аз нав эҳё шуданд?",
+    "Саҳми Пешвои миллатро дар ба феҳристи фарҳангии ҷаҳонии ЮНЕСКО ворид гардидани таърихӣ-фарҳангии халқи тоҷик чӣ гуна арзёбӣ мекунед?",
+    "Қонуни Ҷумҳурии Тоҷикистон «Дар бораи Президенти Ҷумҳурии Тоҷикистон» кай қабул шуд ва аз чанд модда иборат аст?",
+    "Таърихи Давлати Сомониён дар кадом асар ва мақолаҳои Пешвои миллат инъикос ёфтааст?",
+    "Пешвои миллат Истиқлоли давлатии Ҷумҳурии Тоҷикистонро дар кадом асар ва чӣ гуна баҳогузорӣ кардаанд?",
+    "Аҳамияти таърихии Ваҳдати миллии тоҷикон аз нигоҳи Пешвои миллат дар чӣ зоҳир мебуд?",
+    "Таҳқиқи таърихи ҷанги шаҳрвандии солҳои 1992-1997 дар кадом асару мақолаҳо ва суханрониҳои Пешвои миллат амалӣ гардидааст?",
+    "Фаъолияти Комиссияи ошти миллӣ аз нигоҳи Пешвои миллат чӣ гуна баҳогузорӣ шудааст?",
+    "Андешаҳои Сарвари давлат дар мавриди сабабу оқибатҳои ҷанги шаҳрвандиро чӣ гуна баён менамоянд?",
+    "Сиёсати хориҷии Ҷумҳурии Тоҷикистон дар Паёми навбатии (с. 2025) Пешвои миллат чӣ гуна тасвир шудааст?",
+    "Пешвои миллат бо кадом мукофотҳои давлатҳои хориҷӣ сарфароз гардиданд?",
+    "Асари «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён»-и Пешвои миллат ба кадом забонҳои хориҷӣ тарҷума шудааст?",
+    "Доир ба китоби якуми «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён»-и Пешвои миллат чӣ маълумот дода метавонед?",
+    "Китоби дуюми «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён»-и Пешвои миллат кадом давраи таърихиро дар бар мегирад?",
+    "Пешвои миллат кадом китобро «нахустин қомусномаи ниёгон» номидаанд?",
+    "Пешвои миллат дар фасли ҳаштуми китоби якуми «Тоҷикон дар оинаи таърих» — «Ҷоми Ҷамшед ва тафсири муаммои се замон» кадом давраи таърихиро тасвир намудаанд?",
+    "Китоби сеюми «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён»-и Пешвои миллат кадом давраи таърихиро дар бар мегирад?",
+    "Пешвои миллат дар кадом китоби худ ба давлатҳои Сосониён, Ҳайтолиён ва растохези вопасини тамаддуни ориё маълумот додаанд?",
+    "Нақши таърихии давлати Саффориён дар эҳёи давлатдорӣ ва фарҳанги миллии тоҷикон дар кадом китоби Пешвои миллат арзёбӣ гардидааст?",
+    "Давлатдории кадом хонадонро Пешвои миллат дар таърих оғози воқеии давлатдории миллӣ ва истиқлоли тоҷикон номидаанд?",
+    "Пешвои миллат нақши давлатҳои Тоҳириёну Саффориёнро дар эҳёи забону фарҳанг ва суннатҳои миллӣ чӣ гуна арзёбӣ намудаанд?",
+    "«Фаҳристномаи таърихнигорӣ оид ба фаъолияти Президенти Тоҷикистон Эмомалӣ Раҳмон» кадом сол ва дар кадом нашриёт ба нашр расида буд?",
+    "Пешвои миллат Эмомалӣ Раҳмон кадом сол вакили мардумии Шӯрои Олии Ҷумҳурии Тоҷикистон интихоб шуданд?",
+    "Президенти кишвар муҳтарам Эмомалӣ Раҳмон кадом солҳо ва дар кадом намуди Қувваҳои Мусаллаҳи Иттиҳоди Шӯравӣ хизмати ҳарбиро адо намуданд?",
+    "Пешвои миллат Эмомалӣ Раҳмон кадом сол маротибаи дуюм Президенти Ҷумҳурии Тоҷикистон интихоб шуданд?",
+    "Пешвои миллат Эмомалӣ Раҳмон кадом сол Раиси Кумитаи Иҷроияи Шӯрои намояндагони халқи вилояти Кӯлоб интихоб гардиданд?",
+    "Китоби «Президенти мо (Нақши Президенти мамлакат дар таҳкими ҳокимияти давлатӣ ва истиқлолияти миллӣ дар солҳои 1992-2006)» кадом сол ва дар куҷо, бо чанд забон нашр шудааст?",
+    "Китоб-албоми «Президенти мо» кадом сол ва дар куҷо нашр шудааст?",
+    "Асари «Президент Раҳмонов: человек и политик» кадом сол ва дар куҷо нашр шудааст?",
+    "Китоби Пешвои миллат «Тоҷикистон дар остонаи фардо» кадом сол навишта шудааст ва муҳтавои асосии он аз чӣ иборат аст?",
+    "Китоби «Ҷавонони ояндаи миллат»-ро Президенти кишвар кадом сол ба нашр расонидаанд? Муҳтавои асосии онро нақл намоед.",
+    "Асари сечилдаи Пешвои миллат «Тоҷикистон: даҳ соли истиқлолият, ваҳдати миллӣ ва бунёдкорӣ» кадом сол ба нашр расид, кадом масоҳилро дар бар мегирад?",
+    "Асари Пешвои миллат «Истиқлолияти Тоҷикистон ва эҳёи миллат» аз чанд ҷилд иборат аст?",
+    "Асари Пешвои миллат «Мероси Имоми Аъзам ва гуфтугӯи тамаддунҳо» кадом сол нашр шуд?",
+    "Китоби Пешвои миллат «Таджикистан на пороге XXI века» кадом сол ба нашр расид?",
+    "Китоби Пешвои миллат «Арийцы и познание арийской цивилизации» кадом сол чоп шудааст?",
+    "Китоби Пешвои миллат «Уфуқҳои истиқлол» кадом сол ва дар кадом нашриёт ба табъ расид, аз чанд боб иборат аст?",
+    "Китоби Пешвои миллат «Уфуқҳои истиқлол» аз нигоҳи хронологӣ кадом солҳоро дар бар мегирад?",
+    "Муҳтавои асосии китоби Пешвои миллат «Уфуқҳои истиқлол»-ро баён намоед?",
+    "Боби якуми китоби Пешвои миллат «Уфуқҳои истиқлол» аз чанд боб иборат аст?",
+    "Касби нахустини Эмомалӣ Раҳмон чӣ буд ва кадом муассисаи касбиро хатм намудаанд?",
+    "Бо мақсади сулҳу ошти ва ҳамдигарфаҳмӣ бо ташаббуси Пешвои миллат дар Тоҷикистон кадом қонунҳо қабул карда шуданд?",
+    "Муҳтавои боби дуюми китоби Пешвои миллат «Уфуқҳои истиқлол»-ро баён намоед.",
+    "Муҳтавои боби сеюми китоби Пешвои миллат «Уфуқҳои истиқлол»-ро баён намоед.",
+    "Муҳтавои боби чоруми китоби Пешвои миллат «Уфуқҳои истиқлол»-ро баён намоед.",
+    "Муҳтавои боби панҷуми китоби Пешвои миллат «Уфуқҳои истиқлол»-ро баён намоед.",
+    "Чаҳор дастовардҳои муҳимме, ки Пешвои миллат дар китоби «Уфуқҳои истиқлол» қайд кардаанд, кадомҳоянд?",
+    "Пешвои миллат афзалияти стратегии Тоҷикистонро дар китоби «Уфуқҳои истиқлол» чӣ гуна баён намудаанд?",
+    "Пешвои миллат кадом сол бо Ҷоизаи байналмилалии ба номи Пётри Кабир муқаррар шуданд?",
+    "Пешвои миллат аҳамияти шомил шудани Тоҷикистонро ба Созмони Умумиҷаҳонии Савдо дар китоби «Уфуқҳои истиқлол» чӣ гуна шарҳ додаанд?",
+    "Китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» ба забонҳои чинӣ, ҳиндӣ ва олмонӣ кадом солҳо ва дар куҷо нашр шудааст?",
+    "Асари «Дорогой мира и согласия» кадом сол нашр шудааст ва ба кадом масъала бахшида шудааст?",
+    "Мазмуни силсилаи «Сиёсати дохилӣ ва хориҷии Президенти Ҷумҳурии Тоҷикистон» чанд ҷилд аст ва кадом масъалаҳоро баррасӣ мекунад?",
+    "Китоби «Эмомалӣ Раҳмон ва ҷомеаи ҷаҳон» кадом сол ба нашр расид?",
+    "Кадом асар ба 60-солагии Пешвои миллат бахшида шудааст?",
+    "Муаллифони китоби «Наҷотбахши миллат» киҳоянд ва ин китоб бо чанд забон ва дар куҷо чоп шудааст?",
+    "Пешвои миллат кай ва бо кадом мақсад ба минтақаҳои Ҳасдеҳи Ҷумҳурии Исломии Афғонистон сафар карда буданд?",
+    "Кадом сол ба Президенти Тоҷикистон муҳтарам Эмомалӣ Раҳмон унвони «Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат» дода шуд?",
+    "Қонуни Ҷумҳурии Тоҷикистон «Дар бораи Асосгузори сулҳу ваҳдати миллӣ — Пешвои миллат» кадом сол қабул карда шуд?",
+    "Президенти Тоҷикистон кадом сол бо Ҷоизаи олии ҷамъиятии Бунёди байналмилалии хайрияи «Сарпарастони аср» — Ордени нахустини алмосдории «Ситораи сарпараст» сарфароз гардиданд?",
+    "Президенти Ҷумҳурии Тоҷикистон кадом сол бо Ҷоизаи махсуси Созмони Милали Муттаҳид «Оид ба ҳадафҳои Рушди ҳазорсола» сарфароз гардиданд?",
+    "Кадом сол ба Пешвои миллат унвони профессори фахрии Донишгоҳи давлатии Москва ба номи М. Ломоносов дода шудааст?",
+    "Пешвои миллат кадом сол бо Медали «60-солагии ЮНЕСКО» сарфароз гардидаанд?",
+    "Нашри дуюми китоби «Чеҳраҳои мондагор»-и Пешвои миллат Эмомалӣ Раҳмон бо иловаҳо кай аз чоп баромад ва номи кадом шахсияти маъруф ба он илова шуданд?",
+    "Дар китоби «Чеҳраҳои мондагор» Пешвои миллат Эмомалӣ Раҳмон киро парчамбардори ҷадиди озодиву истиқлол номидаанд?",
+    "Китоби «Тоҷики оламшумул» кай ва дар куҷо нашр шуда, ба кӣ бахшида шудааст?",
+    "Китоби «Тоҷики оламшумул» аз чанд боб иборат аст?",
+    "Китоби «Фарҳундапай» ба кадом санади таърихӣ бахшида шудааст ва кай нашр шудааст?",
+    "Пешвои миллат бо роҳбари Иттиҳоди мухолифини тоҷик чанд маротиба вохӯрӣ намудаанд?",
+    "Собиқ Муншии аввали СММ Кофи Аннан дар бораи Пешвои миллат чӣ гуфтааст?",
+    "Сарвари Ҷумҳурии Мардуми Чин Ху Ҷин Тао дар бораи Пешвои миллат чӣ гуфтааст?",
+    "Сиёсатмадори машҳури рус Е. Примаков дар бораи Пешвои миллат чӣ гуфтааст?",
+    "Асари Пешвои миллат «Нигоҳе ба таърих ва тамаддуни ориё» кадом сол ба нашр расид?",
+    "Асари Пешвои миллат «Нигоҳе ба таърих ва тамаддуни ориё» аз чанд боб иборат аст?",
+    "Пешвои миллат дар китоби «Нигоҳе ба таърих ва тамаддуни ориё» доир ба забонҳои ягноӣ, шуғнӣ, ваҳонӣ, бартангӣ, сарикулӣ ва ғ. чӣ ибрози назар кардаанд?",
+    "Пешвои миллат дар китоби «Нигоҳе ба таърих ва тамаддуни ориё» дар бораи ёдгории Саразм чӣ гуна маълумот овардаанд?",
+    "Пешвои миллат дар китоби «Нигоҳе ба таърих ва тамаддуни ориё» ёдгории Намозгоҳро чӣ гуна тасвир кардаанд?",
+    "Пешвои миллат дар китоби «Нигоҳе ба таърих ва тамаддуни ориё» дар бораи ёдгории Сафолтеппа чӣ гуна маълумот додаанд?",
+    "Пешвои миллат дар китоби «Нигоҳе ба таърих ва тамаддуни ориё» машғулияти кангуртӯпёнро чӣ гуна тасвир кардаанд?",
+    "Боби дуюми асари Пешвои миллат «Нигоҳе ба таърих ва тамаддуни ориё» кадом масъалаҳоро инъикос намудааст?",
+    "Дар асари «Нигоҳе ба таърих ва тамаддуни ориё» Пешвои миллат хизмати таърихии Ҳайтолиёнро чӣ гуна шарҳ додаанд?",
+    "Ойҳои тозаруштӣ дар кадом асари Пешвои миллат нишон дода шудаанд?",
+    "Шарҳи «Зурвония»-ро аз асари Пешвои миллат «Нигоҳе ба таърих ва тамаддуни ориё» баён намоед.",
+    "Дар асари Пешвои миллат «Нигоҳе ба таърих ва тамаддуни ориё» дар бораи шахсияти Маздак чӣ гуна маълумот оварда шудааст?",
+    "Ҷилди аввали силсилаи «Сиёсати дохилӣ ва хориҷии Президенти Тоҷикистон» зери унвони «Эмомалӣ Раҳмон — наҷотбахши миллат» кадом сол ба табъ расид ва аз чанд мақола иборат аст?",
+    "Ҷилди дуюми силсилаи «Сиёсати дохилӣ ва хориҷии Президенти Тоҷикистон» чӣ ном дорад?",
+    "Ҷилди сеюми силсилаи «Сиёсати дохилӣ ва хориҷии Президенти Тоҷикистон» зери унвони «Эмомалӣ Раҳмон ва оғози марҳалаи созандагӣ» кадом солҳои фаъолияти Пешвои миллатро дар бар мегирад?",
+    "Ҷилди чоруми силсилаи «Сиёсати дохилӣ ва хориҷии Президенти Тоҷикистон» чӣ ном дорад ва кадом соли фаъолияти Пешвои миллатро дар бар мегирад?",
+    "Ҷилди панҷуми силсилаи «Сиёсати дохилӣ ва хориҷии Президенти Тоҷикистон» чӣ ном дорад ва кадом соли фаъолияти Пешвои миллатро дар бар мегирад?",
+    "Китоби «Эмомалӣ Раҳмон — Пешвои миллат» кадом сол ба табъ расид ва аз чанд мақола иборат аст?",
+    "Раванди таъсисёбии ҳизбу созмонҳои ҷамъиятӣ дар кадом асари Пешвои миллат инъикос гардидааст?",
+    "Андешаҳои Пешвои миллат дар мавриди аҳамияти таърихии Истиқлоли давлатӣ чӣ гуна аст?",
+    "Пешвои миллат ба нақши таърихии Иҷлосияи XVI-и Шӯрои Олии Ҷумҳурии Тоҷикистон чӣ гуна баҳо додаанд?",
+    "Сарвари давлат роҳҳои асосии ба эътидол овардани вазъи ҷумҳуриявӣ баъд аз иҷлосияи XVI Шӯрои Олиро чӣ гуна арзёбӣ намудаанд?",
+    "Нерӯҳои сулҳҷӯи кишварҳои узви ИДМ кай ва Тоҷикистон вориди гардидани вазифаи онҳо ба ақидаи Сарвари давлат аз чӣ иборат буд?",
+    "Қонун дар бораи авфи умумӣ, ки дар иҷлосияи XVI Шӯрои Олӣ қабул гардид, аз ҷониби Сарвари давлат чӣ гуна шарҳ дода шудааст?",
+    "Баъд аз иҷлосияи XVI-и Шӯрои Олии Ҷумҳурии Тоҷикистон Сарвари давлат масъалаҳои гурезаҳоро чӣ гуна арзёбӣ намудаанд?",
+    "Дар изҳороте, ки Сарвари давлат санаи 31 декабри соли 1992 ироа намуданд, сиёсати дохилӣ ва хориҷии кишвар чӣ гуна арзёбӣ мегардид?",
+    "Ба амнияти Роҳбари давлат ва аввалин ҷамъияти сиёсии кишвар дар соли 1993 кадом омилҳо таъсир мерасониданд?",
+    "Сарчашмаҳои бӯҳрони сиёсии солҳои 90-уми асри ХХ дар Тоҷикистон аз нигоҳи Пешвои миллат кадомҳоянд?",
+    "Назари Пешвои миллат ба воқеаҳои баҳманмоҳи соли 1990 чӣ гуна аст?",
+    "Сарчашмаҳои бӯҳрони иқтисодии солҳои 90-уми асри ХХ дар Тоҷикистон аз нигоҳи Пешвои миллат кадомҳоянд?",
+    "Сарчашмаҳои бӯҳрони маънавии солҳои 90-уми асри ХХ дар Тоҷикистонро аз нигоҳи Пешвои миллат баён намоед.",
+    "Ҳаёти ҷамъиятии сиёсии Ҷумҳурии Тоҷикистонро баъд аз ба даст омадани истиқлолият Пешвои миллат чӣ гуна арзёбӣ кардаанд?",
+    "Нақши ҳизбу созмонҳои ҷамъиятӣ дар сар задани ҷанги шаҳрвандии солҳои 1992-1997 аз нигоҳи Пешвои миллат чӣ гуна аст?",
+    "Таҳқиқи гирдиҳамоиҳои оммавӣ ва оғози ҷанги шаҳрвандӣ дар Тоҷикистон дар осори Пешвои миллат чӣ гуна шарҳ ёфтааст?",
+    "Иҷлосияи 16-уми Шӯрои Олии Ҷумҳурии Тоҷикистон ва нақши он дар бунёди давлатдории навини тоҷикон чӣ хел тасвир ёфтааст?",
+    "Тавсифи сабабҳои дохилии сар задани ҷанги шаҳрвандии солҳои 1992-1997 дар Тоҷикистон дар асарҳои Пешвои миллат чӣ гуна тасвир ёфтаанд?",
+    "Кадом омилҳои хориҷии сар задани ҷанги шаҳрвандии солҳои 1992-1997 дар Тоҷикистон дар асарҳои Пешвои миллат тасвир ёфтаанд?",
+    "Оқибатҳои ҷанги шаҳрвандиро дар тавсифи Пешвои миллат чӣ гуна шарҳ медиҳед?",
+    "Пешвои миллат мавқеи зиёни кишварро дар рушди маънавияти ҷомеа чигуна арзёбӣ кардаанд?",
+    "Раванди музокироти байни тоҷикон дар тавсифи Пешвои миллат.",
+    "Давраҳои асосии музокироти байни тоҷикон ва нақши боризи Пешвои миллат дар онро муайян намоед.",
+    "Нақши «Созишномаи умумии истиқрори сулҳ ва ризояти миллӣ»-ро Пешвои миллат дар чӣ мебинанд?",
+    "Нақши Президенти Ҷумҳурии Тоҷикистон дар барқарор намудани сулҳ ва ризояти миллӣ дар Тоҷикистон ба назари Шумо дар кадом корҳои мушаххас зоҳир мебуд?",
+    "Ислоҳоти низомии Хусрави I Анушервон (531-579) дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ гуна баррасӣ шудааст?",
+    "Ҷанги Эрону Рум дар замони салтанати Хусрави I Анушервон (531-579) дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ гуна тасвир ёфтаанд?",
+    "Муборизаи Сосониён ва Ҳайтолиён дар замони салтанати Хусрави I Анушервон (531-579) дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» ба кадом андоза инъикос ёфтааст?",
+    "Муборизаи Сосониён бо Хоқонии туркҳо ва инъикоси он дар кадом асари Пешвои миллат тасвир ёфтааст?",
+    "Тасвири фарҷоми давлатдории Сосониёнро дар осори Пешвои миллат шарҳ диҳед.",
+    "Пашкаркашиҳои Қутаиба ибни Муслим ба Осиёи Миёна дар кадом асари Пешвои миллат инъикоси худро пайдо намуданд?",
+    "Президенти Ҷумҳурии Тоҷикистон кадом сол бо Ҷоизаи махсуси Созмони Милали Муттаҳид «Оид ба ҳадафҳои Рушди ҳазорсола» сарфароз гардиданд?",
+    "Инъикоси раванди музокироти байни тоҷикон дар фаъолияти Комиссияи ошти миллӣ (КОМ) дар кадом асари Пешвои миллат таҳлил ёфтааст?",
+    "Пешвои миллат пардумони касбиро чӣ гуна баҳогузорӣ кардаанд?",
+    "Тавсифи ҳаёти сиёсии Тоҷикистони ибтидои асри ХХI дар кадом асару мақолаҳои Пешвои миллат таҳлил шудаанд?",
+    "Ба назари шумо саҳми Сарвари давлат дар тарҳрезӣ ва татбиқи ислоҳоти иқтисодӣ дар солҳои 90-уми асри ХХ дар кадом омилҳо зоҳир мебуд?",
+    "Пешвои миллат роҳ ва ислоҳоти соҳаи аграрӣ дар ҷумҳурӣ кадом тадбирҳоро пешниҳод намуданд?",
+    "Вазъи иқтисодӣ ва дастовардҳои Тоҷикистон дар Паёми охирини Президенти Ҷумҳурии Тоҷикистон чӣ гуна баҳогузорӣ шудаанд?",
+    "Саҳми Пешвои миллат дар коркарди «Сиёсати дарҳои боз»-ро шарҳ диҳед.",
+    "Бартариятҳои ҳамкориҳои Тоҷикистонро бо кишварҳои узви Иттиҳоди Давлатҳои Мустақил (ИДМ) аз назари Пешвои миллат дар чӣ зоҳир мебуд?",
+    "Андешаҳои Пешвои миллатро дар бораи равобити сиёсӣ, иқтисодӣ ва фарҳангии Тоҷикистон бо Федератсияи Россияро шарҳ диҳед.",
+    "Роҳ ва ҳамкориҳои Тоҷикистонро бо кишварҳои Осиёи Марказӣ Президенти Ҷумҳурии Тоҷикистон кадом нуктаҳоро муштарик мешуморанд?",
+    "Ҳамкориҳои Тоҷикистон бо созмонҳои бонуфузи байналхалқӣ ва минтақавӣ аз нигоҳи Пешвои миллат чӣ гуна арзёбӣ шудаанд?",
+    "Андешаҳои Пешвои миллатро дар бораи ҳамкориҳои Тоҷикистон бо Созмони Милали Муттаҳид (СММ) дар кадом асару мақолаҳо таҳлил шудаанд?",
+    "Ҳамкориҳои Тоҷикистон бо ташкилоти махсуси Созмони Милали Муттаҳид оид ба масъалаҳои маориф, илм ва фарҳанг (ЮНЕСКО) дар чӣ тақасум мебуд ва аз ҷониби Пешвои миллат чӣ гуна арзёбӣ шудааст?",
+    "Доир ба нақши Тоҷикистон дар Созмони ҳамкории Шанхай (СҲШ) дар кадом асару мақолаҳои Пешвои миллат маълумоти муфассал дода шудаанд?",
+    "Нақши Сарвари давлат дар барқароршавии равобити сиёсӣ, иқтисодӣ ва фарҳангии Тоҷикистон бо кишварҳои форсизабон дар чист?",
+    "Ҳамкориҳои сиёсӣ, иқтисодӣ ва фарҳангии Тоҷикистон бо Ҷумҳурии Узбекистон аз нигоҳи Пешвои миллат чӣ аҳамияти таърихӣ дорад?",
+    "Ҳамкориҳои сиёсӣ, иқтисодӣ ва фарҳангии Тоҷикистон бо Ҷумҳурии Қазоқистон дар сиёсати хориҷии Пешвои миллат кадом мавқеъро ишғол менамояд?",
+    "Нақши Пешвои миллат дар рушди адабёт ва санъати Ҷумҳурии Тоҷикистонро бо мисолҳои мушаххас шарҳ диҳед.",
+    "Кадом масъалаҳои мушаххаси рушди соҳаи тандурустӣ дар асарҳои суханрониҳои Пешвои миллат мавриди баррасӣ қарор гирифтаанд?",
+    "Оё метавонед бо мисол ва далел аз таълифоти Пешвои миллат сатҳи таваҷҷӯҳи Сарвари давлатро ба соҳаи фарҳанги ҷумҳурӣ тасвир намоед?",
+    "Ба назари шумо соҳаи маориф ва мушкилоти он дар низоми давлатдории Пешвои миллат барои чӣ мақоми меҳварӣ дорад?",
+    "Метавонед ба тарзи мушаххас асару мақолаҳои суханрониҳои Пешвои миллатро, ки дар онҳо масъалаҳои мактабу маориф мавриди таҳлил қарор гирифтаанд, номбар намоед?",
+    "Мақом ва мавқеи Тоҷикистон дар ҳизби манфиатҳои қонунӣ ва инсонии умматӣ ислом дар кадом масъалаҳо инъикос шудааст?",
+    "Нақши Роҳбари давлат Эмомалӣ Раҳмонро дар бунёди НОБ-и Роғун чӣ гуна тасвир карда метавонед.",
+    "Саҳми Пешвои миллат дар раванди аз бунбасти коммуникатсионӣ баровардани Тоҷикистон дар чист?",
+    "Китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» кай ба табъ расид ва ба кадом мавзӯъ бахшида шудааст?",
+    "Ҳадафи Пешвои миллат аз таълифи «Соли бузургдошти тамаддуни ориё» дар чӣ буд?",
+    "Назари Пешвои миллатро ба китоби муқалласи «Авесто» — ҳамчун намунаи тамаддуни пешрафта шарҳ диҳед.",
+    "Андешаҳои Пешвои миллат оид ба Куруши Кабир дар кадом асарҳо ва тарзи муфассал баён ёфтаанд?",
+    "Нақши Куруши Кабирро дар таърихи мардуми ориётабор Пешвои миллат чӣ гуна баҳогузорӣ намудаанд?",
+    "Шоҳаншоҳии Ҳахоманишиён ва нақши онро дар таърихи тоҷикон аз нигоҳи таърихи гузашта шарҳ диҳед.",
+    "Муборизаи истиқлолиятхоҳии ниёгони тоҷикон ба муқобили юнону мақдуниҳо дар кадом фасли китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» таҳлил шудааст?",
+    "Таҳлили муборизаи истиқлолиятхоҳии халқи тоҷик бар зидди арабҳо дар китоби чандуми «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» оварда шудааст ва Пешвои миллат оқибатҳои онро чӣ хел баҳогузорӣ намудаанд?",
+    "Андешаҳои Пешвои миллат дар бораи Абӯмуслими Хуросонӣ ва корномаи ӯ чӣ гуна аст ва он дар кадом асар ба тарзи муфассал омадааст?",
+    "Оё метавонед нигоҳи Пешвои миллатро доир ба мафҳумҳои ҷузъӣ ва истиқлол баён намоед?",
+    "Инъикоси роҳи пуршебу фарози дастёбӣ ба истиқлол дар кадом китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» ва фаслҳои он шарҳи худро ёфтааст?",
+    "Саҳми устод Садриддин Айнӣ дар таъсисёбии Ҷумҳурии Шӯравии Сотсиалистии Тоҷикистон дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ гуна инъикос ёфтааст?",
+    "Нақши Нусратулло Махсум ва Шириншоҳ Шотемур дар таъсисёбии Ҷумҳурии Шӯравии Сотсиалистии Тоҷикистон дар китоби «Чеҳраҳои мондагор» чӣ гуна арзёбӣ шудааст?",
+    "Андешаҳои Пешвои миллат дар бораи академик Бобоҷон Ғафуров ва нақши мақоми ӯ дар таърихи миллат ва худшиносии тоҷикон дар кадом навиштаҳо омадаанд?",
+    "Сарнавишти халқҳои ориё ва инъикоси таърихи он дар кадом китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» ва фаслҳои он мавриди таҳлил қарор гирифтаанд?",
+    "Барои чӣ Пешвои миллат Бохтар ва Суғди қадимро таҳвораи тамаддуни ориё номидаанд?",
+    "Таърих ва роҳҳои асосии муҳоҷирати ориёҳо дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ тавр инъикос ёфтааст?",
+    "Ба ақидаи Пешвои миллат кадимтарин давлати ориё кай ва дар куҷо ташкил ёфтаанд?",
+    "Пешвои миллат дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» муҳоҷирати ориёҳоро ба самти Осиёи Хурд чӣ гуна арзёбӣ намудаанд?",
+    "Болоравии тамаддуни ориё дар замони ҳукмронии Ҳахоманишиҳо дар кадом асарҳои Пешвои миллат инъикос ёфтааст?",
+    "Инъикоси муборизаи қаҳрамононаи ниёгони мо ба муқобили юнону мақдуниҳо дар кадом асарҳои Пешвои миллат тасвир ёфтааст?",
+    "Андешаҳои Пешвои миллатро дар бораи давлати Селевкиён ва омезиши тамаддуни ориёъ-эллинӣ баён намоед.",
+    "Таърихи давлатии Ашкониён (Порт) ва давлати Юнону Бохтар дар китоби чандуми «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» инъикоси худро пайдо намуданд?",
+    "Таъсисёбии давлати Кушониён ва инъикоси таърихи он дар кадомин фасл ва китоби чандуми «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» тасвир ёфтааст?",
+    "Андешаҳои Пешвои миллатро доир ба давлатдории Кушониён ва мақоми он дар ташаккули давлатдории ниёгони тоҷик мухтасар шарҳ диҳед.",
+    "Оё метавонед андешаҳои Пешвои миллатро дар мавриди қабилаҳои ориёҳои ғарб, ориёҳои марказӣ, ориёҳои шарқӣ ва ориёҳои ҷанубӣ баён намоед?",
+    "Гаҳвораи тамаддуни ориё аз нигоҳи Пешвои миллат куҷост?",
+    "Метавонед шарҳи Пешвои миллатро доир ба мафҳумҳои ҷузъии «Эрон» ва «Турон» ба тарзи мухтасар нақл намоед?",
+    "Инъикоси таърихи давлати Сосониён дар кадом китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» оварда шудааст ва барои чӣ муаллиф онро дарордаси давлатии нави эҳёи тамаддуни ориё номидаанд?",
+    "Андешаҳои Пешвои миллатро доир ба давлати Ҳайтолиён ва омилҳои пайдоиши қавмии этникии онҳо ба шакли мухтасар баён намоед.",
+    "Барои чӣ Пешвои миллат давраи Сосониёну Ҳайтолиёнро марҳалаи нави эҳёи тамаддуни ориё номидаанд?",
+    "Барои чӣ Пешвои миллат Сосониёнро ворисони воқеии Ҳахоманишиҳо дар эҳёи тамаддуни ориё номидаанд?",
+    "Таърихи ба сари қудрат омадани Ҳайтолиён дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ гуна шарҳ ёфтааст?",
+    "Барои чӣ Пешвои миллат Сосониёнро ворисони воқеии Ҳахоманишиҳо дар эҳёи тамаддуни ориё номидаанд?",
+    "Нақш ва мақоми дини зардуштӣ дар замони Сосониён аз назари Пешвои миллат дар кадом асар ва чӣ гуна инъикос ёфтааст?",
+    "Тарҷумаи ҳоли Пешвои миллат — Эмомалӣ Раҳмонро баён намоед.",
+    "Самтҳои асосии сиёсати хориҷии Ҷумҳурии Тоҷикистон дар кадом ҷаласаи Шӯрои Олии Ҷумҳурии Тоҷикистон муайян шуданд?",
+    "«Заминҳои Президентӣ» кадом заминҳоянд?",
+    "Ба сохтори идораи давлати Сосониён Пешвои миллат чӣ тавр баҳогузорӣ намудаанд?",
+    "Пешвои миллат давраи ҳукмронии Шопури I-ро чӣ гуна арзёбӣ намудаанд?",
+    "Оё ҷанги Шопури I бо императорони Рум дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» инъикос ёфтааст?",
+    "Андешаҳои Пешвои миллатро дар бораи Монӣ ва нақши ӯ баён намоед.",
+    "Пешвои миллат доир ба таълимоти Монӣ дар асарҳои худ чӣ маълумот додаанд?",
+    "Сарнавишти Монӣ дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ гуна тасвир ёфтааст?",
+    "Империяи Сосониён баъд аз фавти Шопури I ва ҳуҷумҳои густохонаи императорони Рум дар кадом асари Пешвои миллат оварда шудааст?",
+    "Барои чӣ дар давраи ҳукмронии Шопури II ҷанги Эрону Рум авҷ гирифтаанд ва ин дар кадом асари Пешвои миллат инъикос ёфтааст?",
+    "Омилҳои асосии рақобати муборизаи Сосониён, Ҳайтолиён ва Рум аз нигоҳи Пешвои миллат дар чист?",
+    "Нуфузи оини масеҳӣ дар шоҳаншоҳии Сосониён дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ гуна баррасӣ ёфтааст?",
+    "Салоҳияти Президенти Тоҷикистон дар кадом бобҳои Конститутсияи Ҷумҳурии Тоҷикистон нишон дода шудаанд?",
+    "Соли 2013 Эмомалӣ Раҳмон бо чанд фоизи овози интихобкунандагон Президенти Тоҷикистон интихоб шуданд?",
+    "Иттифоқи ҷавонони Тоҷикистон ва аъзои он барои чӣ номзади Эмомалӣ Раҳмонро ба мақоми Президенти Ҷумҳурии Тоҷикистон пешбарӣ намуданд?",
+    "Паёми Президенти Тоҷикистон ба Шӯрои Олии Ҷумҳурии Тоҷикистон аз кадом сол шурӯъ шуд?",
+    "Бо пешниҳоди Сарвари давлат аз тарафи СММ кадом солҳо ҳамчун «Даҳсолаи байналмилалии амал «Об барои рушди устувор» эълон шудааст?",
+    "Бо пешниҳоди Эмомалӣ Раҳмон Созмони Милали Муттаҳид кадом солро Соли байналмилалии ҳамкорӣ дар соҳаи об ва кадом солҳо Даҳсолаи байналмилалии амал «Об барои рушди устувор» эълон кард?",
+    "Пешвои миллат кадом сол ва аз тарафи кӣ бо Ордени Ситораи Президенти Тоҷикистон лаёқат дода шуданд?",
+    "Пешвои миллат кадом сол ва аз тарафи кадом давлати хориҷӣ бо кадом мукофотҳои олӣ сарфароз гардиданд?",
+    "Президенти Тоҷикистон муҳтарам Эмомалӣ Раҳмон аз тарафи кадом давлатҳо бо мукофотҳои олалии давлатӣ сарфароз гаштаанд?",
+    "Сабабҳои афзудани нуфузи эътибори Ҳайтолиён дар нимаи дуюми асри V-ро Пешвои миллат дар чӣ мебинанд?",
+    "Ҷанги шоҳаншоҳи Сосонӣ Пирӯз (459-484) бо Ҳайтолиён дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» чӣ гуна инъикос ёфтааст?",
+    "Президенти Ҷумҳурии Тоҷикистон ҳамчун Сарвармондеҳи Олии Қувваҳои Мусаллаҳ кадом масъалаҳоро фармон ва ё дастур медиҳад?",
+    "Ҷунбиши Маздак ва инъикоси он дар асарҳои Пешвои миллат.",
+    "Андешаҳои Пешвои миллат дар бораи Маздак ва таълимоти ӯ.",
+    "Фарҷоми кори Маздак аз нигоҳи Пешвои миллат.",
+    "Баррасии салтанати Хусрави I Анушервон (531-579) ва болоравии нуфузи Сосониён дар осори Пешвои миллат.",
+    "Ислоҳоти низомии Хусрави I Анушервон (531-579) аз нигоҳи Пешвои миллат.",
+    "Баррасии ислоҳоти иқтисодии Хусрави I Анушервон (531-579) дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён».",
+    "Пешвои миллат кадом сол бо Медал ва шаҳодатномаи Шӯрои Аврупо — «Пешвои асри ХХI» сарфароз гардиданд?",
+    "Пешвои миллат кадом сол бо Ситораи ёқути сурх «Суҷовар»-и Иттиҳодияи умумиҷаҳонии хайрияи «Миротворец» (Суҷовар) ва Хазинаи байналмилалии ҷамъиятии «Созвездие» сарфароз шуданд?",
+    "Пешвои миллат кадом сол бо «Медали тиллоии арҷгузорӣ ба Мавлоно Ҷалолиддини Балхӣ (Румӣ)»-и ЮНЕСКО қадрдонӣ шуданд?",
+    "Пешвои миллат кадом сол профессори фахрии Маркази таҳқиқоти стратегӣ (CERIS) (ш. Брюссел) интихоб шуданд?",
+    "Пешвои миллат кадом сол доктори фалсафа ва иқтисоди Донишгоҳи Қоиди Аъзами Покистон интихоб шуданд?",
+    "Пешвои миллат кадом сол доктори фахрии Донишгоҳи Тсукубаи Япония интихоб шуданд?",
+    "Пешвои миллат кадом сол доктори фахрии Донишгоҳи Қоҳира интихоб шуданд?",
+    "Мақолаи Пешвои миллат доир ба шаҳри Саразми бостонӣ бо се забон чӣ ном дорад ва он кадом сол дар шакли китоби алоҳида аз чоп баромад?",
+    "Муаллифони китоби илмӣ-оммавии «Эмомалӣ Раҳмон» аз силсилаи «Қаҳрамони Тоҷикистон» кистанд? Ин китоб кадом сол ва дар куҷо нашр шудааст?",
+    "Нақши муассири идомати Пешвои миллатро дар амнияти минтақа чӣ гуна шарҳ медиҳед?",
+    "Панҷ ташаббуси Пешвои миллат дар кадом солҳо қабул карда шуданд?",
+    "Аввалин суханронии Пешвои миллат дар СММ кай ва доир ба кадом мавзӯъ ироа шудааст?",
+    "Пешвои миллат чанд маротиба ва кадом солҳо дар СММ суханронӣ намуданд?",
+    "Асари Пешвои миллат «Имоми Аъзам: рӯзгор, осор ва афкор» кай ва дар куҷо нашр шуд?",
+    "Доир ба Имоми Аъзам кадом мақолаҳои Пешвои миллат нашр шудаанд?",
+    "Бо ибтикори Пешвои миллат кадом сол ва бо кадом мақсад «Соли забони тоҷикӣ» эълон шуд?",
+    "Бо ибтикори Пешвои миллат кадом сол ва дар куҷо бори аввал «Ҳамоиши байналмилалии адибони кишварҳои ҳавзаи тамаддуни Наврӯз» баргузор гардид?",
+    "Суханронии Пешвои миллат дар мулоқот бо фаъолону намояндагони ҷомеа ва ҳолимони дин кай ва бо вуқӯъ омадани кадом масъалаҳоро дар бар мегирад?",
+    "Муҳтавои асосии китоби «Эмомалӣ Раҳмон ва соли Мавлоно Ҷомӣ»-ро баён намоед.",
+    "Дар китоби «Эмомалӣ Раҳмон ва соле, ки ба қарнҳо баробар аст» доир ба чӣ сухан меравад?",
+    "Муҳтавои асосии китоби «Эмомалӣ Раҳмон ва Қасри Арбоб»-ро баён намоед?",
+    "Муҳтавои асосии китоби «Эмомалӣ Раҳмон ва оғози марҳалаи созандагӣ»-ро баён намоед.",
+    "Муҳтавои асосии китоби «Эмомалӣ Раҳмон ва 3000 солагии Ҳисор»-ро баён намоед.",
+    "Пешвои миллат дар асарҳои худ доир ба муборизаи мардуми Хуросону Мовароуннаҳр чигуна баҳогузорӣ намудаанд?",
+    "Доир ба Хилофати Умавиён дар кадом китоб ва фасли он Пешвои миллат маълумот додаанд?",
+    "Боби аввали китоби чоруми «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён»-и Пешвои миллат ба кадом мавзӯъ бахшида шудааст?",
+    "Кадом шахсияти бузурги Мовароуннаҳр — Ватани аҷдодии тоҷикон, ки дар таҳқиқу эҳёи илмҳои динӣ исломӣ пешоҳанг буданд, дар китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён»-и Пешвои миллат номбар шудаанд?",
+    "Замону бонувон дар сиёсати давлатии Президенти Ҷумҳурии Тоҷикистон чӣ ҷойгоҳ доранд?",
+    "Наҳзати фикрӣ ва бедории маънавии эронитаборон ба муқобили арабҳо ба андешаҳои Пешвои миллат аз кадом ҳаракат ибтидо мегирад?",
+    "Барои чӣ Пешвои миллат дар «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» Шуубияро наҳзати ватанхоҳӣ номгузорӣ намудаанд?",
+    "Назари Пешвои миллатро доир ба пайдоиш ва ташаккули Шуубия ва ҷунбишҳои шӯъбӣ шарҳ диҳед.",
+    "Китоби «Тоҷикон дар оинаи таърих. Аз Ориён то Сомониён» кадом шӯришҳои мардумӣ ва наҳзатҳои халқии зиддиарабиро тасвир кардааст?",
+    "Ҷавонон дар сиёсати давлатӣ чигуна мавқеъ ва ҷойгоҳ доранд?",
+    "Ба назари Пешвои миллат кадом хонадонҳои тоҷикӣ ба болоравии нуфузи нерӯҳои эҳтироми ҳувияти миллӣ мусоидат намуданд?",
+    "Ба назари Пешвои миллат хонадонҳои Тоҳириёну Саффориён дар ташаккули минбаъдаи халқ ва миллати тоҷик чӣ нақши таърихӣ гузоштаанд?",
+  ];
+
+  const BLOCK_SIZE = 50;
+  const TITLES = [
+    "Саволҳои 1-50 · Ҳаёт ва фаъолияти Пешвои миллат",
+    "Саволҳои 51-100 · Асарҳо ва корномаҳои Пешвои миллат",
+    "Саволҳои 101-150 · Истиқлолият ва давлатдории миллӣ",
+    "Саволҳои 151-200 · Сиёсати дохилӣ ва хориҷӣ",
+    "Саволҳои 201-250 · Таърих ва тамаддуни ориё",
+    "Саволҳои 251-300 · Сосониён, Ҳайтолиён ва мероси миллӣ"
+  ];
+
+  const blocksEl = document.getElementById('qBlocks');
+  for (let i = 0; i < QUESTIONS.length; i += BLOCK_SIZE){
+    const block = QUESTIONS.slice(i, i + BLOCK_SIZE);
+    const idx = Math.floor(i / BLOCK_SIZE);
+    const title = TITLES[idx] || `Саволҳои ${i+1}-${i+block.length}`;
+    const det = document.createElement('details');
+    if (idx === 0) det.open = true; // первый блок открыт по умолчанию
+    det.innerHTML = `
+      <summary>📚 ${title}<span class="summary-badge">${block.length}</span></summary>
+      <div class="body">
+        <ul class="q-list">
+          ${block.map((q, j) => `<li class="q-item" data-q="${(q + '').toLowerCase().replace(/"/g,'&quot;')}"><span class="qn">${i+j+1}.</span><span class="qt">${q}</span></li>`).join('')}
+        </ul>
+      </div>
+    `;
+    blocksEl.appendChild(det);
+  }
+
+  const qSearch = document.getElementById('qSearch');
+  const qCount = document.getElementById('qCount');
+  qSearch.addEventListener('input', () => {
+    const term = qSearch.value.trim().toLowerCase();
+    let total = 0;
+    document.querySelectorAll('details').forEach(det => {
+      let visible = 0;
+      det.querySelectorAll('.q-item').forEach(item => {
+        const match = !term || item.dataset.q.includes(term);
+        if (match){ item.classList.remove('hide'); visible++; total++; }
+        else item.classList.add('hide');
+      });
+      if (visible === 0 && term){ det.classList.add('empty-block'); det.open = false; }
+      else { det.classList.remove('empty-block'); if (term) det.open = true; }
+    });
+    qCount.textContent = total;
+  });
+
+  const stBtn = document.getElementById('scrollTop');
+  window.addEventListener('scroll', () => {
+    if (window.scrollY > 600) stBtn.classList.add('show');
+    else stBtn.classList.remove('show');
+  }, {passive:true});
+
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      const id = a.getAttribute('href').slice(1);
+      const el = document.getElementById(id);
+      if (el){ e.preventDefault(); el.scrollIntoView({behavior:'smooth', block:'start'}); history.replaceState(null,'','#'+id); }
+    });
+  });
+
+  const cv = document.getElementById('stars');
+  const ctx = cv.getContext('2d');
+  let W, H, stars=[], shooters=[], paused=false;
+  const COLORS = ['#ffffff','#fecaca','#fff4d4','#bbf7d0'];
+
+  function resize(){
+    W = cv.width = innerWidth * devicePixelRatio;
+    H = cv.height = innerHeight * devicePixelRatio;
+    cv.style.width = innerWidth+'px';
+    cv.style.height = innerHeight+'px';
+    const n = Math.min(120, Math.floor(innerWidth*innerHeight/12000));
+    stars = Array.from({length:n}, () => ({
+      x: Math.random()*W, y: Math.random()*H,
+      r: (Math.random()*1.4 + 0.3) * devicePixelRatio,
+      a: Math.random()*Math.PI*2,
+      sp: 0.008 + Math.random()*0.02,
+      c: COLORS[Math.floor(Math.random()*COLORS.length)],
+      big: Math.random() < 0.06
+    }));
+  }
+  resize();
+  addEventListener('resize', resize);
+
+  function draw(){
+    if (paused){ requestAnimationFrame(draw); return; }
+    ctx.clearRect(0,0,W,H);
+    for (const s of stars){
+      s.a += s.sp;
+      const tw = 0.5 + 0.5*Math.sin(s.a);
+      ctx.globalAlpha = 0.35 + tw*0.55;
+      ctx.fillStyle = s.c;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * (s.big? 1.8 : 1), 0, Math.PI*2);
+      ctx.fill();
+      if (s.big && tw > 0.85){
+        ctx.globalAlpha = (tw-0.85)*2;
+        ctx.fillRect(s.x - s.r*4, s.y - s.r*0.3, s.r*8, s.r*0.6);
+        ctx.fillRect(s.x - s.r*0.3, s.y - s.r*4, s.r*0.6, s.r*8);
+      }
+    }
+    if (Math.random() < 0.002) shooters.push({
+      x: Math.random()*W*0.7, y: Math.random()*H*0.4,
+      vx: (4+Math.random()*4)*devicePixelRatio, vy: (1.5+Math.random()*2)*devicePixelRatio,
+      life: 1
+    });
+    for (let i=shooters.length-1;i>=0;i--){
+      const sh = shooters[i];
+      sh.x += sh.vx; sh.y += sh.vy; sh.life -= 0.015;
+      if (sh.life<=0){ shooters.splice(i,1); continue; }
+      ctx.globalAlpha = sh.life;
+      const g = ctx.createLinearGradient(sh.x, sh.y, sh.x-sh.vx*8, sh.y-sh.vy*8);
+      g.addColorStop(0,'rgba(255,255,255,1)');
+      g.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2*devicePixelRatio;
+      ctx.beginPath(); ctx.moveTo(sh.x, sh.y);
+      ctx.lineTo(sh.x-sh.vx*8, sh.y-sh.vy*8); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  }
+  draw();
+  document.addEventListener('visibilitychange', () => { paused = document.hidden; });
+</script>
+
+<script src="smartmaktab-portal-bridge.js"></script>
+</body>
+</html>

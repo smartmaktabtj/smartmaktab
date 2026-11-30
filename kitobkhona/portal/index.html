@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="tg"><head>
+<meta charset="UTF-8">
+<meta name="description" content="Китобхона — китобхонаи электронии тоҷикӣ. Китоб манбаи дониш">
+<meta property="og:title" content="Китобхона · Манбаи дониш">
+<meta property="og:type" content="website">
+<meta property="og:image" content="./icons/icon-512.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0A1222">
+<title>Китобхона — Асосӣ</title>
+<link rel="prefetch" href="kitobho.html">
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+
+<script src="config.js?v=184"></script>
+<script>
+/* Запасной мост: если в приложении AndroidBridge не создался (ошибка в JS-шиме старой сборки),
+   подключаемся к нативному каналу KitobkhonaNative напрямую — те же методы, тот же формат. */
+(function () {
+  try {
+    if (!window.KitobkhonaNative || typeof window.KitobkhonaNative.postMessage !== 'function') return;
+    var bridge = window.AndroidBridge || {};
+    var map = { saveBase64File: 'saveFile', saveFile: 'saveFile', saveSymbolFile: 'saveFile', openFile: 'openFile', shareFile: 'shareFile',
+      shareText: 'shareText', shareTextWithWhatsAppChooser: 'shareTextWithWhatsAppChooser', shareImageWithText: 'shareImageWithText',
+      shareRemoteImage: 'shareRemoteImage', shareRemoteImages: 'shareRemoteImages', saveUserId: 'saveUserId', saveAuthToken: 'saveAuthToken',
+      openExternalUrl: 'openExternalUrl', openOfficialSite: 'openOfficialSite' };
+    Object.keys(map).forEach(function (name) {
+      if (typeof bridge[name] === 'function') return;
+      bridge[name] = function () {
+        try { window.KitobkhonaNative.postMessage(JSON.stringify({ method: map[name], args: Array.prototype.slice.call(arguments) })); }
+        catch (e) { console.warn('Native feature is unavailable', e); }
+      };
+    });
+    window.AndroidBridge = bridge;
+  } catch (e) {}
+})();
+</script>
+<script src="cache.js?v=45"></script>
+<script src="president.js?v=4"></script>
+<script src="quotes-data.js?v=45"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+  <link rel="stylesheet" href="assets/css/desktop-layout.css">
+  <link rel="stylesheet" href="assets/css/home-desktop.css?v=1">
+<link rel="stylesheet" href="assets/css/home.css?v=clean-home-1">
+<link rel="stylesheet" href="assets/css/contests.css?v=clean-1">
+<script src="smartmaktab-portal-bridge.js"></script>
+</head>
+<body>
+
+<div class="phone-wrapper">
+  <!-- Объявление админа — ставится в верхушку над логотипом с красивой анимацией появления/исчезновения по очереди -->
+  <div id="announcementBannerTop" class="announce-top">
+    <div class="announce-icon">📢</div>
+    <div class="announce-text" id="announcementTextTop">Эълон!</div>
+    <button class="announce-close" onclick="hideAnnouncementTop()">✕</button>
+  </div>
+
+  <!-- TOP BAR — точь-в-точь как на фото, subtitle изменен на Китоб манбаи дониш -->
+  <header class="new-top-bar-v3">
+    <div class="new-logo-v3">
+      <!-- РАМЗҲОИ ДАВЛАТӢ: Парчам, Нишон, Суруди Миллӣ (ба ҷои тоҷ) -->
+      <div class="state-symbols-v3" role="group" aria-label="Рамзҳои давлатии Ҷумҳурии Тоҷикистон">
+        <button type="button" class="sym-btn" onclick="openSymbolModal('parcham')" title="Парчами давлатӣ" aria-label="Парчами давлатӣ">
+          <img src="assets/symbols/parcham.png" alt="Парчами давлатии ҶТ">
+        </button>
+        <button type="button" class="sym-btn" onclick="openSymbolModal('nishon')" title="Нишони давлатӣ" aria-label="Нишони давлатӣ">
+          <img src="assets/symbols/nishon.jpg" alt="Нишони давлатии ҶТ">
+        </button>
+        <button type="button" class="sym-btn sym-surud" onclick="openSymbolModal('surud')" title="Суруди Миллӣ" aria-label="Суруди Миллӣ">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M9 18.5V5.8c0-.5.35-.9.84-.98l7-1.25c.6-.1 1.16.36 1.16.98v11.4" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="6.6" cy="18.4" r="2.6" fill="#fff"/>
+            <circle cx="15.4" cy="16.9" r="2.6" fill="#fff"/>
+            <path d="M9 9.2l9-1.7" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="new-top-actions-v3">
+      <div class="header-datetime-widget" id="headerWidget" onclick="openWeatherModal()" title="Обу ҳаво ва тақвим">
+        <div class="hdw-col">
+          <span class="hdw-date" id="headerLiveDate">25.09.2026</span>
+          <span class="hdw-time" id="headerLiveTime">--:--</span>
+        </div>
+        <span class="hdw-divider">|</span>
+        <span class="hdw-weather" id="headerWeatherCity">☀️ Душанбе +24°</span>
+      </div>
+
+      <!-- v179: тугмаи «Обновить» — куӣ дастӣ кэши барномаро тоза мекунад,
+           агар фармони админ автоматики кор накард. Пайдо мешавад танҳо
+           ҳангоми вай ба вай будан (inline-стиль, то бо тарзи саҳифа
+           хаос наоварад). -->
+      <div class="new-icon-btn-v3" id="themeBtn" style="display:none">🌙</div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <!-- Persistent search from selected home v20; original form handler retained. -->
+    <div class="search-section-v3" id="searchSection">
+      <form class="search-mini-v3" id="homeSearchForm"><input id="homeSearch" type="search" placeholder="Китоб ё муаллифро ҷустуҷӯ намоед"><button type="submit" class="home-search-submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg>Ҷустуҷӯ</button></form>
+      <div id="homeSearchResults" class="home-search-results-v3" style="display:none"></div>
+    </div>
+
+<nav class="home-jumpbar" aria-label="Гузариши зуд"><button type="button" data-home-jump="prezSection">Хабарҳои Президент</button><button type="button" data-home-jump="newsSection">Ахбори расмӣ</button><button type="button" data-home-jump="pesvoSection">Китобҳои Президент</button><button type="button" data-home-catalog="1">📚 Китобхона</button></nav>
+    <!-- 1 Ситат Президента — без кавычки “, фото не круглый как в твоем дизайне, прямоугольный с флагом -->
+    <section class="hero-v3">
+      <div class="hero-v3-inner">
+        <div class="hero-v3-left">
+          <div class="hero-kicker-v3" id="heroKicker">Суханҳои Пешвои муаззами миллат дар бораи <b>маориф</b></div>
+          <div class="hero-quote-v3" id="heroQuote">Китоб сарчашмаи дониш ва маърифат аст. Ҳар чӣ ки инсон дар зиндагӣ ба даст меорад, аз роҳи илму маърифат аст.</div>
+          <div class="hero-author-v3" hidden>
+            <div class="hero-line-v3"></div>
+            <div><b>ЭМОМАЛӢ РАҲМОН</b><span>Президенти Ҷумҳурии Тоҷикистон</span></div>
+          </div>
+        </div>
+        <div class="hero-v3-right">
+          <img id="heroImg" src="assets/hero/1.jpeg" alt="Президенти ҶТ" loading="eager">
+          <div class="hero-flag-v3"></div>
+          <div class="hero-shadow-v3"></div>
+        </div>
+      </div>
+    </section>
+    <div class="hero-dots-v3" id="heroDots"></div>
+
+
+
+    <div id="announcementBanner" style="display:none"><span id="announcementText"></span></div>
+    <div id="quotesUpdatedBanner" style="display:none"></div>
+
+    <!-- 2.1 ХАБАРҲОИ ПРЕЗИДЕНТ — аз сомонаи расмии prezident.tj (API, дохили барнома) -->
+    <section class="prez-v3" id="prezSection" style="display:none">
+      <div class="sec-head-v3">
+        <div class="sec-title-v3" style="font-size:clamp(10.5px,3vw,13.5px);line-height:1.25;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis">Хабарҳои Президент</div>
+        <div class="sec-link-v3" onclick="location.href='president.html?cat=news'">Ҳамаашро бинед <span>›</span></div>
+      </div>
+      <div class="prez-chips" id="prezChips"></div>
+      <div class="prez-card" id="prezCard" role="button" tabindex="0">
+        <div class="prez-thumb-box" id="prezThumbBox"><img id="prezThumb" class="prez-thumb" alt=""></div>
+        <div class="prez-body">
+          <div class="prez-title" id="prezTitle" data-no-translate>Боркунӣ...</div>
+          <div class="prez-meta"><span class="prez-cat" id="prezCat"></span><span>·</span><span id="prezDate"></span><span class="prez-src">prezident.tj</span></div>
+        </div>
+        <div class="prez-arrow">›</div>
+      </div>
+    </section>
+
+
+    <!-- 2 Озмунҳои ҷумҳуриявӣ — круглые красиво -->
+    <section class="ozmun-v3">
+      <div class="sec-head-v3"><div class="sec-title-v3">🏆 Озмунҳои ҷумҳуриявӣ</div><a class="contest-all" href="contests.html">Ҳамаашро дидан →</a></div>
+      <div class="ozmun-scroll-v3" id="ozmunList"></div>
+    </section>
+
+    <!-- Продолжить чтение — теперь сверху категории как просил -->
+    <div class="continue-section" id="continueSection" style="display:none"><div class="continue-card" id="continueCard"></div></div>
+
+    <!-- 2.5 АХБОРОТИ РАСМӢ — аз сомонаҳои расмии давлатӣ, то 24 соати охир -->
+    <section class="news-v3" id="newsSection" style="display:none">
+      <div class="sec-head-v3"><h2 class="sec-title-v3">Ахбори расмӣ</h2></div>
+      <div class="news-cache-notice" id="newsCacheNotice" style="display:none"></div>
+      <div class="news-scroll-v3" id="newsScroll"></div>
+      <div class="news-dots-v3" id="newsDots"></div>
+    </section>
+
+    <!-- 3 v128: Рӯйхатҳои тавсияшуда + китобҳои захирашуда (тартиб: маориф → хонандагон → захирашуда) -->
+    <section class="cat-v3" id="tavsiyaSection">
+      <!-- Китобҳои тавсияшуда барои кормандони соҳаи маориф — фармоиши №27 аз 09.02.2026 (Хатлон); хониш мисли дигар китобҳо ҳисоб мешавад -->
+      <div class="tavsiya-row-v3 tavsiya-row-maorif tavsiya-row-first" id="maorifRow" role="button" tabindex="0" onclick="location.href='maorif-books.html'" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='maorif-books.html'}">
+        <div class="tavsiya-ic-v3">📚</div>
+        <div class="tavsiya-txt-v3"><b>Китобҳои тавсияшуда барои кормандони соҳаи маориф</b><span>Фармоиши №27 · 09.02.2026 · Хатлон — ҷадвали хондан, китобҳои дастрас ва матни фармоиш</span></div>
+        <div class="tavsiya-chev-v3">›</div>
+      </div>
+      <!-- Рӯйхати адабиёти тавсияшуда барои хонандагони синфҳои 1–11 (саҳифаи алоҳида, офлайн ҳам кор мекунад) -->
+      <div class="tavsiya-row-v3" id="tavsiyaRow" role="button" tabindex="0" onclick="location.href='adabiyoti-tavsiyashuda.html'" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='adabiyoti-tavsiyashuda.html'}">
+        <div class="tavsiya-ic-v3">🎓</div>
+        <div class="tavsiya-txt-v3"><b>Китобҳои тавсияшуда барои хонандагон · синфҳои 1–11</b><span>Рӯйхати расмии хониш — кадом китобҳо дар барнома ҳастанд ва дигаронро аз куҷо ёбем</span></div>
+        <div class="tavsiya-chev-v3">›</div>
+      </div>
+    </section>
+    <!-- 4 Китобҳои Пешвои миллат -->
+    <section class="books-v3" id="pesvoSection" style="display:none">
+      <div class="sec-head-v3"><div class="sec-title-v3">Китобҳои Президент</div><div class="sec-link-v3" onclick="location.href='kitobho.html?cat=peshvoi_millat'">Ҳамаашро бинед <span>›</span></div></div>
+      <div class="books-scroll-v3" id="pesvoBooks"></div>
+    </section>
+
+    <!-- 4.1 Бахши махсус: Китобҳои ман -->
+    <section class="books-v3" id="myBooksSection">
+      <div class="sec-head-v3">
+        <div class="sec-title-v3">📌 Китобҳои ман</div>
+        <div class="sec-link-v3" onclick="location.href='kitobho.html'">Ҳамаашро бинед <span>›</span></div>
+      </div>
+      <div class="books-scroll-v3" id="myBooksList"></div>
+    </section>
+
+    <!-- Китобҳои боргирифташуда, ки дар дастгоҳ бе интернет боз мешаванд -->
+
+    <!-- 6 Китобҳои серхонандарин -->
+    <section class="books-v3" id="popSection" style="display:none">
+      <div class="sec-head-v3"><div class="sec-title-v3">🔥 Китобҳои серхонандарин</div><div class="sec-link-v3" onclick="location.href='serkhonandatarin.html'">Ҳамаашро бинед <span>›</span></div></div>
+      <div class="books-scroll-v3" id="popBooks"></div>
+    </section>
+
+    <!-- 7 Сомонаҳои давлатӣ -->
+    <section class="gov-section-v3" id="govSection">
+      <div class="sec-head-v3">
+        <div class="sec-title-v3">🏛️ Сомонаҳои давлатӣ</div>
+      </div>
+      <div class="gov-scroll-v3" id="govSitesList"></div>
+    </section>
+
+  </main>
+
+  
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => { CacheManager.init(); /* Search is persistent; the existing homeSearchForm submit handler is retained. */});
+const BOOKS_JSON_URLS = ['books.json?t='+Date.now(),'https://cdn.jsdelivr.net/gh/sharipovip/books@main/books.json?t='+Date.now(),'https://raw.githubusercontent.com/sharipovip/books/main/books.json?t='+Date.now()];
+const $ = id => document.getElementById(id);
+const COVER_PLACEHOLDER = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const enc = p => String(p||'').split('/').map(encodeURIComponent).join('/');
+let DATA=null;
+const getCachedCoverDataUrl = (url) => CacheManager?.getCachedCover(url) || '';
+const setCachedCoverDataUrl = (url, dataUrl) => CacheManager?.setCachedCover(url, dataUrl);
+const ensureCoverDataUrl = async (url, imgEl) => {
+  const cached = getCachedCoverDataUrl(url);
+  if (cached) { if (imgEl && imgEl.getAttribute('src') !== cached) imgEl.setAttribute('src', cached); return cached; }
+  try { const r = await fetch(url); if (!r.ok) return ''; const blob = await r.blob(); const dataUrl = await CacheManager?.blobToDataUrl(blob) || ''; if (dataUrl) { setCachedCoverDataUrl(url, dataUrl); if (imgEl) imgEl.setAttribute('src', dataUrl); } return dataUrl; } catch(e){ return ''; }
+};
+function getBookAccessState(url){let cached=false;try{const map=JSON.parse(localStorage.getItem('kk_cached_books')||'{}'),wanted=canonicalBookUrl(url);cached=Object.keys(map).some(k=>canonicalBookUrl(k)===wanted)}catch(e){}const online=navigator.onLine;if(!online)return cached?{show:false,icon:'',bg:'',dim:false}:{show:true,icon:'🔒',bg:'rgba(220,80,80,0.9)',dim:true};return{show:false,icon:'',bg:'',dim:false}}
+function hydrateBookCardCovers(root=document){ if(window.CacheManager&&typeof CacheManager.hydrateBookCardCovers==='function'){ CacheManager.hydrateBookCardCovers(root); return;} const nodes=root.querySelectorAll('img[data-cover-url]'); nodes.forEach(img=>{ const cover=img.getAttribute('data-cover-url')||''; const cached=getCachedCoverDataUrl(cover); if(cached&&img.getAttribute('src')!==cached) img.setAttribute('src',cached); if(cover) ensureCoverDataUrl(cover,img); });}
+function theme(t){ document.body.classList.toggle('light-theme',t==='light'); localStorage.setItem('kk_theme',t); }
+theme(localStorage.getItem('kk_theme')||'dark');
+let hero = window.QUOTES || [];
+// Тартиби цитату-фото ҳар бор ба таври тасодуфӣ омехта мешавад (ҳар бори навсозии саҳифа дигар)
+(function shuffleHero(){ for(let i=hero.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [hero[i],hero[j]]=[hero[j],hero[i]]; } })();
+if(!hero.length){ hero=[ {img:'assets/hero/01-president-official.jpg',topic:'маориф',quote:'Илм фурӯғи маърифат аст ва маърифат пешрафти инсоният мебошад.',color:'#ffffff',fontSize:15,displayDuration:12,fontFamily:'Manrope, sans-serif'}, {img:'assets/hero/02-istiqlol-flag.jpg',topic:'истиқлолият',quote:'Истиқлолият неъмати бебаҳо ва асоси ҳастии давлатдории миллӣ аст.',color:'#ffffff',fontSize:15,displayDuration:12,fontFamily:'Manrope, sans-serif'}, {img:'assets/hero/03-vahdat-diplomacy.jpg',topic:'ваҳдати миллӣ',quote:'Ваҳдати миллӣ пояи сулҳу субот ва рушди ҷомеа мебошад.',color:'#ffffff',fontSize:15,displayDuration:12,fontFamily:'Manrope, sans-serif'} ];}
+let hi=0,typeTimer=null,heroAuto=null;
+function typeText(text){ clearInterval(typeTimer); const el=$('heroQuote'); if(!el) return; el.textContent=''; let n=0; typeTimer=setInterval(()=>{ el.textContent=text.slice(0,++n); if(n>=text.length) clearInterval(typeTimer); }, 70); }
+function fitHeroQuote(preferredSize){
+  const heroEl=document.querySelector('.hero-v3'),left=document.querySelector('.hero-v3-left'),quote=$('heroQuote'),kicker=$('heroKicker'),author=document.querySelector('.hero-author-v3');
+  if(!heroEl||!left||!quote)return;
+  const narrow=innerWidth<=365,minSize=narrow?4.2:4.8,start=Math.min(11.5,Math.max(8,Number(preferredSize)||11.5));
+  let size=start,line=1.22;
+  const available=()=>Math.max(28,left.clientHeight-(kicker?.offsetHeight||0)-(author?.offsetHeight||0)-24);
+  const apply=()=>{heroEl.style.setProperty('--hero-quote-size',size.toFixed(1)+'px');heroEl.style.setProperty('--hero-quote-line',line.toFixed(2));void quote.offsetHeight};
+  apply();
+  while(size>minSize&&quote.scrollHeight>available()+1){size-=.35;if(size<7)line=1.16;apply()}
+  while(line>1.02&&quote.scrollHeight>available()+1){line-=.03;apply()}
+  if(quote.scrollHeight>available()+1){size=Math.max(3.6,size-.8);line=1.02;apply()}
+}
+let heroFitTimer=null;
+function scheduleHeroFit(size){clearTimeout(heroFitTimer);requestAnimationFrame(()=>fitHeroQuote(size));heroFitTimer=setTimeout(()=>fitHeroQuote(size),180)}
+window.addEventListener('resize',()=>scheduleHeroFit(hero[hi]?.fontSize));window.visualViewport?.addEventListener('resize',()=>scheduleHeroFit(hero[hi]?.fontSize));
+// v159: фото ва ситат ҳамзамон иваз мешаванд — аввал фото пурра бор ва декод мешавад, баъд ҳарду дар як кадр.
+// Пештар матн пас аз 220 мс иваз мешуд, фото бошад баъдтар аз шабака меомад → фото ва ситат мувофиқ набуданд.
+const heroImgReady={},heroImgEls={};
+function preloadHeroImg(src){
+  if(!src)return Promise.resolve(false);
+  if(heroImgReady[src])return heroImgReady[src];
+  const p=new Promise(resolve=>{const im=new Image();let done=false;const fin=ok=>{if(done)return;done=true;resolve(ok)};
+    heroImgEls[src]=im;const keys=Object.keys(heroImgEls);if(keys.length>4)delete heroImgEls[keys[0]];
+    im.onload=()=>{(im.decode?im.decode().catch(()=>{}):Promise.resolve()).then(()=>fin(true))};im.onerror=()=>fin(false);
+    im.decoding='async';im.src=src;setTimeout(()=>fin(im.complete&&im.naturalWidth>0),6000)});
+  heroImgReady[src]=p;p.then(ok=>{if(!ok)delete heroImgReady[src]});return p;
+}
+let heroSeq=0;
+function setHero(i,skipped){
+  if(!hero.length)return;
+  const idx=((i%hero.length)+hero.length)%hero.length,h=hero[idx],seq=++heroSeq;
+  clearTimeout(heroAuto);
+  preloadHeroImg(h.img).then(ok=>{
+    if(seq!==heroSeq)return;                       // дар ин миён корбар/таймер ситати дигарро интихоб кард
+    if(!ok&&(skipped||0)<hero.length-1){setHero(idx+1,(skipped||0)+1);return}   // фото бор нашуд — ситати навбатӣ, на фотои бегона
+    hi=idx;const inner=document.querySelector('.hero-v3-inner');
+    if(inner)inner.classList.add('hero-changing');
+    setTimeout(()=>{if(seq!==heroSeq)return;let imgEl=$('heroImg');
+      // худи элементи пешакӣ боршуда ба ҷои кӯҳна гузошта мешавад — фото дар ҳамон кадр бо матн пайдо мешавад
+      const pre=heroImgEls[h.img];if(imgEl&&pre&&pre!==imgEl&&pre.complete&&pre.naturalWidth>0){pre.id='heroImg';pre.loading='eager';pre.className=imgEl.className;pre.setAttribute('style',imgEl.getAttribute('style')||'');pre.draggable=false;imgEl.replaceWith(pre);imgEl=pre}
+      if(imgEl){if(imgEl.getAttribute('src')!==h.img)imgEl.src=h.img;imgEl.alt='Пешвои миллат — '+h.topic;const right=imgEl.closest('.hero-v3-right');if(right)right.style.setProperty('--hero-image',`url("${String(h.img).replace(/"/g,'')}")`)}const kicker=$('heroKicker');if(kicker)kicker.innerHTML='Суханҳои Пешвои муаззами миллат дар бораи <b>'+h.topic+'</b>';const quoteEl=$('heroQuote');if(quoteEl){quoteEl.style.color=h.color||'#fff';quoteEl.style.fontFamily=h.fontFamily||"Georgia,'Times New Roman',serif";quoteEl.title='Манбаъ: '+(h.sourceTitle||'president.tj');quoteEl.textContent=h.quote;scheduleHeroFit(h.fontSize)}if($('heroDots'))$('heroDots').innerHTML=hero.map((_,j)=>`<div class="hero-dot-v3 ${j===hi?'active':''}"></div>`).join('');requestAnimationFrame(()=>inner?.classList.remove('hero-changing'))},220);
+    heroAuto=setTimeout(()=>setHero(hi+1),(h.displayDuration||12)*1000+220);
+    const nx=hero[(idx+1)%hero.length];if(nx)setTimeout(()=>preloadHeroImg(nx.img),1500);   // навбатиро пешакӣ
+  });
+}
+setHero(0);
+document.fonts?.ready?.then(()=>scheduleHeroFit(hero[hi]?.fontSize)).catch(()=>{});
+
+function hideAnnouncementTop(){ const el=document.getElementById('announcementBannerTop'); if(el){ el.classList.remove('show'); setTimeout(()=>el.style.display='none',400);} }
+function showAnnouncementTop(text){
+  const banner=document.getElementById('announcementBannerTop');
+  const txt=document.getElementById('announcementTextTop');
+  if(!banner||!txt) return;
+  txt.textContent=text;
+  banner.style.display='flex';
+  requestAnimationFrame(()=>{ banner.classList.add('show'); });
+  // авто скрытие через 6 сек красиво
+  setTimeout(()=>hideAnnouncementTop(), 20000);
+}
+async function loadAnnouncementCached(){
+  let data=CacheManager.get(CacheManager.KEYS.ANNOUNCEMENT);
+  if(!data){ try{ const resp=await edgeApiFetch('/api/announcements/active',{},5000); if(resp.ok){ data=await resp.json(); CacheManager.set(CacheManager.KEYS.ANNOUNCEMENT,data);} }catch(e){} }
+  // Показываем в верхушке над логотипом с красивой анимацией по очереди
+  if(data && data.text){
+    // старый hidden для совместимости
+    const oldTxt=$('announcementText'); if(oldTxt) oldTxt.textContent=data.text;
+    // новый в топе
+    setTimeout(()=>showAnnouncementTop(data.text), 800);
+  }
+}
+const NOTIF_ICONS={chat_message:'💬',friend_request:'🤝',achievement:'🏆',report:'⚠️',reminder:'📚',system:'🔔',general:'🔔'};
+const NOTIF_CACHE_KEY='kk_notifications_cache_v2';
+const NOTIF_CACHE_TTL=10*60*1000;
+function unreadNotifications(items){return(Array.isArray(items)?items:[]).filter(n=>!n.is_read)}
+function readNotifCache(){try{const x=JSON.parse(localStorage.getItem(NOTIF_CACHE_KEY)||'null');return x&&Array.isArray(x.items)&&Date.now()-Number(x.ts||0)<NOTIF_CACHE_TTL?x:null}catch(e){return null}}
+function writeNotifCache(items){try{localStorage.setItem(NOTIF_CACHE_KEY,JSON.stringify({items:Array.isArray(items)?items:[],ts:Date.now()}))}catch(e){}}
+function markNotifCacheSeen(ids){const c=readNotifCache();if(!c)return;const set=new Set(ids.map(String));writeNotifCache(c.items.map(n=>set.has(String(n.id))?{...n,is_read:true}:n))}
+async function refreshNotifCache(){const items=await getNotifications();writeNotifCache(items);return items}
+function paintNotifBadge(items){const badge=$('notifBadge');if(!badge)return;const n=unreadNotifications(items).length;if(n){badge.textContent=n>99?'99+':n;badge.style.display='flex'}else badge.style.display='none'}
+async function updateNotifBadge(){const token=localStorage.getItem('kk_token'),badge=$('notifBadge');if(!badge)return;if(!token){badge.style.display='none';return}const cached=readNotifCache();if(cached){paintNotifBadge(cached.items);return}refreshNotifCache().then(paintNotifBadge).catch(()=>{})}
+function notificationTarget(n){let link=String(n?.link||'').trim();if(!link||link==='#'||link==='/')return n?.type==='chat_message'?'chats.html':'';if(/^https?:\/\//i.test(link))return link;const appRoot=location.pathname.split('/').filter(Boolean)[0]||'';if(link.startsWith('/')&&appRoot&&link.startsWith('/'+appRoot+'/'))return link;return link.replace(/^\/+/, '')}
+function formatNotifTime(value){try{return new Intl.DateTimeFormat('tg-TJ',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(value))}catch(e){return''}}
+function showNotificationsModal(items){
+  document.getElementById('notifModal')?.remove();const unread=unreadNotifications(items),modal=document.createElement('div');modal.id='notifModal';modal.className='notif-modal';
+  const box=document.createElement('section');box.className='notif-panel';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Огоҳиҳо');
+  box.innerHTML=`<header class="notif-head"><div class="notif-head-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 7 3 7 3 7H3s3 0 3-7"/><path d="M9 20h6"/></svg></div><div class="notif-head-copy"><b>Огоҳиҳо</b><span>${unread.length?unread.length+' огоҳии нав':'Ҳама огоҳиҳо дида шуданд'}</span></div><button class="notif-close" type="button" aria-label="Пӯшидан">×</button></header><div class="notif-list"></div>`;
+  // v126: аввал огоҳиҳои нав, баъд 20 огоҳии охирини хондашуда (хира) — то ки рӯйхат пас аз хондан холӣ намонад
+  const seen=(Array.isArray(items)?items:[]).filter(n=>n.is_read).slice(0,20);
+  const list=box.querySelector('.notif-list');if(!unread.length&&!seen.length)list.innerHTML='<div class="notif-empty"><div class="notif-empty-icon">✓</div><b>Огоҳии нав нест</b><span>Санҷиш дар замина идома дорад.</span></div>';
+  const renderItem=(n,isSeen)=>{
+    const btn=document.createElement('div');btn.className='notif-item'+(isSeen?' notif-seen':'');
+    btn.innerHTML=`<span class="notif-item-icon">${NOTIF_ICONS[n.type]||'🔔'}</span><div style="min-width:0;cursor:pointer"><div class="notif-title">${esc(n.title||'Китобхона')}</div><div class="notif-body">${esc(n.body||'')}</div><div class="notif-time">${esc(formatNotifTime(n.created_at||Date.now()))}</div></div><button class="notif-del-btn" type="button" title="Нест кардан" aria-label="Нест кардан">🗑</button>`;
+    btn.querySelector('div').addEventListener('click',()=>{markNotificationRead(n.id);markNotifCacheSeen([n.id]);const target=notificationTarget(n);modal.remove();if(target)location.href=target});
+    btn.querySelector('.notif-del-btn').addEventListener('click',async(e)=>{
+      e.stopPropagation();
+      btn.style.opacity='0.3';btn.style.pointerEvents='none';
+      try{
+        if(typeof deleteNotification==='function')await deleteNotification(n.id);
+        const cached=readNotifCache();
+        if(cached){const next=(cached.items||[]).filter(x=>String(x.id)!==String(n.id));writeNotifCache(next);paintNotifBadge(next);}
+        btn.remove();
+        if(!list.querySelector('.notif-item'))list.innerHTML='<div class="notif-empty"><div class="notif-empty-icon">✓</div><b>Ҳама огоҳиҳо тоза шуданд</b></div>';
+      }catch(err){btn.style.opacity='';btn.style.pointerEvents='';toast('Хатогӣ дар нест кардан');}
+    });
+    list.appendChild(btn)
+  };
+  unread.forEach(n=>renderItem(n,false));
+  if(seen.length){if(unread.length){const sep=document.createElement('div');sep.className='notif-sep';sep.textContent='Пештар';list.appendChild(sep)}seen.forEach(n=>renderItem(n,true))}
+  const close=()=>modal.remove();box.querySelector('.notif-close').onclick=close;modal.onclick=e=>{if(e.target===modal)close()};modal.appendChild(box);document.body.appendChild(modal);box.querySelector('.notif-close').focus();
+  const ids=unread.map(n=>n.id);markNotifCacheSeen(ids);paintNotifBadge([]);if(ids.length){(typeof markAllNotificationsRead==='function'?markAllNotificationsRead():Promise.allSettled(ids.map(markNotificationRead))).catch?.(()=>{})}return modal
+}
+const nb=$('notifBtn');
+// v126: зангӯла барои корбарони воридшуда нишон дода мешавад; v128: бадж ҳар 15 дақиқа ва танҳо вақте ки саҳифа кушода/намоён ва онлайн аст
+// (дар замина ҳеҷ дархост ба сервер фиристода намешавад — соатҳои ройгони Render/Neon сарф намешаванд); ҳангоми бозгашт ба барнома нав мешавад
+if(nb)nb.style.display=localStorage.getItem('kk_token')?'':'none';
+updateNotifBadge();document.addEventListener('visibilitychange',()=>{if(!document.hidden){const c=readNotifCache();if(!c)updateNotifBadge()}});
+if(nb)nb.addEventListener('click',()=>{const token=localStorage.getItem('kk_token');if(!token){toast('Барои дидани огоҳиҳо ворид шавед');return}const cached=readNotifCache(),opened=showNotificationsModal(cached?.items||[]);if(!cached){refreshNotifCache().then(items=>{if(document.body.contains(opened))showNotificationsModal(items);else paintNotifBadge(items)}).catch(()=>{})}else paintNotifBadge(cached.items)});
+
+const oz=[ ['ideai_man.html','ideai_man_banner.jpg','Идеяи ман калиди фардо'], ['furugi_subhi_donoi.html','furugi_banner.jpg','Фурӯғи субҳи доноӣ'], ['shohnomahoni.html','shohnoma_banner.jpg','Озмуни «Шоҳномахонӣ»'], ['ilm_furugi_marifat.html','ilm_banner.jpg','Илм-фурӯғи маърифат'], ['donandai_asarho.html','donandai_banner.jpg','Донандаи асарҳо'], ['vatani_azizi_man.html','vatan_banner.jpg','Тоҷикистон — Ватани азизи ман'] ];
+// v130: озмунҳо бо тартиби хронологӣ, аз ҷумла озмуни нави «Идеяи ман калиди фардо»
+const OZ_PAGE_IDS={'ideai_man.html':'ideai_man','furugi_subhi_donoi.html':'furugi','shohnomahoni.html':'shohnoma','ilm_furugi_marifat.html':'ilm','donandai_asarho.html':'donanda','vatani_azizi_man.html':'vatan'};
+let CONTESTS=null;
+function renderOzmunBase(){ const ozEl=$('ozmunList'); if(ozEl) ozEl.innerHTML=oz.map(o=>`<div class="ozmun-item-v3" data-oz="${OZ_PAGE_IDS[o[0]]||''}" data-page="${o[0]}" onclick="ozmunTap(this)"><div class="ozmun-circle-v3"><img src="${o[1]}" alt="${o[2]}" loading="lazy"></div><div class="ozmun-label-v3">${o[2]}</div></div>`).join(''); }
+renderOzmunBase();
+const OZ_MONTHS=['январ','феврал','март','апрел','май','июн','июл','август','сентябр','октябр','ноябр','декабр'];
+function ozDay(s){ const d=new Date(s+'T00:00:00'); return Number.isNaN(d.getTime())?null:d; }
+function ozFmt(s){ const d=ozDay(s); return d?`${d.getDate()} ${OZ_MONTHS[d.getMonth()]} ${d.getFullYear()}`:s; }
+function ozRange(st){ const a=ozDay(st.start),b=ozDay(st.end); if(!a||!b) return st.start; if(a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear()) return `${a.getDate()}–${b.getDate()} ${OZ_MONTHS[a.getMonth()]} ${a.getFullYear()}`; return `${ozFmt(st.start)} — ${ozFmt(st.end)}`; }
+function ozShift(st,years){ const sh=s=>{const d=ozDay(s); if(!d) return s; d.setFullYear(d.getFullYear()+years); return d.toISOString().slice(0,10)}; return {...st,start:sh(st.start),end:sh(st.end),approx:true}; }
+// Ҷадвали амалкунанда: агар ҳамаи даврҳои сол гузашта бошанд, ҷадвал ба соли оянда кӯчонида мешавад (тахминӣ).
+function ozTimeline(c){ const today=new Date(); today.setHours(0,0,0,0); let stages=(c.stages||[]).slice(); if(!stages.length) return {stages:[],next:null}; if(c.recurring){ let guard=0; while(guard++<3 && stages.every(s=>{const e=ozDay(s.end); return e && e<today})){ stages=stages.map(s=>ozShift(s,1)); } } const next=stages.find(s=>{const e=ozDay(s.end); return e && e>=today})||null; let state='none',days=null; if(next){ const a=ozDay(next.start); if(a&&a<=today) state='now'; else if(a){ days=Math.ceil((a-today)/86400000); state=days<=Number(CONTESTS?.soonDays||30)?'soon':'later'; } } return {stages,next,state,days}; }
+function applyOzmunBadges(){
+  if(!CONTESTS) return;
+  const listEl=$('ozmunList');
+  if(listEl){
+    const items = Array.from(listEl.querySelectorAll('.ozmun-item-v3'));
+    items.sort((a,b)=>{
+      const ca=(CONTESTS.contests||[]).find(x=>x.id===a.dataset.oz);
+      const cb=(CONTESTS.contests||[]).find(x=>x.id===b.dataset.oz);
+      const ta=ca?ozTimeline(ca):{state:'none',days:999};
+      const tb=cb?ozTimeline(cb):{state:'none',days:999};
+      const score=t=>t.state==='now'?-1000:(t.days!=null?t.days:500);
+      return score(ta)-score(tb);
+    });
+    items.forEach(el=>listEl.appendChild(el));
+  }
+  document.querySelectorAll('#ozmunList .ozmun-item-v3').forEach(el=>{ const c=(CONTESTS.contests||[]).find(x=>x.id===el.dataset.oz); el.querySelector('.oz-badge')?.remove(); if(!c) return; const t=ozTimeline(c); if(t.state==='soon'||t.state==='now'){ const b=document.createElement('div'); b.className='oz-badge'+(t.state==='now'?' oz-now':''); b.title=t.state==='now'?'Даври озмун идома дорад':`Пас аз ${t.days} рӯз сар мешавад`; b.innerHTML=t.state==='now'?'<span>●</span>':`<span>${t.days}</span>`; el.querySelector('.ozmun-circle-v3').appendChild(b); } });
+}
+async function loadContests(){ const url='data/contests.json?v=1'; let data=null; try{ const r=await fetch(url,{cache:'no-cache'}); if(r.ok) data=await r.json(); }catch(e){} if(!data){ try{ const m=await caches.match(url,{ignoreSearch:true}); if(m) data=await m.json(); }catch(e){} } if(!data){ try{ data=JSON.parse(localStorage.getItem('kk_contests_cache_v1')||'null'); }catch(e){} } else { try{ localStorage.setItem('kk_contests_cache_v1',JSON.stringify(data)); }catch(e){} } if(data&&Array.isArray(data.contests)){ CONTESTS=data; applyOzmunBadges(); } }
+loadContests();
+function ozmunTap(el){ const id=el.dataset.oz, page=el.dataset.page; const c=CONTESTS&&(CONTESTS.contests||[]).find(x=>x.id===id); if(!c){ location.href=page; return; } openContestSheet(c,page); }
+function openContestLink(url,title){ try{ const host=new URL(url).hostname.toLowerCase(); const g=GOV_SITES.find(s=>host===s.domain||host.endsWith('.'+s.domain)); if(g){ openGovernmentSite(url,title||g.name,g.id); return; } }catch(e){} openMiniBrowser(url,title||'Сомона','',true); }
+function openContestSheet(c,page){
+  document.getElementById('ozSheet')?.remove();
+  const t=ozTimeline(c); const today=new Date(); today.setHours(0,0,0,0);
+  let status='';
+  if(t.state==='now') status=`<div class="oz-status oz-status-now">● Ҳоло идома дорад: ${esc(t.next.name)} · то ${ozFmt(t.next.end)}</div>`;
+  else if(t.state==='soon') status=`<div class="oz-status oz-status-soon">● Пас аз ${t.days} рӯз: ${esc(t.next.name)} — ${ozRange(t.next)}</div>`;
+  else if(t.state==='later') status=`<div class="oz-status">Даври навбатӣ: ${esc(t.next.name)} — ${ozRange(t.next)}${t.next.approx?' (тахминӣ)':''}</div>`;
+  else status=`<div class="oz-status">Ҷадвали даврҳои нав ҳанӯз эълон нашудааст</div>`;
+  const stages=t.stages.map(s=>{ const a=ozDay(s.start),b=ozDay(s.end); const past=b&&b<today; const cur=t.next&&s.n===t.next.n&&s.start===t.next.start; return `<div class="oz-stage${past?' past':''}${cur?' cur':''}"><div class="oz-stage-dot"></div><div><div class="oz-stage-name">${esc(s.name)}${s.final?' 🏆':''}</div><div class="oz-stage-meta">📅 ${ozRange(s)}${s.approx?' · тахминӣ':''}${s.place?`<br>📍 ${esc(s.place)}`:''}</div></div></div>`; }).join('');
+  const how=(c.how||[]).map((h,i)=>`<li>${esc(h)}</li>`).join('');
+  // v127: тугмаҳои тамос бо data-атрибутҳо (onclick бо нохунакҳои дугона кор намекард) + танҳо номи сомона нишон дода мешавад
+  const contacts=(c.contacts||[]).map((k,i)=>{ let host=''; try{ host=new URL(k.url).hostname.replace(/^www\./,''); }catch(e){ host=String(k.url||''); } return `<button type="button" class="oz-contact" data-oz-link="${i}"><b>${esc(k.label)}</b><span>${esc(k.note||'')}${k.note?' · ':''}${esc(host)} ↗</span></button>`; }).join('');
+  const wrap=document.createElement('div'); wrap.id='ozSheet'; wrap.className='oz-sheet-wrap'; wrap.onclick=e=>{ if(e.target===wrap) wrap.remove(); };
+  wrap.innerHTML=`<div class="oz-sheet" role="dialog" aria-modal="true"><div class="oz-grip"></div>
+    <div class="oz-title">${esc(c.name)}</div><div class="oz-sub">${esc(c.decree||'')}</div>
+    ${status}
+    <div class="oz-h">📅 Кай ва дар куҷо</div><div class="oz-stages">${stages}</div>
+    ${c.who?`<div class="oz-h">👥 Кӣ иштирок карда метавонад</div><div class="oz-p">${esc(c.who)}</div>`:''}
+    ${how?`<div class="oz-h">📝 Чӣ тавр иштирок кунем</div><ol class="oz-ol">${how}</ol>`:''}
+    ${contacts?`<div class="oz-h">☎️ Тамос ва сомонаҳои расмӣ</div><div class="oz-contacts">${contacts}</div>`:''}
+    <button type="button" class="oz-btn oz-btn-gold" onclick="location.href='${esc(page||c.page)}'">📜 Низомномаи пурраи Озмун</button>
+    <button type="button" class="oz-btn" onclick="document.getElementById('ozSheet').remove()">Пӯшидан</button>
+    <div class="oz-src">${(c.sources||[]).map(esc).join(' · ')}</div></div>`;
+  wrap.querySelectorAll('[data-oz-link]').forEach(btn=>{ btn.addEventListener('click',ev=>{ ev.preventDefault(); ev.stopPropagation(); const k=(c.contacts||[])[Number(btn.dataset.ozLink)]; if(!k) return; btn.classList.add('busy'); openContestLink(k.url,k.label); wrap.remove(); }); });
+  document.body.appendChild(wrap);
+}
+
+const hsForm=$('homeSearchForm'); if(hsForm) hsForm.onsubmit=e=>{e.preventDefault(); const q=$('homeSearch').value.trim(); if(q) searchHome(q,true);};
+async function fetchJsonFast(u,ms=4500){ const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),ms); try{ const r=await fetch(u,{cache:'no-store',signal:ctrl.signal}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); } finally{ clearTimeout(t);} }
+const BOOKS_JSON_TTL_MS = 5*60*1000; // онлайн санҷиши нави китобхона ҳар 5 дақиқа
+function readCachedBooksJson(){
+  try{
+    const raw=localStorage.getItem('kk_booksjson_cache'); if(!raw) return null;
+    const parsed=JSON.parse(raw); if(!parsed||!Array.isArray(parsed.categories)) return null;
+    let ts=0; try{ ts=Number(localStorage.getItem('kk_booksjson_ts')||0)||0; }catch(e){}
+    return { data:parsed, fresh: ts>0 && (Date.now()-ts)<BOOKS_JSON_TTL_MS };
+  }catch(e){ return null; }
+}
+let booksJsonRefreshing=false;
+// v126: кэши кӯҳна фавран дода мешавад, навсозӣ дар замина (stale-while-revalidate) — дар интернети суст
+// саҳифа 3×6,5 сония интизор намешавад; агар рӯйхати категорияҳо тағйир ёбад, ҳодисаи 'kk-books-updated' мебарояд.
+async function refreshBooksJsonInBackground(){
+  if(booksJsonRefreshing||navigator.onLine===false)return;booksJsonRefreshing=true;
+  try{
+    for(const u of BOOKS_JSON_URLS){
+      try{
+        const data=await fetchJsonFast(u,6500);if(!data||!Array.isArray(data.categories))continue;
+        const sig=d=>JSON.stringify((d?.categories||[]).map(c=>[c.id,c.name,c.count||c.books_count||0,(c.subs||[]).length]));
+        const changed=sig(data)!==sig(DATA);DATA=data;
+        try{localStorage.setItem('kk_booksjson_cache',JSON.stringify(DATA));localStorage.setItem('kk_booksjson_ts',String(Date.now()))}catch(_){}
+        if(changed)document.dispatchEvent(new CustomEvent('kk-books-updated',{detail:DATA}));
+        break;
+      }catch(e){}
+    }
+  }finally{booksJsonRefreshing=false}
+}
+async function loadBooksJson(force=false){
+  const cached=readCachedBooksJson();
+  if(cached&& (cached.fresh || navigator.onLine===false)){ DATA=cached.data; return DATA; }
+  if(cached&&cached.data&&!force){ DATA=cached.data; refreshBooksJsonInBackground(); return DATA; }
+  for(const u of BOOKS_JSON_URLS){
+    try{
+      const data=await fetchJsonFast(u,6500);
+      if(!data||!Array.isArray(data.categories))continue;
+      DATA=data;
+      try{localStorage.setItem('kk_booksjson_cache',JSON.stringify(DATA));localStorage.setItem('kk_booksjson_ts',String(Date.now()))}catch(_){}
+      return DATA;
+    }catch(e){}
+  }
+  if(cached&&cached.data){ DATA=cached.data; return DATA; }
+  try{ DATA=JSON.parse(localStorage.getItem('kk_booksjson_cache')||'null'); if(DATA&&Array.isArray(DATA.categories)) return DATA;}catch(e){}
+  throw new Error('Пайвастшавӣ дастрас нест. Интернетро санҷед.');}
+function rawUrl(folder,file){ return `https://raw.githubusercontent.com/${DATA.repo||'sharipovip/books'}/${DATA.branch||'main'}/${enc(folder)}/${encodeURIComponent(file)}`; }
+function coverCandidates(folder,file){ const jpg=encodeURIComponent(file.replace(/\.(pdf|epub|fb2|docx?|mp4|m4v|webm|txt|zip)$/i,'.jpg')); const clean=String(folder).replace(/^books\//,''); const base=`https://raw.githubusercontent.com/${DATA.repo||'sharipovip/books'}/${DATA.branch||'main'}`; return [`${base}/covers/${enc(clean)}/${jpg}`,`${base}/covers/books/${enc(clean)}/${jpg}`,`${base}/covers/${enc(folder)}/${jpg}`]; }
+// ===== Китобҳои ман: утилитҳои асосӣ (МЕБОЯНД дар ҳамин блок бошанд) =====
+// ИСЛОҲИ ХАТОГӢ: пештар normalizeBookKey/isMyBook дар блоки поёнӣ буданд ва ҳангоми кэши фаврӣ
+// (бории дуюм) loadHome пеш аз иҷрои он блок меравид → 'normalizeBookKey is not defined' → бахши Пешво холӣ мемонад.
+const MY_BOOKS_KEY = 'kk_my_books_v1';
+
+function normalizeBookKey(val) {
+  if (!val) return '';
+  var s = String(val).trim().toLowerCase();
+  try { s = decodeURIComponent(s); } catch(e) {}
+  s = s.replace(/^books\//i, '');
+  if (s.indexOf('/') !== -1) {
+    var parts = s.split('/');
+    s = parts[parts.length - 1] || s;
+  }
+  s = s.replace(/\.pdf$/i, '').trim();
+  return s;
+}
+
+function matchesBook(bookObj, queryVal) {
+  if (!bookObj || !queryVal) return false;
+  var targetKey = typeof queryVal === 'object'
+    ? (normalizeBookKey(queryVal.id) || normalizeBookKey(queryVal.bookId) || normalizeBookKey(queryVal.file) || normalizeBookKey(queryVal.name) || normalizeBookKey(queryVal.title))
+    : normalizeBookKey(queryVal);
+  if (!targetKey) return false;
+
+  var k1 = normalizeBookKey(bookObj.id);
+  var k2 = normalizeBookKey(bookObj.bookId);
+  var k3 = normalizeBookKey(bookObj.file);
+  var k4 = normalizeBookKey(bookObj.name);
+  var k5 = normalizeBookKey(bookObj.title);
+
+  return k1 === targetKey || k2 === targetKey || k3 === targetKey || k4 === targetKey || k5 === targetKey;
+}
+
+function getMyBooks() {
+  try {
+    const raw = localStorage.getItem(MY_BOOKS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch(e) {
+    return [];
+  }
+}
+
+function saveMyBooks(list) {
+  try {
+    localStorage.setItem(MY_BOOKS_KEY, JSON.stringify(list || []));
+    localStorage.setItem('kk_my_books', JSON.stringify(list || []));
+  } catch(e) {}
+}
+
+function isMyBook(queryVal) {
+  const list = getMyBooks();
+  return list.some(b => matchesBook(b, queryVal));
+}
+
+function syncMyBookButtons(root = document) {
+  const list = getMyBooks();
+  root.querySelectorAll('[data-pin]').forEach(btn => {
+    const qVal = btn.dataset.bookId || btn.dataset.file || btn.dataset.bookTitle || '';
+    const active = list.some(b => matchesBook(b, qVal));
+    btn.classList.toggle('active', active);
+    btn.innerHTML = active ? '📌' : '➕';
+    btn.setAttribute('aria-label', active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан');
+    btn.setAttribute('title', active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан');
+  });
+}
+
+const BOOKMARK_OUTLINE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.9a5.4 5.4 0 0 0-7.6 0L12 6.1l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.5a5.4 5.4 0 0 0 0-7.6z"/></svg>';
+const BOOKMARK_FILLED='<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2"><path d="M20.8 4.9a5.4 5.4 0 0 0-7.6 0L12 6.1l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.5a5.4 5.4 0 0 0 0-7.6z"/></svg>';
+const STAR_ICON='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5 14.1 9.1H20l-4.8 3.5 1.4 5.9-4.6-3.3-4.6 3.3 1.4-5.9L4 9.1h5.9z"/></svg>';
+let favoriteBookIds=new Set();
+function normalizeHomeBookId(folder,file){return ((folder?folder.replace(/\/+$/,'')+'/':'')+file).replace(/^books\//i,'')}
+function bookmarkButton(bookId,name,author){return `<button type="button" class="bm-v3" data-bookmark data-book-id="${esc(bookId)}" data-book-title="${esc(name)}" data-book-author="${esc(author||'')}" aria-label="Ба дӯстдошта илова кардан" onclick="toggleHomeFavorite(event,this)">${BOOKMARK_OUTLINE}</button>`}
+function pinButton(bookId, name, author, folder, file, cover) {
+  const cleanId = normalizeBookKey(bookId || file || name);
+  const active = isMyBook(cleanId);
+  return `<button type="button" class="pin-v3 ${active ? 'active' : ''}" data-pin data-book-id="${esc(cleanId)}" data-book-title="${esc(name)}" data-book-author="${esc(author || '')}" data-folder="${esc(folder || '')}" data-file="${esc(file || '')}" data-cover="${esc(cover || '')}" aria-label="${active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан'}" onclick="toggleMyBook(event,this)" title="${active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан'}">${active ? '📌' : '➕'}</button>`;
+}
+
+function cleanBookCardTitle(value){
+  let title=String(value??'').replace(/\s+/g,' ').trim();
+  if(!title)return '';
+  // Парсер PDF иногда записывает в name только метку поля метаданных, например "Subject:".
+  title=title.replace(/^(?:subject|title|book\s*title|document\s*title|name|тема|название)\s*[:：]\s*/iu,'').trim();
+  if(!title||/^(?:subject|title|book\s*title|document\s*title|name|тема|название|untitled|unknown|n\/a|na|none|null|undefined|no\s+title|not\s+available)[\s:：.!?_-]*$/iu.test(title))return '';
+  return title;
+}
+function getBookCardTitle(book,file){
+  const candidates=[book?.name,book?.title,book?.book_title,book?.bookTitle,book?.display_name,book?.displayName];
+  for(const candidate of candidates){const title=cleanBookCardTitle(candidate);if(title)return title;}
+  let fileName=String(file||book?.filename||book?.file_name||'').split(/[\\/]/).pop()||'';
+  try{fileName=decodeURIComponent(fileName)}catch(e){}
+  return cleanBookCardTitle(fileName.replace(/\.pdf$/i,''))||'Китоб';
+}
+function bookCard(b,folder,badge=''){
+  const file=b.file||b.filename||b.file_name||((b.name||'book')+'.pdf'),name=getBookCardTitle(b,file),url=rawUrl(folder,file),covers=coverCandidates(folder,file),coversJson=JSON.stringify(covers),cover=covers[0]||'',state=getBookAccessState(url),coverSrc=getCachedCoverDataUrl(cover)||cover||COVER_PLACEHOLDER,bookId=normalizeHomeBookId(folder,file),coverStyle=state.show&&state.dim?'width:100%;height:100%;object-fit:cover;filter:brightness(.72)':'width:100%;height:100%;object-fit:cover';
+  const tag=badge||'НАВ';
+  return `<div class="book-card-v3" data-book-id="${esc(bookId)}" onclick="openReader('${encodeURIComponent(url)}','${encodeURIComponent(name)}','${encodeURIComponent(cover)}')"><div class="book-cover-v3" style="position:relative"><div class="book-tag-v3">${tag}</div><img src="${coverSrc}" alt="Обложка: ${esc(name)}" data-no-translate loading="lazy" data-i="0" data-covers='${esc(coversJson)}' data-cover-url="${esc(cover)}" data-book-url="${esc(url)}" onerror="let a=JSON.parse(this.dataset.covers||'[]'),i=(+this.dataset.i||0)+1;this.dataset.i=i;if(a[i])this.src=a[i];else{this.style.display='none';this.parentNode.querySelector('span').style.display='flex'}" style="${coverStyle}${cover?'':';display:none'}"><span data-no-translate style="display:${cover?'none':'flex'};position:absolute;inset:0;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#fff;padding:4px;background:rgba(0,0,0,.3)">${esc(name)}</span><div data-book-badge style="display:${state.show?'flex':'none'};position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:5;padding:6px 9px;border-radius:999px;background:${state.bg};color:#fff">${state.icon}</div></div><div class="book-info-v3"><b data-no-translate>${esc(name)}</b><span class="book-author-v3" data-no-translate>${esc(b.author||'')}</span><div class="book-foot-v3"><div class="stars-v3">${STAR_ICON}<span>—</span></div><div style="display:flex;align-items:center;gap:4px">${pinButton(bookId,name,b.author,folder,file,cover)}${bookmarkButton(bookId,name,b.author)}</div></div></div></div>`;
+}
+async function loadHomeFavorites(){const token=localStorage.getItem('kk_token');if(!token){favoriteBookIds.clear();syncBookmarkButtons();return}try{const r=await fetch(KITOB_CONFIG.EDGE_API_BASE+'/api/favorites',{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error('HTTP '+r.status);favoriteBookIds=new Set((await r.json()).map(x=>String(x.book_id||'').replace(/^books\//i,'')));syncBookmarkButtons()}catch(e){console.warn('favorites',e)}}
+function syncBookmarkButtons(root=document){root.querySelectorAll('[data-bookmark]').forEach(btn=>{const active=favoriteBookIds.has(btn.dataset.bookId);btn.classList.toggle('active',active);btn.innerHTML=active?BOOKMARK_FILLED:BOOKMARK_OUTLINE;btn.setAttribute('aria-label',active?'Аз дӯстдошта хориҷ кардан':'Ба дӯстдошта илова кардан')})}
+async function toggleHomeFavorite(event,btn){event.preventDefault();event.stopPropagation();const token=localStorage.getItem('kk_token');if(!token){toast('Барои истифодаи дӯстдошта ворид шавед');return}const id=btn.dataset.bookId,active=favoriteBookIds.has(id);btn.disabled=true;try{const r=await fetch(KITOB_CONFIG.EDGE_API_BASE+'/api/favorites'+(active?'/'+encodeURIComponent(id):''),{method:active?'DELETE':'POST',headers:{Authorization:'Bearer '+token,...(!active?{'Content-Type':'application/json'}:{})},body:active?undefined:JSON.stringify({book_id:id,book_title:btn.dataset.bookTitle,book_author:btn.dataset.bookAuthor})});if(!r.ok)throw Error('HTTP '+r.status);active?favoriteBookIds.delete(id):favoriteBookIds.add(id);syncBookmarkButtons();toast(active?'Аз дӯстдошта хориҷ шуд':'Ба дӯстдошта илова шуд')}catch(e){toast('Дӯстдошта нигоҳ дошта нашуд',true)}finally{btn.disabled=false}}
+function openReader(url,name,cover=''){ let decodedCover=''; try{ decodedCover=decodeURIComponent(cover||''); }catch(e){ decodedCover=''; } const coverParam=decodedCover&&!/^data:/i.test(decodedCover)?`&cover=${encodeURIComponent(decodedCover)}`:''; location.href=`reader.html?url=${url}&name=${name}${coverParam}`; }
+const manifestCache=new Map(), manifestCacheTs=new Map(); let searchTimer=null;
+const MANIFEST_TTL_OK=5*60*1000, MANIFEST_TTL_EMPTY=60*1000; // китобҳои нав онлайн тезтар пайдо шаванд
+function readCachedManifest(key,allowStale=false){
+  try{
+    const raw=localStorage.getItem('kk_manifest_cache'); if(!raw) return null;
+    const parsed=JSON.parse(raw); const arr=parsed[key];
+    if(!Array.isArray(arr)) return null;
+    let ts=0; try{ const tmap=JSON.parse(localStorage.getItem('kk_manifest_ts')||'{}'); ts=Number(tmap[key]||0)||0; }catch(e){}
+    if(!ts) return allowStale ? arr : null;
+    const fresh = arr.length ? (Date.now()-ts)<MANIFEST_TTL_OK : (Date.now()-ts)<MANIFEST_TTL_EMPTY;
+    return fresh || allowStale ? arr : null;
+  }catch(e){ return null; }
+}
+function writeCachedManifest(key,arr){
+  try{
+    const raw=localStorage.getItem('kk_manifest_cache'); const parsed=raw?JSON.parse(raw):{};
+    parsed[key]=arr; localStorage.setItem('kk_manifest_cache',JSON.stringify(parsed));
+    const traw=localStorage.getItem('kk_manifest_ts'); const tmap=traw?JSON.parse(traw):{};
+    tmap[key]=Date.now(); localStorage.setItem('kk_manifest_ts',JSON.stringify(tmap));
+  }catch(e){}
+}
+async function loadManifest(sub,force=false){
+  const key=sub?.folder;if(!key)return[];
+  const now=Date.now(),memo=manifestCache.get(key),memoTs=manifestCacheTs.get(key)||0;
+  const memoTtl=Array.isArray(memo)&&memo.length?MANIFEST_TTL_OK:MANIFEST_TTL_EMPTY;
+  if(!force&&Array.isArray(memo)&&memoTs&&now-memoTs<memoTtl)return memo;
+  const freshArr=readCachedManifest(key),staleArr=readCachedManifest(key,true);
+  if(!force&&freshArr){manifestCache.set(key,freshArr);manifestCacheTs.set(key,now);return freshArr;}
+  if(navigator.onLine===false&&staleArr){manifestCache.set(key,staleArr);manifestCacheTs.set(key,now);return staleArr;}
+  // v126: манифести кӯҳна фавран дода мешавад (навсозӣ дар замина); дархостҳо бо таймаут 5 с — интернети суст саҳифаро намебандад
+  if(!force&&staleArr&&staleArr.length){
+    manifestCache.set(key,staleArr);manifestCacheTs.set(key,now);
+    (async()=>{try{const fresh=await loadManifest(sub,true);if(JSON.stringify(fresh)!==JSON.stringify(staleArr))document.dispatchEvent(new CustomEvent('kk-manifest-updated',{detail:{folder:key,books:fresh}}))}catch(e){}})();
+    return staleArr;
+  }
+  let arr=[],loaded=false;
+  const repo=DATA?.repo||'sharipovip/books',branch=DATA?.branch||'main';
+  const urls=[`https://raw.githubusercontent.com/${repo}/${branch}/${enc(key)}/manifest.json?t=${Date.now()}`,`https://cdn.jsdelivr.net/gh/${repo}@${branch}/${enc(key)}/manifest.json?t=${Date.now()}`];
+  for(const url of urls){try{const j=await fetchJsonFast(url,5000);if(Array.isArray(j.books)){arr=j.books;loaded=true;break}}catch(e){}}
+  if(!loaded&&staleArr&&staleArr.length)arr=staleArr;
+  manifestCache.set(key,arr);manifestCacheTs.set(key,Date.now());writeCachedManifest(key,arr);return arr;
+}
+let HOME_SEARCH_INDEX=null,HOME_SEARCH_INDEX_PROMISE=null,HOME_SEARCH_INDEX_AT=0;
+const HOME_SEARCH_INDEX_TTL_MS=5*60*1000;
+function cacheHomeSearchIndex(items){
+  HOME_SEARCH_INDEX=Array.isArray(items)?items:[];HOME_SEARCH_INDEX_AT=Date.now();
+  try{localStorage.setItem('kk_home_search_index_v2',JSON.stringify({items:HOME_SEARCH_INDEX,ts:HOME_SEARCH_INDEX_AT}))}catch(e){}
+  return HOME_SEARCH_INDEX;
+}
+async function fetchRemoteHomeSearchIndex(){
+  const repo=DATA?.repo||'sharipovip/books',branch=DATA?.branch||'main';
+  for(const url of [`https://raw.githubusercontent.com/${repo}/${branch}/search-index.json?t=${Date.now()}`,`https://cdn.jsdelivr.net/gh/${repo}@${branch}/search-index.json?t=${Date.now()}`]){
+    try{const data=await fetchJsonFast(url,8000);if(data&&Array.isArray(data.items))return data.items}catch(e){}
+  }
+  return null;
+}
+async function buildHomeSearchIndexFromManifests(){
+  if(!DATA)await loadBooksJson();
+  const groups=await Promise.all((DATA.categories||[]).flatMap(cat=>(cat.subs||[]).map(async sub=>{
+    const items=await loadManifest(sub);
+    return items.map(book=>({name:getBookCardTitle(book,book.file),file:book.file,author:book.author||'',folder:sub.folder,category_id:cat.id,category:cat.name,subcategory:sub.name||sub.folder}));
+  })));
+  return groups.flat();
+}
+async function getHomeSearchIndex(force=false){
+  const now=Date.now();
+  if(!force&&Array.isArray(HOME_SEARCH_INDEX)&&now-HOME_SEARCH_INDEX_AT<HOME_SEARCH_INDEX_TTL_MS)return HOME_SEARCH_INDEX;
+  if(HOME_SEARCH_INDEX_PROMISE)return HOME_SEARCH_INDEX_PROMISE;
+  let cached=null;
+  try{cached=JSON.parse(localStorage.getItem('kk_home_search_index_v2')||'null');if(!cached||!Array.isArray(cached.items))cached=JSON.parse(localStorage.getItem('kk_home_search_index_v1')||'null')}catch(e){cached=null}
+  if(!force&&cached&&Array.isArray(cached.items)&&cached.ts&&now-cached.ts<HOME_SEARCH_INDEX_TTL_MS){HOME_SEARCH_INDEX=cached.items;HOME_SEARCH_INDEX_AT=cached.ts;return HOME_SEARCH_INDEX}
+  if(navigator.onLine===false){
+    if(cached&&Array.isArray(cached.items)){HOME_SEARCH_INDEX=cached.items;HOME_SEARCH_INDEX_AT=cached.ts||now;return HOME_SEARCH_INDEX}
+    try{const r=await fetch('search-index.json',{cache:'force-cache'});if(r.ok){const data=await r.json();if(Array.isArray(data.items))return cacheHomeSearchIndex(data.items)}}catch(e){}
+  }
+  HOME_SEARCH_INDEX_PROMISE=(async()=>{
+    if(!DATA)await loadBooksJson();
+    const remote=await fetchRemoteHomeSearchIndex();
+    if(remote)return cacheHomeSearchIndex(remote);
+    // If a remote index has not been generated yet, build a fresh temporary one
+    // from the category manifests before falling back to the packaged snapshot.
+    try{const live=await buildHomeSearchIndexFromManifests();if(live.length)return cacheHomeSearchIndex(live)}catch(e){}
+    try{const r=await fetch('search-index.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const data=await r.json();if(Array.isArray(data.items))return cacheHomeSearchIndex(data.items)}}catch(e){}
+    if(cached&&Array.isArray(cached.items)){HOME_SEARCH_INDEX=cached.items;HOME_SEARCH_INDEX_AT=cached.ts||Date.now();return HOME_SEARCH_INDEX}
+    return cacheHomeSearchIndex([]);
+  })().finally(()=>HOME_SEARCH_INDEX_PROMISE=null);
+  return HOME_SEARCH_INDEX_PROMISE;
+}
+async function searchHome(q,force=false){
+  q=(q||'').trim().toLowerCase();const box=$('homeSearchResults');if(!box)return;if(!q){box.style.display='none';box.innerHTML='';return}if(q.length<2&&!force)return;
+  box.style.display='block';box.innerHTML='<div class="search-result-item"><div class="search-result-icon">⌕</div><div><div class="search-result-name">Ҷустуҷӯ...</div><div class="search-result-sub">Як лаҳза</div></div></div>';
+  try{const index=await getHomeSearchIndex();const results=[];for(const item of index){const hay=[item.name,item.file,item.author,item.category,item.subcategory].filter(Boolean).join(' ').toLowerCase();if(hay.includes(q)){results.push(item);if(results.length>=20)break}}
+    if(!results.length){box.innerHTML='<div class="search-result-item"><div class="search-result-icon">📭</div><div><div class="search-result-name">Ёфт нашуд</div><div class="search-result-sub">Калимаи дигар нависед</div></div></div>';return}
+    box.innerHTML=results.map(item=>{const file=item.file||item.name+'.pdf',name=getBookCardTitle(item,file),url=rawUrl(item.folder,file);return `<div class="search-result-item" onclick="openReader('${encodeURIComponent(url)}','${encodeURIComponent(name)}')"><div class="search-result-icon">📖</div><div><div class="search-result-name" data-no-translate>${esc(name)}</div><div class="search-result-sub">${esc(item.category||'')} · ${esc(item.subcategory||item.folder||'')}</div></div></div>`}).join('')
+  }catch(e){box.innerHTML='<div class="search-result-item"><div class="search-result-icon">⚠️</div><div><div class="search-result-name">Пайвастшавӣ</div><div class="search-result-sub">'+esc(e.message||e)+'</div></div></div>'}
+}
+const hsInput=$('homeSearch'); if(hsInput) hsInput.addEventListener('input',()=>{ clearTimeout(searchTimer); searchTimer=setTimeout(()=>searchHome(hsInput.value),350); });
+function renderCategories(cats){
+  const grid=$('catGrid');if(!grid)return;if(!cats||!cats.length){grid.innerHTML='<div class="empty">Категория нест</div>';return}
+  const svg=(body)=>`<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const icons={
+    adabiyoti_klassiki:svg('<path d="M4 5.5c3-1.5 5.5-.8 8 1.2 2.5-2 5-2.7 8-1.2v13c-3-1.4-5.5-.8-8 1.1-2.5-1.9-5-2.5-8-1.1z"/><path d="M12 6.7v12.9"/>'),
+    adabiyoti_jahon:svg('<circle cx="12" cy="12" r="8.5"/><path d="M3.8 12h16.4M12 3.5c2.5 2.3 3.7 5.1 3.7 8.5S14.5 18.2 12 20.5C9.5 18.2 8.3 15.4 8.3 12S9.5 5.8 12 3.5z"/>'),
+    adabiyoti_muosir:svg('<path d="m5 18 1.2-4.5L16.8 3l4.2 4.2-10.5 10.6z"/><path d="m13.8 6 4.2 4.2M5 18l4.5-1.2L7 14.5z"/>'),
+    chiston:svg('<path d="M9.2 9a3 3 0 1 1 4.3 2.7c-1 .5-1.5 1.2-1.5 2.3"/><circle cx="12" cy="18" r=".8" fill="currentColor"/><circle cx="12" cy="12" r="9"/>'),
+    farhang:svg('<path d="M4 20h16M6 17h12M7 7v10m5-10v10m5-10v10M4 7h16L12 3z"/>'),
+    zindaginoma:svg('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-4.2 3.2-6.5 7-6.5s6.3 2.3 7 6.5"/><path d="M4 3h3M17 3h3"/>'),
+    zhurnalistika:svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4v4H7zM14 9h4M14 12h4M7 16h11"/>'),
+    iqtisod:svg('<path d="M4 19V5M4 19h16M7 15l4-4 3 2 5-6"/><path d="M16 7h3v3"/>'),
+    tib:svg('<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>'),
+    kitobhoi_darsi:svg('<path d="m3 9 9-5 9 5-9 5z"/><path d="M6 11.2V16l6 3 6-3v-4.8M21 9v6"/>'),
+    ilmi:svg('<circle cx="12" cy="12" r="2" fill="currentColor"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>'),
+    peshvoi_millat:svg('<path d="m4 9 3 3 5-7 5 7 3-3-2 9H6z"/><path d="M7 21h10"/><circle cx="4" cy="7" r="1" fill="currentColor"/><circle cx="12" cy="3" r="1" fill="currentColor"/><circle cx="20" cy="7" r="1" fill="currentColor"/>'),
+    tarih:svg('<path d="M4 20h16M6 17h12M7 8v9m5-9v9m5-9v9M4 8h16L12 3z"/><path d="M9.5 12h5"/>'),
+    digar:svg('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>')
+  };
+  grid.innerHTML=cats.slice(0,6).map(c=>`<div class="cat-card-v3" onclick="location.href='kitobho.html?cat=${encodeURIComponent(c.id)}'"><div class="cat-icon-v3">${icons[c.id]||icons.digar}</div><div class="cat-name-v3">${esc(c.name).replace(' ва ','<br>')}</div></div>`).join('');
+}
+document.addEventListener('kk-books-updated',e=>{ try{ renderCategories((e.detail&&e.detail.categories)||[]); }catch(err){} });
+async function loadHome(){
+  try{
+    const d=await loadBooksJson();
+    const categories=d.categories||[];
+    CacheManager.set(CacheManager.KEYS.CATEGORIES,categories);
+    renderCategories(categories);
+    const priority=categories.find(c=>c.id==='peshvoi_millat')||categories.find(c=>c.id==='president')||categories.find(c=>/пешвои|президент|president|peshvoi|эмомали/i.test([c.name,c.id].join(' ')));
+    let all=[];
+    if(priority){
+      const folders=(priority.subs&&priority.subs.length)?priority.subs:[{folder:priority.folder||priority.folder_raw||('books/'+(priority.name||'')),name:priority.name}];
+      for(const ps of folders){ try{ const folder=ps.folder||ps.folder_raw||('books/'+(ps.name||'')); const arr=await loadManifest({...ps,folder}); all.push(...arr.map(b=>({...b,_folder:folder})));}catch(e){} }
+    }
+    if(!all.length){
+      // Эҳтиёт: агар категория дар books.json набошад ё кэш кӯҳна бошад, аз индекси ҷустуҷӯ мегирем
+      try{
+        const idx=await getHomeSearchIndex();
+        const pItems=idx.filter(b=>b.category_id==='peshvoi_millat'||/пешвои миллат/i.test(b.folder||b.category||''));
+        all=pItems.map(b=>({...b,_folder:b.folder}));
+      }catch(e){}
+    }
+    if(all.length){
+      $('pesvoSection').style.display='block';
+      $('pesvoBooks').innerHTML=all.slice(0,12).map(b=>bookCard(b,b._folder,'👑')).join('');
+      hydrateBookCardCovers($('pesvoBooks'));
+      syncBookmarkButtons($('pesvoBooks'));
+      syncMyBookButtons($('pesvoBooks'));
+    }
+  }catch(e){ console.error('loadHome',e); }
+  await loadPopularBooksCached();
+}
+async function loadPopularBooksCached(){
+  const key='kk_cache_popular_books';let books=CacheManager.get(key);
+  if(books){renderPopularBooks(books);return}
+  const stale=CacheManager.getStale?CacheManager.getStale(key):null;
+  if(stale)renderPopularBooks(stale); // маълумоти кӯҳна ҳам бе интернет нишон дода мешавад
+  if(navigator.onLine===false)return;
+  try{const r=await edgeApiFetch('/api/popular-books?period=all',{},8000);if(!r.ok)throw new Error('Failed');books=await r.json();CacheManager.set(key,books);renderPopularBooks(books)}catch(e){if(!stale)console.warn(e)}
+}
+function formatReadingMinutes(value){const total=Math.max(0,Math.round(Number(value||0)));if(total<60)return total+' дақ';const h=Math.floor(total/60),m=total%60;return h+' соат'+(m?' '+m+' дақ':'')}
+let POPULAR_BOOKS=[];
+function normalizeBookTitle(value){return String(value||'').toLowerCase().replace(/\.pdf$/i,'').replace(/[_.-]+/g,' ').replace(/\s+/g,' ').trim()}
+function normalizeRawGithubUrl(value){
+  try{const u=new URL(value);let path=u.pathname;for(let i=0;i<3;i++){try{const next=decodeURIComponent(path);if(next===path)break;path=next}catch(e){break}}u.pathname=path.split('/').map((part,i)=>i===0?'':encodeURIComponent(part)).join('/');return u.toString()}catch(e){return String(value||'')}
+}
+async function openPopularBook(index){
+  const b=POPULAR_BOOKS[index];if(!b)return;const name=getBookCardTitle({name:b.book_title},String(b.book_id||'Китоб'));
+  let url='',cover=b.cover_url||'';
+  try{const search=await getHomeSearchIndex();const wanted=normalizeBookTitle(name);const found=search.find(item=>normalizeBookTitle(item.name||item.file)===wanted);if(found){url=rawUrl(found.folder,found.file||found.name+'.pdf');const covers=coverCandidates(found.folder,found.file||found.name+'.pdf');cover=cover||covers[0]||''}}catch(e){}
+  if(!url&&b.pdf_url)url=normalizeRawGithubUrl(b.pdf_url);
+  if(!url){let id=String(b.book_id||'');for(let i=0;i<3;i++){try{const next=decodeURIComponent(id);if(next===id)break;id=next}catch(e){break}}const parts=id.replace(/^books\//,'').split('/'),file=parts.pop(),folder='books/'+parts.join('/');url=rawUrl(folder==='books/'?'books':folder,file)}
+  location.href=`reader.html?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name)}${cover?'&cover='+encodeURIComponent(cover):''}`;
+}
+function renderPopularBooks(books){
+  const popEl=$('popBooks'),popSec=$('popSection');if(!popEl)return;POPULAR_BOOKS=Array.isArray(books)?books:[];
+  if(!POPULAR_BOOKS.length){popEl.innerHTML='<div class="empty">Ҳоло маълумот нест</div>';if(popSec)popSec.style.display='block';return}
+  popEl.innerHTML=POPULAR_BOOKS.slice(0,12).map((b,index)=>{const name=getBookCardTitle({name:b.book_title},String(b.book_id||'Китоб')),cover=b.cover_url||'',bookId=String(b.book_id||name).replace(/^books\//i,'');return `<div class="book-card-v3" data-book-id="${esc(bookId)}" onclick="openPopularBook(${index})"><div class="book-cover-v3"><div class="book-tag-v3">🔥</div><img src="${getCachedCoverDataUrl(cover)||cover||COVER_PLACEHOLDER}" alt="${esc(name)}" data-no-translate loading="lazy" data-cover-url="${esc(cover)}" style="width:100%;height:100%;object-fit:cover${cover?'':';display:none'}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span data-no-translate style="display:${cover?'none':'flex'};position:absolute;inset:0;align-items:center;justify-content:center;padding:8px">${esc(name)}</span></div><div class="book-info-v3"><b data-no-translate>${esc(name)}</b><span class="book-author-v3" data-no-translate>${esc(b.book_author||'')}</span><span class="book-author-v3" style="color:#C9A84C">⏱ ${formatReadingMinutes(b.total_minutes)}</span><div class="book-foot-v3"><div class="stars-v3">${STAR_ICON}<span>—</span></div>${bookmarkButton(bookId,name,b.book_author)}</div></div></div>`}).join('');
+  hydrateBookCardCovers(popEl);syncBookmarkButtons(popEl);if(popSec)popSec.style.display='block';fetchAndUpdateRatings();
+}
+
+function ratingDbBookId(id){return String(id||'').replace(/^books\//i,'').split('/').map(part=>{try{return encodeURIComponent(decodeURIComponent(part))}catch(e){return encodeURIComponent(part)}}).join('/')}
+async function fetchAndUpdateRatings(){
+  const cards=[...document.querySelectorAll('.book-card-v3[data-book-id]')],ids=[...new Set(cards.map(c=>ratingDbBookId(c.dataset.bookId)).filter(Boolean))];if(!ids.length)return;
+  try{const stats=await cachedBookStatsBatch(ids.slice(0,200));cards.forEach(card=>{const dbId=ratingDbBookId(card.dataset.bookId),st=stats[dbId],el=card.querySelector('.stars-v3 span');if(el)el.textContent=st?.avg_rating?`${parseFloat(st.avg_rating).toFixed(1)} (${st.ratings_count||0})`:'—'})}catch(e){console.warn('ratings',e)}
+}
+
+function loadContinue(){ try{ const all=JSON.parse(localStorage.getItem('kk_reader_progress')||'{}'); const cache=JSON.parse(localStorage.getItem('kk_cached_books')||'{}'); const vals=Object.entries(all).sort((a,b)=>(b[1].ts||0)-(a[1].ts||0)); if(!vals.length) return; const [url,p]=vals[0]; const list=[cache[url]?.cover,p.cover,...coverListFromPdfUrl(url)].filter(Boolean); const cov=list[0]||''; const name=p.name||'Китоб'; const sec=$('continueSection'); const card=$('continueCard'); if(!sec||!card) return; sec.style.display='block'; card.innerHTML=`<div class="continue-book-cover" style="background:linear-gradient(160deg,#1A3A5C,#2A5298);overflow:hidden">${cov?`<img src="${cov}" alt="Обложка: ${esc(name)}" data-no-translate loading="lazy" data-i="0" onerror="const a=${esc(JSON.stringify(list))};let i=(+this.dataset.i)+1;this.dataset.i=i;if(a[i])this.src=a[i];else{this.style.display='none';this.parentNode.textContent='📗'}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">`:'📗'}</div><div class="continue-info"><div class="continue-label-small">Давом додани хондани китоби</div><div class="continue-book-title" data-no-translate>${esc(name)}</div><div class="continue-author">Саҳ. ${p.page||1} / ${p.pages||'?'} </div><div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${p.pages?Math.round((p.page||1)/p.pages*100):0}%"></div></div></div><button class="continue-btn" onclick="openReader('${encodeURIComponent(url)}','${encodeURIComponent(name)}','${encodeURIComponent(cov)}')">Давом</button>`; }catch(e){} }
+function coverListFromPdfUrl(u){ try{ const x=new URL(u); if(!x.hostname.includes('githubusercontent.com')) return []; const parts=x.pathname.split('/').filter(Boolean); if(parts.length<5) return []; const owner=parts[0],repo=parts[1],branch=parts[2],path=parts.slice(3); const file=decodeURIComponent(path.pop()||'').replace(/\.(pdf|epub|fb2|docx?|mp4|m4v|webm|txt|zip)$/i,'.jpg'); let folder=path.join('/'); let clean=folder.replace(/^books\//,''); const base=`https://raw.githubusercontent.com/${owner}/${repo}/${branch}`; return [`${base}/covers/${clean.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(file)}`,`${base}/covers/books/${clean.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(file)}`,`${base}/covers/${folder.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(file)}`]; }catch(e){ return []; } }
+function esc(str){ if(!str) return ''; return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+loadContinue(); setTimeout(()=>getHomeSearchIndex().catch(()=>{}),350); loadHome().then(()=>{loadHomeFavorites();fetchAndUpdateRatings()});
+const isAndroidApp=(typeof AndroidBridge!=='undefined'||navigator.userAgent.includes('KitobkhonaApp'));
+/* SmartMaktab portal: SW & Firebase messaging disabled */
+if(typeof AndroidBridge!=='undefined'){ const userId=localStorage.getItem('kk_user_id'); const authToken=localStorage.getItem('kk_token'); if(userId) AndroidBridge.saveUserId(userId); if(authToken) AndroidBridge.saveAuthToken(authToken); }
+function setActiveNav(el){ document.querySelectorAll('.nav-item').forEach(item=>item.classList.remove('active')); el.classList.add('active'); }
+</script>
+<script>
+// =========================================================================
+// 1. LIVE TIME, DATE (ДД.ММ.ГГГГ) & TAJIK WEATHER
+// =========================================================================
+const TAJIK_CITIES = [
+  { name: 'Душанбе', lat: 38.56, lon: 68.77, temp: '+24°', icon: '☀️' },
+  { name: 'Данғара', lat: 38.10, lon: 69.34, temp: '+26°', icon: '☀️' },
+  { name: 'Кӯлоб', lat: 37.91, lon: 69.78, temp: '+25°', icon: '☀️' },
+  { name: 'Бохтар', lat: 37.84, lon: 68.78, temp: '+27°', icon: '☀️' },
+  { name: 'Хуҷанд', lat: 40.28, lon: 69.62, temp: '+23°', icon: '🌤️' },
+  { name: 'Истаравшан', lat: 39.91, lon: 69.00, temp: '+22°', icon: '☀️' },
+  { name: 'Исфара', lat: 40.12, lon: 70.62, temp: '+23°', icon: '☀️' },
+  { name: 'Конибодом', lat: 40.29, lon: 70.43, temp: '+24°', icon: '☀️' },
+  { name: 'Панҷакент', lat: 39.50, lon: 67.61, temp: '+21°', icon: '⛅' },
+  { name: 'Хоруғ', lat: 37.49, lon: 71.55, temp: '+16°', icon: '🌤️' },
+  { name: 'Ваҳдат', lat: 38.55, lon: 69.01, temp: '+24°', icon: '☀️' },
+  { name: 'Ҳисор', lat: 38.53, lon: 68.55, temp: '+25°', icon: '☀️' },
+  { name: 'Турсунзода', lat: 38.51, lon: 68.23, temp: '+26°', icon: '☀️' },
+  { name: 'Рашт', lat: 39.03, lon: 70.37, temp: '+18°', icon: '⛅' },
+  { name: 'Мӯминобод', lat: 38.11, lon: 70.03, temp: '+22°', icon: '☀️' },
+  { name: 'Ёвон', lat: 38.31, lon: 69.04, temp: '+26°', icon: '☀️' }
+];
+
+let selectedCityName = localStorage.getItem('kk_weather_city') || 'Душанбе';
+
+function updateLiveClockAndDate() {
+  const timeEl = document.getElementById('headerLiveTime');
+  const dateEl = document.getElementById('headerLiveDate');
+  const now = new Date();
+  
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yyyy = now.getFullYear();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+
+  if (dateEl) dateEl.textContent = dd + '.' + mm + '.' + yyyy;
+  if (timeEl) timeEl.textContent = hh + ':' + min;
+}
+setInterval(()=>{if(!document.hidden)updateLiveClockAndDate()}, 1000); // v129: дар замина кор намекунад
+updateLiveClockAndDate();
+
+async function fetchLiveCityWeather(cityName) {
+  const city = TAJIK_CITIES.find(c => c.name === cityName) || TAJIK_CITIES[0];
+  const weatherEl = document.getElementById('headerWeatherCity');
+  if (weatherEl) weatherEl.innerHTML = city.icon + ' <span class="hdw-city">' + city.name + '</span> ' + city.temp;
+
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon + '&current_weather=true';
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+    const temp = Math.round(data.current_weather.temperature);
+    const code = data.current_weather.weathercode;
+    let icon = '☀️';
+    if (code > 0 && code <= 3) icon = '🌤️';
+    else if (code >= 45 && code <= 48) icon = '🌫️';
+    else if (code >= 51 && code <= 67) icon = '🌧️';
+    else if (code >= 71 && code <= 86) icon = '❄️';
+    else if (code >= 95) icon = '⛈️';
+
+    const tempStr = (temp > 0 ? '+' : '') + temp + '°';
+    city.temp = tempStr;
+    city.icon = icon;
+    if (weatherEl) weatherEl.innerHTML = icon + ' <span class="hdw-city">' + city.name + '</span> ' + tempStr;
+  } catch(e) {}
+}
+
+function openWeatherModal() {
+  document.getElementById('weatherModal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'weatherModal';
+  modal.className = 'weather-modal';
+
+  modal.innerHTML = `
+    <div class="weather-panel">
+      <div class="weather-head">
+        <div class="weather-head-title">🌤️ Обу ҳавои Тоҷикистон</div>
+        <button class="weather-close-btn" type="button" onclick="document.getElementById('weatherModal').remove()">✕</button>
+      </div>
+      <div class="weather-search-wrap">
+        <input class="weather-search-input" id="weatherSearchInput" type="search" placeholder="Ҷустуҷӯи шаҳр ё ноҳия...">
+      </div>
+      <div class="weather-cities-list" id="weatherCitiesList"></div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const renderList = (q = '') => {
+    const listEl = document.getElementById('weatherCitiesList');
+    if (!listEl) return;
+    const filtered = TAJIK_CITIES.filter(c => !q || c.name.toLowerCase().includes(q.toLowerCase()));
+    listEl.innerHTML = filtered.map(c => `
+      <div class="weather-city-item ${c.name === selectedCityName ? 'active' : ''}" onclick="selectWeatherCity('${c.name}')">
+        <span class="weather-city-name">${c.icon} ${c.name}</span>
+        <span class="weather-city-temp">${c.temp}</span>
+      </div>
+    `).join('');
+  };
+
+  renderList();
+  document.getElementById('weatherSearchInput')?.addEventListener('input', e => renderList(e.target.value.trim()));
+}
+
+function selectWeatherCity(name) {
+  selectedCityName = name;
+  localStorage.setItem('kk_weather_city', name);
+  fetchLiveCityWeather(name);
+  document.getElementById('weatherModal')?.remove();
+  toast('Шаҳри ' + name + ' интихоб шуд');
+}
+
+fetchLiveCityWeather(selectedCityName);
+
+// =========================================================================
+// 2. КИТОБҲОИ МАН (ROCK SOLID INDEX-BASED REMOVAL & RESOLUTION)
+// =========================================================================
+// (MY_BOOKS_KEY, normalizeBookKey, matchesBook, getMyBooks, saveMyBooks, isMyBook) — ба блоки болоӣ кӯчонида шуданд
+function removeMyBookByIndex(event, index) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  let list = getMyBooks();
+  if (index >= 0 && index < list.length) {
+    list.splice(index, 1);
+    saveMyBooks(list);
+    toast('Китоб аз «Китобҳои ман» хориҷ шуд');
+  }
+  syncMyBookButtons();
+  renderMyBooksSection();
+}
+
+function toggleMyBook(event, btn) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const bookId = btn.dataset.bookId || '';
+  const bookTitle = btn.dataset.bookTitle || 'Китоб';
+  const bookAuthor = btn.dataset.bookAuthor || '';
+  const folder = btn.dataset.folder || '';
+  const file = btn.dataset.file || '';
+  const cover = btn.dataset.cover || '';
+  const targetUrl = btn.dataset.url || (folder ? rawUrl(folder, file || bookTitle + '.pdf') : '');
+
+  let list = getMyBooks();
+  const existsIndex = list.findIndex(b => matchesBook(b, bookId || file || bookTitle));
+
+  if (existsIndex >= 0) {
+    list.splice(existsIndex, 1);
+    saveMyBooks(list);
+    toast('Аз «Китобҳои ман» хориҷ шуд');
+  } else {
+    list.unshift({
+      id: bookId || file || bookTitle,
+      bookId: bookId || file || bookTitle,
+      name: bookTitle,
+      title: bookTitle,
+      author: bookAuthor,
+      folder: folder,
+      file: file || (bookTitle + '.pdf'),
+      cover: cover,
+      url: targetUrl,
+      added_at: Date.now()
+    });
+    saveMyBooks(list);
+    toast('Ба «Китобҳои ман» илова шуд ⭐');
+  }
+
+  syncMyBookButtons();
+  renderMyBooksSection();
+}
+
+// syncMyBookButtons — ба блоки болоӣ кӯчонида шуд
+
+async function openMyBook(index) {
+  const list = getMyBooks();
+  const b = list[index];
+  if (!b) return;
+
+  const name = getBookCardTitle(b, b.file || b.filename || b.file_name);
+  let url = b.url || '';
+  let cover = b.cover || '';
+
+  if (!url || !url.includes('raw.githubusercontent.com')) {
+    try {
+      const searchIdx = await getHomeSearchIndex();
+      const wanted = normalizeBookKey(name);
+      const found = searchIdx.find(item => matchesBook(item, wanted));
+      if (found) {
+        url = rawUrl(found.folder, found.file || found.name + '.pdf');
+        if (!cover) {
+          const covers = coverCandidates(found.folder, found.file || found.name + '.pdf');
+          cover = covers[0] || '';
+        }
+      }
+    } catch(e) {}
+  }
+
+  if (!url && b.folder && b.file) {
+    url = rawUrl(b.folder, b.file);
+  }
+
+  if (!url) {
+    url = 'https://raw.githubusercontent.com/sharipovip/books/main/books/' + encodeURIComponent(b.file || name + '.pdf');
+  }
+
+  openReader(url, name, cover);
+}
+
+function renderMyBooksSection() {
+  const container = document.getElementById('myBooksList');
+  if (!container) return;
+  const list = getMyBooks();
+
+  if (!list.length) {
+    container.innerHTML = `
+      <div class="my-books-empty-card" onclick="location.href='kitobho.html'">
+        <div class="my-books-empty-icon">📖</div>
+        <div class="my-books-empty-title">Шумо метавонед китобҳоро барои дастрасии зуд ба ин бахш илова намоед</div>
+        <div class="my-books-empty-hint">Ба бахши «Китобҳо» гузаред ва тугмаи «➕»-ро пахш намоед ›</div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = list.map((b, idx) => {
+    const file = b.file || ((b.name || 'book') + '.pdf');
+    const name = getBookCardTitle(b, file);
+    const folder = b.folder || 'books/Пешвои Миллат';
+    const covers = coverCandidates(folder, file);
+    const cover = b.cover || covers[0] || '';
+    const bookId = normalizeBookKey(b.id || b.bookId || file);
+    const coverSrc = getCachedCoverDataUrl(cover) || COVER_PLACEHOLDER;
+
+    return `
+      <div class="book-card-v3" data-book-id="${esc(bookId)}" onclick="openMyBook(${idx})">
+        <div class="book-cover-v3" style="position:relative">
+          <button type="button" class="mybook-remove-btn" onclick="removeMyBookByIndex(event, ${idx})" title="Хориҷ кардан">✕</button>
+          <div class="book-tag-v3" style="background:var(--gold);color:#08101A;font-weight:900">МАН</div>
+          <img src="${coverSrc}" alt="Обложка: ${esc(name)}" data-no-translate loading="lazy" decoding="async" data-cover-url="${esc(cover)}" data-covers='${esc(JSON.stringify(covers))}' style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+          <span data-no-translate style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;padding:6px;font-size:11px;font-weight:bold;color:#fff">${esc(name)}</span>
+        </div>
+        <div class="book-info-v3">
+          <b data-no-translate>${esc(name)}</b>
+          <span class="book-author-v3" data-no-translate>${esc(b.author || '')}</span>
+          <div class="book-foot-v3">
+            <div class="stars-v3">${STAR_ICON}<span>—</span></div>
+            <div style="display:flex;align-items:center;gap:4px">
+              <button type="button" class="pin-v3 active" data-pin data-book-id="${esc(bookId)}" data-book-title="${esc(name)}" data-book-author="${esc(b.author||'')}" data-folder="${esc(folder)}" data-file="${esc(file)}" data-cover="${esc(cover)}" onclick="toggleMyBook(event,this)" title="Аз Китобҳои ман хориҷ кардан">📌</button>
+              ${bookmarkButton(bookId, name, b.author)}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  hydrateBookCardCovers(container);
+  syncBookmarkButtons(container);
+}
+
+async function renderOfflineBooksHome(){
+  const countEl=document.getElementById('offlineHomeCount'),sizeEl=document.getElementById('offlineHomeSize'),statusEl=document.getElementById('offlineHomeStatus');
+  if(!countEl||!sizeEl||!statusEl)return;
+  try{
+    const list=window.KitobOffline?await KitobOffline.listCachedBooks():[];
+    const bytes=list.reduce((sum,book)=>sum+(Number(book.size)||0),0);
+    countEl.textContent=list.length?list.length+' китоб дар дастгоҳ ҳифз шуд':'Китоби ҳифзшуда ҳоло нест';
+    sizeEl.textContent='Ҳаҷми умумӣ: '+(window.KitobOffline?KitobOffline.formatBytes(bytes):bytes+' Б');
+    statusEl.textContent=navigator.onLine===false?'Ҳоло офлайнед · китобҳои кэшшуда дар саҳифаи идоракунӣ дастрасанд':(list.length?'Ҳамеша бе интернет боз мешаванд · кэшро идора кунед':'Як китобро кушоед ё зеркашӣ кунед, то офлайн дастрас шавад');
+  }catch(e){countEl.textContent='Китобҳои офлайн';sizeEl.textContent='Маълумоти кэш ҳоло дастрас нест';statusEl.textContent='Барои дидан ва идора кардан пахш кунед'}
+}
+window.addEventListener('online',renderOfflineBooksHome);
+window.addEventListener('offline',renderOfflineBooksHome);
+window.addEventListener('focus',renderOfflineBooksHome);
+
+// =========================================================================
+// 3. СОМОНАҲОИ РАСМИИ ДАВЛАТӢ (9 PORTALS)
+// =========================================================================
+const GOV_SITES = [
+  { id: 'president', name: 'Президенти Ҷумҳурии Тоҷикистон', short: 'president.tj · Портали расмӣ', url: 'https://www.president.tj', domain: 'president.tj', icon: '👑', bg: 'linear-gradient(135deg, #0F2B48 0%, #1A4674 100%)' },
+  { id: 'kmt', name: 'Китобхонаи миллии Тоҷикистон', short: 'kmt.tj · Фонди миллии китоб', url: 'https://kmt.tj', domain: 'kmt.tj', icon: '📚', bg: 'linear-gradient(135deg, #1C3322 0%, #2A5A3B 100%)' },
+  { id: 'maorif', name: 'Вазорати маориф ва илми ҶТ', short: 'maorif.tj · Соҳаи маориф ва илм', url: 'https://maorif.tj', domain: 'maorif.tj', icon: '🏛️', bg: 'linear-gradient(135deg, #1A2E44 0%, #284D75 100%)' },
+  { id: 'mmk', name: 'Маркази миллии қонунгузорӣ', short: 'mmk.tj · Пойгоҳи ягонаи қонунҳо', url: 'https://mmk.tj', domain: 'mmk.tj', icon: '📜', bg: 'linear-gradient(135deg, #2D1A33 0%, #4D2B59 100%)' },
+  { id: 'khovar', name: 'АМИТ «Ховар»', short: 'khovar.tj · Агентии иттилоотӣ', url: 'https://khovar.tj', domain: 'khovar.tj', icon: '📰', bg: 'linear-gradient(135deg, #122F3D 0%, #1B506B 100%)' },
+  { id: 'mfa', name: 'Вазорати корҳои хориҷии ҶТ', short: 'mfa.tj · Сиёсати хориҷӣ ва равобит', url: 'https://mfa.tj', domain: 'mfa.tj', icon: '🌐', bg: 'linear-gradient(135deg, #152C4E 0%, #1F457E 100%)' },
+  { id: 'dushanbe', name: 'Ҳокимияти ш. Душанбе', short: 'dushanbe.tj · Сомонаи шаҳрдорӣ', url: 'https://dushanbe.tj', domain: 'dushanbe.tj', icon: '🏙️', bg: 'linear-gradient(135deg, #242A38 0%, #3D4861 100%)' },
+  { id: 'khatlon', name: 'Ҳокимияти вилояти Хатлон', short: 'khatlon.tj · Вилояти Хатлон', url: 'https://khatlon.tj', domain: 'khatlon.tj', icon: '🏔️', bg: 'linear-gradient(135deg, #1E3A2F 0%, #2E5C46 100%)' },
+  { id: 'ntc', name: 'Маркази миллии тестӣ (ИМТ)', short: 'ntc.tj · Дохилшавӣ ва имтиҳонҳо', url: 'https://ntc.tj/tj/', domain: 'ntc.tj', icon: '🎓', bg: 'linear-gradient(135deg, #2B331A 0%, #4D5C2E 100%)' }
+];
+
+// nlt.tj хориҷ карда шуд (сервер ҷавоб намедиҳад); kmt.tj ба HTTPS гузашт.
+// mmk.tj метавонад iframe-ро маҳдуд кунад; Android онро дар WebView-и дохилии барнома мекушояд.
+
+function openGovernmentSite(url, title, siteId) {
+  let safeUrl;
+  try {
+    const parsed = new URL(String(url || ''), location.href);
+    if (!['https:', 'http:'].includes(parsed.protocol)) return;
+    safeUrl = parsed.href;
+  } catch (e) { return; }
+
+  // Keep every government portal inside Kitobkhona. The Android app loads
+  // approved official domains in its own WebView; browser/PWA uses the same
+  // in-app mini-browser overlay as the president.html page.
+  if (window.AndroidBridge && typeof AndroidBridge.openOfficialSite === 'function') {
+    // v128: дар Android WebView саҳифаи барнома бо сомона иваз мешавад — то боршавии он нишонаи «гузариш» нишон медиҳем
+    showSiteOpening(safeUrl, title);
+    AndroidBridge.openOfficialSite(safeUrl);
+    return;
+  }
+  openMiniBrowser(safeUrl, title, siteId, true);
+}
+
+// v128: нишонаи фаврии гузариш ба сомона (сомонаҳои давлатӣ суст бор мешаванд; бе ин корбар фикр мекунад, ки тугма кор накард)
+function showSiteOpening(url, title) {
+  let host = '';
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
+  document.getElementById('siteOpening')?.remove();
+  const el = document.createElement('div');
+  el.id = 'siteOpening'; el.className = 'site-opening'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `<div class="site-opening-card"><div class="site-opening-spin"></div><b>Гузариш ба сомона…</b><span>${esc(title || host)}</span><small>${esc(host)}</small>
+    <div class="site-opening-note">Сомонаҳои давлатӣ баъзан суст бор мешаванд — лутфан каме интизор шавед</div>
+    <div class="site-opening-actions"><button type="button" class="site-opening-btn" data-act="ext">Дар браузер кушодан</button><button type="button" class="site-opening-btn ghost" data-act="close">Бекор кардан</button></div></div>`;
+  el.querySelector('[data-act="close"]').onclick = () => el.remove();
+  el.querySelector('[data-act="ext"]').onclick = () => { el.remove(); try { if (window.AndroidBridge && typeof AndroidBridge.openExternalUrl === 'function') AndroidBridge.openExternalUrl(url); else window.open(url, '_blank', 'noopener'); } catch (e) {} };
+  document.body.appendChild(el);
+  // агар WebView саҳифаро иваз накунад (масалан, сомона иҷозат дода нашудааст) — пас аз 20 с худаш пинҳон мешавад
+  setTimeout(() => el.remove(), 20000);
+  window.addEventListener('pagehide', () => el.remove(), { once: true });
+}
+
+function govSiteCard(s, isCopy) {
+  const action = `openGovernmentSite(${JSON.stringify(s.url)},${JSON.stringify(s.name)},${JSON.stringify(s.id)})`;
+  return `
+    <div class="gov-card-v3"${isCopy ? ' aria-hidden="true"' : ''} onclick="${esc(action)}">
+      <div class="gov-preview-box" style="background:${s.bg}">
+        <img class="gov-site-shot" src="assets/sites/${s.id}.jpg" alt="${esc(s.name)}" loading="eager" decoding="async" onerror="this.style.display='none';this.parentNode.querySelector('.gov-shot-fallback').style.display='flex'">
+        <div class="gov-shot-fallback"><span>${s.icon}</span><b>${esc(s.domain)}</b></div>
+        <div class="gov-domain-pill">${s.domain}</div>
+      </div>
+      <div class="gov-card-body">
+        <div class="gov-title-v3">${esc(s.name)}</div>
+        <div class="gov-sub-v3">${esc(s.short)}</div>
+      </div>
+    </div>
+  `;
+}
+// Ҳаракати худкор (оҳиста, аз рост ба чап) + ҷойгузорӣ бо панҷа ҳар ду самт.
+// Пахши кӯтоҳ = кушодани сомона; кашолан бо панҷа = интихоби сомона.
+let govPos = 0;            // мавқеи ҳозира (px, мусбат)
+let govSetWidth = 0;       // паҳнои як маҷмӯа (барои даврзанӣ)
+let govSpeed = 10;         // px/сония — оҳиста (пештар 22 буд)
+let govVel = 0;            // суръати инерсия баъди кашолан (px/сония)
+let govDragging = false, govResumeAt = 0, govPointer = null, govSuppressClick = false, govRafOn = false, govLastTs = 0;
+function govReducedMotion(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+function govWrap(p){ const w = govSetWidth || 1; return ((p % w) + w) % w; }
+function govApply(){ const t = document.getElementById('govTrack'); if (t) t.style.transform = 'translateX(' + (-govWrap(govPos)) + 'px)'; }
+function govMeasure(){ const t = document.getElementById('govTrack'); if (t && t.firstElementChild) { govSetWidth = t.firstElementChild.getBoundingClientRect().width || govSetWidth; govApply(); } }
+function govTick(ts){
+  const dt = govLastTs ? Math.min((ts - govLastTs) / 1000, 0.1) : 0; govLastTs = ts;
+  if (govResumeAt && ts >= govResumeAt) govResumeAt = 0;
+  if (!govDragging){
+    if (Math.abs(govVel) > 4){ // инерсия — фавран баъди ҷойгузорӣ, то суръат фуро равад
+      govPos += govVel * dt;
+      govVel *= Math.pow(0.06, dt); // тез фуро меравад (~0.4с)
+      govApply();
+      requestAnimationFrame(govTick);
+      return;
+    }
+    govVel = 0;
+    // ҳаракати худкор танҳо баъди 2.6с оромӣ баъди кашолан бармегардад
+    if (!govResumeAt && !govReducedMotion()) govPos += govSpeed * dt;
+  }
+  govApply();
+  requestAnimationFrame(govTick);
+}
+function govInitGestures(){
+  const box = document.getElementById('govSitesList'); if (!box || box.dataset.govGestures) return; box.dataset.govGestures = '1';
+  box.addEventListener('pointerdown', e => {
+    if (govPointer) return;
+    govPointer = { id: e.pointerId, startX: e.clientX, startPos: govPos, moved: 0 };
+    govDragging = true;
+  });
+  box.addEventListener('pointermove', e => {
+    if (!govPointer || e.pointerId !== govPointer.id) return;
+    const now = performance.now();
+    const dx = e.clientX - govPointer.startX;
+    govPointer.moved = Math.max(govPointer.moved, Math.abs(dx));
+    if (govPointer.moved > 6) {
+      try { box.setPointerCapture(e.pointerId); } catch (err) {}
+      govPos = govPointer.startPos - dx; // панҷа ба рост = мавод ба рост
+      // суръати кашолан барои инерсия
+      const dxNow = e.clientX - (govPointer.lastX !== undefined ? govPointer.lastX : e.clientX);
+      const dtNow = now - (govPointer.lastT || now);
+      if (dtNow > 0) govVel = Math.max(-2600, Math.min(2600, -dxNow / dtNow * 1000));
+      govPointer.lastX = e.clientX; govPointer.lastT = now;
+      govApply();
+    }
+  });
+  const govEnd = e => {
+    if (!govPointer || e.pointerId !== govPointer.id) return;
+    const tap = govPointer.moved <= 6;
+    govPointer = null; govDragging = false;
+    // инерсия фақат ҳангоми кашолани ҷиддӣ; барои ҳаракати худкор баъди ~2.6с бармегардад
+    if (!tap && Math.abs(govVel) < 60) govVel = 0;
+    govResumeAt = performance.now() + 2600;
+    if (!tap) { govSuppressClick = true; setTimeout(() => { govSuppressClick = false; }, 350); }
+  };
+  box.addEventListener('pointerup', govEnd);
+  box.addEventListener('pointercancel', govEnd);
+  box.addEventListener('click', e => { if (govSuppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener('resize', govMeasure);
+}
+function renderGovSites() {
+  const container = document.getElementById('govSitesList');
+  if (!container) return;
+  // Ду нусхаи рӯйхат — даврзании бефосила (ҳам худкор, ҳам бо панҷа)
+  const set = GOV_SITES.map(s => govSiteCard(s, false)).join('');
+  const setCopy = GOV_SITES.map(s => govSiteCard(s, true)).join('');
+  container.innerHTML = `<div class="gov-track-v3" id="govTrack"><div class="gov-set-v3">${set}</div><div class="gov-set-v3" aria-hidden="true">${setCopy}</div></div>`;
+  govInitGestures();
+  govMeasure();
+  if (!govRafOn) { govRafOn = true; requestAnimationFrame(govTick); }
+  // Тезкушоӣ: ҳангоми наздик шудани бахши сомонҳо пешакӣ пайвастшавӣ (DNS+TLS)
+  // бо сомонаҳо барпо мешавад — кушодан чанд баробар тезтар мешавад
+  try {
+    const sec = document.getElementById('govSection');
+    if (sec && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver(entries => {
+        if (entries.some(en => en.isIntersecting)) { govWarmConnections(); io.disconnect(); }
+      }, { rootMargin: '600px' });
+      io.observe(sec);
+    } else { govWarmConnections(); }
+  } catch(e) {}
+}
+let govConnectionsWarmed = false;
+function govWarmConnections(){
+  if (govConnectionsWarmed) return; govConnectionsWarmed = true;
+  try{
+    const urls = GOV_SITES.map(s => { try { return new URL(s.url).origin; } catch(e){ return null; } }).filter(Boolean);
+    [...new Set(urls)].forEach(origin => {
+      const l = document.createElement('link');
+      l.rel = 'preconnect'; l.href = origin;
+      document.head.appendChild(l);
+    });
+  }catch(e){}
+}
+
+// =========================================================================
+// РАМЗҲОИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН — Парчам, Нишон, Суруди Миллӣ
+// =========================================================================
+const SYMBOLS = {
+  parcham: {
+    title: 'Парчами давлатии Ҷумҳурии Тоҷикистон',
+    img: 'assets/symbols/parcham.png',
+    tall: false,
+    desc: 'Парчами давлатии Ҷумҳурии Тоҷикистон матои росткунҷа буда, дар рӯйи он се рахи рангаи ба таври уфуқӣ ҷойгирифта кашида шудааст, ки рахи боло ранги сурх дошта, паҳнои он ба рахи сабзи поён баробар аст, рахи сафеди мобайн якуним баробари паҳнои яке аз рахҳои ранга мебошад. Дар рӯи рахи сафед, аз ҷойи чӯбдаста дар мобайни Парчам бо зарҳал рамзи тоҷи тансиқшуда ва дар болои он ҳафт ситора дар шакли нимдоира тасвир шудааст. Таносуби бару дарозии умумии Парчам 1:2 метр аст.',
+    law: 'ИҚТИБОС АЗ ҚОНуНИ ҶУМҲУРИИ ТОҶИКИСТОН «ДАР БОРАИ РАМЗҲОИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН»\n\nБОБИ 2. ПАРЧАМИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН\n\nМоддаи 5. Тартиби афрохтани Парчами давлатии Ҷумҳурии Тоҷикистон\n\n1. Парчами давлатии Ҷумҳурии Тоҷикистон дар ҷойҳои зайл ба таври доимӣ афрохта мешавад:\n— дар боло ё пештоқи бино ва ё ба пояи махсус дар ҳавлии қароргоҳи расмии Президенти Ҷумҳурии Тоҷикистон, Маҷлиси миллии Маҷлиси Олии Ҷумҳурии Тоҷикистон, Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон, Ҳукумати Ҷумҳурии Тоҷикистон, судҳои Ҷумҳурии Тоҷикистон, мақомоти прокуратураи Ҷумҳурии Тоҷикистон, Бонки миллии Тоҷикистон, Комиссияи марказии интихобот ва раъйпурсии Ҷумҳурии Тоҷикистон, Ваколатдор оид ба ҳуқуқи инсон дар Ҷумҳурии Тоҷикистон, вазоратҳо, кумитаҳои давлатӣ ва мақомоти дигари идоракунии давлатии Ҷумҳурии Тоҷикистон, мақомоти маҳаллии ҳокимияти давлатӣ, мақомоти худидоракунии шаҳрак ва деҳот (ҷамоатҳо), намояндагиҳои дипломатӣ ва дигар ташкилотҳои Ҷумҳурии Тоҷикистон дар мамлакатҳои хориҷӣ ва ташкилотҳои байналмилалӣ;\n— дар болои биное, ки ҷаласаҳои якҷояи Маҷлиси миллӣ ва Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон, иҷлосияҳои Маҷлисҳои вакилони халқи Вилояти Мухтори Кӯҳистони Бадахшон, вилоятҳо, шаҳри Душанбе, шаҳрҳо, ноҳияҳо, маҷлисҳои ҷамоати шаҳрак ва деҳот гузаронида мешаванд;\n— дар қисмҳои ҳарбии Ҷумҳурии Тоҷикистон (мутобиқи оинномаҳои ҳарбӣ), гузаргоҳҳо, дидбонгоҳҳо ва нуқтаҳои гумрукии Сарҳади давлатии Ҷумҳурии Тоҷикистон.\n\n2. Парчами давлатии Ҷумҳурии Тоҷикистонро ҳамчунин дар ҷойҳои истироҳатии шаҳрвандон, боғҳо, хиёбонҳо, гулгаштҳо ба сифати рамзи давлатии Ҷумҳурии Тоҷикистон афрохтан мумкин аст. Шаҳрвандони Ҷумҳурии Тоҷикистон ҳуқуқ доранд бо арзи эҳтиром Парчами давлатиро истифода намоянд.\n\n3. Дар вақти афрохтани Парчами давлатии Ҷумҳурии Тоҷикистон ва парчами ташкилотҳои ҷамъиятӣ ё дигар шахсони ҳуқуқӣ паҳно ва баландии ин парчамҳо набояд аз паҳно ва баландии Парчами давлатӣ калон бошад. Ҳангоми афрохтани шумораи тоқи парчамҳо Парчами давлатӣ дар мобайн ва дар мавриди шумораи ҷуфти парчамҳо аз марказ дар тарафи чап ҷой дода мешавад.\n\nМоддаи 6. Ҷойгиркунии тасвири Парчами давлатии Ҷумҳурии Тоҷикистон\n\nТасвири Парчами давлатии Ҷумҳурии Тоҷикистон ҷойгир карда мешавад:\n— дар ҳавопаймоҳо, чархболҳо ва киштиҳое, ки дар қайди Ҷумҳурии Тоҷикистон мебошанд;\n— дар асъори миллии Ҷумҳурии Тоҷикистон, коғазҳои қиматнок ва лотереяҳои пулию молии давлатӣ;\n— дар нишони сарисинагӣ ва шаҳодатномаи узви Маҷлиси миллӣ ва вакили Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон;\n— дар нишони сарисинагӣ ва шаҳодатномаи вакили Маҷлиси маҳаллии вакилони халқ ва вакили ҷамоат;\n— дар нишони сарисинагии хизматчиёни давлатӣ;\n— дар ҷойҳои истироҳати шаҳрвандон, хиёбонҳо, гулгаштҳо, лавҳаҳои телевизионӣ ва дигар нашрияҳои давлатӣ ҳамчун рамзи давлатӣ;\n— дар аломатҳои қайди давлатии воситаҳои нақлиёт.\n\nАЛОМАТҲОИ ПАРЧАМИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН\n(Бо қарори Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон аз 14 марти соли 2007, №499 «Дар хусуси тасдиқи Парчами давлатии Ҷумҳурии Тоҷикистон» қабул шудааст)\n\nТоҷ ва ситораҳои парчам дар шакли росткунҷа ҷой дошта шудаанд, ки паҳлӯи амудиашон 0,8, паҳлӯи уфуқиашон 1,0 паҳнои рахи сафед аст. Ситораҳои панҷгӯша дар доираи қутраш 0,15 акс ёфта, дар нимдоираи радиусаш 0,5 паҳнои рахи сафед ҷой гирифтаанд. Тоҷи баландиаш 0,55 паҳнои рахи сафед ба асос ба таври нимдоираи радиусаш 1,2 паҳнои рахи сафед моил мегардад. Чор унсури камоншакл, ки болои тоҷро ташкил медиҳанд, дар марказ бо қисмати доираи қутраш 0,2 рахи сафед васл гардидаанд.',
+    dl: { href: 'assets/symbols/parcham.png', name: 'Парчами_давлатии_Тоҷикистон.png', label: '⬇ Боркунии акси парчам' }
+  },
+  nishon: {
+    title: 'Нишони давлатии Ҷумҳурии Тоҷикистон',
+    img: 'assets/symbols/nishon.jpg',
+    tall: true,
+    desc: 'Нишони давлатии Ҷумҳурии Тоҷикистон аз тасвири тоҷи тансиқшуда ва нимдоирае, ки аз ҳафт ситораи бо нурҳои офтоби аз паси кӯҳҳои барфпӯш тулӯъкунанда рӯи онро гирифтааст ва бо чамбаре иҳота карда шудааст, ки атрофашро аз тарафи рост хӯшаҳои гандум ва аз тарафи чап шохаҳои пахтаи шукуфон иҳота кардаанд, иборат мебошад. Болои чамбар бо тасмаи сераха печонида шуда, дар қисми поён болои лавҳ китоби кушодашуда ҷой гирифтааст.\n\nНишони давлатии Ҷумҳурии Тоҷикистон ранга буда, тоҷ, офтоб, кӯҳҳо, хӯшаҳои гандум, китоб ва лавҳ бо зарҳал тасвир ёфта, получу баргҳои ниҳолҳои пахта сабз, рахҳои тасмаҳо сурх, сафед, сабз ва муқоваи китоб сурх мебошад.',
+    law: 'ИҚТИБОС АЗ ҚОНуНИ ҶУМҲУРИИ ТОҶИКИСТОН «ДАР БОРАИ РАМЗҲОИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН»\n\nБОБИ 3. НИШОНИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН\n\nМоддаи 7. Истифодаи Нишони давлатии Ҷумҳурии Тоҷикистон\n\nНишони давлатии Ҷумҳурии Тоҷикистон дар шакли ранга, якранг ва ё сиёҳу сафед истифода бурда мешавад.\n\nМоддаи 8. Ҷойгиркунии тасвири Нишони давлатии Ҷумҳурии Тоҷикистон\n\n1. Тасвири Нишони давлатии Ҷумҳурии Тоҷикистон ҷойгир карда мешавад:\n— дар пештоқи биноҳои қароргоҳи расмии Президенти Ҷумҳурии Тоҷикистон, Маҷлиси миллии Маҷлиси Олии Ҷумҳурии Тоҷикистон, Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон, Ҳукумати Ҷумҳурии Тоҷикистон, судҳои Ҷумҳурии Тоҷикистон, Прокуратураи генералии Ҷумҳурии Тоҷикистон, Бонки миллии Тоҷикистон, Комиссияи марказии интихобот ва раъйпурсии Ҷумҳурии Тоҷикистон, Ваколатдор оид ба ҳуқуқи инсон дар Ҷумҳурии Тоҷикистон, вазоратҳо, кумитаҳои давлатӣ ва мақомоти дигари идоракунии давлатии Ҷумҳурии Тоҷикистон, мақомоти маҳаллии ҳокимияти давлатӣ, мақомоти худидоракунии шаҳрак ва деҳот (ҷамоатҳо), намояндагиҳои дипломатӣ, дигар ташкилотҳои Ҷумҳурии Тоҷикистон дар мамлакатҳои хориҷӣ ва ташкилотҳои байналмилалӣ;\n— дар толорҳои ҷаласаҳои якҷояи Маҷлиси миллӣ ва Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон, маҷлисҳои Ҳукумати Ҷумҳурии Тоҷикистон, маҷлисҳои судии судҳои Ҷумҳурии Тоҷикистон ва толорҳои мақомоти сабти асноди ҳолати шаҳрвандӣ;\n— дар утоқҳои кории Президенти Ҷумҳурии Тоҷикистон ва дигар биноҳое, ки барои гузаронидани чорабиниҳои расмӣ бо иштироки Президенти Ҷумҳурии Тоҷикистон таъин шудаанд;\n— дар мӯҳр, бланкҳо ва санадҳои Президенти Ҷумҳурии Тоҷикистон, Маҷлиси миллии Маҷлиси Олии Ҷумҳурии Тоҷикистон, Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон, Ҳукумати Ҷумҳурии Тоҷикистон, вазоратҳо ва кумитаҳои давлатӣ, судҳо, мақомоти прокуратура, идораҳои давлатии нотариалӣ, мақомоти сабти асноди ҳолати шаҳрвандӣ, инчунин корхонаю муассиса ва ташкилотҳои давлатӣ;\n— дар нашрияҳои давлатии Ҷумҳурии Тоҷикистон;\n— дар шиносномаи шаҳрванди Ҷумҳурии Тоҷикистон ва дигар шиносномаю шаҳодатномаҳое, ки аз тарафи мақомоти давлатӣ дода мешаванд;\n— дар сутунҳои марзӣ ва гузаргоҳҳои сарҳади давлатии Ҷумҳурии Тоҷикистон;\n— дар асъори миллии Ҷумҳурии Тоҷикистон, коғазҳои қиматнок ва лотереяҳои пулию молии давлатӣ;\n— дар ҳуҷҷатҳои тасдиқкунандаи мукофотҳои давлатии Ҷумҳурии Тоҷикистон;\n— дар нишонҳои фарқкунанда ва либоси расмии муқарраршудаи шахсоне, ки дар хизмати ҳарбӣ ё хизмати дигари давлатӣ мебошанд.\n\n2. Ҳангоми дар як вақт ҷой додани Нишони давлатии Ҷумҳурии Тоҷикистон ва нишонҳои ташкилотҳои ҷамъиятӣ ва дигар шахсони ҳуқуқӣ ҳаҷми ин нишонҳо аз ҳаҷми Нишони давлатии Ҷумҳурии Тоҷикистон набояд калон бошад ва Нишони давлатии Ҷумҳурии Тоҷикистон бояд аз тарафи чап ҷой дода шавад.\n\n3. Ҷойгиркунии тасвири Нишони давлатии Ҷумҳурии Тоҷикистон дар ҷойҳое, ки Қонуни мазкур пешбинӣ накардааст, манъ аст.\n\nАЛОМАТҲОИ НИШОНИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН\n(Бо қарори Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон аз 14 марти соли 2007, №500 «Дар хусуси тасдиқи Нишони давлатии Ҷумҳурии Тоҷикистон» қабул шудааст)',
+    dl: { href: 'assets/symbols/nishon.jpg', name: 'Нишони_давлатии_Тоҷикистон.jpg', label: '⬇ Боркунии акси нишон' }
+  },
+  surud: {
+    title: 'Суруди Миллии Ҷумҳурии Тоҷикистон',
+    audio: 'assets/symbols/surudi_milli.mp3',
+    desc: 'Суруди Миллии Ҷумҳурии Тоҷикистон ҳамчун рамзи давлатӣ аз матн ва оҳанг иборат буда, дар мавридҳои муқаррарнамудаи Қонун иҷро карда мешавад.\n\nШеъри Гулназар Келдӣ\nОҳанги Сулаймон Юдаков',
+    law: 'ИҚТИБОС АЗ ҚОНуНИ ҶУМҲУРИИ ТОҶИКИСТОН «ДАР БОРАИ РАМЗҲОИ ДАВЛАТИИ ҶУМҲУРИИ ТОҶИКИСТОН»\n\nБОБИ 4. СУРУДИ МИЛЛИИ ҶУМҲУРИИ ТОҶИКИСТОН\n\nМоддаи 9. Суруди Миллии Ҷумҳурии Тоҷикистон ва тартиби иҷрои он\n\n1. Суруди Миллии Ҷумҳурии Тоҷикистон ба тариқи оркестр (созӣ), хор, оркестрӣ-хорӣ ё худ ба тариқи созию овозӣ иҷро карда мешавад.\n2. Дар ҳолати иҷро кардани Суруди Миллӣ ба тариқи созию овозӣ он пурра сароида мешавад.\n3. Суруди Миллии Ҷумҳурии Тоҷикистон бояд саҳеҳ, мувофиқи матн ва оҳанг иҷро карда шавад.\n4. Ҳангоми ба тариқи расмӣ садо додани Суруди Миллии Ҷумҳурии Тоҷикистон ҳозирин аз ҷой бармехезанд.\n\nМоддаи 10. Мавридҳои иҷрои Суруди Миллии Ҷумҳурии Тоҷикистон\n\nСуруди Миллии Ҷумҳурии Тоҷикистон иҷро карда мешавад:\n— баъди савганд ёд кардани Президенти Ҷумҳурии Тоҷикистон пеш аз шурӯи вазифа;\n— дар оғозу анҷоми ҷаласаҳои якҷояи Маҷлиси миллӣ ва Маҷлиси намояндагони Маҷлиси Олии Ҷумҳурии Тоҷикистон, маҷлису ҷамъомадҳои тантанавӣ ва дигар ҷашнҳои иди умумихалқӣ;\n— ҳамарӯза ҳангоми оғозу анҷоми барномаҳои телевизион ва радиои давлатӣ;\n— ҳангоми баргузории ҷамъомаду ҷашнҳо ва чорабиниҳои дигари расмӣ;\n— ҳангоми тантанаҳои умумӣ дар мактабҳои таҳсилоти умумӣ, ибтидоӣ, миёна ва олии касбии Ҷумҳурии Тоҷикистон;\n— ҳангоми баргузории мусобиқаҳои варзишии байналмилалӣ ва дохилиҷумҳуриявӣ;\n— ҳангоми истиқбол ва гусели сарони давлатҳо ва ҳукуматҳои давлатҳои хориҷӣ.\n\n2. Суруди Миллии Ҷумҳурии Тоҷикистон ҳамзамон бо боло бардоштани Парчами давлатии Ҷумҳурии Тоҷикистон садо медиҳад ва ҳозирин ба Парчами давлатӣ рӯ меоваранд.',
+    lyrics: 'Диёри арҷманди мо,\nБа бахти мо сари азизи ту баланд бод,\nСаодати ту, давлати ту бегазанд бод.\nЗи дурии замонаҳо расидаем,\nБа зери парчами ту саф кашидаем, кашидаем.\n\nЗинда бош эй Ватан,\nТоҷикистони озоди ман!\n\nБарои нангу номи мо\nТу аз умеди рафтагони мо нишонаӣ,\nТу баҳри ворисон ҷаҳони ҷовидонаӣ,\nХазон намерасад ба навбаҳори ту,\nКи мазраи вафо бувад канори ту, канори ту.\n\nЗинда бош эй Ватан,\nТоҷикистони озоди ман!\n\nТу модари ягонаӣ,\nБақои ту бувад бақои хонадони мо,\nМароми ту бувад мароми ҷисму ҷони мо,\nЗи ту саодати абад насиби мост,\nТу ҳастиву ҳама ҷаҳон ҳабиби мост, ҳабиби мост.\n\nЗинда бош эй Ватан,\nТоҷикистони озоди ман!',
+    dl: { href: 'assets/symbols/surudi_milli.mp3', name: 'Суруди_Миллии_Тоҷикистон.mp3', label: '⬇ Боркунии суруди миллӣ' }
+  }
+};
+
+let symAudio = null;
+function symStopAudio(){
+  if (symAudio){ try { symAudio.pause(); } catch(e){} }
+  const eq = document.querySelector('.sym-eq'); if (eq) eq.classList.remove('on');
+  const btns = document.querySelectorAll('.sym-play use');
+  btns.forEach(u => u.setAttribute('href', '#symPlay'));
+  if (symAudio) { symAudio.currentTime = 0; }
+}
+function openSymbolModal(kind){
+  const s = SYMBOLS[kind]; if (!s) return;
+  symStopAudio();
+  document.getElementById('symModal')?.remove();
+  const modal = document.createElement('div');
+  modal.id = 'symModal'; modal.className = 'sym-modal';
+  const mediaHtml = s.img
+    ? `<div class="sym-img-wrap${s.tall ? ' tall' : ''}"><img src="${s.img}" alt="${esc(s.title)}"></div>`
+    : `<div class="sym-player">
+        <button class="sym-play" type="button" onclick="symTogglePlay(this)" aria-label="Пахш кунед">
+          <svg viewBox="0 0 24 24"><use id="symUse" href="#symPlay"/></svg>
+        </button>
+        <div class="sym-track">
+          <div class="sym-bar" onclick="symSeek(event)"><div class="sym-bar-fill" id="symBarFill"></div></div>
+          <div class="sym-time"><span id="symTimeCur">0:00</span><span id="symTimeDur">1:55</span></div>
+        </div>
+        <div class="sym-eq" id="symEq"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <svg width="0" height="0" style="position:absolute"><defs>
+        <path id="symPlay" d="M8 5.5v13l10.5-6.5z"/>
+        <path id="symPause" d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/>
+      </defs></svg>`;
+  const dlHtml = s.dl ? `<div class="sym-dl"><button type="button" onclick="symDownload('${kind}')">${s.dl.label}</button></div>` : '';
+  const lyricsHtml = s.lyrics ? `<div class="sym-lyrics"><h4>🎶 Матни Суруди Миллӣ</h4><p>${esc(s.lyrics)}</p></div>` : '';
+  modal.innerHTML = `
+    <div class="sym-panel" role="dialog" aria-modal="true" aria-label="${esc(s.title)}">
+      <div class="sym-head">
+        <div class="sym-head-title">${esc(s.title)}</div>
+        <button class="sym-close" type="button" onclick="closeSymbolModal()" aria-label="Пӯшидан">✕</button>
+      </div>
+      ${mediaHtml}
+      <div class="sym-desc">${esc(s.desc)}</div>
+      ${lyricsHtml}
+      <details class="sym-law"><summary>Иқтибос аз Қонун барои мутолиаи пурра</summary><div class="law-body">${esc(s.law)}</div></details>
+      ${dlHtml}
+    </div>`;
+  document.body.appendChild(modal);
+  requestAnimationFrame(()=> modal.classList.add('on'));
+  modal.addEventListener('click', e => { if (e.target === modal) closeSymbolModal(); });
+  history.pushState({ symModalOpen: true }, '');
+}
+function closeSymbolModal(){
+  symStopAudio();
+  const m = document.getElementById('symModal');
+  if (m){ m.classList.remove('on'); setTimeout(()=>m.remove(), 180); }
+}
+function symTogglePlay(btn){
+  btn = btn || document.querySelector('.sym-play');
+  if (!symAudio){
+    symAudio = new Audio(SYMBOLS.surud.audio);
+    symAudio.preload = 'metadata';
+    symAudio.addEventListener('timeupdate', () => {
+      const fill = document.getElementById('symBarFill');
+      const cur = document.getElementById('symTimeCur');
+      if (fill && symAudio.duration) fill.style.width = (100*symAudio.currentTime/symAudio.duration) + '%';
+      if (cur) cur.textContent = symFmtTime(symAudio.currentTime);
+    });
+    symAudio.addEventListener('loadedmetadata', () => {
+      const d = document.getElementById('symTimeDur');
+      if (d) d.textContent = symFmtTime(symAudio.duration);
+    });
+    symAudio.addEventListener('ended', () => { symStopAudio(); });
+  }
+  if (symAudio.paused){
+    symAudio.play().then(()=>{
+      btn.querySelector('use')?.setAttribute('href', '#symPause');
+      document.getElementById('symEq')?.classList.add('on');
+    }).catch(()=>{ toast('Аудио бор намешавад'); });
+  } else {
+    symAudio.pause();
+    btn.querySelector('use')?.setAttribute('href', '#symPlay');
+    document.getElementById('symEq')?.classList.remove('on');
+  }
+}
+function symSeek(e){
+  if (!symAudio || !symAudio.duration) return;
+  const bar = e.currentTarget;
+  const r = bar.getBoundingClientRect();
+  symAudio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * symAudio.duration;
+}
+function symFmtTime(t){ t = Math.max(0, Math.floor(t||0)); return Math.floor(t/60) + ':' + String(t%60).padStart(2,'0'); }
+
+// Боркунии рамзҳои давлатӣ — схемаи китобҳо (fetch → blob → AndroidBridge.saveFile)
+// БО ПРОГРЕССИ РОҲАНАДА: интизор шавед + фоизи ҳақиқӣ
+function symDlShow(name){
+  document.getElementById('symDlOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'symDlOverlay'; ov.className = 'sym-dl-ov';
+  ov.innerHTML = `<div class="sym-dl-box">
+    <div class="sym-dl-ic">⬇️</div>
+    <div class="sym-dl-name">${esc(name)}</div>
+    <div class="sym-dl-bar"><div class="sym-dl-fill" id="symDlFill"></div></div>
+    <div class="sym-dl-pct" id="symDlPct">0%</div>
+    <div class="sym-dl-ph" id="symDlPh">Интизор шавед, файл боркунӣ мешавад...</div>
+    <button type="button" class="sym-dl-cancel" onclick="symDlCancel()">✕ Бекор кардан</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+function symDlSet(pct, phase){
+  const p = Math.max(0, Math.min(100, Math.round(pct)));
+  const f = document.getElementById('symDlFill'), t = document.getElementById('symDlPct'), ph = document.getElementById('symDlPh');
+  if (f) f.style.width = p + '%';
+  if (t) t.textContent = p + '%';
+  if (ph && phase) ph.textContent = phase;
+}
+function symDlDone(ok){
+  symDlSet(100, ok ? '✓ Боркунӣ шуд' : 'Боркунӣ имконпазир нест');
+  setTimeout(() => { document.getElementById('symDlOverlay')?.remove(); }, ok ? 1600 : 2400);
+}
+// base64 блок-ба-блок (файлҳои калон) бо прогресс
+function symBlobToB64(blob, onProgress){
+  return new Promise((resolve, reject) => {
+    const CH = 300000; // бисёруза аз 3 — base64-и блокҳо дуруст мечаспад
+    const parts = Math.max(1, Math.ceil(blob.size / CH));
+    const b64s = [];
+    let i = 0;
+    const readNext = () => {
+      if (i >= parts){ resolve(b64s.join('')); return; }
+      const fr = new FileReader();
+      fr.onload = () => {
+        const s = String(fr.result || '');
+        b64s.push(s.slice(s.indexOf(',') + 1));
+        i++;
+        if (onProgress) onProgress(i / parts);
+        setTimeout(readNext, 0);
+      };
+      fr.onerror = reject;
+      fr.readAsDataURL(blob.slice(i * CH, Math.min(blob.size, (i + 1) * CH)));
+    };
+    readNext();
+  });
+}
+let symDlCtl = null; // барои бекор кардани боргирӣ
+function symDlCancel(){
+  try { if (symDlCtl) symDlCtl.abort(); } catch(e){}
+  document.getElementById('symDlOverlay')?.remove();
+  symDlCtl = null;
+  toast('Боркунӣ бекор шуд');
+}
+async function symDownload(kind){
+  const s = SYMBOLS[kind];
+  if (!s || !s.dl){ return; }
+  symDlShow(s.dl.name);
+  const ctl = symDlCtl = new AbortController();
+  try {
+    // 1) пурборшунавӣ бо фоизи ҳақиқӣ (0–70%); no-store — ҳамеша аз шабака
+    const r = await fetch(s.dl.href, { cache: 'no-store', signal: ctl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = +(r.headers.get('content-length') || 0);
+    let blob;
+    if (r.body && total){
+      const reader = r.body.getReader();
+      const chunks = []; let loaded = 0;
+      for(;;){
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); loaded += value.length;
+        symDlSet(70 * loaded / total, 'Пурборшавӣ... ' + Math.min(100, Math.round(100 * loaded / total)) + '%');
+      }
+      blob = new Blob(chunks);
+    } else {
+      blob = await r.blob();
+      symDlSet(55, 'Пурборшавӣ...');
+    }
+    symDlCtl = null; // боркунӣ ба анҷом расид — бекоркунӣ дигар ғайриимкон аст
+    const mime = blob.type || (kind === 'surud' ? 'audio/mpeg' : 'image/png');
+    // 2) телефон (Kotlin): пули АЛОҲИДА барои рамзҳо — saveSymbolFile.
+    //    Ном бо васлкунандаи дуруст (.png/.jpg/.mp3) омода меояд ва ҲЕЧ ГУНА
+    //    «.pdf»-и китобӣ илова намешавад. Агар дар бори аввал (Kotlin-и кӯҳна)
+    //    набошад — ба пули китобҳо мегузем.
+    if (typeof AndroidBridge !== 'undefined' && AndroidBridge && typeof AndroidBridge.saveSymbolFile === 'function'){
+      const b64 = await symBlobToB64(blob, p => symDlSet(70 + 25 * p, 'Омодасозӣ... ' + Math.round(p * 100) + '%'));
+      symDlSet(97, 'Ҳифз шуда истодааст...');
+      AndroidBridge.saveSymbolFile(b64, s.dl.name, mime);
+      symDlDone(true);
+      return;
+    }
+    if (typeof AndroidBridge !== 'undefined' && AndroidBridge && typeof AndroidBridge.saveFile === 'function'){
+      const b64 = await symBlobToB64(blob, p => symDlSet(70 + 25 * p, 'Омодасозӣ... ' + Math.round(p * 100) + '%'));
+      symDlSet(97, 'Ҳифз шуда истодааст...');
+      AndroidBridge.saveFile(b64, s.dl.name, mime);
+      symDlDone(true);
+      return;
+    }
+    // 3) Web Share (мобилӣ)
+    symDlSet(90, 'Омодасозӣ...');
+    if (navigator.canShare && navigator.share){
+      try {
+        const file = new File([blob], s.dl.name, { type: mime });
+        if (navigator.canShare({ files: [file] })){
+          await navigator.share({ title: s.title, files: [file] });
+          document.getElementById('symDlOverlay')?.remove();
+          return;
+        }
+      } catch(e){ if (e && e.name === 'AbortError'){ document.getElementById('symDlOverlay')?.remove(); return; } }
+    }
+    // 4) браузер: blob + a.download
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = s.dl.name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 5000);
+    symDlDone(true);
+  } catch(e){
+    symDlCtl = null;
+    if (e && e.name === 'AbortError'){ document.getElementById('symDlOverlay')?.remove(); return; }
+    symDlDone(false);
+  }
+}
+
+addEventListener('popstate', () => { if (document.getElementById('symModal')) closeSymbolModal(); });
+
+// =========================================================================
+// АХБОРОТИ РАСМӢ — аз сомонаҳои расмӣ (news.json аз GitHub Actions)
+// =========================================================================
+let NEWS_ITEMS = [], newsIdx = 0, newsTimer = null, newsTouchAt = 0, NEWS_FROM_CACHE = false;
+let newsPos = 0, newsVel = 0, newsCardW = 336, newsCenter = 0, newsDrag = null, newsRaf = 0;
+function newsTimeAgo(iso){
+  const diff = Date.now() - new Date(iso).getTime();
+  if (isNaN(diff)) return '';
+  const m = Math.round(diff/60000);
+  if (m < 1) return 'ҳозир';
+  if (m < 60) return m + ' дақиқа пеш';
+  const h = Math.round(m/60);
+  if (h < 24) return h + ' соат пеш';
+  return Math.round(h/24) + ' рӯз пеш';
+}
+// занҷираи суратҳо — ҲАМОН схемаи обложкаҳои китобҳо (data-covers + onerror):
+// суратҳои аслӣ → (агар нагузашт) нусхаи фишурдаи weserv → ҷойгиркунаки 📰
+function newsImgCandidates(u){
+  const list = [u];
+  if (!/\.webp($|\?)/i.test(u)){ // maorif.tj аллакай webp-и сабук медиҳад
+    const m = u.match(/^(https?):\/\/([^\/]+)(\/.*)?$/);
+    if (m){
+      const target = m[2] + (m[3] || ''); // weserv хостро мустақим мегирад
+      list.push('https://images.weserv.nl/?url=' + encodeURIComponent(target) + '&w=560&q=72');
+    }
+  }
+  return list;
+}
+function newsImgStep(img){
+  const a = JSON.parse(img.dataset.covers || '[]');
+  const i = (+img.dataset.i || 0) + 1;
+  img.dataset.i = i;
+  if (a[i]) { img.classList.remove('ok'); img.src = a[i]; }
+  else if (img.dataset.banner && img.dataset.banner !== img.getAttribute('src')){
+    // ҳатто сурат ва weserv нагузаштанд — баннери сомона нишон медиҳем
+    img.classList.remove('ok'); img.src = img.dataset.banner;
+  }
+  else img.remove(); // мондани 📰 дар замина
+}
+function newsCardHTML(n, i){
+  let media, sub = '';
+  if (n.image){
+    // 1) сурати аслии хабар (+ занҷираи эҳтиётӣ: weserv → баннери сомона)
+    const covers = JSON.stringify(newsImgCandidates(n.image));
+    media = `<img src="${esc(n.image)}" data-covers='${esc(covers)}' data-i="0" data-banner="${esc(n.site || '')}" alt="" loading="lazy" decoding="async"
+      onload="this.classList.add('ok')" onerror="newsImgStep(this)">`;
+  } else if (n.site){
+    // 2) СУРАТ НАБУД → баннери расмии сомона (скриншоти маҳаллӣ — фаврӣ пайдо мешавад)
+    media = `<img src="${esc(n.site)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()">`;
+    if (n.desc) sub = `<div class="news-sub" data-no-translate>${esc(n.desc)}</div>`;
+  } else if (n.desc){
+    // 3) на сурат на баннер — матни пурраи хабар
+    media = `<div class="news-desc-media" data-no-translate>${esc(n.desc)}</div>`;
+  } else { media = ''; }
+  if(n.desc)sub=`<div class="news-sub" data-no-translate>${esc(n.desc)}</div>`;
+  return `
+    <div class="news-card-v3" data-i="${i}" role="link" tabindex="0" aria-label="${esc(n.title)}">
+      <div class="news-media">${media}</div>
+      <div class="news-fade"></div>
+      <span class="news-src">Хабар аз сомонаи ${esc(n.source)}</span>
+      ${n.external ? '<span class="news-external">↗ берунӣ</span>' : ''}
+      <div class="news-body">
+        <div class="news-title" data-no-translate>${esc(n.title)}</div>
+        ${sub}
+        <div class="news-foot"><div class="news-meta"><span>🕘</span><span>${newsTimeAgo(n.published)}</span></div><span class="news-read">Хондан →</span></div>
+      </div>
+    </div>`;
+}
+function newsShowSkeleton(){
+  const sec = document.getElementById('newsSection'), sc = document.getElementById('newsScroll');
+  if (!sec || !sc) return;
+  sec.style.display = 'block';
+  sc.innerHTML = `<div class="news-track-v3">
+    <div class="news-skel"><div class="sk-img sk-anim"></div><div class="sk-line sk-anim"></div><div class="sk-line short sk-anim"></div></div>
+    <div class="news-skel"><div class="sk-img sk-anim"></div><div class="sk-line sk-anim"></div><div class="sk-line short sk-anim"></div></div>
+  </div>`;
+  document.getElementById('newsDots').innerHTML = '';
+  newsSize();
+}
+function newsSize(){
+  const vp = document.getElementById('newsScroll');
+  if (!vp) return;
+  const cards = vp.querySelectorAll('.news-card-v3, .news-skel');
+  if (!cards.length) return;
+  const style=getComputedStyle(vp),pad=(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
+  const w = Math.max(1, vp.clientWidth-pad);
+  cards.forEach(c => { c.style.flexBasis = w + 'px'; });
+  newsCardW = w + 12;
+  newsCenter = 0; // корт дар марказ бошад
+}
+function newsApply(){
+  const t = document.getElementById('newsTrack');
+  if (t) t.style.transform = 'translateX(' + (-newsPos) + 'px)';
+}
+function newsUpdateDots(){
+  document.querySelectorAll('#newsDots .news-dot').forEach((d, i) => d.classList.toggle('on', i === newsIdx));
+}
+function newsXForIdx(i){ return Math.max(0, i * newsCardW - newsCenter); }
+function newsMaxPos(){ return NEWS_ITEMS.length ? Math.max(0, (NEWS_ITEMS.length - 1) * newsCardW - newsCenter) : 0; }
+function newsCancelAnim(){ if (newsRaf){ cancelAnimationFrame(newsRaf); newsRaf = 0; } }
+function newsGoTo(i, animate){
+  const N = NEWS_ITEMS.length;
+  if (!N) return;
+  newsIdx = ((i % N) + N) % N;
+  const target = Math.min(newsXForIdx(Math.min(newsIdx, N - 1)), newsMaxPos()); // корт дар марказ
+  newsUpdateDots();
+  if (!animate){ newsPos = Math.min(target, newsMaxPos()); newsApply(); newsTypewriter(newsIdx); return; }
+  newsCancelAnim();
+  const from = newsPos, delta = target - newsPos, t0 = performance.now();
+  const dur = Math.max(240, Math.min(700, 200 + Math.abs(delta) * 0.55));
+  const step = t => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    newsPos = from + delta * e; newsApply();
+    if (k < 1) newsRaf = requestAnimationFrame(step);
+    else { newsRaf = 0; newsVel = 0; newsTypewriter(newsIdx); }
+  };
+  newsRaf = requestAnimationFrame(step);
+}
+// баъди кашолан: наздиктарин корт (бо ҳисоби суръат) — «снап»
+function newsSettle(){
+  if (!NEWS_ITEMS.length) return;
+  let idx = (newsPos + newsCenter) / newsCardW;
+  if (newsVel > 420) idx = Math.floor(idx) + 1;
+  else if (newsVel < -420) idx = Math.ceil(idx) - 1;
+  idx = Math.max(0, Math.min(NEWS_ITEMS.length - 1, Math.round(idx)));
+  newsGoTo(idx, true);
+}
+// ҳамаи ламсҳо: кашолани озод ба ҳар ду самт + пахш = кушодан
+function newsInitGestures(){
+  const vp = document.getElementById('newsScroll');
+  if (!vp || vp.dataset.ng) return; vp.dataset.ng = '1';
+  vp.addEventListener('keydown',e=>{const card=e.target.closest('.news-card-v3');if(card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();newsOpen(Number(card.dataset.i))}});
+  vp.addEventListener('pointerdown', e => {
+    if (newsDrag) return;
+    newsDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: newsPos, moved: 0, axis: null, lastX: e.clientX, lastT: performance.now() };
+    newsTouchAt = Date.now();
+    newsCancelAnim();
+  });
+  vp.addEventListener('pointermove', e => {
+    if (!newsDrag || e.pointerId !== newsDrag.id) return;
+    const dx = e.clientX - newsDrag.x, dy = e.clientY - newsDrag.y;
+    if (newsDrag.axis === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8))
+      newsDrag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (newsDrag.axis !== 'x') return;
+    e.preventDefault();
+    try { vp.setPointerCapture(e.pointerId); } catch (err) {}
+    newsDrag.moved = Math.max(newsDrag.moved, Math.abs(dx));
+    const now = performance.now();
+    let np = newsDrag.sx - dx;
+    const max = newsMaxPos();
+    if (np < 0) np *= 0.35;                       // резинка дар канорҳо
+    else if (np > max) np = max + (np - max) * 0.35;
+    newsPos = np;
+    const dxNow = e.clientX - newsDrag.lastX, dtNow = now - (newsDrag.lastT || now);
+    if (dtNow > 0) newsVel = Math.max(-3200, Math.min(3200, -dxNow / dtNow * 1000));
+    newsDrag.lastX = e.clientX; newsDrag.lastT = now;
+    newsApply();
+  });
+  const end = e => {
+    if (!newsDrag || e.pointerId !== newsDrag.id) return;
+    const d = newsDrag; newsDrag = null;
+    newsTouchAt = Date.now();
+    const wasX = d.axis === 'x';
+    if (d.moved <= 8 && d.axis !== 'y'){         // пахши оддӣ → кушодани ҳамон корт
+      const r = vp.getBoundingClientRect();
+      const rel = e.clientX - r.left - (parseFloat(getComputedStyle(vp).paddingLeft)||0) + newsCenter;
+      const idx = Math.max(0, Math.min(NEWS_ITEMS.length - 1, Math.round((newsPos + rel) / newsCardW - 0.5)));
+      newsGoTo(idx, false);
+      newsOpen(idx);
+      return;
+    }
+    if (wasX) newsSettle();
+  };
+  vp.addEventListener('pointerup', end);
+  vp.addEventListener('pointercancel', e => { if (newsDrag && e.pointerId === newsDrag.id){ newsDrag = null; newsSettle(); } });
+  addEventListener('resize', () => { if (NEWS_ITEMS.length){ newsSize(); newsGoTo(newsIdx, false); } });
+}
+// v102: новости «Президенти Тоҷикистон» — НАСТОЯЩИЕ фото из API prezident.tj
+// (по id из ссылки https://president.tj/event/news/<id>), а не наши созданные картинки.
+function enrichPresidentNewsPhotos(){
+  if (!window.PresidentNews) return;
+  const sc = document.getElementById('newsScroll');
+  if (!sc) return;
+  sc.querySelectorAll('.news-card-v3').forEach(card => {
+    const n = NEWS_ITEMS[+card.dataset.i];
+    if (!n || n.source !== 'Президенти Тоҷикистон') return;
+    const applyPhoto = (t) => {
+      const img = card.querySelector('.news-media img');
+      if (!img || !t) return;
+      const pre = new Image();        // предзагрузка настоящего фото prezident.tj (flickr)
+      pre.onload = () => {            // меняем карточку только когда фото реально загрузилось
+        if (!img.isConnected) return; // карточку уже пересобрали (ротация) — не трогаем
+        img.dataset.covers = JSON.stringify([t]); // повтор — та же настоящая фото
+        img.removeAttribute('data-banner');       // наши картинки больше не участвуют
+        img.src = t;                              // из кэша браузера — .ok появится сразу
+      };
+      pre.onerror = () => {};        // flickr недоступен — остаётся баннер, как было
+      pre.src = t;
+    };
+    if (n._prezPhoto) { applyPhoto(n._prezPhoto); return; } // фото уже знаем — карточку пересобрала ротация
+    if (n._prezTried) return; // одна попытка fetch на новость
+    const m = String(n.url || '').match(/event\/news\/(\d+)/);
+    if (!m) return;
+    n._prezTried = true;
+    window.PresidentNews.fetchPhotos(m[1]).then(ph => {
+      const t = ph && ph.thumbs && ph.thumbs[0];
+      if (!t) return;
+      n._prezPhoto = t;
+      applyPhoto(t);
+    }).catch(() => {});
+  });
+}
+function newsRender(){
+  const sec = document.getElementById('newsSection'), sc = document.getElementById('newsScroll'), dots = document.getElementById('newsDots');
+  if (!sec || !sc) return;
+  if (!NEWS_ITEMS.length){ sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  const notice=document.getElementById('newsCacheNotice');
+  if(notice){notice.style.display=NEWS_FROM_CACHE?'block':'none';notice.textContent=NEWS_FROM_CACHE?(navigator.onLine===false?'Офлайн · хабарҳои охирини ҳифзшуда нишон дода мешаванд':'Маълумоти кэшшуда · навгониҳои нав дастрас нестанд'):'';}
+  sc.innerHTML = '<div class="news-track-v3" id="newsTrack">' + NEWS_ITEMS.map((n, i) => newsCardHTML(n, i)).join('') + '</div>';
+  dots.innerHTML = NEWS_ITEMS.map((_, i) => `<div class="news-dot${i===0?' on':''}"></div>`).join('');
+  newsSize();
+  // ҳар бор кушодани саҳифаи асосӣ — аз хабари ТАСОДУФӢ сар мекунем
+  newsIdx = Math.floor(Math.random() * NEWS_ITEMS.length);
+  newsGoTo(newsIdx, false);
+  // СУРАТШИНОС (watchdog): агар сурат бе натиҷа часҳоид (интернет суст),
+  // ҳар 8 сония ба нусхаи оянда мегузарем: асосӣ → weserv → баннери сомона (маҳаллӣ).
+  // Ин саҳифаро аз "боркунии абадӣ" наҷот медиҳад — дар охир ҳамеша маҳаллӣбор мешавад.
+  sc.querySelectorAll('.news-media img').forEach(img => {
+    const wd = setInterval(() => {
+      if (!img.isConnected){ clearInterval(wd); return; }
+      if (img.classList.contains('ok') || (img.complete && img.naturalWidth > 0)){ clearInterval(wd); return; }
+      newsImgStep(img);
+    }, 8000);
+  });
+  // ПЕШАКЇ-БОРКУНИИ СУРАТҲО: кортҳои дур (lazy) аксар вақт танҳо ҳангоми свайп бор
+  // мешаванд — аз ин рӯ «фото фавран намоён» набуд. Мо суратҳоро пешакӣ мегузорем,
+  // то ҳангоми расидан ба корт он аллакай аз кэши браузер бошад.
+  setTimeout(() => {
+    NEWS_ITEMS.slice(0, 12).forEach(n => {
+      if (n && n.image) { try { const pre = new Image(); pre.decoding = 'async'; pre.src = n.image; } catch(e) {} }
+    });
+  }, 1200);
+  newsInitGestures();
+  newsStartAuto();
+  enrichPresidentNewsPhotos();
+}
+// ===== Аниматсияи «мактабгардӣ» (по буквам) барои кортҳои бе сурат =====
+let newsTwToken = 0, newsTwLastIdx = -1, newsTwDone = true;
+function newsTypeText(el, text, token, speed, done){
+  if (!el || !text){ if (done) done(); return; }
+  let i = 0;
+  const tick = () => {
+    if (token !== newsTwToken){ el.textContent = text; el.style.opacity = ''; if (done) done(); return; } // бекор — матни пурра
+    i++;
+    el.textContent = text.slice(0, i) + (i < text.length ? '▌' : '');
+    if (i < text.length) setTimeout(tick, speed);
+    else { el.textContent = text; if (done) done(); }
+  };
+  tick();
+}
+function newsTypewriter(idx){
+  // Selected compact cards show complete text immediately; never animate a
+  // previously truncated DOM string back into the actual article headline.
+  newsTwToken++; newsTwLastIdx=idx; newsTwDone=true;
+  const card=document.querySelectorAll('.news-card-v3')[idx],n=NEWS_ITEMS[idx];
+  if(!card||!n)return;
+  const title=card.querySelector('.news-title'),sub=card.querySelector('.news-sub');
+  if(title)title.textContent=n.title||'';
+  if(sub){sub.textContent=n.desc||'';sub.style.opacity='';}
+}
+function newsStartAuto(){
+  clearInterval(newsTimer);
+  newsTimer = setInterval(() => {
+    if (!NEWS_ITEMS.length || document.hidden) return;
+    if (Date.now() - newsTouchAt < 8000) return;   // баъди ламс 8 сония оромӣ
+    newsGoTo(newsIdx + 1, true);                    // даврзанӣ: охирин → аввалин
+  }, 10000);
+}
+// v126: ахбор ҳамеша дар браузери дохилии барнома кушода мешавад (на дар браузери беруна).
+// Порталҳои расмӣ (president.tj, khovar.tj, kmt.tj, ...) дар Android дар WebView-и худи барнома,
+// дар PWA — дар мини-браузери дохилӣ. Сомонаҳои дигар — дар мини-браузер бо keepInApp=true.
+function newsSiteIdFor(url){
+  try{ const host=new URL(url, location.href).hostname.toLowerCase(); const s=GOV_SITES.find(x=>host===x.domain||host.endsWith('.'+x.domain)); return s?s.id:''; }catch(e){ return ''; }
+}
+function newsOpen(i){
+  const n = NEWS_ITEMS[i]; if (!n) return;
+  let url = String(n.url || '').trim(); if (!url) return;
+  const siteId = newsSiteIdFor(url);
+  if (siteId) {
+    url = url.replace(/^http:\/\//i, 'https://'); // порталҳои расмӣ ҳама HTTPS доранд; cleartext дар Android манъ аст
+    openGovernmentSite(url, (n.source || 'Ахбор') + ' · ахборот', siteId);
+    return;
+  }
+  openMiniBrowser(url, (n.source || 'Ахбор') + ' · ахборот', '', true);
+}
+function prepareHomeNews(items){
+  const valid=(Array.isArray(items)?items:[]).filter(n=>n&&n.title&&n.url&&n.published);
+  const day=24*60*60*1000,now=Date.now();
+  const recent=valid.filter(n=>{const time=new Date(n.published).getTime();return !Number.isNaN(time)&&((now-time<day&&now-time>=-day)||n.fallback===true)});
+  // Агар кэш/манбаъ зиёда аз 24 соат нав нашуда бошад ҳам, лента холӣ намемонад.
+  return{items:(recent.length?recent:valid).slice(0,20),stale:recent.length===0&&valid.length>0};
+}
+async function loadNews(){
+  newsShowSkeleton();
+  let cached=null,items=null,usedCached=false;
+  try{
+    const raw=localStorage.getItem('kk_news_cache');
+    if(raw){const value=JSON.parse(raw);if(value&&Array.isArray(value.items))cached=value;}
+  }catch(e){}
+  if(cached&&cached.ts&&Date.now()-cached.ts<30*60*1000){items=cached.items;usedCached=true;}
+  if(!items){
+    try{
+      const newsUrls=['https://sharipovip.github.io/kitobkhona/news.json?t='+Date.now(),'https://raw.githubusercontent.com/sharipovip/kitobkhona/main/news.json?t='+Date.now(),'news.json'];
+      for(const nu of newsUrls){
+        try{
+          const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),3500);
+          const r=await fetch(nu,{cache:'no-store',signal:ctrl.signal}).finally(()=>clearTimeout(tm));
+          if(r.ok){const data=await r.json();if(Array.isArray(data.items)&&data.items.length){items=data.items;usedCached=nu==='news.json'&&navigator.onLine===false;try{localStorage.setItem('kk_news_cache',JSON.stringify({ts:Date.now(),items:items}))}catch(e){}break;}}
+        }catch(e){}
+      }
+    }catch(e){}
+  }
+  if(!items&&cached){items=cached.items;usedCached=true;}
+  const result=prepareHomeNews(items||[]);
+  NEWS_ITEMS=result.items;
+  NEWS_FROM_CACHE=(usedCached&&navigator.onLine===false)||result.stale||navigator.onLine===false;
+  newsRender();
+}
+
+
+// ХУДКОР НАВСОЗӢ (пинҳонӣ): ҳар 5 дақиқа news.json-и навро месанҷад.
+// Агар хабарҳо тағйир ёфтанд — лента бе скелетон ва бе гум кардани ҷойгиршавӣ
+// аз нав кашида мешавад. Ин барои он ки суратҳо ва хабарҳои нав БЕ навсозии
+// саҳифа худашон пайдо шаванд.
+function newsAutoRefresh(){
+  // No idle polling. The feed loads on page entry and when connectivity changes.
+  // This preserves fresh news without waking a server every five minutes.
+}
+window.addEventListener('online',()=>loadNews());
+window.addEventListener('offline',()=>loadNews());
+
+// =========================================================================
+// 4. IN-APP BROWSER (FULLSCREEN, PINCH ZOOM, ✕ + ⟳ СВЕРХУ СПРАВА)
+// =========================================================================
+let currentInitialBrowserUrl = '';
+let browserZoomScale = 1.0;
+
+function openMiniBrowser(initialUrl = 'https://www.president.tj', initialTitle = 'Сомонаи давлатӣ', siteId = '', keepInApp = false) {
+  let safeUrl;
+  try {
+    const parsed = new URL(String(initialUrl || ''), location.href);
+    if (!['https:', 'http:'].includes(parsed.protocol)) return;
+    safeUrl = parsed.href;
+  } catch (e) { return; }
+  // Open ordinary external links in the system browser as before. Government
+  // portals pass keepInApp=true and stay in Kitobkhona's browser instead.
+  if (!keepInApp && window.AndroidBridge && typeof AndroidBridge.openExternalUrl === 'function') {
+    AndroidBridge.openExternalUrl(safeUrl);
+    return;
+  }
+  document.getElementById('inappBrowserModal')?.remove();
+  currentInitialBrowserUrl = safeUrl;
+  browserZoomScale = 1.0;
+
+  history.pushState({ inAppBrowserOpen: true }, '');
+
+  const modal = document.createElement('div');
+  modal.id = 'inappBrowserModal';
+  modal.className = 'inapp-browser-modal';
+
+  modal.innerHTML = `
+    <div class="inapp-view-wrap" id="browserViewWrap">
+      <div class="inapp-progress-bar" id="browserProgressBar">
+        <div class="inapp-progress-fill"></div>
+      </div>
+
+      <!-- Саҳифа фавран нишон дода мешавад (оҳиста-оҳиста пурра мешавад) —
+           дигар интизори пурракашолуд нест, танҳо хати раванд дар боло -->
+      <iframe class="inapp-iframe" id="browserFrame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals" onload="onBrowserFrameLoaded()"></iframe>
+
+      <div class="inapp-offline-panel" id="browserOfflinePanel">
+        <div class="off-title">📡 Интернет дастрас нест</div>
+        <img class="off-shot" id="browserOfflineShot" src="" alt="">
+        <div id="browserOfflineName" style="font-weight:900"></div>
+        <div class="off-sub">Сомонаро бе интернет пурра кушодан имконнопазир аст. Агар он қаблан дар ҳамин дастгоҳ кушода шуда бошад, тугмаи «Дубора кӯшиш» метавонад онро аз кэши браузер нишон диҳад.</div>
+        <button class="off-btn" type="button" onclick="browserRetryOnline()">🔄 Дубора кӯшиш</button>
+        <button class="off-btn" type="button" style="border-color:rgba(217,107,99,.5);color:#D96B63" onclick="closeMiniBrowser()">Баромад</button>
+      </div>
+    </div>
+
+    <!-- Верхние кнопки: только обновление и закрытие (нижняя панель убрана) -->
+    <div class="inapp-top-actions">
+      <button class="inapp-top-btn" type="button" title="Пӯшидан" aria-label="Пӯшидан" onclick="closeMiniBrowser()">✕</button>
+      <button class="inapp-top-btn" type="button" title="Навсозӣ" aria-label="Навсозӣ" onclick="browserReload()">⟳</button>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+  const browserFrame = document.getElementById('browserFrame');
+  if (browserFrame) browserFrame.src = safeUrl;
+  initBrowserPinchZoom();
+  // Агар интернет набошад — офлайн-панел бо сурати сомона нишон дода мешавад
+  if (!navigator.onLine) showBrowserOfflinePanel(initialTitle, siteId);
+}
+
+function showBrowserOfflinePanel(title, siteId) {
+  const panel = document.getElementById('browserOfflinePanel');
+  const frame = document.getElementById('browserFrame');
+  const bar = document.getElementById('browserProgressBar');
+  if (!panel) return;
+  const nameEl = document.getElementById('browserOfflineName');
+  if (nameEl) nameEl.textContent = title || 'Сомонаи давлатӣ';
+  const shot = document.getElementById('browserOfflineShot');
+  if (shot) shot.src = siteId ? 'assets/sites/' + siteId + '.jpg' : '';
+  panel.style.display = 'flex';
+  if (frame) frame.style.visibility = 'hidden';
+  if (bar) bar.style.display = 'none';
+}
+
+function browserRetryOnline() {
+  const panel = document.getElementById('browserOfflinePanel');
+  const frame = document.getElementById('browserFrame');
+  const bar = document.getElementById('browserProgressBar');
+  if (panel) panel.style.display = 'none';
+  if (frame) { frame.style.visibility = 'visible'; frame.src = currentInitialBrowserUrl; }
+  if (bar) bar.style.display = 'block';
+}
+
+// Сомонаҳое, ки дар фрейм кушода намешаванд (X-Frame-Options) — дар браузери берунӣ
+function openExternalSite(url) {
+  let safeUrl;
+  try { const parsed = new URL(String(url || ''), location.href); if (!['https:', 'http:'].includes(parsed.protocol)) return; safeUrl = parsed.href; }
+  catch (e) { return; }
+  if (window.AndroidBridge && typeof AndroidBridge.openExternalUrl === 'function') AndroidBridge.openExternalUrl(safeUrl);
+  else window.open(safeUrl, '_blank', 'noopener,noreferrer');
+}
+
+function browserBack() {
+  const frame = document.getElementById('browserFrame');
+  try {
+    if (frame && frame.contentWindow && frame.contentWindow.history.length > 1) {
+      frame.contentWindow.history.back();
+      return;
+    }
+  } catch(e) {}
+  closeMiniBrowser();
+}
+
+function browserForward() {
+  const frame = document.getElementById('browserFrame');
+  try {
+    if (frame && frame.contentWindow) {
+      frame.contentWindow.history.forward();
+    }
+  } catch(e) {}
+}
+
+function browserReload() {
+  const frame = document.getElementById('browserFrame');
+  if (frame) {
+    showBrowserLoading();
+    frame.src = frame.src;
+  }
+}
+
+function browserHome() {
+  const frame = document.getElementById('browserFrame');
+  if (frame && currentInitialBrowserUrl) {
+    showBrowserLoading();
+    frame.src = currentInitialBrowserUrl;
+  }
+}
+
+function showBrowserLoading() {
+  const loader = document.getElementById('browserLoadingScreen');
+  const bar = document.getElementById('browserProgressBar');
+  if (loader) { loader.style.display = 'flex'; loader.style.opacity = '1'; }
+  if (bar) bar.style.display = 'block';
+}
+
+function onBrowserFrameLoaded() {
+  // Хати раванд пинҳон мешавад; саҳифа аз аввал худ нишон дода истодааст
+  const bar = document.getElementById('browserProgressBar');
+  if (bar) bar.style.display = 'none';
+}
+
+function closeMiniBrowser() {
+  document.getElementById('inappBrowserModal')?.remove();
+}
+
+function initBrowserPinchZoom() {
+  const wrap = document.getElementById('browserViewWrap');
+  if (!wrap) return;
+  let pinchDist = 0;
+  wrap.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      pinchDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+    }
+  }, { passive: true });
+
+  wrap.addEventListener('touchmove', e => {
+    if (e.touches.length === 2 && pinchDist > 0) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const factor = dist / pinchDist;
+      if (Math.abs(factor - 1) > 0.04) {
+        browserZoomScale = Math.max(0.65, Math.min(3.0, browserZoomScale * factor));
+        const frame = document.getElementById('browserFrame');
+        if (frame) {
+          frame.style.transform = 'scale(' + browserZoomScale + ')';
+          frame.style.width = (100 / browserZoomScale) + '%';
+          frame.style.height = (100 / browserZoomScale) + '%';
+        }
+        pinchDist = dist;
+      }
+    }
+  }, { passive: true });
+}
+
+window.addEventListener('popstate', e => {
+  const modal = document.getElementById('inappBrowserModal');
+  if (modal) {
+    e.preventDefault();
+    closeMiniBrowser();
+  }
+});
+
+// Boot render
+document.addEventListener('DOMContentLoaded', () => {
+  renderMyBooksSection();
+  renderOfflineBooksHome();
+  renderGovSites();
+  syncMyBookButtons();
+});
+renderMyBooksSection();
+renderOfflineBooksHome();
+renderGovSites();
+syncMyBookButtons();
+loadNews(); // ахбороти расмӣ — баъди таърифи ҳамаи функсияҳо даъват мешавад
+
+/* ============================================================
+   ХАБАРҲОИ ПРЕЗИДЕНТ (prezident.tj) — компактный раздел:
+   чипы категорий + ротация заголовков каждые 10 сек.
+   Старт со СЛУЧАЙНОЙ новости, порядок — по кругу разных категорий.
+   Категория текущей новости подсвечивается (темнее/золотая).
+   ============================================================ */
+(function () {
+  if (!window.PresidentNews) return;
+  var P = window.PresidentNews;
+  var queue = [], qIdx = 0, timer = null;
+  var elSec = document.getElementById('prezSection');
+  var elChips = document.getElementById('prezChips');
+  var elCard = document.getElementById('prezCard');
+  if (!elSec || !elCard) return;
+  elCard.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();elCard.click()}});
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // очередь: по кругу из разных категорий (1-я новость каждой, потом 2-я...)
+  function buildQueue(byCat) {
+    var rounds = [];
+    P.CATS.forEach(function (c) {
+      var items = byCat[c.key] || [];
+      items.forEach(function (it, i) {
+        if (!rounds[i]) rounds[i] = [];
+        rounds[i].push({ cat: c.key, item: it });
+      });
+    });
+    var flat = [];
+    rounds.forEach(function (r) { flat = flat.concat(r); });
+    // v102: сначала новости с НАСТОЯЩИМИ фото (API prezident.tj), потом остальные —
+    // раздел сразу показывает живые фотографии из новостей
+    var withPhoto = flat.filter(function (x) { return x.item.has_photos || x.item.thumb; });
+    var noPhoto = flat.filter(function (x) { return !(x.item.has_photos || x.item.thumb); });
+    return withPhoto.concat(noPhoto);
+  }
+
+  function renderChips(activeKey) {
+    elChips.innerHTML = P.CATS.map(function (c) {
+      return '<button class="prez-chip' + (c.key === activeKey ? ' on' : '') + '" data-cat="' + c.key + '">' +
+        c.emoji + ' ' + esc(c.label) + '</button>';
+    }).join('');
+    elChips.querySelectorAll('.prez-chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        location.href = 'president.html?cat=' + b.dataset.cat;
+      });
+    });
+  }
+
+  var currentCat = null;
+  function showCurrent() {
+    if (!queue.length) return;
+    var cur = queue[qIdx % queue.length];
+    var cat = P.catByKey(cur.cat);
+    var it = cur.item;
+    document.getElementById('prezTitle').textContent = it.title;
+    document.getElementById('prezCat').textContent = cat ? cat.label : '';
+    document.getElementById('prezDate').textContent = P.timeAgo(it.publish);
+    if (currentCat !== cur.cat) { currentCat = cur.cat; renderChips(cur.cat); }
+    elCard.onclick = function () { location.href = 'president.html?cat=' + cur.cat + '&id=' + it.id; };
+    // превью фото — в фоне, покажется когда догрузится (кэшируется в president.js)
+    var elThumbBox = document.getElementById('prezThumbBox');
+    var elThumb = document.getElementById('prezThumb');
+    var shown = false;
+    elThumbBox.classList.remove('ok');
+    if (it.has_photos || it.thumb) {
+      var applyThumb = function (src) {
+        if (shown || !src) return;
+        shown = true;
+        elThumb.onload = function () { elThumbBox.classList.add('ok'); };
+        elThumb.src = src;
+      };
+      if (it.thumb) applyThumb(it.thumb);
+      P.fetchPhotos(it.id).then(function (ph) { applyThumb(ph.thumbs && ph.thumbs[0]); });
+    }
+  }
+
+  function startRotation() {
+    if (timer) clearInterval(timer);
+    timer = setInterval(function () {
+      if (document.hidden) return; // на фоне не крутим
+      qIdx = (qIdx + 1) % queue.length;
+      showCurrent();
+    }, 10000); // 10 секунд
+  }
+
+  function initByCat(byCat) {
+    queue = buildQueue(byCat);
+    if (!queue.length) { elSec.style.display = 'none'; return; }
+    // случайный старт при каждом открытии приложения — среди новостей С ФОТО
+    // (они первые в очереди), чтобы раздел сразу показывал живую фотографию
+    var photoCount = 0;
+    while (photoCount < queue.length && (queue[photoCount].item.has_photos || queue[photoCount].item.thumb)) photoCount++;
+    qIdx = Math.floor(Math.random() * (photoCount || queue.length));
+    elSec.style.display = 'block';
+    showCurrent();
+    startRotation();
+  }
+
+  P.loadAll(function (byCat) {
+    // мгновенно из кэша (если есть)
+    if (queue.length === 0) initByCat(byCat);
+  }).then(function (res) {
+    initByCat(res.byCat);
+  }).catch(function () {
+    if (queue.length === 0) elSec.style.display = 'none';
+  });
+})();
+</script>
+<script src="contest-integration.js?v=clean-1"></script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</body>
+</html>

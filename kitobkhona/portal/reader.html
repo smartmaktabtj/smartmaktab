@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tg">
+<head>
+<meta charset="utf-8">
+<title>Китобхона</title>
+<script src="config.js"></script>
+<script src="smartmaktab-portal-bridge.js"></script>
+</head>
+<body style="background:#0D1B2A;color:#F0EAD6;font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0">
+<script>
+(function () {
+  var p = new URLSearchParams(location.search);
+  var url = p.get('url') || '';
+  var name = p.get('name') || 'Китоб';
+  var cover = p.get('cover') || '';
+  if (url && window.__smPortalOpenBook) {
+    window.__smPortalOpenBook(url, name, cover);
+    if (window.parent && window.parent !== window) {
+      setTimeout(function () {
+        if (history.length > 1) history.back();
+        else location.replace('index.html');
+      }, 40);
+      return;
+    }
+  }
+  location.replace('index.html');
+})();
+</script>
+</body>
+</html>
