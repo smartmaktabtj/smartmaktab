@@ -18,14 +18,14 @@
   html[data-sm-embed="1"] #topBar #bookTitle{opacity:.82;font-weight:600;font-size:13px}
   /* PC / Desktop (>=821px): keep top & bottom 100% clear for the book; dock compact rails on left & right */
   @media (min-width: 821px) {
-    .reader-wrapper { position: fixed !important; inset: 0 !important; height: 100dvh !important; overflow: hidden !important; }
+    .reader-wrapper { position: fixed !important; inset: 0 !important; max-width: none !important; height: 100dvh !important; overflow: hidden !important; }
     .reader-main, #readerMain { position: fixed !important; inset: 0 !important; top: 0 !important; bottom: 0 !important; height: 100dvh !important; padding: 0 !important; margin: 0 !important; }
-    .page-stage, #stage { position: absolute !important; inset: 0 !important; height: 100% !important; padding: 8px 88px !important; box-sizing: border-box !important; }
+    .page-stage, #stage { position: absolute !important; inset: 0 !important; max-width: none !important; margin: 0 !important; height: 100% !important; padding: 12px 132px !important; box-sizing: border-box !important; }
     #topBar.reader-top-bar {
       position: fixed !important;
       left: 12px !important;
       right: auto !important;
-      top: 50% !important;
+      top: 43% !important;
       bottom: auto !important;
       transform: translateY(-50%) !important;
       width: 54px !important;
@@ -64,10 +64,10 @@
       position: fixed !important;
       right: 12px !important;
       left: auto !important;
-      top: 50% !important;
+      top: 42% !important;
       bottom: auto !important;
       transform: translateY(-50%) !important;
-      width: 66px !important;
+      width: 64px !important;
       height: auto !important;
       max-height: calc(100dvh - 28px) !important;
       padding: 10px 5px !important;
@@ -95,6 +95,25 @@
     #bottomBar .reader-nav-item small { font-size: 9.5px !important; line-height: 1.1 !important; }
     #bottomBar .page-entry-box { flex-direction: column !important; gap: 1px !important; padding: 3px 2px !important; }
     #bottomBar #quickPageInput { width: 42px !important; font-size: 11px !important; text-align: center !important; }
+    /* Place PC prev/next arrows and reactions/Aliya cleanly separate from left & right rails */
+    .reader-reactions { position: fixed !important; left: 19px !important; right: auto !important; top: auto !important; bottom: 16px !important; transform: none !important; flex-direction: column !important; z-index: 38 !important; }
+    .reader-reactions.hidden { transform: translateX(-65px) !important; }
+    .reader-aliya-btn { position: fixed !important; right: 21px !important; bottom: 18px !important; top: auto !important; z-index: 39 !important; }
+    .pc-page-arrow { position: fixed !important; top: 50% !important; transform: translateY(-50%) !important; width: 38px !important; height: 56px !important; font-size: 26px !important; z-index: 32 !important; opacity: 0.62 !important; }
+    .pc-page-arrow.left { left: 76px !important; }
+    .pc-page-arrow.right { right: 86px !important; }
+    body.light-reading .pc-page-arrow { background: rgba(15, 98, 72, 0.10) !important; border-color: rgba(15, 98, 72, 0.28) !important; color: #0f6248 !important; }
+    body.light-reading .pc-page-arrow:hover { background: #0f6248 !important; border-color: #0f6248 !important; color: #ffffff !important; opacity: 1 !important; }
+    .book-scroll { padding: 24px 28px 48px !important; }
+  }
+  body.light-reading .book-scroll,
+  body.light-reading .book-scroll p,
+  body.light-reading .book-scroll div:not(.doc-ico),
+  body.light-reading .book-scroll span,
+  body.light-reading .book-scroll li,
+  body.light-reading .book-scroll td,
+  body.light-reading .book-scroll th {
+    color: #18221d !important;
   }
 </style>
 <script src="reader-curl.js?v=clean-1"></script>
@@ -974,6 +993,28 @@
   // панели танҳум барои диққати пурра ба китоб мешавад, амо як тугмаи
   // «Мавзӯъ» бояд дар як зерк рӯз ⇄ шаб таҳдил кунад (на ин ки ду мартиба).
   const READER_THEMES = ['light', 'dark'];
+  function applyEpubReaderTheme() {
+    const rend = window.__kkEpubRendition;
+    if (!rend) return;
+    const isLight = document.body.classList.contains('light-reading');
+    try {
+      rend.themes.default(isLight
+        ? { 'html, body': { background: '#fffef8 !important', color: '#18221d !important' }, 'p, div, span, li, td, th, em, strong, i, b, blockquote': { color: '#18221d !important', 'background-color': 'transparent !important' }, 'h1, h2, h3, h4, h5, h6': { color: '#0b4f36 !important' }, 'a': { color: '#057a55 !important' } }
+        : { 'html, body': { background: '#0e1722 !important', color: '#e8e2d0 !important' }, 'p, div, span, li, td, th, em, strong, i, b, blockquote': { color: '#e8e2d0 !important', 'background-color': 'transparent !important' }, 'h1, h2, h3, h4, h5, h6': { color: '#e8c96d !important' }, 'a': { color: '#6ee7b7 !important' } }
+      );
+    } catch (e) {}
+    try {
+      document.querySelectorAll('.epub-host iframe').forEach(ifr => {
+        const doc = ifr.contentDocument;
+        if (!doc || !doc.head) return;
+        let st = doc.getElementById('kk-epub-theme-override');
+        if (!st) { st = doc.createElement('style'); st.id = 'kk-epub-theme-override'; doc.head.appendChild(st); }
+        st.textContent = isLight
+          ? 'html,body{background:#fffef8!important;color:#18221d!important}p,div,span,li,td,th,em,strong,i,b,blockquote,font{color:#18221d!important;background-color:transparent!important}h1,h2,h3,h4,h5,h6{color:#0b4f36!important}a{color:#057a55!important}'
+          : 'html,body{background:#0e1722!important;color:#e8e2d0!important}p,div,span,li,td,th,em,strong,i,b,blockquote,font{color:#e8e2d0!important;background-color:transparent!important}h1,h2,h3,h4,h5,h6{color:#e8c96d!important}a{color:#6ee7b7!important}';
+      });
+    } catch (e) {}
+  }
   function syncReaderTheme(t) {
     const light = t !== 'dark';
     document.body.classList.toggle('light-reading', light);
@@ -987,7 +1028,7 @@
     if ($('readerThemeIcon')) $('readerThemeIcon').innerHTML = light
       ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
       : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>';
-    // холст теперь всегда белый, тема меняется CSS-фильтром — перерисовка не нужна (нет мерцания)
+    applyEpubReaderTheme();
   }
   let activeReaderTheme = 'light';
   function setTheme(t) {
@@ -1603,6 +1644,7 @@
       const ifr = area.querySelector('iframe');
       if (!ifr) return;
       setTimeout(() => {
+        applyEpubReaderTheme();
         let doc = null;
         try { doc = ifr.contentDocument; } catch (e) { return; }
         if (!doc || doc.__kkPager) return;

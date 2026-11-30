@@ -487,7 +487,10 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     await subDet.locator('summary').click();
     assert.equal(await subDet.evaluate(el => el.open), true);
 
-    // 2. Check main folders bar displays existing cloud folder chip
+    // 2. Switch Teacher right-column segmented switcher to «Папкаҳои ман ва ҳуҷҷатҳо» and verify cloud folder chip
+    if (await page.locator('[data-right-tab="folders"]').count()) {
+      await page.locator('[data-right-tab="folders"]').click();
+    }
     await page.locator('#smMainFoldersBar').waitFor();
     assert.match(await page.locator('#smMainFoldersBar').innerText(), /Архив/);
 

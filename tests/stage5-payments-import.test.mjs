@@ -254,6 +254,53 @@ test('submit_payment_receipt_v2 enforces same-user friendly warning, cross-user/
   assert.match(combinedRu, /Ваш чек одобрен/i);
   assert.match(combinedRu, /907 972295/);
 
+  // Mark User A's notifications as read -> get_my_notifications() must now return 0 items (auto-disappear after viewing!)
+  await asUser(db, userA, 'authenticated', async () => {
+    await db.query(`select public.mark_notifications_read($1::uuid[]);`, [notifsA.map(n => n.id)]);
+  });
+  const notifsAAfterRead = await asUser(db, userA, 'authenticated', async () => {
+    const r = await db.query(`select public.get_my_notifications() as out;`);
+    return r.rows[0].out;
+  });
+  assert.equal(notifsAAfterRead.length, 0, 'viewed notifications must disappear from get_my_notifications()');
+
+  // User A submits a 2nd new receipt with photo -> older receipt photo of User A is automatically pruned to NULL!
+  const resA2 = await asUser(db, userA, 'authenticated', async () => {
+    const r = await db.query(
+      `select public.submit_payment_receipt_v2(
+        p_org_id => $1::uuid,
+        p_receipt_hash => 'abababababababababababababababababababababababababababababababab',
+        p_provider_code => 'amonat_mobile',
+        p_amount_declared => 30,
+        p_currency => 'TJS',
+        p_ocr_text => 'Амонат Мобайл\\nПолучатель: 992907972295\\nСумма: 30 TJS\\nУспешно',
+        p_ocr_confidence => 95,
+        p_ocr_payload => '{"source":"ocr_space"}'::jsonb,
+        p_transaction_id => 'TX-AAA-200',
+        p_recipient_account => '992907972295',
+        p_sender_account => '992927001122',
+        p_receipt_paid_at => now() - interval '5 minutes',
+        p_status_confirmed => true,
+        p_plan_code => 'monthly',
+        p_primary_position => 'school-teacher',
+        p_receipt_image_data => 'data:image/webp;base64,UklGRlZpY2VJbWFnZUI='
+      ) as out;`,
+      [orgId],
+    );
+    return r.rows[0].out;
+  });
+  assert.equal(resA2.status, 'verified');
+  const userAPhotos = await db.query(
+    `select id, receipt_hash, receipt_image_data is not null as has_photo
+       from public.payment_submissions
+      where submitted_by = $1::uuid
+      order by created_at asc;`,
+    [userA],
+  );
+  assert.equal(userAPhotos.rows.length, 2, 'both payment metadata rows remain for audit & anti-fraud');
+  assert.equal(userAPhotos.rows[0].has_photo, false, 'older receipt photo must be cleared automatically');
+  assert.equal(userAPhotos.rows[1].has_photo, true, 'only the latest receipt photo is kept');
+
   // 2) Same User A re-submits own receipt -> friendly duplicate_own_receipt warning, 0 strikes!
   const resASame = await asUser(db, userA, 'authenticated', async () => {
     const r = await db.query(
@@ -386,11 +433,17 @@ test('submit_payment_receipt_v2 enforces same-user friendly warning, cross-user/
   assert.equal(blRows[0].is_blacklisted, true);
   assert.equal(blRows[0].strikes.length, 3);
 
-  const imgData = await asUser(db, devId, 'authenticated', async () => {
+  const oldImgData = await asUser(db, devId, 'authenticated', async () => {
     const r = await db.query(`select public.admin_get_payment_receipt_image($1::uuid) as img;`, [resA1.submission_id]);
     return r.rows[0].img;
   });
-  assert.match(imgData, /^data:image\/jpeg;base64,/);
+  assert.equal(oldImgData, '', 'older receipt image must be pruned when user submits a newer receipt');
+
+  const latestImgData = await asUser(db, devId, 'authenticated', async () => {
+    const r = await db.query(`select public.admin_get_payment_receipt_image($1::uuid) as img;`, [resA2.submission_id]);
+    return r.rows[0].img;
+  });
+  assert.match(latestImgData, /^data:image\/webp;base64,/);
 
   await asUser(db, devId, 'authenticated', async () => {
     await db.query(`select public.admin_set_blacklist_status($1::uuid, false, 'Проверено администратором');`, [userB]);
@@ -418,6 +471,23 @@ test('built index.html, cabinet HTML, PWA manifest, and Android manifest include
   const inlineJs = Buffer.from(b64Match[1], 'base64').toString('utf8');
   assert.match(inlineJs, /profLangsGroup/);
   assert.match(inlineJs, /sm-workspace-ready/);
+  assert.match(inlineJs, /sm-right-seg-tabs/, 'teacher right column must bundle segmented switcher');
+  assert.match(inlineJs, /sm-kk-hero/, 'left column must bundle compact Kitobkhona v3 hub');
+
+  const ocrSrc = await fs.readFile(path.join(ROOT, 'shared', 'ocr-receipt.mjs'), 'utf8');
+  assert.match(ocrSrc, /image\/webp/, 'receipt preview compression must encode lightweight WebP');
+
+  const aliyaTasksSrc = await fs.readFile(path.join(ROOT, 'kitobkhona', 'aliya', 'aliya-tasks.js'), 'utf8');
+  assert.match(aliyaTasksSrc, /data-app-theme="light"\]\s*\.at-opt\.ok/, 'Aliya tasks must style .at-opt.ok with readable dark emerald in Day mode');
+
+  const readerHtmlSrc = await fs.readFile(path.join(ROOT, 'kitobkhona', 'reader.html'), 'utf8');
+  assert.match(readerHtmlSrc, /\.pc-page-arrow\.left\s*\{\s*left:\s*76px/, 'PC page arrows must sit clear of vertical toolbars');
+
+  const mainActivityJava = await fs.readFile(
+    path.join(ROOT, 'native', 'android', 'app', 'src', 'main', 'java', 'tj', 'smartmaktab', 'app', 'MainActivity.java'),
+    'utf8',
+  );
+  assert.match(mainActivityJava, /lastBackPressMs/, 'Android MainActivity must require double-Back to exit from cabinet root');
 
   const manifestRaw = await fs.readFile(path.join(ROOT, 'manifest.webmanifest'), 'utf8');
   const manifest = JSON.parse(manifestRaw);

@@ -30,6 +30,7 @@ public final class MainActivity extends Activity {
  private SmartMaktabDb smartDb;
  private volatile boolean trustedOrigin = true;
  private volatile String pendingSharedReceiptJson = null;
+ private long lastBackPressMs = 0L;
 
  private boolean own(Uri u){
   if(u==null||!"https".equals(u.getScheme())||!LIVE_HOST.equals(u.getHost()))return false;
@@ -65,6 +66,11 @@ public final class MainActivity extends Activity {
 
   view.setWebViewClient(new WebViewClient(){
    @Override public void onPageStarted(WebView w,String url,Bitmap favicon){trustedOrigin=url!=null&&own(Uri.parse(url));}
+   @Override public void onPageFinished(WebView w,String url){
+    if(w!=null&&url!=null&&url.contains("/cabinets/")){
+     w.clearHistory();
+    }
+   }
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return null;if(r.isForMainFrame())return missing();return (book(u)||cloud(u))?null:missing();}
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return false;if(r.isForMainFrame()&&r.hasGesture()&&book(u)){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException ignored){}}return true;}
    @Override public void onReceivedHttpError(WebView w,WebResourceRequest r,WebResourceResponse err){
@@ -416,7 +422,28 @@ public final class MainActivity extends Activity {
  private void windowsToast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
  private void clearDraft(){if(draftOut!=null)try{draftOut.close();}catch(IOException ignored){}draftOut=null;if(draft!=null)draft.delete();draft=null;}
 
- @Override public void onBackPressed(){view.evaluateJavascript("Boolean(window.smartMaktabBack && window.smartMaktabBack())",handled->{if(!"true".equals(handled)){if(view.canGoBack())view.goBack();else finish();}});}
+ @Override public void onBackPressed(){
+  if(view==null){finish();return;}
+  view.evaluateJavascript("Boolean(window.smartMaktabBack && window.smartMaktabBack())",handled->{
+   if("true".equals(handled)){
+    lastBackPressMs=0L;
+    return;
+   }
+   String currentUrl=view.getUrl();
+   boolean inCabinet=currentUrl!=null&&(currentUrl.contains("/cabinets/")||currentUrl.contains("/admin"));
+   if(!inCabinet&&view.canGoBack()){
+    view.goBack();
+    return;
+   }
+   long now=SystemClock.elapsedRealtime();
+   if(now-lastBackPressMs<2200L){
+    finish();
+   }else{
+    lastBackPressMs=now;
+    Toast.makeText(MainActivity.this,"Барои баромадан аз барнома боз як бори дигар пахш кунед",Toast.LENGTH_SHORT).show();
+   }
+  });
+ }
 
  private void requestInitialPermissions(){
   if(getSharedPreferences("smartmaktab",MODE_PRIVATE).getBoolean("permissions_requested",false))return;
