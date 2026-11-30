@@ -65,7 +65,7 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
     // 2. Verify real sharipovip/kitobkhona portal home inside #smKitobkhonaPortalFrame
     const portalFrame = page.frameLocator('#smKitobkhonaPortalFrame');
     await portalFrame.locator('.home-jumpbar button[data-home-catalog="1"]').waitFor();
-    await portalFrame.locator('#newsScroll .news-card').first().waitFor({ timeout: 10000 });
+    await portalFrame.locator('#newsScroll .news-card-v3').first().waitFor({ timeout: 10000 });
     await portalFrame.locator('#ozmunList').waitFor();
     await portalFrame.locator('#pesvoBooks .book-card-v3').first().waitFor({ timeout: 10000 });
 
@@ -81,7 +81,7 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
         flagLoaded: Boolean(flagImg && flagImg.complete && flagImg.naturalWidth > 0),
         emblemLoaded: Boolean(emblemImg && emblemImg.complete && emblemImg.naturalWidth > 0),
         foreignNavExists: Boolean(foreignNav),
-        newsCount: document.querySelectorAll('#newsScroll .news-card').length,
+        newsCount: document.querySelectorAll('#newsScroll .news-card-v3').length,
       };
     });
 
@@ -110,7 +110,7 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
       });
     });
 
-    await portalFrame.locator('#newsScroll .news-card').first().click();
+    await portalFrame.locator('#newsScroll .news-card-v3').first().click();
     await page.locator('#smInappBrowserModal').waitFor();
     assert.equal(await page.locator('#smInappBrowserModal [data-sm-news-frame]').isVisible(), true);
     await page.locator('#smInappBrowserModal [data-sm-news-close]').click();
