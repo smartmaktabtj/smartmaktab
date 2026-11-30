@@ -239,7 +239,9 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
 
     await page.locator('#docTplTitleTg').fill('Ҳисоботи солонаи фаннӣ');
     await page.locator('#docTplStrictNative').uncheck();
-    // Mandatory teacher subject check: saving without subject shows error and does not publish
+    // Template automatically inherits mathematics from parent subcategory; unchecking it triggers mandatory subject error
+    assert.equal(await page.locator('#docTplSubjectsBox input[value="mathematics"]').isChecked(), true);
+    await page.locator('#docTplSubjectsBox input[value="mathematics"]').uncheck();
     await page.locator('#docTplSaveBtn').click();
     await page.locator('#docTplSubjectsError:not([hidden])').waitFor();
     assert.equal(tpls.length, 0);
