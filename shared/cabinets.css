@@ -935,6 +935,13 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   [data-theme="dark"] .sm-underpaid-card{background:rgba(220,38,38,.16);border-color:#f87171;color:#fecaca}
   .sm-obuna-upload-box{display:grid;gap:10px;padding:14px 16px;border:1.5px dashed var(--line-strong,#94a3b8);border-radius:14px;background:var(--surface-alt,#f8faf9)}
   [data-theme="dark"] .sm-obuna-upload-box{background:#13201b;border-color:#426a59}
+  .sm-receipt-preview-box{margin-top:8px;padding:10px;border:1px dashed var(--line,#cbd5e1);border-radius:12px;display:flex;align-items:center;gap:12px;background:var(--surface-soft,#f8fafc)}
+  [data-theme="dark"] .sm-receipt-preview-box{background:#15241e;border-color:#355044}
+  .sm-overpay-warn{border:1.5px solid #d97706;background:#fffbeb;color:#92400e;padding:12px 14px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.45;display:flex;align-items:flex-start;gap:7px}
+  .sm-receipt-result-card{padding:13px 15px;border-radius:12px;font-size:13.5px;font-weight:600;line-height:1.5;margin-top:6px;display:grid;gap:6px}
+  .sm-my-receipts-box{margin-top:12px;padding:14px;border:1px solid var(--line,#e2e8f0);border-radius:12px;background:var(--surface-soft,#f8fafc);display:grid;gap:8px}
+  [data-theme="dark"] .sm-my-receipts-box{background:#15241e;border-color:#355044}
+  .cloud-panel [hidden],.sm-obuna-card [hidden],.sm-underpaid-card[hidden],.sm-obuna-stack-hint[hidden],.sm-receipt-preview-box[hidden],.sm-overpay-warn[hidden],.sm-receipt-result-card[hidden],.sm-my-receipts-box[hidden]{display:none!important}
 
   @media (max-width:700px){
     header.top .sm-docs-drawer-btn,header.top #smAliyaHeaderBtn{display:none!important}

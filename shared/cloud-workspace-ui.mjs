@@ -452,10 +452,9 @@ export function setupCloudWorkspace(article, group, school) {
   const scanSummaryLine = make('small', 'small');
   scanSummaryLine.id = 'smReceiptScanSummary';
   scanSummaryLine.hidden = true;
-  const receiptPreviewBox = make('div');
+  const receiptPreviewBox = make('div', 'sm-receipt-preview-box');
   receiptPreviewBox.id = 'smReceiptPreviewBox';
   receiptPreviewBox.hidden = true;
-  receiptPreviewBox.style.cssText = 'margin-top:8px;padding:10px;border:1px dashed var(--line,#cbd5e1);border-radius:12px;display:flex;align-items:center;gap:12px;background:var(--surface-soft,#f8fafc);';
   const receiptPreviewImg = make('img');
   receiptPreviewImg.id = 'smReceiptPreviewImg';
   receiptPreviewImg.alt = 'Receipt preview';
@@ -465,11 +464,10 @@ export function setupCloudWorkspace(article, group, school) {
   receiptPreviewBox.append(receiptPreviewImg, receiptPreviewMeta);
   fileWrap.append(fileLbl, fileInput, scanSummaryLine, receiptPreviewBox);
 
-  const overpayWarnBox = make('div', 'notice');
+  const overpayWarnBox = make('div', 'notice sm-overpay-warn');
   overpayWarnBox.id = 'smOverpayWarn';
   overpayWarnBox.setAttribute('role', 'alert');
   overpayWarnBox.hidden = true;
-  overpayWarnBox.style.cssText = 'border:1.5px solid #d97706;background:#fffbeb;color:#92400e;padding:12px 14px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.45;';
 
   const submitActionRow = make('div', 'control');
   submitActionRow.style.marginTop = '2px';
@@ -482,17 +480,15 @@ export function setupCloudWorkspace(article, group, school) {
   submitActionRow.append(sendReceiptBtn, closePaymentBtn);
   uploadBox.append(fileWrap, overpayWarnBox, submitActionRow);
 
-  const receiptResultCard = make('div', 'notice school-field-wide');
+  const receiptResultCard = make('div', 'notice school-field-wide sm-receipt-result-card');
   receiptResultCard.id = 'cloudReceiptResultCard';
   receiptResultCard.setAttribute('role', 'status');
   receiptResultCard.setAttribute('aria-live', 'polite');
   receiptResultCard.hidden = true;
-  receiptResultCard.style.cssText = 'padding:14px 16px;border-radius:12px;font-size:14px;font-weight:600;line-height:1.5;margin-top:6px;display:grid;gap:6px;';
 
-  const myReceiptsBox = make('section', 'school-fields');
+  const myReceiptsBox = make('section', 'school-fields sm-my-receipts-box');
   myReceiptsBox.id = 'cloudMyReceiptsBox';
   myReceiptsBox.hidden = true;
-  myReceiptsBox.style.cssText = 'margin-top:12px;padding:14px;border:1px solid var(--line,#e2e8f0);border-radius:12px;background:var(--surface-soft,#f8fafc);display:grid;gap:8px;';
   const myReceiptsTitle = make('h4');
   myReceiptsTitle.style.cssText = 'margin:0;font-size:14.5px;display:flex;align-items:center;gap:6px;';
   const myReceiptsList = make('ul', 'list');
@@ -1011,7 +1007,6 @@ export function setupCloudWorkspace(article, group, school) {
     const diff = Number.isFinite(paid) && expected > 0 ? Math.round((paid - expected) * 100) / 100 : 0;
     if (diff > 2) {
       const phone = formatRefundPhone();
-      overpayWarnBox.style.cssText = 'display:flex;align-items:flex-start;gap:7px;';
       overpayWarnBox.innerHTML = smIcon('alertTriangle', 16);
       const warnTxt = make('span');
       warnTxt.textContent = tg()
@@ -1783,7 +1778,7 @@ export function setupCloudWorkspace(article, group, school) {
         : tone === 'warn'
           ? 'border:1.5px solid #f59e0b;background:#fffbeb;color:#92400e;'
           : 'border:1.5px solid #0284c7;background:#f0f9ff;color:#075985;';
-    receiptResultCard.style.cssText = `padding:13px 15px;border-radius:12px;font-size:13.5px;font-weight:600;line-height:1.5;margin-top:6px;display:grid;gap:6px;${palette}`;
+    receiptResultCard.style.cssText = palette;
 
     const headRow = make('div');
     headRow.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:10px;';
