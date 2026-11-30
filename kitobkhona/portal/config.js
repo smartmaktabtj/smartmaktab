@@ -3197,10 +3197,7 @@ window.addEventListener('storage',e=>{if(e.key==='kk_profile_cache')applySocialB
     // 2) global style
     if(!document.getElementById('kk-speed-style')){
       const st=document.createElement('style');st.id='kk-speed-style';
-      st.textContent='@view-transition{navigation:auto}'+
-        '::view-transition-old(root),::view-transition-new(root){animation-duration:.18s;animation-timing-function:ease-out}'+
-        '@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}'+
-        'html.kk-lite::view-transition-group(*),html.kk-lite::view-transition-old(*),html.kk-lite::view-transition-new(*){animation:none!important}'+
+      st.textContent=
         'html.kk-lite *,html.kk-lite *::before,html.kk-lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'+
         'a,button,[role="button"],input,select,textarea,summary,label,.btn{touch-action:manipulation}'+
         'html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}'+
