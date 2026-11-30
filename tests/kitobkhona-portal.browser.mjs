@@ -173,7 +173,7 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
   const browser = await chromium.launch();
   const kitobServerHits = [];
   try {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 820 } });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 820 }, serviceWorkers: 'block' });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
@@ -243,6 +243,7 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
     });
 
     await page.addInitScript((oid) => {
+      if (window !== window.top) return;
       localStorage.setItem('smartmaktab.theme', 'dark');
       localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({
         access_token: 'mock_dir_jwt',
@@ -259,7 +260,7 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
     }, orgId);
 
     // Navigate WITH empty sessionStorage (simulating fresh tab / hard refresh with cloud session)
-    await page.goto(`${server.url}/cabinets/school/director.html?school=${orgId}&lang=tg`);
+    await page.goto(`${host}/cabinets/school/director.html?school=${orgId}&lang=tg`);
     await page.locator('#smHomeSplitGrid').waitFor();
     await page.reload();
     await page.locator('#smHomeSplitGrid').waitFor();
