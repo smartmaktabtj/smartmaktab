@@ -724,9 +724,9 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
       mimeType: 'application/pdf',
       buffer: pdfBuf,
     });
-    assert.equal(await page.locator('#smReceiptPreviewBox').isHidden(), false);
+    await page.locator('#smReceiptPreviewBox:not([hidden])').waitFor();
     await page.locator('#cloudSubmitReceiptBtn').click();
-    await page.locator('#cloudReceiptResultCard:not([hidden])').waitFor();
+    await page.locator('#cloudReceiptResultDismissBtn').waitFor();
     assert.equal(await page.locator('#smReceiptPreviewBox').isHidden(), true, 'rejected receipt preview must be immediately cleared');
     assert.equal(await page.locator('#smObunaUploadBox input[type="file"]').inputValue(), '', 'rejected file input must be immediately cleared');
     await page.locator('#cloudReceiptResultDismissBtn').click();
