@@ -309,5 +309,27 @@ export function createCloudClient({
     getAliyaSchoolContext: (orgId, activePosition = null) => rpc('get_aliya_school_context', { p_org_id: orgId, p_active_position: activePosition }),
     submitStudentUpdateRequest: args => rpc('submit_student_update_request', args),
     reviewStudentUpdateRequest: args => rpc('review_student_update_request', args),
+    submitPaymentReceipt: args => rpc('submit_payment_receipt', args),
+    submitPaymentReceiptV2: args => rpc('submit_payment_receipt_v2', args),
+    getMyPaymentSubmissions: (orgId = null) => rpc('get_my_payment_submissions', { p_org_id: orgId }),
+    getMyNotifications: () => rpc('get_my_notifications'),
+    markNotificationsRead: (ids = null) => rpc('mark_notifications_read', { p_ids: ids }),
+    adminListPaymentSubmissions: () => rpc('admin_list_payment_submissions'),
+    adminGetPaymentReceiptImage: paymentId => rpc('admin_get_payment_receipt_image', { p_payment_id: paymentId }),
+    adminListBlacklist: () => rpc('admin_list_blacklist'),
+    adminSetBlacklistStatus: (userOrArgs, blacklisted = false, note = '') => {
+      if (userOrArgs && typeof userOrArgs === 'object') {
+        return rpc('admin_set_blacklist_status', {
+          p_user_id: userOrArgs.p_user_id || userOrArgs.user_id,
+          p_blacklisted: Boolean(userOrArgs.p_blacklisted ?? userOrArgs.blacklisted),
+          p_note: String(userOrArgs.p_note ?? userOrArgs.p_reason ?? userOrArgs.note ?? ''),
+        });
+      }
+      return rpc('admin_set_blacklist_status', {
+        p_user_id: userOrArgs,
+        p_blacklisted: Boolean(blacklisted),
+        p_note: String(note || ''),
+      });
+    },
   };
 }

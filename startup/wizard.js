@@ -8,6 +8,7 @@ try{
 const params=new URLSearchParams(location.search);
 const wantsSetup=params.get('setup')==='1'||params.get('changeRole')==='1';
 const wantsRegister=params.get('register')==='1';
+const wantsShareReceipt=params.get('share_receipt')==='1'||Boolean(globalThis.SmartMaktabNative?.hasPendingSharedReceipt?.());
 const activeCabinetKey='smartmaktab.active-cabinet.v1';
 const profileStorageKey='smartmaktab.profile.v1';
 const cloudSessionKey='smartmaktab.cloud.session.v1';
@@ -750,6 +751,13 @@ $('loginForm')?.addEventListener('submit',async ev=>{
    return;
   }
   const ctx=await ctxRes.json().catch(()=>null);
+  const blacklistedMsg=lang==='ru'
+   ?'Ваш аккаунт заблокирован (чёрный список) за 3 попытки отправки чужих или недействительных чеков. Решение о разблокировке принимает администратор.'
+   :'Ҳисоби шумо барои 3 маротиба фиристодани чеки бегона ё беэътибор ба рӯйхати сиёҳ ворид шудааст. Қарори кушоданро маъмур қабул мекунад.';
+  if(ctx?.profile?.is_blacklisted&&!ctx?.is_super_admin){
+   $('loginError').textContent=blacklistedMsg;
+   return;
+  }
   const memberships=Array.isArray(ctx?.memberships)?ctx.memberships:[];
   const primaryMem=memberships[0]||null;
   if(authorityLoginMode){
@@ -781,6 +789,10 @@ $('loginForm')?.addEventListener('submit',async ev=>{
    }
    const claim=await claimRes.json().catch(()=>null);
    if(claim&&claim.allowed===false){
+    if(claim.reason==='account_blacklisted'){
+     $('loginError').textContent=blacklistedMsg;
+     return;
+    }
     if(claim.reason==='account_disabled'){
      $('loginError').textContent=t('deviceDisabledErr');
      return;
@@ -839,10 +851,11 @@ $('loginForm')?.addEventListener('submit',async ev=>{
    const targetRow=roster.get(roles[0].id);
    const targetLang='tg';
    const route=`${targetRow.path}?school=${primaryMem.organization_id}&lang=${targetLang}`;
+   const navRoute=wantsShareReceipt?`${route}&share_receipt=1`:route;
    writeStoreItem(activeCabinetKey,JSON.stringify({role:roles[0].id,school:primaryMem.organization_id,lang:targetLang,route,savedAt:Date.now()}));
    try{globalThis.SmartMaktabSqlite?.saveResumeSession?.(roles[0].id,primaryMem.organization_id,targetLang,route);}catch{}
    await brandSplash.play(primaryMem.kind==='education_authority'?'maorif':'school',{school:primaryMem.organization_name,role:roles[0].title,lang:targetLang});
-   location.assign('./'+route);
+   location.assign('./'+navRoute);
    return;
   }
   setStep(1);
@@ -1400,6 +1413,14 @@ async function validateResumeAndNavigate(candidate){
     return;
    }
    const ctx=await ctxRes.json().catch(()=>null);
+   if(ctx?.profile?.is_blacklisted&&!ctx?.is_super_admin){
+    clearResumeSession();
+    document.documentElement.style.visibility='';
+    $('loginError').textContent=lang==='ru'
+     ?'Ваш аккаунт заблокирован (чёрный список) за отправку чужих или недействительных чеков.'
+     :'Ҳисоби шумо ба рӯйхати сиёҳ ворид шудааст. Қарори кушоданро маъмур қабул мекунад.';
+    return;
+   }
    const memberships=Array.isArray(ctx?.memberships)?ctx.memberships:[];
    const mem=(orgId?memberships.find(m=>m.organization_id===orgId):null)||memberships[0]||null;
    if(!mem&&!ctx?.is_super_admin){
@@ -1431,15 +1452,17 @@ async function validateResumeAndNavigate(candidate){
      if(claim&&claim.allowed===false){
       clearResumeSession();
       document.documentElement.style.visibility='';
-      $('loginError').textContent=claim.reason==='account_disabled'?t('deviceDisabledErr'):t('deviceLimitErr');
+      $('loginError').textContent=(claim.reason==='account_disabled'||claim.reason==='account_blacklisted')?t('deviceDisabledErr'):t('deviceLimitErr');
       return;
      }
     }
    }
-   location.replace('./'+active.route);
+   const resumeDest=wantsShareReceipt?`${active.route}&share_receipt=1`:active.route;
+   location.replace('./'+resumeDest);
   }catch{
    if(hasValidOfflineLicense(orgId)){
-    location.replace('./'+active.route);
+    const resumeDest=wantsShareReceipt?`${active.route}&share_receipt=1`:active.route;
+    location.replace('./'+resumeDest);
     return;
    }
    document.documentElement.style.visibility='';
@@ -1477,6 +1500,11 @@ if(resumeCandidate){
   openEmbedded(row.path,{school:params.get('school'),lang,title:row.title});
  }else{
   brandSplash.play('launch',{lang});
+  if(wantsShareReceipt&&$('loginError')){
+   $('loginError').textContent=lang==='ru'
+    ?'Чек получен! Войдите в свой аккаунт — окно отправки чека откроется сразу после входа.'
+    :'Чек қабул шуд! Ба ҳисоби худ ворид шавед — равзанаи фиристодани чек фавран кушода мешавад.';
+  }
  }
 }
 

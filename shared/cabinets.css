@@ -791,6 +791,17 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   .sm-shortcut,.button,.theme-toggle,.sm-prof-sub-card{transition:background .18s ease,color .18s ease,border-color .18s ease,transform .16s cubic-bezier(.22,1,.36,1),box-shadow .18s ease}
   .sm-shortcut:hover{transform:translateY(-1px);box-shadow:var(--sm-shadow-xs)}
   .sm-shortcut:active{transform:translateY(0) scale(.985)}
+
+  /* Profile Language Checkboxes & Mobile Top Header Declutter */
+  .sm-prof-lang-checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .sm-prof-lang-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface,#fff);font-size:.84rem;font-weight:600;cursor:pointer;user-select:none;transition:border-color .16s ease,background .16s ease}
+  .sm-prof-lang-pill:has(input:checked){border-color:#059669;background:rgba(5,150,105,.1);color:#047857}
+  [data-theme="dark"] .sm-prof-lang-pill:has(input:checked){color:#6ee7b7;background:rgba(16,185,129,.16)}
+  @media (max-width:700px){
+    header.top .sm-docs-drawer-btn,header.top #smAliyaHeaderBtn{display:none!important}
+    header.top .actions{gap:6px}
+    header.top #workspaceSettingsToggle>span{display:none}
+  }
 }
 
 /* Desktop Reader Overhaul (>= 821px): hide SmartMaktab top bar & move reader toolbars to side rails */

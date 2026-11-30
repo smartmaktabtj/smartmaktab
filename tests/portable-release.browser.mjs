@@ -48,7 +48,10 @@ test('Android viewport: manifest assets exist, self-cleaning SW unregisters, and
   await (await ready(page,TEST_SCHOOL_UUID_88)).click();
   await page.waitForURL(`**/cabinets/school/teacher.html?school=${TEST_SCHOOL_UUID_88}&lang=tg`);
   assert.equal(await page.locator('#workspaceSchool').textContent(),'МТМУ № 88');
-  await page.locator('#workspaceSettingsToggle').click();assert.equal(await page.locator('#teacherSubjects').isVisible(),true);
+  await page.locator('#workspaceSettingsToggle').click();
+  assert.equal(await page.locator('details[data-acc-target="teacherSubjects"]').getAttribute('open'),null);
+  await page.locator('details[data-acc-target="teacherSubjects"] > summary').click();
+  assert.equal(await page.locator('#teacherSubjects').isVisible(),true);
   assert.ok(await page.locator('html').evaluate(node=>node.scrollWidth<=innerWidth));
   await backView(page);await page.locator('#smMainModules [data-open-phase2="smGradesPanel"]').click();assert.equal(await page.locator('#smGradesPanel').isVisible(),true);
   assert.equal(await page.locator('#teacherSubjects').isVisible(),false);assert.deepEqual(errors,[]);

@@ -37,7 +37,9 @@ test('Chromium: separate library profile, monthly plan, later edits and clean pr
     assert.equal(await page.locator('#librarySheetZone').textContent(),'Толори хониш');
     assert.equal(await page.locator('#librarySheetRows tr').count(),2);
     assert.equal(await page.locator('#librarySheetRows strong').count(),0);
-    await page.locator('#workspaceSettingsToggle').click();await page.getByRole('button',{name:'Тағйири профил'}).click();
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="libraryProfilePanel"] > summary').click();
+    await page.getByRole('button',{name:'Тағйири профил'}).click();
     await page.getByRole('checkbox',{name:'Адабиёти бадеӣ',exact:true}).uncheck();
     await page.locator('#libraryZone').selectOption('main');
     await page.getByRole('button',{name:'Сабти профил'}).click();

@@ -40,6 +40,9 @@ import {
 } from './position-catalog.mjs';
 import {
   parseStudentImportFile,
+  parseTeacherImportFile,
+  refineListWithAliya,
+  inferGenderFromName,
   buildStudentsCsv,
   buildSimpleDocxBytes,
   formatBirthDateDisplay,
@@ -52,6 +55,7 @@ import {
 import {
   openAliyaSchoolModal,
   checkAliyaPurchaseAccess,
+  showAliyaPurchaseGateDialog,
 } from './aliya-school-assistant.mjs';
 import { mountKitobkhonaHub } from './kitobkhona-feed-hub.mjs';
 
@@ -218,6 +222,19 @@ export function setupPhase2Panels(article, docs, school, views) {
     try {
       document.dispatchEvent(new CustomEvent('sm:notifications-updated', { detail: extra }));
     } catch {}
+  }
+
+  function ensureAliyaAccessForListFix(triggerEl) {
+    const s = typeof school === 'function' ? school() : null;
+    const access = checkAliyaPurchaseAccess({
+      orgId: s?.id || '',
+      activePosition: cabinetId,
+    });
+    if (!access.allowed) {
+      showAliyaPurchaseGateDialog({ orgId: s?.id || '', activePosition: cabinetId, trigger: triggerEl });
+      return false;
+    }
+    return true;
   }
 
   function registerModule(panelId, icon, labelTg, labelRu, descTg, descRu) {
@@ -476,6 +493,7 @@ export function setupPhase2Panels(article, docs, school, views) {
               : esc(txt('Рӯйхат дар дилхоҳ вақт барои таҳрир омода аст — пас аз тағйирот «Захира кардан»-ро пахш кунед.', 'Список в любое время готов к редактированию — после правок нажмите «Сохранить».'))}
           </div>
           <div class="sm-stu-editor-actions">
+            <button type="button" class="button alt" id="smStuAliyaFixBtn" title="${esc(txt('Алия рӯйхатро аз рақами шиноснома ва хатоҳо пок карда, ному насаб, синф, санаи таваллуд ва ҷинсро ба тартиб медарорад', 'Алия очистит список от серий документов, исправит ФИО, класс, дату рождения и определит пол'))}">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>
             ${state.hasUnsavedChanges ? `<button type="button" class="button alt" id="smStuDiscardDraftBtn">${esc(txt('Бекор кардани лоиҳа', 'Сбросить черновик'))}</button>` : ''}
             <button type="button" class="button" id="smStuSaveBtn">${smIcon('check', 15)}<span>${esc(txt('Захира кардан', 'Сохранить'))}</span></button>
           </div>
@@ -779,6 +797,53 @@ export function setupPhase2Panels(article, docs, school, views) {
           state.statusMsg = `${txt('Хатои воридот:', 'Ошибка импорта:')} ${err.message || err}`;
           renderStudents({ refresh: false, preserveWorking: true });
         }
+      });
+
+      // Optional AI list cleanup via Aliya (only when user explicitly clicks button)
+      panel.querySelector('#smStuAliyaFixBtn')?.addEventListener('click', async ev => {
+        const btn = ev.currentTarget;
+        if (!ensureAliyaAccessForListFix(btn)) return;
+        const targetScope = state.classFilter
+          ? state.workingRows.filter(r => String(r.class_code || '').toUpperCase() === state.classFilter)
+          : state.workingRows;
+        if (!targetScope.length) return;
+        btn.disabled = true;
+        state.statusMsg = txt('Алия рӯйхатро таҳлил ва ислоҳ карда истодааст…', 'Алия проверяет и исправляет список…');
+        renderStudents({ refresh: false, preserveWorking: true });
+        try {
+          const cleaned = await refineListWithAliya({
+            rows: targetScope.map(toCleanRowPayload),
+            kind: 'students',
+            defaultClassCode: state.classFilter || state.defaultClass || '5А',
+          });
+          if (Array.isArray(cleaned) && cleaned.length) {
+            const normalizedCleaned = cleaned.map((r, idx) =>
+              normalizeWorkingRow(r, {
+                _uid: targetScope[idx]?._uid || nextStuUid(),
+                id: targetScope[idx]?.id || '',
+                _source: targetScope[idx]?._source === 'approved' ? 'approved' : 'draft',
+                _pendingReqId: targetScope[idx]?._pendingReqId || '',
+                _dirty: true,
+              }),
+            );
+            if (state.classFilter) {
+              state.workingRows = [
+                ...state.workingRows.filter(r => String(r.class_code || '').toUpperCase() !== state.classFilter),
+                ...normalizedCleaned,
+              ];
+            } else {
+              state.workingRows = normalizedCleaned;
+            }
+            state.hasUnsavedChanges = true;
+            state.statusMsg = txt(
+              `Алия ${normalizedCleaned.length} сатрро ислоҳ кард. Санҷед ва «Захира кардан»-ро пахш кунед.`,
+              `Алия исправила ${normalizedCleaned.length} строк. Проверьте и нажмите «Сохранить».`,
+            );
+          }
+        } catch (err) {
+          state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
+        }
+        await renderStudents({ refresh: false, preserveWorking: true });
       });
 
       // Discard unsaved draft changes
@@ -1149,6 +1214,11 @@ export function setupPhase2Panels(article, docs, school, views) {
             <button type="submit" class="button" id="smWkSaveBtn">${esc(txt('Сабти сарборӣ', 'Сохранить нагрузку'))}</button>
           </div>
         </form>
+        <div class="sm-p2-actions" style="margin-top:8px">
+          <button type="button" class="button alt" id="smWkImportBtn">${smIcon('upload', 14)}<span>${esc(txt('Воридот аз Word/Excel (.docx, .xlsx, .csv)', 'Импорт списка учителей (.docx, .xlsx, .csv)'))}</span></button>
+          <input id="smWkImportFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt" hidden>
+          ${state.rows.length ? `<button type="button" class="button alt" id="smWkAliyaFixBtn">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
+        </div>
         <p id="smWkStatus" class="small" role="status">${esc(state.statusMsg)}</p>
         <div class="table-scroll">
           <table>
@@ -1186,6 +1256,85 @@ export function setupPhase2Panels(article, docs, school, views) {
           subject: subj, class_codes: classes, class_leadership: lead, notebook_check: note,
         });
         state.statusMsg = txt('Сарборӣ ва дараҷа сабт шуд.', 'Нагрузка и категория сохранены.');
+        await renderWorkload({ refresh: false });
+        if (canPayroll) renderPayroll({ refresh: true });
+      });
+      panel.querySelector('#smWkImportBtn')?.addEventListener('click', () => {
+        panel.querySelector('#smWkImportFile')?.click();
+      });
+      panel.querySelector('#smWkImportFile')?.addEventListener('change', async ev => {
+        const file = ev.target?.files?.[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          ev.target.value = '';
+          const parsed = parseTeacherImportFile(buf, file.name);
+          if (!parsed.rows.length) {
+            state.statusMsg = txt('Дар файл ному насаби омӯзгорон ёфт нашуд.', 'В файле не найдено ФИО учителей.');
+            await renderWorkload({ refresh: false });
+            return;
+          }
+          ++wkSeq;
+          for (const t of parsed.rows) {
+            state.rows = await upsertWorkload(ctx(), {
+              teacher_name: t.teacher_name,
+              category: t.category || 'none',
+              weekly_hours: Number(t.weekly_hours) || 18,
+              attestation_year: 2026,
+              subject: t.subject_name || '',
+              class_codes: Array.isArray(t.class_codes) ? t.class_codes : [],
+              class_leadership: Boolean(t.is_homeroom),
+              notebook_check: false,
+            });
+          }
+          state.statusMsg = txt(
+            `Аз ${parsed.format.toUpperCase()} ворид шуд: ${parsed.rows.length} омӯзгор.`,
+            `Импортировано из ${parsed.format.toUpperCase()}: ${parsed.rows.length} учителей.`,
+          );
+          await renderWorkload({ refresh: false });
+          if (canPayroll) renderPayroll({ refresh: true });
+        } catch (err) {
+          state.statusMsg = `${txt('Хатои воридот:', 'Ошибка импорта:')} ${err?.message || err}`;
+          await renderWorkload({ refresh: false });
+        }
+      });
+      panel.querySelector('#smWkAliyaFixBtn')?.addEventListener('click', async ev => {
+        const btn = ev.currentTarget;
+        if (!ensureAliyaAccessForListFix(btn) || !state.rows.length) return;
+        btn.disabled = true;
+        state.statusMsg = txt('Алия рӯйхати омӯзгоронро таҳлил карда истодааст…', 'Алия проверяет список учителей…');
+        await renderWorkload({ refresh: false });
+        try {
+          const cleaned = await refineListWithAliya({
+            rows: state.rows.map(r => ({
+              teacher_name: r.teacher_name,
+              category: r.category,
+              weekly_hours: r.weekly_hours,
+              subject_name: r.subject || '',
+              class_codes: r.class_codes || [],
+              is_homeroom: Boolean(r.class_leadership),
+            })),
+            kind: 'teachers',
+          });
+          if (Array.isArray(cleaned) && cleaned.length) {
+            ++wkSeq;
+            for (const t of cleaned) {
+              state.rows = await upsertWorkload(ctx(), {
+                teacher_name: t.teacher_name,
+                category: t.category || 'none',
+                weekly_hours: Number(t.weekly_hours) || 18,
+                attestation_year: 2026,
+                subject: t.subject_name || '',
+                class_codes: t.class_codes || [],
+                class_leadership: Boolean(t.is_homeroom),
+                notebook_check: false,
+              });
+            }
+            state.statusMsg = txt(`Алия рӯйхати омӯзгоронро ислоҳ кард (${cleaned.length}).`, `Алия исправила список учителей (${cleaned.length}).`);
+          }
+        } catch (err) {
+          state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
+        }
         await renderWorkload({ refresh: false });
         if (canPayroll) renderPayroll({ refresh: true });
       });
@@ -1599,6 +1748,9 @@ export function setupPhase2Panels(article, docs, school, views) {
         <div class="sm-p2-actions">
           <button type="button" class="button" id="smGrSaveBtn">${esc(txt('Сабти баҳоҳо', 'Сохранить оценки'))}</button>
           <button type="button" class="button alt" id="smGrAddStudent">${esc(txt('+ Сатри хонанда', '+ Добавить строку'))}</button>
+          <button type="button" class="button alt" id="smGrImportBtn">${smIcon('upload', 14)}<span>${esc(txt('Рӯйхат (.docx/.xlsx)', 'Список (.docx/.xlsx)'))}</span></button>
+          <input id="smGrImportFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt" hidden>
+          ${state.rows.length ? `<button type="button" class="button alt" id="smGrAliyaFixBtn">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
           <button type="button" class="button alt" id="smGrPrintBtn">${smIcon('printer', 15)}<span>${esc(txt('Чоп кардан', 'Печать'))}</span></button>
           <span id="smGrStatus" class="small" role="status">${esc(state.statusMsg)}</span>
         </div>
@@ -1744,6 +1896,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             <button type="button" class="button alt" id="smRohAddStudentBtn">${smIcon('userPlus', 14)}<span>${esc(txt('Иловаи хонанда', 'Добавить ученика'))}</span></button>
             <button type="button" class="button alt" id="smRohImportBtn">${smIcon('upload', 14)}<span>${esc(txt('Рӯйхат аз ПК (.docx/.xlsx/.csv)', 'Список с ПК (.docx/.xlsx/.csv)'))}</span></button>
             <input id="smRohImportFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt" hidden>
+            ${rohSummaryRows.length ? `<button type="button" class="button alt" id="smRohAliyaFixBtn">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
           </div>
         </div>
         <div>
@@ -1941,6 +2094,75 @@ export function setupPhase2Panels(article, docs, school, views) {
         state.rows.push({ student_name: '', class_code: state.classCode, current_grades: [], control_grades: [], grade: 8, absent_hours: 0 });
         renderGrades({ refresh: false });
       });
+      panel.querySelector('#smGrImportBtn')?.addEventListener('click', () => {
+        panel.querySelector('#smGrImportFile')?.click();
+      });
+      panel.querySelector('#smGrImportFile')?.addEventListener('change', async ev => {
+        const file = ev.target?.files?.[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          ev.target.value = '';
+          const parsed = parseStudentImportFile(buf, file.name, state.classCode);
+          const imported = (parsed?.rows || []).filter(r => r.full_name);
+          if (!imported.length) {
+            state.statusMsg = txt('Дар файл ному насаби хонандагон ёфт нашуд.', 'В файле не найдено ФИО учеников.');
+            renderGrades({ refresh: false });
+            return;
+          }
+          const existing = readRowsFromDom();
+          const seen = new Set(existing.map(x => String(x.student_name || '').toLowerCase()).filter(Boolean));
+          for (const st of imported) {
+            if (!seen.has(st.full_name.toLowerCase())) {
+              existing.push({
+                student_name: st.full_name,
+                class_code: state.classCode,
+                current_grades: [],
+                control_grades: [],
+                grade: '',
+                absent_hours: 0,
+              });
+              seen.add(st.full_name.toLowerCase());
+            }
+          }
+          state.rows = existing;
+          state.statusMsg = txt(
+            `Аз ${parsed.format.toUpperCase()} илова шуд: ${imported.length} хонанда. Баҳоҳоро ворид карда «Сабти баҳоҳо»-ро пахш кунед.`,
+            `Добавлено из ${parsed.format.toUpperCase()}: ${imported.length} уч. Введите оценки и нажмите «Сохранить оценки».`,
+          );
+          renderGrades({ refresh: false });
+        } catch (err) {
+          state.statusMsg = `${txt('Хатои воридот:', 'Ошибка импорта:')} ${err?.message || err}`;
+          renderGrades({ refresh: false });
+        }
+      });
+      panel.querySelector('#smGrAliyaFixBtn')?.addEventListener('click', async ev => {
+        const btn = ev.currentTarget;
+        if (!ensureAliyaAccessForListFix(btn)) return;
+        const current = readRowsFromDom().filter(r => r.student_name);
+        if (!current.length) return;
+        btn.disabled = true;
+        state.statusMsg = txt('Алия ному насаби хонандагонро таҳлил карда истодааст…', 'Алия проверяет список учеников…');
+        renderGrades({ refresh: false });
+        try {
+          const cleaned = await refineListWithAliya({
+            rows: current.map(r => ({ full_name: r.student_name, class_code: state.classCode })),
+            kind: 'students',
+            defaultClassCode: state.classCode,
+          });
+          if (Array.isArray(cleaned) && cleaned.length) {
+            state.rows = cleaned.map((cRow, idx) => ({
+              ...(current[idx] || { current_grades: [], control_grades: [], grade: '', absent_hours: 0 }),
+              student_name: cRow.full_name,
+              class_code: state.classCode,
+            }));
+            state.statusMsg = txt('Алия рӯйхатро ислоҳ кард. Санҷед ва «Сабти баҳоҳо»-ро пахш кунед.', 'Алия исправила список. Проверьте и нажмите «Сохранить оценки».');
+          }
+        } catch (err) {
+          state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
+        }
+        renderGrades({ refresh: false });
+      });
       panel.querySelector('#smGrSaveBtn')?.addEventListener('click', async () => {
         syncScopeInputs();
         const edited = readRowsFromDom().filter(r => r.student_name);
@@ -1987,6 +2209,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             classCode: state.classCode,
             actionType,
             replaceClass: false,
+            rowsPayload: rowsToSave,
             rows: rowsToSave,
             summaryText: `${state.classCode}: +${rowsToSave.length}`,
           });
@@ -1998,7 +2221,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       panel.querySelector('#smRohAddStudentBtn')?.addEventListener('click', async () => {
         const fullName = (panel.querySelector('#smRohNewStudentInp')?.value || '').trim();
         if (!fullName) return;
-        await persistClassStudents([{ full_name: fullName, class_code: state.classCode, gender: 'male' }], 'add');
+        await persistClassStudents([{ full_name: fullName, class_code: state.classCode, gender: inferGenderFromName(fullName) || 'male' }], 'add');
       });
       panel.querySelector('#smRohNewStudentInp')?.addEventListener('keydown', ev => {
         if (ev.key === 'Enter') {
@@ -2021,7 +2244,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             .map(r => ({
               full_name: r.full_name,
               class_code: String(r.class_code || state.classCode).toUpperCase(),
-              gender: r.gender || 'male',
+              gender: r.gender || inferGenderFromName(r.full_name) || 'male',
               birth_date: r.birth_date || null,
               birth_year: r.birth_year || null,
             }));
@@ -2035,6 +2258,36 @@ export function setupPhase2Panels(article, docs, school, views) {
           state.statusMsg = err?.message || txt('Хато ҳангоми хондани файл.', 'Ошибка чтения файла.');
           renderGrades({ refresh: false });
         }
+      });
+      panel.querySelector('#smRohAliyaFixBtn')?.addEventListener('click', async ev => {
+        const btn = ev.currentTarget;
+        if (!ensureAliyaAccessForListFix(btn) || !rohSummaryRows.length) return;
+        btn.disabled = true;
+        state.statusMsg = txt('Алия рӯйхати синфро таҳлил карда истодааст…', 'Алия проверяет список класса…');
+        renderGrades({ refresh: false });
+        try {
+          const cleaned = await refineListWithAliya({
+            rows: rohSummaryRows.map(r => ({ full_name: r.name, class_code: state.classCode })),
+            kind: 'students',
+            defaultClassCode: state.classCode,
+          });
+          if (Array.isArray(cleaned) && cleaned.length) {
+            await persistClassStudents(
+              cleaned.map(r => ({
+                full_name: r.full_name,
+                class_code: state.classCode,
+                gender: r.gender || inferGenderFromName(r.full_name) || 'male',
+                birth_date: r.birth_date || null,
+                birth_year: r.birth_year || null,
+              })),
+              'import',
+            );
+            state.statusMsg = txt(`Алия рӯйхати синфро ислоҳ кард (${cleaned.length} хонанда).`, `Алия исправила список класса (${cleaned.length} уч.).`);
+          }
+        } catch (err) {
+          state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
+        }
+        await renderGrades({ refresh: true });
       });
       panel.querySelectorAll('[data-roh-del-stu]').forEach(btn => {
         btn.addEventListener('click', async () => {

@@ -222,6 +222,7 @@ before(async () => {
     '../supabase/migrations/20261202000200_admin_grant_user_access.sql',
     '../supabase/migrations/20261202000300_full_user_account_delete_and_assign_fix.sql',
     '../supabase/migrations/20261203000100_student_requests_edit_and_cancel.sql',
+    '../supabase/migrations/20261204000100_payment_receipt_fraud_notifications_and_analytics.sql',
   ]) {
     await db.exec(await read(m));
   }

@@ -29,6 +29,7 @@ public final class MainActivity extends Activity {
  private File windowsFile;private Thread windowsWorker;private TransferDialog windowsProgress;private WindowsRelease.CancelHandle windowsCancel;private boolean windowsBusy;
  private SmartMaktabDb smartDb;
  private volatile boolean trustedOrigin = true;
+ private volatile String pendingSharedReceiptJson = null;
 
  private boolean own(Uri u){
   if(u==null||!"https".equals(u.getScheme())||!LIVE_HOST.equals(u.getHost()))return false;
@@ -105,13 +106,67 @@ public final class MainActivity extends Activity {
    if(!main||!ownOrigin(origin)||!own(Uri.parse(w.getUrl())))return; handle(msg.getData(),reply);
   });
   String resumeRoute=smartDb.getResumeRoute();
+  handleIncomingShareIntent(getIntent(), true);
   view.loadUrl(LIVE_HOME+(resumeRoute!=null?resumeRoute:""));
   requestInitialPermissions();
+ }
+
+ @Override protected void onNewIntent(Intent intent){
+  super.onNewIntent(intent);
+  setIntent(intent);
+  handleIncomingShareIntent(intent, true);
+ }
+
+ private void handleIncomingShareIntent(Intent intent, boolean notifyWebView){
+  if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction()))return;
+  Uri stream=intent.getParcelableExtra(Intent.EXTRA_STREAM);
+  if(stream==null&&intent.getClipData()!=null&&intent.getClipData().getItemCount()>0){
+   stream=intent.getClipData().getItemAt(0).getUri();
+  }
+  if(stream==null)return;
+  final Uri targetUri=stream;
+  final String fallbackMime=intent.getType()!=null?intent.getType():"image/jpeg";
+  new Thread(()->{
+   try(InputStream in=getContentResolver().openInputStream(targetUri)){
+    if(in==null)return;
+    ByteArrayOutputStream out=new ByteArrayOutputStream();
+    byte[] buf=new byte[16384];
+    long total=0;
+    for(int n;(n=in.read(buf))!=-1;){
+     total+=n;
+     if(total>8L*1024*1024)return;
+     out.write(buf,0,n);
+    }
+    String mime=getContentResolver().getType(targetUri);
+    if(mime==null||mime.isEmpty())mime=fallbackMime;
+    String ext="application/pdf".equalsIgnoreCase(mime)?".pdf":".jpg";
+    String b64=Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+    JSONObject obj=new JSONObject();
+    obj.put("name","bank-receipt"+ext);
+    obj.put("mimeType",mime);
+    obj.put("dataUrl","data:"+mime+";base64,"+b64);
+    pendingSharedReceiptJson=obj.toString();
+    if(notifyWebView){
+     runOnUiThread(()->{
+      if(!isDestroyed()&&view!=null){
+       view.evaluateJavascript("window.dispatchEvent(new CustomEvent('sm:shared-receipt-arrived'))",null);
+      }
+     });
+    }
+   }catch(Exception ignored){}
+  },"smartmaktab-share-receipt").start();
  }
 
  private final class NativeDocumentBridge {
   private WebView activePrintWebView;
   @JavascriptInterface public boolean isAndroidApp(){return true;}
+  @JavascriptInterface public boolean hasPendingSharedReceipt(){return trustedOrigin&&pendingSharedReceiptJson!=null;}
+  @JavascriptInterface public String consumeSharedReceipt(){
+   if(!trustedOrigin)return "";
+   String val=pendingSharedReceiptJson;
+   pendingSharedReceiptJson=null;
+   return val!=null?val:"";
+  }
   @JavascriptInterface public void printProtected(String payloadJson){
    if(!trustedOrigin||isDestroyed()||isFinishing())return;
    runOnUiThread(()->{

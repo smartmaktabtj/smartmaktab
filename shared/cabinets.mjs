@@ -56,7 +56,8 @@ const workspaceKey='smartmaktab.demo.workspace.v1';
 function getWorkspace(){
   if(!cabinet)return null;
   try{
-    const data=JSON.parse(tabStorage.getItem(workspaceKey));
+    const rawWs=tabStorage.getItem(workspaceKey)||persistentStore.getItem(workspaceKey);
+    const data=JSON.parse(rawWs);
     const assigned=data?.schools?.[cabinet.dataset.cabinetId]??'';
     const teacherAlternate=cabinet.dataset.cabinetId==='school-teacher'&&readTeacherWorkplaces().includes(fromURL);
     if(!data||(assigned!==fromURL&&!(isUuid(assigned)&&!fromURL)&&!teacherAlternate)||!Array.isArray(data.roles)||data.roles.length<1||data.roles.length>20||data.roles[0]?.id!==data.primary)return null;

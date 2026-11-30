@@ -102,10 +102,8 @@ export function setupUnifiedUpdateMenu(anchor){
    const keys=await globalThis.caches?.keys?.();
    if(keys)await Promise.all(keys.map(k=>caches.delete(k)));
   }catch{}
-  if(bridge){location.reload();return;}
-  status.hidden=false;
-  status.textContent='Нусха санҷида шуд.';
-  details.open=true;
+  document.documentElement.classList.remove('sm-workspace-ready');
+  location.reload();
  });
 
  downloadWin.addEventListener('click',()=>{

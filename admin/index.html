@@ -28,16 +28,34 @@
   <main class="adm-main">
     <p id="admStatus" class="adm-status" role="status" hidden></p>
 
-    <section id="admLoginCard" class="adm-card" style="max-width:680px;margin:20px auto;width:100%">
-      <h2 data-t="loginTitle"></h2>
-      <p class="adm-meta"><strong data-t="projectInfo"></strong>: <code id="projectEndpoint"></code></p>
-      <form id="admLoginForm" class="adm-grid" autocomplete="off">
-        <label class="adm-field"><span data-t="emailOrLogin"></span><input id="loginEmail" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required value="sinamostudio@gmail.com"></label>
-        <label class="adm-field"><span data-t="password"></span><div class="adm-pass-wrap"><input id="loginPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required><button type="button" id="toggleAdmLoginPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+    <section id="admLoginCard" class="adm-login-portal">
+      <div class="adm-login-hero">
+        <div class="adm-login-emblem">
+          <img src="../shared/brand-icon.png" alt="SmartMaktab" width="52" height="52">
+        </div>
+        <span class="adm-login-badge">
+          <svg class="sm-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>SmartMaktab Control Center</span>
+        </span>
+        <h2 data-t="loginTitle"></h2>
+        <p class="adm-meta"><strong data-t="projectInfo"></strong>: <code id="projectEndpoint"></code></p>
+      </div>
+      <form id="admLoginForm" class="adm-login-form" autocomplete="off">
+        <label class="adm-field">
+          <span data-t="emailOrLogin"></span>
+          <input id="loginEmail" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required value="sinamostudio@gmail.com">
+        </label>
+        <label class="adm-field">
+          <span data-t="password"></span>
+          <div class="adm-pass-wrap">
+            <input id="loginPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="••••••••">
+            <button type="button" id="toggleAdmLoginPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </div>
+        </label>
         <p class="adm-latin-warn" id="admLoginLatinWarn" hidden><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</span></p>
-        <div class="adm-row" style="align-self:end">
-          <button type="submit" class="btn" data-t="signIn"></button>
-          <button id="sendRecoveryBtn" type="button" class="btn alt" data-t="sendRecovery"></button>
+        <div class="adm-login-actions">
+          <button type="submit" class="btn adm-login-submit" data-t="signIn"></button>
+          <button id="sendRecoveryBtn" type="button" class="btn alt adm-login-recovery" data-t="sendRecovery"></button>
         </div>
       </form>
     </section>
@@ -215,8 +233,19 @@
                   <option value="unassigned" data-t="userFilterUnassigned"></option>
                 </select>
               </label>
-              <div class="adm-row" style="align-self:end;margin-top:0">
-                <button id="roleNewUserBtn" type="button" class="btn alt" data-t="newUserModeBtn"></button>
+              <label class="adm-field">
+                <span data-t="orgTypeLabel"></span>
+                <select id="roleOrgKindFilter">
+                  <option value="all" data-t="groupAll"></option>
+                  <option value="school" data-t="presetSchool"></option>
+                  <option value="maorif" data-t="presetMaorif"></option>
+                  <option value="raesat" data-t="presetRaesat"></option>
+                </select>
+              </label>
+              <div class="adm-row" style="align-self:end;margin-top:0;flex-wrap:wrap">
+                <button id="roleNewUserBtn" type="button" class="btn" data-t="newUserModeBtn"></button>
+                <button id="roleQuickMaorifBtn" type="button" class="btn alt sm">+ Шуъбаи маориф</button>
+                <button id="roleQuickRaesatBtn" type="button" class="btn alt sm">+ Раёсати маориф</button>
               </div>
             </div>
             <p id="roleUsersCountInfo" class="adm-meta"></p>
@@ -288,7 +317,10 @@
                     </label>
                     <label class="adm-field">
                       <span data-t="tempPassword"></span>
-                      <div class="adm-pass-wrap"><input id="roleTempPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="new-password"><button type="button" id="toggleRoleTempPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+                      <div class="adm-inline">
+                        <div class="adm-pass-wrap" style="flex:1"><input id="roleTempPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="new-password"><button type="button" id="toggleRoleTempPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+                        <button type="button" id="roleGenPassBtn" class="btn alt sm" title="Генерировать пароль">Парол</button>
+                      </div>
                       <small data-t="tempPassHint"></small>
                     </label>
                     <div class="adm-field" style="align-self:end;gap:8px">
@@ -302,13 +334,27 @@
                     <input id="roleFullName" maxlength="160">
                   </label>
                   <label class="adm-field">
+                    <span data-t="orgTypeLabel"></span>
+                    <select id="roleModalOrgKindFilter">
+                      <option value="all" data-t="groupAll"></option>
+                      <option value="school" data-t="presetSchool"></option>
+                      <option value="maorif" data-t="presetMaorif"></option>
+                      <option value="raesat" data-t="presetRaesat"></option>
+                    </select>
+                  </label>
+                  <label class="adm-field">
                     <span data-t="roleRegionFilter"></span>
                     <select id="roleRegionFilter"></select>
+                  </label>
+                  <label class="adm-field">
+                    <span data-t="district"></span>
+                    <select id="roleModalDistrictFilter"></select>
                   </label>
                   <label class="adm-field">
                     <span data-t="targetOrg"></span>
                     <select id="roleOrg" required></select>
                     <small id="roleOrgQuotaInfo" class="adm-quota-note"></small>
+                    <button type="button" id="roleJumpCreateAuthorityBtn" class="btn alt sm" style="margin-top:4px;justify-self:start" hidden>+ Таъсиси Раёсат / Шуъба</button>
                   </label>
                   <label class="adm-field">
                     <span data-t="primaryPosition"></span>
@@ -476,13 +522,54 @@
             </div>
           </section>
 
-          <!-- 5. ПЛАТЕЖИ И ЧЕКИ -->
+          <!-- 5. ПЛАТЕЖИ, ЧЕКИ (OCR), АНАЛИТИКА ДОХОДОВ И ЧЁРНЫЙ СПИСОК -->
           <section class="adm-card" data-pane="payments" hidden>
-            <h2 data-t="tabPayments"></h2>
+            <div class="adm-row" style="justify-content:space-between;margin-top:0">
+              <h2 data-t="tabPayments" style="margin:0"></h2>
+              <div class="adm-row" style="margin-top:0">
+                <button type="button" class="btn alt sm" id="admPayJumpBlacklistBtn">Чёрный список / Рӯйхати сиёҳ <span id="admBlacklistCountBadge" class="pill danger" hidden>0</span></button>
+              </div>
+            </div>
+
+            <div id="admPaymentsKpis" class="adm-stats" style="margin:12px 0"></div>
+
+            <details id="admPaymentsAnalytics" class="adm-tree-box" open style="margin-bottom:14px">
+              <summary style="cursor:pointer;font-weight:700" id="admPayChartsHeading">Аналитика оплат и покупок (графики)</summary>
+              <div id="admPaymentsChartsGrid" class="adm-pay-charts-grid"></div>
+            </details>
+
+            <div id="admPaymentsToolbar" class="adm-filters" style="margin-bottom:10px">
+              <label class="adm-field" style="flex:2;min-width:240px">
+                <span id="admPaySearchLabel">Ҷустуҷӯи чек (логин, рақами фиристанда, TX, мактаб)</span>
+                <input id="paySearchInput" type="search" maxlength="120" placeholder="login, 907..., TX123..., МТМУ...">
+              </label>
+              <label class="adm-field">
+                <span id="admPayStatusFilterLabel">Ҳолат / Статус</span>
+                <select id="payStatusFilter">
+                  <option value="all">Ҳама / Все</option>
+                  <option value="pending">Интизор / Ожидает</option>
+                  <option value="verified">Тасдиқшуда / Одобрен</option>
+                  <option value="rejected">Радшуда / Отклонён</option>
+                  <option value="overpaid">Барзиёд (>2 с.) / Переплата</option>
+                </select>
+              </label>
+              <label class="adm-field">
+                <span id="admPaySortLabel">Тартиб / Сортировка</span>
+                <select id="paySortSelect">
+                  <option value="newest">Навтарин / Сначала новые</option>
+                  <option value="oldest">Кӯҳнатарин / Сначала старые</option>
+                  <option value="amount_desc">Маблағ ↓ / Сумма ↓</option>
+                  <option value="amount_asc">Маблағ ↑ / Сумма ↑</option>
+                </select>
+              </label>
+            </div>
+            <p id="payCountInfo" class="adm-meta" style="margin:0 0 8px"></p>
+
             <div class="adm-table-wrap">
               <table>
                 <thead>
                   <tr>
+                    <th data-t="colUserLogin"></th>
                     <th data-t="colName"></th>
                     <th data-t="colReceipt"></th>
                     <th data-t="colActions"></th>
@@ -490,6 +577,35 @@
                 </thead>
                 <tbody id="paymentsTbody"></tbody>
               </table>
+            </div>
+
+            <section id="admBlacklistSection" class="adm-tree-box" style="margin-top:18px">
+              <h3 id="admBlacklistTitle" style="margin:0 0 6px">Рӯйхати сиёҳ ва огоҳиҳои қаллобӣ (3 страйк)</h3>
+              <p id="admBlacklistHint" class="adm-meta" style="margin:0 0 10px">Корбароне, ки чеки бегона ё чеки кӯҳнаи пеш аз кушодани ҳисобро фиристодаанд. Қарори кушодан ё маҳкам монданро Супер-админ қабул мекунад.</p>
+              <div class="adm-table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Логин / ФИО</th>
+                      <th>Мактаб / Ташкилот</th>
+                      <th>Страйкҳо ва сабаб</th>
+                      <th>Амалҳо</th>
+                    </tr>
+                  </thead>
+                  <tbody id="blacklistTbody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <div id="admReceiptImageModal" class="adm-modal-backdrop" role="dialog" aria-modal="true" hidden>
+              <div class="adm-modal-dialog" style="max-width:740px">
+                <div class="adm-modal-head">
+                  <h3 id="admReceiptModalTitle">Чеки пардохт</h3>
+                  <button id="admReceiptModalCloseBtn" type="button" class="btn alt sm" aria-label="Закрыть">✕</button>
+                </div>
+                <div id="admReceiptModalMeta" class="adm-meta" style="margin-bottom:10px"></div>
+                <div id="admReceiptModalBody" class="adm-receipt-viewer"></div>
+              </div>
             </div>
           </section>
 

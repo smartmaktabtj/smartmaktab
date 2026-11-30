@@ -121,8 +121,46 @@ function createProfileManager(cabinetId,tg,label,onSaved){
  const fExp=makeInput('profExp','number',{min:0,max:70});
  const fEdu=makeInput('profEdu','select');
  const fMethod=makeInput('profMethodName','text',{maxLength:120});
- const fLangs=makeInput('profLangsText','text',{maxLength:160});
- grid.append(fFirst.lbl,fLast.lbl,fMiddle.lbl,fBirth.lbl,fGender.lbl,fSpec.lbl,fExp.lbl,fEdu.lbl,fMethod.lbl,fLangs.lbl);
+ const LANG_CHOICES=[
+  {code:'tg',ru:'Таджикский',tj:'Тоҷикӣ'},
+  {code:'ru',ru:'Русский',tj:'Русӣ'},
+  {code:'uz',ru:'Узбекский',tj:'Ӯзбекӣ'},
+  {code:'en',ru:'Английский',tj:'Англисӣ'},
+  {code:'de',ru:'Немецкий',tj:'Олмонӣ'},
+  {code:'fa',ru:'Персидский',tj:'Форсӣ'},
+  {code:'ky',ru:'Киргизский',tj:'Қирғизӣ'},
+ ];
+ const fLangsWrap=document.createElement('div');
+ fLangsWrap.className='field';
+ fLangsWrap.style.gridColumn='1 / -1';
+ const fLangsSp=document.createElement('span');
+ const fLangsGroup=document.createElement('div');
+ fLangsGroup.id='profLangsGroup';
+ fLangsGroup.className='sm-prof-lang-checks';
+ const langCbs=new Map();
+ for(const lc of LANG_CHOICES){
+  const itemLbl=document.createElement('label');
+  itemLbl.className='sm-prof-lang-pill';
+  const cb=document.createElement('input');
+  cb.type='checkbox';
+  cb.value=lc.code;
+  cb.style.width='auto';
+  const txtNode=document.createElement('span');
+  txtNode.dataset.langCode=lc.code;
+  itemLbl.append(cb,txtNode);
+  fLangsGroup.append(itemLbl);
+  langCbs.set(lc.code,{cb,txtNode,lc});
+ }
+ const fLangOther=document.createElement('input');
+ fLangOther.id='profLangOther';
+ fLangOther.type='text';
+ fLangOther.maxLength=80;
+ fLangOther.style.cssText='max-width:240px;margin-top:6px;';
+ const fLangsHidden=document.createElement('input');
+ fLangsHidden.id='profLangsText';
+ fLangsHidden.type='hidden';
+ fLangsWrap.append(fLangsSp,fLangsGroup,fLangOther,fLangsHidden);
+ grid.append(fFirst.lbl,fLast.lbl,fMiddle.lbl,fBirth.lbl,fGender.lbl,fSpec.lbl,fExp.lbl,fEdu.lbl,fMethod.lbl,fLangsWrap);
 
  const btnRow=document.createElement('div');
  btnRow.className='control';
@@ -189,10 +227,26 @@ function createProfileManager(cabinetId,tg,label,onSaved){
   fEdu.inp.value=src.education||'';
   fMethod.lbl.hidden=!roles.some(r=>r.id==='school-five-method-groups');
   fMethod.inp.value=prof.customMethodName||'';
-  fLangs.inp.value=Array.isArray(src.languages)?src.languages.join(', '):(src.languages||'');
+  const rawLangList=Array.isArray(src.languages)
+   ?src.languages
+   :String(src.languages||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const normLangSet=new Set();
+  const extraLangs=[];
+  for(const item of rawLangList){
+   const low=String(item||'').toLowerCase();
+   const match=LANG_CHOICES.find(c=>c.code===low||c.ru.toLowerCase()===low||c.tj.toLowerCase()===low);
+   if(match)normLangSet.add(match.code);
+   else if(item)extraLangs.push(item);
+  }
+  if(!normLangSet.size&&!extraLangs.length)normLangSet.add('tg');
+  for(const [code,{cb}] of langCbs.entries())cb.checked=normLangSet.has(code);
+  fLangOther.value=src.otherLanguage||extraLangs.join(', ');
+  fLangsHidden.value=[...normLangSet,...extraLangs].join(', ');
 
   const disabled=!isPrimary&&usePrimary;
-  for(const x of [fFirst,fLast,fMiddle,fBirth,fGender,fSpec,fExp,fEdu,fLangs])x.inp.disabled=disabled;
+  for(const x of [fFirst,fLast,fMiddle,fBirth,fGender,fSpec,fExp,fEdu])x.inp.disabled=disabled;
+  for(const {cb} of langCbs.values())cb.disabled=disabled;
+  fLangOther.disabled=disabled;
  }
 
  function syncLabels(){
@@ -208,7 +262,9 @@ function createProfileManager(cabinetId,tg,label,onSaved){
   fExp.sp.textContent=label('Стаж в образовании (лет)','Собиқа дар маориф (сол)');
   fEdu.sp.textContent=label('Образование','Маълумот');
   fMethod.sp.textContent=label('Название методического объединения','Номи иттиҳодияи методӣ');
-  fLangs.sp.textContent=label('Языки','Забонҳо');
+  fLangsSp.textContent=label('Владение языками','Донистани забонҳо');
+  for(const {txtNode,lc} of langCbs.values())txtNode.textContent=label(lc.ru,lc.tj);
+  fLangOther.placeholder=label('Другой язык (необязательно)','Забони дигар (ихтиёрӣ)');
   saveBtn.innerHTML=`${smIcon('checkCircle',15)}<span>${label('Сохранить анкету','Сабти маълумоти шахсӣ')}</span>`;
   refreshOptions();
  }
@@ -229,6 +285,11 @@ function createProfileManager(cabinetId,tg,label,onSaved){
   const primaryId=ws?.primary||cabinetId;
   const rawBirth=fBirth.inp.value.trim();
   const birthMatch=rawBirth.match(/(\d{4})$/);
+  const checkedLangs=[...langCbs.entries()].filter(([,v])=>v.cb.checked).map(([code])=>code);
+  const otherLangClean=fLangOther.value.trim();
+  const extraParts=otherLangClean?otherLangClean.split(',').map(s=>s.trim()).filter(Boolean):[];
+  const combinedLangs=[...checkedLangs,...extraParts];
+  fLangsHidden.value=combinedLangs.join(', ');
   const entry={
    first:fFirst.inp.value.trim(),
    last:fLast.inp.value.trim(),
@@ -239,7 +300,8 @@ function createProfileManager(cabinetId,tg,label,onSaved){
    specialty:fSpec.inp.value.trim(),
    eduYears:fExp.inp.value.trim(),
    education:fEdu.inp.value,
-   languages:fLangs.inp.value.split(',').map(s=>s.trim()).filter(Boolean),
+   languages:combinedLangs,
+   otherLanguage:otherLangClean,
   };
   if(editingRoleId===primaryId){
    prof.person={...(prof.person||{}),...entry};
@@ -633,6 +695,7 @@ export function setupWorkspace({configured,school}){
   });
   drawer.querySelectorAll('[data-prof-group]').forEach(sec=>{
    if(sec.id==='smProfileDangerZone'&&sec.dataset.canShow==='false'){sec.hidden=true;return;}
+   if(sec.classList.contains('sm-prof-ownership-footer')){sec.hidden=activeFilter!=='account';return;}
    sec.hidden=activeFilter!=='all'&&sec.dataset.profGroup!==activeFilter;
   });
  }
@@ -661,6 +724,7 @@ export function setupWorkspace({configured,school}){
   const det=document.createElement('details');
   det.className='sm-prof-accordion';
   det.dataset.profGroup=group;
+  det.dataset.accTarget=el.id||'smUnifiedProfileCard';
   det.open=Boolean(defaultOpen);
   const titleEl=el.querySelector('h2,h3,h4,.eyebrow');
   const sum=document.createElement('summary');
@@ -675,13 +739,14 @@ export function setupWorkspace({configured,school}){
   return det;
  }
 
- drawer.append(wrapAccordion(profCard.card,label('Личные данные и анкета','Маълумоти шахсӣ ва анкета'),true,'personal'));
+ const keepInitialIntakeOpen=!configured;
+ drawer.append(wrapAccordion(profCard.card,label('Личные данные и анкета','Маълумоти шахсӣ ва анкета'),false,'personal'));
  const personalSectionIds=new Set(['directorPersonnel','directorCourses','directorProfilePanel','teacherProfilePanel','libraryProfilePanel']);
  const ids=['directorPersonnel','institutionPicker','roleIntake','directorInstitution','directorCourses','directorProfilePanel','teacherWorkplaceScope','teacherWorkplaces','teacherProfilePanel','libraryWorkplaceScope','libraryProfilePanel'];
  const openByDefault=new Set(['directorPersonnel','directorCourses','institutionPicker','roleIntake','directorProfilePanel','teacherWorkplaceScope','teacherWorkplaces','teacherProfilePanel','libraryWorkplaceScope','libraryProfilePanel']);
  for(const id of ids){
   const element=$(id);
-  if(element)drawer.append(wrapAccordion(element,null,openByDefault.has(id),personalSectionIds.has(id)?'personal':'school'));
+  if(element)drawer.append(wrapAccordion(element,null,keepInitialIntakeOpen&&openByDefault.has(id),personalSectionIds.has(id)?'personal':'school'));
  }
 
  const homeLayout=document.createElement('div');homeLayout.id='smHomeLayout';homeLayout.className='sm-home-layout no-print';
@@ -695,7 +760,7 @@ export function setupWorkspace({configured,school}){
  article.prepend(drawer,homeLayout);
 
  const teacher=!!$('teacherSubjects');
- if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,true,'personal'));
+ if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,keepInitialIntakeOpen,'personal'));
 
  const settingsFooter=document.createElement('div');
  settingsFooter.className='control sm-prof-footer';
@@ -765,11 +830,13 @@ export function setupWorkspace({configured,school}){
  bellPopover.hidden=true;
  bellWrap.append(bellBtn,bellPopover);
 
- const notifState={studentRequests:[],accountVerifications:[]};
+ const notifState={studentRequests:[],accountVerifications:[],cloudNotifications:[],markCloudRead:null};
  function renderBell(){
   const stuReqs=Array.isArray(notifState.studentRequests)?notifState.studentRequests:[];
   const accReqs=Array.isArray(notifState.accountVerifications)?notifState.accountVerifications:[];
-  const total=stuReqs.length+accReqs.length;
+  const cloudItems=Array.isArray(notifState.cloudNotifications)?notifState.cloudNotifications:[];
+  const unreadCloud=cloudItems.filter(n=>!n.is_read);
+  const total=stuReqs.length+accReqs.length+unreadCloud.length;
   bellBtn.setAttribute('aria-label',label(`Уведомления (${total})`,`Огоҳиномаҳо (${total})`));
   if(total>0){
    bellCount.textContent=total>99?'99+':String(total);
@@ -780,15 +847,62 @@ export function setupWorkspace({configured,school}){
   }
   bellPopover.replaceChildren();
   const titleEl=document.createElement('div');
-  titleEl.style.cssText='font-weight:700;font-size:.92rem;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;';
-  titleEl.textContent=label(`Уведомления (${total})`,`Огоҳиномаҳо (${total})`);
+  titleEl.style.cssText='font-weight:700;font-size:.92rem;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;';
+  const titleSpan=document.createElement('span');
+  titleSpan.textContent=label(`Уведомления (${total})`,`Огоҳиномаҳо (${total})`);
+  titleEl.append(titleSpan);
+  if(unreadCloud.length&&typeof notifState.markCloudRead==='function'){
+   const markBtn=document.createElement('button');
+   markBtn.type='button';
+   markBtn.className='small';
+   markBtn.style.cssText='background:transparent;border:0;color:var(--accent,#059669);cursor:pointer;font-weight:600;padding:2px 4px;';
+   markBtn.textContent=label('Прочитано','Хонда шуд');
+   markBtn.addEventListener('click',ev=>{
+    ev.stopPropagation();
+    notifState.markCloudRead?.(unreadCloud.map(n=>n.id));
+    for(const n of cloudItems)n.is_read=true;
+    renderBell();
+   });
+   titleEl.append(markBtn);
+  }
   bellPopover.append(titleEl);
-  if(!total){
+  if(!total&&!cloudItems.length){
    const emptyEl=document.createElement('div');
    emptyEl.className='small';
    emptyEl.textContent=label('Новых уведомлений пока нет.','Ҳоло огоҳиномаи нав нест.');
    bellPopover.append(emptyEl);
    return;
+  }
+  for(const n of cloudItems.slice(0,8)){
+   const item=document.createElement('div');
+   item.className='sm-bell-item';
+   item.dataset.cloudNotifId=String(n.id||'');
+   item.dataset.cloudNotifKind=String(n.kind||'');
+   const isFraud=n.kind==='payment_fraud_warning';
+   const isOverpay=n.kind==='payment_overpayment';
+   const borderCol=isFraud?'#dc2626':isOverpay?'#d97706':'#059669';
+   item.style.cssText=`width:100%;text-align:left;padding:8px 10px;margin-bottom:6px;border-radius:10px;border-left:3px solid ${borderCol};background:${n.is_read?'transparent':'rgba(5,150,105,.07)'};cursor:pointer;`;
+   const st=document.createElement('strong');
+   st.style.cssText='display:flex;align-items:center;gap:6px;font-size:.86rem;';
+   st.innerHTML=smIcon(isFraud?'alertTriangle':isOverpay?'info':'checkCircle',14);
+   const stTxt=document.createElement('span');
+   stTxt.textContent=tg()?(n.title_tg||n.title_ru||''):(n.title_ru||n.title_tg||'');
+   st.append(stTxt);
+   const desc=document.createElement('span');
+   desc.className='small';
+   desc.style.cssText='display:block;margin-top:3px;line-height:1.4;';
+   desc.textContent=tg()?(n.body_tg||n.body_ru||''):(n.body_ru||n.body_tg||'');
+   item.append(st,desc);
+   item.addEventListener('click',()=>{
+    if(!n.is_read){
+     n.is_read=true;
+     notifState.markCloudRead?.([n.id]);
+     renderBell();
+    }
+    bellPopover.hidden=true;
+    bellBtn.setAttribute('aria-expanded','false');
+   });
+   bellPopover.append(item);
   }
   for(const req of accReqs.slice(0,5)){
    const item=document.createElement('button');
@@ -844,6 +958,15 @@ export function setupWorkspace({configured,school}){
   const nextOpen=bellPopover.hidden;
   bellPopover.hidden=!nextOpen;
   bellBtn.setAttribute('aria-expanded',String(nextOpen));
+  if(nextOpen){
+   const unreadIds=(notifState.cloudNotifications||[]).filter(n=>!n.is_read).map(n=>n.id).filter(Boolean);
+   if(unreadIds.length&&typeof notifState.markCloudRead==='function'){
+    for(const n of notifState.cloudNotifications)n.is_read=true;
+    notifState.markCloudRead(unreadIds);
+    bellCount.hidden=(notifState.studentRequests.length+notifState.accountVerifications.length)===0;
+    if(!bellCount.hidden)bellCount.textContent=String(notifState.studentRequests.length+notifState.accountVerifications.length);
+   }
+  }
  });
  document.addEventListener('click',ev=>{
   if(!bellPopover.hidden&&!bellWrap.contains(ev.target)){
@@ -855,6 +978,12 @@ export function setupWorkspace({configured,school}){
   const d=ev?.detail||{};
   if(Array.isArray(d.studentRequests))notifState.studentRequests=d.studentRequests;
   if(Array.isArray(d.accountVerifications))notifState.accountVerifications=d.accountVerifications;
+  renderBell();
+ });
+ document.addEventListener('sm:cloud-notifications',ev=>{
+  const d=ev?.detail||{};
+  if(Array.isArray(d.items))notifState.cloudNotifications=d.items.map(x=>({...x}));
+  if(typeof d.markRead==='function')notifState.markCloudRead=d.markRead;
   renderBell();
  });
  renderBell();
@@ -869,8 +998,8 @@ export function setupWorkspace({configured,school}){
 
  setupUnifiedUpdateMenu($('themeToggle')||actionsEl);
 
- for(const id of ['workspaceSettings','teacherBookPanel','schoolOperations','schoolForms','pilotCertificate','cloudWorkspacePanel'])$(id)?.classList.add('sm-screen');
- const entries={directorPlanPanel:['План работы','Нақшаи кор','▤'],libraryPlanPanel:['План библиотеки','Нақшаи китобхона','▤'],raesatCoverage:['Полнота сведений','Пуррагии маълумот','▤']};
+ for(const id of ['workspaceSettings','directorPlanPanel','teacherBookPanel','schoolOperations','schoolForms','pilotCertificate','cloudWorkspacePanel'])$(id)?.classList.add('sm-screen');
+ const entries={libraryPlanPanel:['План библиотеки','Нақшаи китобхона','▤'],raesatCoverage:['Полнота сведений','Пуррагии маълумот','▤']};
  for(const [id,values] of Object.entries(entries))views.shortcut(id,...values);
  setupPhase2Panels(article,mainModules,school,views);
  setupDocumentSidebar({
@@ -885,6 +1014,7 @@ export function setupWorkspace({configured,school}){
 
  function setSettings(open){
   if(open){
+   drawer.querySelectorAll('details.sm-prof-accordion').forEach(d=>{d.open=false;});
    applyProfFilter('all');
    views.open('workspaceSettings',toggle);
   }else{
@@ -1094,4 +1224,5 @@ export function setupWorkspace({configured,school}){
  document.addEventListener('sm:cloud-context-changed',()=>{syncProfTopBar();syncProfSubBar();sync();});
  sync();
  if(!configured)views.open('workspaceSettings',toggle,{focus:false});
+ document.documentElement.classList.add('sm-workspace-ready');
 }
