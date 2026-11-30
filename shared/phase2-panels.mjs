@@ -3392,14 +3392,19 @@ export function setupPhase2Panels(article, docs, school, views) {
     if (item.tile) item.tile.title = `${label} — ${txt(item.descTg, item.descRu)}`;
   }
 
-  // Mount Kitobkhona News & Recommended Books hub on cabinets that don't mount #teacherShelf
+  // Mount Kitobkhona News & Recommended Books hub on the left 50% column (#smHomeLeftCol)
   if (!isTeacher && !document.getElementById('smKitobkhonaHub')) {
+    const leftCol = document.getElementById('smHomeLeftCol');
     const homeMainEl = document.getElementById('smHomeMain');
-    if (homeMainEl) {
+    if (leftCol || homeMainEl) {
       const hubHost = document.createElement('section');
-      const shortcutsNav = homeMainEl.querySelector('.sm-shortcuts');
-      if (shortcutsNav) shortcutsNav.before(hubHost);
-      else homeMainEl.append(hubHost);
+      if (leftCol) {
+        leftCol.append(hubHost);
+      } else {
+        const shortcutsNav = homeMainEl.querySelector('.sm-shortcuts');
+        if (shortcutsNav) shortcutsNav.before(hubHost);
+        else homeMainEl.append(hubHost);
+      }
       const s = typeof school === 'function' ? school() : null;
       mountKitobkhonaHub({ container: hubHost, orgId: s?.id || '', activePosition: cabinetId });
     }

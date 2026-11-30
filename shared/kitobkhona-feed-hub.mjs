@@ -286,6 +286,7 @@ export function mountKitobkhonaHub({
 
   let activeTab = 'maorif';
   let selectedGrade = 'all';
+  let searchQuery = '';
   let loadingLive = false;
   const cached = readCachedFeed();
   let presidentItems = Array.isArray(cached.president) && cached.president.length ? cached.president : DEFAULT_PRESIDENT_ITEMS;
@@ -379,17 +380,17 @@ export function mountKitobkhonaHub({
     }
   }
 
-  function render() {
-    const tabs = [
-      { id: 'president', label: tx('Президент', 'Президент'), icon: 'award' },
-      { id: 'news', label: tx('Хабарҳо', 'Новости'), icon: 'globe' },
-      { id: 'maorif', label: tx('Барои маориф', 'Педагогам'), icon: 'bookOpen' },
-      { id: 'students', label: tx('Барои хонандагон', 'Ученикам'), icon: 'graduationCap' },
-    ];
-
+  function renderBodyOnly() {
+    const bodyEl = section.querySelector('.sm-hub-body');
+    if (!bodyEl) return;
+    const q = searchQuery.trim().toLowerCase();
     let bodyHtml = '';
     if (activeTab === 'president') {
-      bodyHtml = `<div class="sm-hub-list">${presidentItems.map((it, idx) => `
+      const list = presidentItems.map((it, idx) => ({ it, idx })).filter(({ it }) =>
+        !q || `${it.title || ''} ${it.category || ''} ${it.summary || ''}`.toLowerCase().includes(q),
+      );
+      bodyHtml = list.length
+        ? `<div class="sm-hub-list">${list.map(({ it, idx }) => `
         <button type="button" class="sm-hub-news-row" data-pres-idx="${idx}">
           <div class="sm-hub-news-meta">
             <span class="sm-hub-chip is-gold">${esc(it.category || 'prezident.tj')}</span>
@@ -397,9 +398,14 @@ export function mountKitobkhonaHub({
           </div>
           <strong>${esc(it.title)}</strong>
         </button>
-      `).join('')}</div>`;
+      `).join('')}</div>`
+        : `<p class="small sm-hub-empty">${tx('Мувофиқи дархост чизе ёфт нашуд.', 'Ничего не найдено по запросу.')}</p>`;
     } else if (activeTab === 'news') {
-      bodyHtml = `<div class="sm-hub-list">${newsItems.map((it, idx) => `
+      const list = newsItems.map((it, idx) => ({ it, idx })).filter(({ it }) =>
+        !q || `${it.title || ''} ${it.source || ''} ${it.description || ''}`.toLowerCase().includes(q),
+      );
+      bodyHtml = list.length
+        ? `<div class="sm-hub-list">${list.map(({ it, idx }) => `
         <button type="button" class="sm-hub-news-row" data-news-idx="${idx}">
           <div class="sm-hub-news-meta">
             <span class="sm-hub-chip">${esc(it.source || 'Хабар')}</span>
@@ -407,14 +413,18 @@ export function mountKitobkhonaHub({
           </div>
           <strong>${esc(it.title)}</strong>
         </button>
-      `).join('')}</div>`;
+      `).join('')}</div>`
+        : `<p class="small sm-hub-empty">${tx('Мувофиқи дархост чизе ёфт нашуд.', 'Ничего не найдено по запросу.')}</p>`;
     } else if (activeTab === 'maorif') {
+      const list = MAORIF_EDUCATOR_BOOKS.map((b, idx) => ({ b, idx })).filter(({ b }) =>
+        !q || `${b.title || ''} ${b.author || ''} ${b.month || ''}`.toLowerCase().includes(q),
+      );
       bodyHtml = `
         <div class="sm-hub-subbar">
-          <span>${tx('Китобҳои тавсияшуда барои кормандони маориф', 'Рекомендованные книги для работников образования')}</span>
+          <span>${tx('Китобҳои тавсияшуда барои кормандони маориф', 'Рекомендованные книги для работников образования')} (${list.length})</span>
         </div>
-        <div class="sm-hub-list">
-          ${MAORIF_EDUCATOR_BOOKS.map((b, idx) => `
+        ${list.length ? `<div class="sm-hub-list">
+          ${list.map(({ b, idx }) => `
             <div class="sm-hub-book-row">
               <div class="sm-hub-book-info">
                 <strong>${esc(b.title)}</strong>
@@ -425,13 +435,16 @@ export function mountKitobkhonaHub({
               </button>
             </div>
           `).join('')}
-        </div>
+        </div>` : `<p class="small sm-hub-empty">${tx('Китоб ёфт нашуд.', 'Книги не найдены.')}</p>`}
       `;
     } else {
       const grades = ['all', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-      const filtered = selectedGrade === 'all'
-        ? studentItems
-        : studentItems.filter(b => String(b.grade) === String(selectedGrade));
+      const byGrade = selectedGrade === 'all'
+        ? studentItems.map((b, idx) => ({ b, origIdx: idx }))
+        : studentItems.map((b, idx) => ({ b, origIdx: idx })).filter(({ b }) => String(b.grade) === String(selectedGrade));
+      const filtered = byGrade.filter(({ b }) =>
+        !q || `${b.title || ''} ${b.author || ''} ${b.grade || ''}`.toLowerCase().includes(q),
+      );
       bodyHtml = `
         <div class="sm-hub-grade-pills" role="tablist">
           ${grades.map(g => `
@@ -440,39 +453,84 @@ export function mountKitobkhonaHub({
             </button>
           `).join('')}
         </div>
-        <div class="sm-hub-list">
-          ${filtered.map((b, idx) => `
+        ${filtered.length ? `<div class="sm-hub-list">
+          ${filtered.map(({ b, origIdx }) => `
             <div class="sm-hub-book-row">
               <div class="sm-hub-book-info">
                 <strong>${esc(b.title)}</strong>
                 <small>${tx(`Синфи ${b.grade}`, `${b.grade} класс`)}${b.author ? ` · ${esc(b.author)}` : ''}</small>
               </div>
-              <button type="button" class="button sm-compact-btn" data-student-read="${idx}">
+              <button type="button" class="button sm-compact-btn" data-student-orig="${origIdx}">
                 ${smIcon('bookOpen', 13)}<span>${tx('Хондан', 'Читать')}</span>
               </button>
             </div>
           `).join('')}
-        </div>
+        </div>` : `<p class="small sm-hub-empty">${tx('Китоб ёфт нашуд.', 'Книги не найдены.')}</p>`}
       `;
     }
 
+    bodyEl.innerHTML = bodyHtml;
+
+    bodyEl.querySelectorAll('[data-hub-grade]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedGrade = btn.dataset.hubGrade;
+        renderBodyOnly();
+      });
+    });
+    bodyEl.querySelectorAll('[data-pres-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = presidentItems[Number(btn.dataset.presIdx)];
+        if (item) openArticleReaderDialog(item);
+      });
+    });
+    bodyEl.querySelectorAll('[data-news-idx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const item = newsItems[Number(btn.dataset.newsIdx)];
+        if (item) openArticleReaderDialog(item);
+      });
+    });
+    bodyEl.querySelectorAll('[data-maorif-read]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const book = MAORIF_EDUCATOR_BOOKS[Number(btn.dataset.maorifRead)];
+        if (book) openRecommendedBook(book, btn);
+      });
+    });
+    bodyEl.querySelectorAll('[data-student-orig]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const book = studentItems[Number(btn.dataset.studentOrig)];
+        if (book) openRecommendedBook(book, btn);
+      });
+    });
+  }
+
+  function render() {
+    const tabs = [
+      { id: 'president', label: tx('Президент', 'Президент'), icon: 'award' },
+      { id: 'news', label: tx('Хабарҳо', 'Новости'), icon: 'globe' },
+      { id: 'maorif', label: tx('Барои маориф', 'Педагогам'), icon: 'bookOpen' },
+      { id: 'students', label: tx('Барои хонандагон', 'Ученикам'), icon: 'graduationCap' },
+    ];
+
     section.innerHTML = `
       <header class="sm-hub-header">
-        <h2>${smIcon('library', 16)}<span>${tx('Китобхона ва навидҳо', 'Библиотека и новости')}</span></h2>
+        <h2>${smIcon('library', 17)}<span>${tx('Китобхона ва навидҳо', 'Библиотека и новости')}</span></h2>
         <div class="sm-hub-head-actions">
           <button type="button" class="button alt sm-compact-btn" data-hub-refresh title="${tx('Навсозии хабарҳо ва китобҳо', 'Обновить новости и книги')}">
             ${smIcon('refreshCw', 13)}<span>${loadingLive ? '…' : tx('Навсозӣ', 'Обновить')}</span>
           </button>
         </div>
       </header>
-      <nav class="sm-hub-tabs" role="tablist">
-        ${tabs.map(t => `
-          <button type="button" role="tab" aria-selected="${activeTab === t.id}" class="sm-hub-tab${activeTab === t.id ? ' is-active' : ''}" data-hub-tab="${t.id}">
-            ${smIcon(t.icon, 13)}<span>${esc(t.label)}</span>
-          </button>
-        `).join('')}
-      </nav>
-      <div class="sm-hub-body">${bodyHtml}</div>
+      <div class="sm-hub-toolbar">
+        <nav class="sm-hub-tabs" role="tablist">
+          ${tabs.map(t => `
+            <button type="button" role="tab" aria-selected="${activeTab === t.id}" class="sm-hub-tab${activeTab === t.id ? ' is-active' : ''}" data-hub-tab="${t.id}">
+              ${smIcon(t.icon, 13)}<span>${esc(t.label)}</span>
+            </button>
+          `).join('')}
+        </nav>
+        <input type="search" class="sm-hub-search" data-hub-search value="${esc(searchQuery)}" placeholder="${tx('Ҷустуҷӯи китоб ё навид…', 'Поиск книги или новости…')}" aria-label="${tx('Ҷустуҷӯи китоб ё навид', 'Поиск книги или новости')}">
+      </div>
+      <div class="sm-hub-body"></div>
     `;
 
     section.querySelectorAll('[data-hub-tab]').forEach(btn => {
@@ -481,42 +539,15 @@ export function mountKitobkhonaHub({
         render();
       });
     });
-    section.querySelectorAll('[data-hub-grade]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        selectedGrade = btn.dataset.hubGrade;
-        render();
-      });
+    const searchInp = section.querySelector('[data-hub-search]');
+    searchInp?.addEventListener('input', () => {
+      searchQuery = searchInp.value || '';
+      renderBodyOnly();
     });
     section.querySelector('[data-hub-refresh]')?.addEventListener('click', () => {
       void refreshLiveFeeds();
     });
-    section.querySelectorAll('[data-pres-idx]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const item = presidentItems[Number(btn.dataset.presIdx)];
-        if (item) openArticleReaderDialog(item);
-      });
-    });
-    section.querySelectorAll('[data-news-idx]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const item = newsItems[Number(btn.dataset.newsIdx)];
-        if (item) openArticleReaderDialog(item);
-      });
-    });
-    section.querySelectorAll('[data-maorif-read]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const book = MAORIF_EDUCATOR_BOOKS[Number(btn.dataset.maorifRead)];
-        if (book) openRecommendedBook(book, btn);
-      });
-    });
-    section.querySelectorAll('[data-student-read]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const filtered = selectedGrade === 'all'
-          ? studentItems
-          : studentItems.filter(b => String(b.grade) === String(selectedGrade));
-        const book = filtered[Number(btn.dataset.studentRead)];
-        if (book) openRecommendedBook(book, btn);
-      });
-    });
+    renderBodyOnly();
   }
 
   if (container !== section) container.append(section);

@@ -1,7 +1,6 @@
 import {smIcon,setBtnLoading} from './sm-icons.mjs';
 import {setupUnifiedUpdateMenu} from './native-shell.mjs';
 import {initWorkspaceViews} from './workspace-view.mjs';
-import {setupSchoolForms} from './school-forms.mjs';
 import {setupCloudWorkspace} from './cloud-workspace-ui.mjs';
 import {setupPhase2Panels} from './phase2-panels.mjs';
 import {setupDocumentSidebar} from './doc-sidebar.mjs';
@@ -370,7 +369,7 @@ function setupQuickSearchCommandPalette({label,views,cabinetId,school,setSetting
   const items=[];
 
   // 1. Cabinet Modules & Shortcuts
-  document.querySelectorAll('#smMainModules button, .sm-shortcuts button, #roleFormsBar button[data-open-form]').forEach(btn=>{
+  document.querySelectorAll('#smMainModules button, .sm-shortcuts button').forEach(btn=>{
    if(btn.hidden||btn.closest('[hidden]'))return;
    const text=(btn.textContent||'').replace(/\s+/g,' ').trim();
    if(!text)return;
@@ -750,11 +749,15 @@ export function setupWorkspace({configured,school}){
  }
 
  const homeLayout=document.createElement('div');homeLayout.id='smHomeLayout';homeLayout.className='sm-home-layout no-print';
- const homeMain=document.createElement('div');homeMain.id='smHomeMain';homeMain.className='sm-home-main';
+ const homeMain=document.createElement('div');homeMain.id='smHomeMain';homeLayout.className='sm-home-layout no-print';homeMain.className='sm-home-main';
+ const homeSplitGrid=document.createElement('div');homeSplitGrid.id='smHomeSplitGrid';homeSplitGrid.className='sm-home-split-grid';
+ const homeLeftCol=document.createElement('div');homeLeftCol.id='smHomeLeftCol';homeLeftCol.className='sm-home-left-col';
+ const homeRightCol=document.createElement('div');homeRightCol.id='smHomeRightCol';homeRightCol.className='sm-home-right-col';
  const mainModules=document.createElement('section');mainModules.id='smMainModules';mainModules.className='sm-module-grid no-print';
  const homeFolderBarHost=document.createElement('div');homeFolderBarHost.id='smHomeFolderBarHost';
- const formsBar=document.createElement('section');formsBar.id='roleFormsBar';formsBar.className='role-forms-bar no-print';
- homeMain.append(mainModules,homeFolderBarHost,formsBar);
+ homeRightCol.append(mainModules,homeFolderBarHost);
+ homeSplitGrid.append(homeLeftCol,homeRightCol);
+ homeMain.append(homeSplitGrid);
  homeLayout.append(homeMain);
  if(!mainFrame)homeLayout.prepend(docSidebarHost);
  article.prepend(drawer,homeLayout);
@@ -993,12 +996,12 @@ export function setupWorkspace({configured,school}){
  else actionsEl?.append(docsMobileToggle,quickSearchBtn,bellWrap,toggle);
  mountAliyaHeaderTrigger(actionsEl,()=>({orgId:school?.()?.id||'',activePosition:cabinetId}));
 
- setupSchoolForms(article,formsBar,school);setupCloudWorkspace(article,profCard.cloudHost,school);
+ setupCloudWorkspace(article,profCard.cloudHost,school);
  const views=initWorkspaceViews(article);
 
  setupUnifiedUpdateMenu($('themeToggle')||actionsEl);
 
- for(const id of ['workspaceSettings','directorPlanPanel','teacherBookPanel','schoolOperations','schoolForms','pilotCertificate','cloudWorkspacePanel'])$(id)?.classList.add('sm-screen');
+ for(const id of ['workspaceSettings','directorPlanPanel','teacherBookPanel','cloudWorkspacePanel'])$(id)?.classList.add('sm-screen');
  const entries={libraryPlanPanel:['План библиотеки','Нақшаи китобхона','▤'],raesatCoverage:['Полнота сведений','Пуррагии маълумот','▤']};
  for(const [id,values] of Object.entries(entries))views.shortcut(id,...values);
  setupPhase2Panels(article,mainModules,school,views);
