@@ -827,7 +827,41 @@ export function setupDocumentSidebar({
         hint.textContent = t.signInHint;
         detailBox.append(hint);
       } else {
-        renderFoldersBody(detailBox, t, '');
+        const foldersList = library?.folders || [];
+        const itemsList = library?.items || [];
+        const tplMap = new Map((library?.templates || []).map(x => [x.id, x]));
+        if (!foldersList.length) {
+          const ep = document.createElement('p');
+          ep.className = 'sm-doc-empty';
+          ep.textContent = t.emptyFolders;
+          detailBox.append(ep);
+        } else {
+          for (const f of foldersList) {
+            const fBox = document.createElement('details');
+            fBox.className = 'sm-doc-folder-row';
+            fBox.open = f.id === activeFolderId || foldersList.length === 1;
+            const sum = document.createElement('summary');
+            sum.style.cssText = 'list-style:none;cursor:pointer;font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;';
+            sum.innerHTML = `${smIcon('folder', 14)}<span>${escapeHtml(f.name)}</span>`;
+            fBox.appendChild(sum);
+            const fItems = itemsList.filter(i => i.folder_id === f.id);
+            let cnt = 0;
+            for (const it of fItems) {
+              const tpl = tplMap.get(it.template_id);
+              if (tpl) {
+                fBox.appendChild(renderFileRow(tpl, it, true));
+                cnt += 1;
+              }
+            }
+            if (!cnt) {
+              const ep = document.createElement('p');
+              ep.className = 'sm-doc-empty';
+              ep.textContent = t.emptyFolderFiles;
+              fBox.appendChild(ep);
+            }
+            detailBox.append(fBox);
+          }
+        }
       }
       bar.append(detailBox);
     }
