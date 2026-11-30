@@ -644,7 +644,27 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
           created_at: new Date().toISOString(),
         }]);
       }
-      if (url.includes('/rpc/admin_list_document_catalog')) {
+      if (url.includes('/rest/v1/organizations')) {
+        return json([{ id: orgId, name: 'МТМУ № 90', kind: 'school', region_name: 'Суғд', district_name: 'Хуҷанд' }]);
+      }
+      if (url.includes('/rest/v1/school_memberships')) {
+        return json([{
+          id: 'mem-short-1',
+          user_id: userId,
+          organization_id: orgId,
+          role: 'teacher',
+          primary_position: 'school-teacher',
+          extra_positions: [],
+          max_extra_positions: 0,
+          max_devices: 2,
+          verification_status: 'verified',
+          account_active: true,
+          subscription_status: 'expired',
+          subscription_expires_at: null,
+          created_at: new Date().toISOString(),
+        }]);
+      }
+      if (url.includes('/rpc/admin_list_document_catalog') || url.includes('/rpc/admin_get_document_catalog')) {
         return json({ categories: [], subcategories: [], templates: [] });
       }
       return json([]);
@@ -685,15 +705,15 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
     await page.locator('#cloudSystemTriggerBtn').waitFor();
     await page.locator('#cloudSubscriptionTriggerBtn').waitFor();
     assert.equal(await page.locator('#cloudSystemTriggerBtn').innerText(), 'Система');
-    assert.match(await page.locator('#cloudSubscriptionTriggerBtn').innerText(), /Подписка/);
+    assert.match(await page.locator('#cloudSubscriptionTriggerBtn').innerText(), /(Обуна|Подписка)/);
     assert.equal(await page.locator('#cloudSubscriptionTriggerBtn .sm-obuna-sub-dot').count(), 1);
 
-    // 2. Open Подписка -> verify shortfall card, cumulative 23d stacking hint, and clean receipt history (verified shown, rejected hidden!)
+    // 2. Open Обуна / Подписка -> verify shortfall card, cumulative 23d stacking hint, and clean receipt history (verified shown, rejected hidden!)
     await page.locator('#cloudSubscriptionTriggerBtn').click();
     await page.locator('#smUnderpaidBalanceCard:not([hidden])').waitFor();
-    assert.match(await page.locator('#smUnderpaidBalanceCard').innerText(), /ваш тариф стоит 15 сомони.*не хватает ещё оплатить 5 сомони/i);
+    assert.match(await page.locator('#smUnderpaidBalanceCard').innerText(), /(15 сомонӣ.*5 сомонӣ|ваш тариф стоит 15 сомони.*не хватает ещё оплатить 5 сомони)/i);
     assert.equal(await page.locator('#smObunaStackHint').isHidden(), false);
-    assert.match(await page.locator('#smObunaStackHint').innerText(), /не сгорают/i);
+    assert.match(await page.locator('#smObunaStackHint').innerText(), /(намесӯзанд|не сгорают)/i);
     assert.match(await page.locator('#cloudMyReceiptsList').innerText(), /TX-PASSED-1/);
     assert.doesNotMatch(await page.locator('#cloudMyReceiptsList').innerText(), /TX-REJECTED-HIDE/);
 

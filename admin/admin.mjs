@@ -2183,6 +2183,19 @@ function renderTables() {
       noPayPill.className = 'pill warn';
       noPayPill.textContent = t('unpaidPill');
       pillsWrap.append(noPayPill);
+      if (underpaidInfo) {
+        const upPill = document.createElement('button');
+        upPill.type = 'button';
+        upPill.className = 'pill danger adm-underpaid-pill';
+        upPill.textContent = lang === 'ru'
+          ? `НЕДОПЛАТА: -${underpaidInfo.shortfall} с. (${underpaidInfo.paidTotal}/${underpaidInfo.expectedAmt} с.)`
+          : `НОРАСОӢ: -${underpaidInfo.shortfall} с. (${underpaidInfo.paidTotal}/${underpaidInfo.expectedAmt} с.)`;
+        upPill.addEventListener('click', () => {
+          showTab('payments');
+          $('admUnderpaidSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        pillsWrap.append(upPill);
+      }
       const regHint = document.createElement('div');
       regHint.style.marginTop = '4px';
       regHint.textContent = u?.created_at
