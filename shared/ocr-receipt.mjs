@@ -190,7 +190,7 @@ export async function compressReceiptImageFile(file) {
       };
     }
 
-    const renderScaled = (maxEdge, quality) => {
+    const renderScaled = (maxEdge, quality, mimeOut = 'image/jpeg') => {
       const scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
       const w = Math.max(1, Math.round(srcW * scale));
       const h = Math.max(1, Math.round(srcH * scale));
@@ -202,15 +202,21 @@ export async function compressReceiptImageFile(file) {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
       ctx.drawImage(img, 0, 0, w, h);
-      return canvas.toDataURL('image/jpeg', quality);
+      const encoded = canvas.toDataURL(mimeOut, quality);
+      if (mimeOut === 'image/webp' && !encoded.startsWith('data:image/webp')) {
+        return canvas.toDataURL('image/jpeg', quality);
+      }
+      return encoded;
     };
 
-    let ocrDataUrl = renderScaled(1400, 0.84);
-    if (ocrDataUrl.length > 900_000) ocrDataUrl = renderScaled(1150, 0.74);
-    if (ocrDataUrl.length > 900_000) ocrDataUrl = renderScaled(960, 0.65);
+    let ocrDataUrl = renderScaled(1400, 0.84, 'image/jpeg');
+    if (ocrDataUrl.length > 900_000) ocrDataUrl = renderScaled(1150, 0.74, 'image/jpeg');
+    if (ocrDataUrl.length > 900_000) ocrDataUrl = renderScaled(960, 0.65, 'image/jpeg');
 
-    let previewDataUrl = renderScaled(960, 0.72);
-    if (previewDataUrl.length > 300_000) previewDataUrl = renderScaled(780, 0.62);
+    // Convert stored receipt preview to lightweight WebP (~25-65 KB, fallback compact JPEG)
+    let previewDataUrl = renderScaled(880, 0.62, 'image/webp');
+    if (previewDataUrl.length > 180_000) previewDataUrl = renderScaled(740, 0.54, 'image/webp');
+    if (previewDataUrl.length > 180_000) previewDataUrl = renderScaled(640, 0.50, 'image/jpeg');
 
     return { bytes: rawBytes, ocrDataUrl, previewDataUrl };
   } catch {

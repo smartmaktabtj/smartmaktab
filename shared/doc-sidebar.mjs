@@ -765,16 +765,22 @@ export function setupDocumentSidebar({
     if (!homeFolderBarHost) return;
     homeFolderBarHost.replaceChildren();
 
+    const inSwitcher = homeFolderBarHost.dataset.inSwitcher === '1' || !!homeFolderBarHost.closest('#smHomeDualGrid');
     const { hasSession } = getCloudSessionAndClient();
-    if (!hasSession) {
+    if (!hasSession && !inSwitcher) {
       homeFolderBarHost.hidden = true;
       return;
     }
-    homeFolderBarHost.hidden = false;
+    if (!inSwitcher) {
+      homeFolderBarHost.hidden = false;
+    }
 
     const bar = document.createElement('section');
     bar.className = 'sm-doc-main-folders no-print';
     bar.id = 'smMainFoldersBar';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'sm-doc-main-folders-top';
 
     const left = document.createElement('div');
     left.className = 'sm-doc-folder-chips';
@@ -784,7 +790,7 @@ export function setupDocumentSidebar({
     left.appendChild(titleEl);
 
     if (hasSession && library?.folders?.length) {
-      for (const f of library.folders.slice(0, 6)) {
+      for (const f of library.folders.slice(0, 8)) {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.className = 'sm-doc-chip';
@@ -804,12 +810,28 @@ export function setupDocumentSidebar({
 
     const createBtn = document.createElement('button');
     createBtn.type = 'button';
-    createBtn.className = 'button alt';
+    createBtn.className = 'button alt sm-compact-btn';
     createBtn.id = 'smMainCreateFolderBtn';
     createBtn.textContent = t.createFolder;
     createBtn.addEventListener('click', handleCreateFolder);
 
-    bar.append(left, createBtn);
+    topRow.append(left, createBtn);
+    bar.append(topRow);
+
+    if (inSwitcher) {
+      const detailBox = document.createElement('div');
+      detailBox.className = 'sm-right-folders-body';
+      if (!hasSession) {
+        const hint = document.createElement('p');
+        hint.className = 'sm-doc-empty';
+        hint.textContent = t.signInHint;
+        detailBox.append(hint);
+      } else {
+        renderFoldersBody(detailBox, t, '');
+      }
+      bar.append(detailBox);
+    }
+
     homeFolderBarHost.appendChild(bar);
   }
 

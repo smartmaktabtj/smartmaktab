@@ -855,7 +855,7 @@ $('loginForm')?.addEventListener('submit',async ev=>{
    writeStoreItem(activeCabinetKey,JSON.stringify({role:roles[0].id,school:primaryMem.organization_id,lang:targetLang,route,savedAt:Date.now()}));
    try{globalThis.SmartMaktabSqlite?.saveResumeSession?.(roles[0].id,primaryMem.organization_id,targetLang,route);}catch{}
    await brandSplash.play(primaryMem.kind==='education_authority'?'maorif':'school',{school:primaryMem.organization_name,role:roles[0].title,lang:targetLang});
-   location.assign('./'+navRoute);
+   location.replace('./'+navRoute);
    return;
   }
   setStep(1);
@@ -1354,7 +1354,7 @@ $('begin').addEventListener('click',async()=>{
   for(const [key,value] of Object.entries(payload))writeStoreItem(key,value);
   writeStoreItem(activeCabinetKey,JSON.stringify(activePayload));
   try{globalThis.SmartMaktabSqlite?.saveResumeSession?.(state.primary,activeSchool,lang,activeRoute);}catch{}
-  location.assign('./'+activeRoute);$('beginError').textContent='';return;
+  location.replace('./'+activeRoute);$('beginError').textContent='';return;
  }catch{
   $('beginError').textContent=t('blocked');
  }finally{

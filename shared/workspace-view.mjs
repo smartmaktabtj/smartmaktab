@@ -78,6 +78,45 @@ export function initWorkspaceViews(article){
   const print=document.querySelector('.sm-target-print');if(document.body.classList.contains('sm-print-preview')&&print){print.querySelector('[data-normal-label]')?.click();return;}
   if(close())event.preventDefault();
  });
+ try{
+  const proto=globalThis.location?.protocol||'';
+  if((proto==='https:'||proto==='http:')&&globalThis.history?.pushState&&globalThis.window?.addEventListener){
+   const curState=globalThis.history.state;
+   if(!curState||!curState.smCabinetGuard){
+    globalThis.history.replaceState({...(curState||{}),smCabinetBase:true},'');
+    globalThis.history.pushState({smCabinetGuard:true},'');
+   }
+   let lastBackTap=0;
+   let backToastEl=null;
+   const showBackExitHint=()=>{
+    if(!backToastEl){
+     backToastEl=document.createElement('div');
+     backToastEl.id='smBackExitToast';
+     backToastEl.style.cssText='position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:2500;background:rgba(15,36,28,.94);color:#fff;padding:9px 16px;border-radius:999px;font-size:.82rem;font-weight:650;box-shadow:0 10px 28px rgba(0,0,0,.28);pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;transition:opacity .2s ease;';
+     document.body.append(backToastEl);
+    }
+    backToastEl.textContent=words('Нажмите «Назад» ещё раз для выхода','Барои баромадан тугмаи бозгаштро боз як бор пахш кунед');
+    backToastEl.style.opacity='1';
+    backToastEl.hidden=false;
+    setTimeout(()=>{if(backToastEl)backToastEl.style.opacity='0';},2000);
+   };
+   globalThis.window.addEventListener('popstate',()=>{
+    const handled=typeof globalThis.smartMaktabBack==='function'&&globalThis.smartMaktabBack();
+    if(handled){
+     lastBackTap=0;
+     try{globalThis.history.pushState({smCabinetGuard:true},'');}catch{}
+     return;
+    }
+    const now=Date.now();
+    if(now-lastBackTap<2200){
+     return;
+    }
+    lastBackTap=now;
+    showBackExitHint();
+    try{globalThis.history.pushState({smCabinetGuard:true},'');}catch{}
+   });
+  }
+ }catch{}
  new MutationObserver(()=>{const id=idOf();if(id){const target=document.getElementById(id);if(!target||target.closest('[hidden]'))close(id);}}).observe(article,{subtree:true,attributes:true,attributeFilter:['hidden'],childList:true});
  document.addEventListener('cabinet:language',refresh);
  article.closest('.layout').classList.add('sm-app-layout');

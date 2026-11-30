@@ -833,12 +833,67 @@ export function setupWorkspace({configured,school}){
  bellPopover.hidden=true;
  bellWrap.append(bellBtn,bellPopover);
 
+ const dismissedBellKey='smartmaktab.dismissed_bell.v1';
+ function readDismissedBellIds(){
+  try{
+   const arr=JSON.parse(persistentStore.getItem(dismissedBellKey)||'[]');
+   return new Set(Array.isArray(arr)?arr.map(String):[]);
+  }catch{return new Set();}
+ }
+ function rememberDismissedBellIds(ids){
+  if(!ids?.length)return;
+  try{
+   const set=readDismissedBellIds();
+   for(const id of ids)if(id)set.add(String(id));
+   persistentStore.setItem(dismissedBellKey,JSON.stringify([...set].slice(-250)));
+  }catch{}
+ }
+ const accReqKey=req=>`acc:${req?.membership_id||req?.user_id||req?.login_name||req?.full_name||''}`;
+ const stuReqKey=req=>`stu:${req?.id||req?.request_id||`${req?.class_code||''}:${req?.summary_text||''}`}`;
+
  const notifState={studentRequests:[],accountVerifications:[],cloudNotifications:[],markCloudRead:null};
+ function getActiveBellLists(){
+  const dismissed=readDismissedBellIds();
+  const stuReqs=(Array.isArray(notifState.studentRequests)?notifState.studentRequests:[]).filter(r=>!dismissed.has(stuReqKey(r)));
+  const accReqs=(Array.isArray(notifState.accountVerifications)?notifState.accountVerifications:[]).filter(r=>!dismissed.has(accReqKey(r)));
+  const unreadCloud=(Array.isArray(notifState.cloudNotifications)?notifState.cloudNotifications:[]).filter(n=>!n.is_read);
+  return {stuReqs,accReqs,unreadCloud};
+ }
+ function clampBellPopover(){
+  if(bellPopover.hidden)return;
+  bellPopover.style.transform='';
+  if(globalThis.innerWidth&&globalThis.innerWidth<=680)return;
+  try{
+   const rect=bellPopover.getBoundingClientRect();
+   const pad=10;
+   const maxRight=(document.documentElement?.clientWidth||globalThis.innerWidth||1024)-pad;
+   let dx=0;
+   if(rect.left<pad)dx=pad-rect.left;
+   else if(rect.right>maxRight)dx=maxRight-rect.right;
+   if(dx)bellPopover.style.transform=`translateX(${Math.round(dx)}px)`;
+  }catch{}
+ }
+ function purgeViewedBellNotifications(){
+  const {stuReqs,accReqs,unreadCloud}=getActiveBellLists();
+  const cloudIds=unreadCloud.map(n=>n.id).filter(Boolean);
+  if(cloudIds.length&&typeof notifState.markCloudRead==='function'){
+   notifState.markCloudRead(cloudIds);
+  }
+  notifState.cloudNotifications=[];
+  rememberDismissedBellIds([
+   ...accReqs.map(accReqKey),
+   ...stuReqs.map(stuReqKey),
+  ]);
+  renderBell();
+ }
+ function closeBellPopover(purgeViewed=true){
+  if(bellPopover.hidden)return;
+  bellPopover.hidden=true;
+  bellBtn.setAttribute('aria-expanded','false');
+  if(purgeViewed)purgeViewedBellNotifications();
+ }
  function renderBell(){
-  const stuReqs=Array.isArray(notifState.studentRequests)?notifState.studentRequests:[];
-  const accReqs=Array.isArray(notifState.accountVerifications)?notifState.accountVerifications:[];
-  const cloudItems=Array.isArray(notifState.cloudNotifications)?notifState.cloudNotifications:[];
-  const unreadCloud=cloudItems.filter(n=>!n.is_read);
+  const {stuReqs,accReqs,unreadCloud}=getActiveBellLists();
   const total=stuReqs.length+accReqs.length+unreadCloud.length;
   bellBtn.setAttribute('aria-label',label(`Уведомления (${total})`,`Огоҳиномаҳо (${total})`));
   if(total>0){
@@ -854,29 +909,29 @@ export function setupWorkspace({configured,school}){
   const titleSpan=document.createElement('span');
   titleSpan.textContent=label(`Уведомления (${total})`,`Огоҳиномаҳо (${total})`);
   titleEl.append(titleSpan);
-  if(unreadCloud.length&&typeof notifState.markCloudRead==='function'){
+  if(total>0){
    const markBtn=document.createElement('button');
    markBtn.type='button';
    markBtn.className='small';
    markBtn.style.cssText='background:transparent;border:0;color:var(--accent,#059669);cursor:pointer;font-weight:600;padding:2px 4px;';
-   markBtn.textContent=label('Прочитано','Хонда шуд');
+   markBtn.textContent=label('Очистить','Тоза кардан');
    markBtn.addEventListener('click',ev=>{
     ev.stopPropagation();
-    notifState.markCloudRead?.(unreadCloud.map(n=>n.id));
-    for(const n of cloudItems)n.is_read=true;
-    renderBell();
+    purgeViewedBellNotifications();
+    bellPopover.hidden=true;
+    bellBtn.setAttribute('aria-expanded','false');
    });
    titleEl.append(markBtn);
   }
   bellPopover.append(titleEl);
-  if(!total&&!cloudItems.length){
+  if(!total){
    const emptyEl=document.createElement('div');
    emptyEl.className='small';
    emptyEl.textContent=label('Новых уведомлений пока нет.','Ҳоло огоҳиномаи нав нест.');
    bellPopover.append(emptyEl);
    return;
   }
-  for(const n of cloudItems.slice(0,8)){
+  for(const n of unreadCloud.slice(0,12)){
    const item=document.createElement('div');
    item.className='sm-bell-item';
    item.dataset.cloudNotifId=String(n.id||'');
@@ -884,7 +939,7 @@ export function setupWorkspace({configured,school}){
    const isFraud=n.kind==='payment_fraud_warning';
    const isOverpay=n.kind==='payment_overpayment';
    const borderCol=isFraud?'#dc2626':isOverpay?'#d97706':'#059669';
-   item.style.cssText=`width:100%;text-align:left;padding:8px 10px;margin-bottom:6px;border-radius:10px;border-left:3px solid ${borderCol};background:${n.is_read?'transparent':'rgba(5,150,105,.07)'};cursor:pointer;`;
+   item.style.cssText=`width:100%;text-align:left;padding:8px 10px;margin-bottom:6px;border-radius:10px;border-left:3px solid ${borderCol};background:rgba(5,150,105,.07);cursor:pointer;`;
    const st=document.createElement('strong');
    st.style.cssText='display:flex;align-items:center;gap:6px;font-size:.86rem;';
    st.innerHTML=smIcon(isFraud?'alertTriangle':isOverpay?'info':'checkCircle',14);
@@ -897,11 +952,9 @@ export function setupWorkspace({configured,school}){
    desc.textContent=tg()?(n.body_tg||n.body_ru||''):(n.body_ru||n.body_tg||'');
    item.append(st,desc);
    item.addEventListener('click',()=>{
-    if(!n.is_read){
-     n.is_read=true;
-     notifState.markCloudRead?.([n.id]);
-     renderBell();
-    }
+    if(n.id)notifState.markCloudRead?.([n.id]);
+    notifState.cloudNotifications=(notifState.cloudNotifications||[]).filter(x=>x.id!==n.id);
+    renderBell();
     bellPopover.hidden=true;
     bellBtn.setAttribute('aria-expanded','false');
    });
@@ -925,6 +978,8 @@ export function setupWorkspace({configured,school}){
    desc.textContent=label('Новая заявка на подтверждение аккаунта','Дархости нави тасдиқи аккаунт');
    item.append(st,desc);
    item.addEventListener('click',()=>{
+    rememberDismissedBellIds([accReqKey(req)]);
+    renderBell();
     bellPopover.hidden=true;
     bellBtn.setAttribute('aria-expanded','false');
     document.dispatchEvent(new CustomEvent('sm:open-phase2-panel',{detail:{panelId:'smUsersPanel'}}));
@@ -949,6 +1004,8 @@ export function setupWorkspace({configured,school}){
    desc.textContent=req.summary_text||`${req.class_code||''} · ${label('Заявка на изменение ученика','Дархости тағйири хонанда')}`;
    item.append(st,desc);
    item.addEventListener('click',()=>{
+    rememberDismissedBellIds([stuReqKey(req)]);
+    renderBell();
     bellPopover.hidden=true;
     bellBtn.setAttribute('aria-expanded','false');
     document.dispatchEvent(new CustomEvent('sm:open-phase2-panel',{detail:{panelId:'smStudentsPanel',subtab:'requests'}}));
@@ -958,23 +1015,23 @@ export function setupWorkspace({configured,school}){
  }
  bellBtn.addEventListener('click',ev=>{
   ev.stopPropagation();
-  const nextOpen=bellPopover.hidden;
-  bellPopover.hidden=!nextOpen;
-  bellBtn.setAttribute('aria-expanded',String(nextOpen));
-  if(nextOpen){
+  if(bellPopover.hidden){
+   bellPopover.hidden=false;
+   bellBtn.setAttribute('aria-expanded','true');
+   clampBellPopover();
    const unreadIds=(notifState.cloudNotifications||[]).filter(n=>!n.is_read).map(n=>n.id).filter(Boolean);
    if(unreadIds.length&&typeof notifState.markCloudRead==='function'){
-    for(const n of notifState.cloudNotifications)n.is_read=true;
     notifState.markCloudRead(unreadIds);
-    bellCount.hidden=(notifState.studentRequests.length+notifState.accountVerifications.length)===0;
-    if(!bellCount.hidden)bellCount.textContent=String(notifState.studentRequests.length+notifState.accountVerifications.length);
    }
+  }else{
+   closeBellPopover(true);
   }
  });
+ document.addEventListener('sm:close-bell-popover',()=>closeBellPopover(true));
+ globalThis.window?.addEventListener?.('resize',clampBellPopover);
  document.addEventListener('click',ev=>{
   if(!bellPopover.hidden&&!bellWrap.contains(ev.target)){
-   bellPopover.hidden=true;
-   bellBtn.setAttribute('aria-expanded','false');
+   closeBellPopover(true);
   }
  });
  document.addEventListener('sm:notifications-updated',ev=>{
@@ -985,7 +1042,7 @@ export function setupWorkspace({configured,school}){
  });
  document.addEventListener('sm:cloud-notifications',ev=>{
   const d=ev?.detail||{};
-  if(Array.isArray(d.items))notifState.cloudNotifications=d.items.map(x=>({...x}));
+  if(Array.isArray(d.items))notifState.cloudNotifications=d.items.filter(x=>!x.is_read).map(x=>({...x}));
   if(typeof d.markRead==='function')notifState.markCloudRead=d.markRead;
   renderBell();
  });

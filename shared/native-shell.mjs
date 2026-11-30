@@ -39,7 +39,33 @@ function attachDropdown(details,menu){
  window.addEventListener('resize',position);
  document.addEventListener('click',event=>{if(details.open&&!details.contains(event.target))details.open=false;});
 }
-if(bridge)globalThis.smartMaktabBack=()=>{const openMenu=document.querySelector('details.sm-native-files[open]');if(openMenu){openMenu.open=false;return true;}return !document.dispatchEvent(new Event('sm:native-back',{cancelable:true}));};
+globalThis.smartMaktabBack=()=>{
+ const openMenu=document.querySelector('details.sm-native-files[open]');
+ if(openMenu){openMenu.open=false;return true;}
+ const mobSidebar=document.querySelector('.sm-workspace-shell.sm-doc-mobile-open');
+ if(mobSidebar){
+  const closeBtn=mobSidebar.querySelector('.sm-doc-mobile-close');
+  if(closeBtn)closeBtn.click();else mobSidebar.classList.remove('sm-doc-mobile-open');
+  return true;
+ }
+ const bellPop=document.getElementById('smBellPopover');
+ if(bellPop&&!bellPop.hidden){
+  document.dispatchEvent(new CustomEvent('sm:close-bell-popover'));
+  return true;
+ }
+ if(typeof globalThis.__smCloseReaderModal==='function'){
+  globalThis.__smCloseReaderModal();
+  return true;
+ }
+ if(!document.dispatchEvent(new Event('sm:native-back',{cancelable:true})))return true;
+ const openDialogs=[...document.querySelectorAll('dialog[open]')];
+ if(openDialogs.length){
+  const topDlg=openDialogs[openDialogs.length-1];
+  try{topDlg.close();}catch{topDlg.removeAttribute('open');}
+  return true;
+ }
+ return false;
+};
 
 export function setupUnifiedUpdateMenu(anchor){
  if(!anchor)return null;

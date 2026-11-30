@@ -26,12 +26,56 @@ const shelf=document.createElement('section');shelf.className='teacher-shelf no-
 const shelfHeader=document.createElement('header'),shelfTitle=document.createElement('h2'),shelfAll=document.createElement('button'),shelfList=document.createElement('ul'),shelfEmpty=document.createElement('p');
 shelfAll.type='button';shelfAll.className='button alt';shelfAll.dataset.teacherLibrary='';shelfEmpty.className='small';
 shelfHeader.append(shelfTitle,shelfAll);shelf.append(shelfHeader,shelfEmpty,shelfList);
-const homeDualGrid=document.createElement('div');homeDualGrid.className='sm-home-dual-grid no-print';homeDualGrid.id='smHomeDualGrid';
+const homeDualGrid=document.createElement('div');homeDualGrid.className='sm-right-switcher-card sm-home-dual-grid no-print';homeDualGrid.id='smHomeDualGrid';
 const hubHost=document.createElement('section');
-homeDualGrid.append(hubHost,shelf);
 const homeLeftColEl=document.getElementById('smHomeLeftCol');
-if(homeLeftColEl)homeLeftColEl.append(homeDualGrid);
-else document.querySelector('.sm-shortcuts').before(homeDualGrid);
+const homeRightColEl=document.getElementById('smHomeRightCol');
+const homeFolderHostEl=document.getElementById('smHomeFolderBarHost');
+if(homeLeftColEl)homeLeftColEl.append(hubHost);
+else document.querySelector('.sm-shortcuts').before(hubHost);
+
+const rightSegTabs=document.createElement('div');
+rightSegTabs.className='sm-doc-tabs sm-right-seg-tabs';
+rightSegTabs.setAttribute('role','tablist');
+const tabBooksBtn=document.createElement('button');
+tabBooksBtn.type='button';
+tabBooksBtn.className='sm-doc-tab active';
+tabBooksBtn.dataset.rightTab='books';
+tabBooksBtn.setAttribute('role','tab');
+tabBooksBtn.setAttribute('aria-selected','true');
+const tabFoldersBtn=document.createElement('button');
+tabFoldersBtn.type='button';
+tabFoldersBtn.className='sm-doc-tab';
+tabFoldersBtn.dataset.rightTab='folders';
+tabFoldersBtn.setAttribute('role','tab');
+tabFoldersBtn.setAttribute('aria-selected','false');
+function syncRightSegLabels(){
+ tabBooksBtn.innerHTML=`${smIcon('bookOpen',13)}<span>${text('Китобҳои дарсии ман','Мои учебники')}</span>`;
+ tabFoldersBtn.innerHTML=`${smIcon('folder',13)}<span>${text('Папкаҳои ман ва ҳуҷҷатҳо','Мои папки и документы')}</span>`;
+}
+syncRightSegLabels();
+document.addEventListener('cabinet:language',syncRightSegLabels);
+rightSegTabs.append(tabBooksBtn,tabFoldersBtn);
+homeDualGrid.append(rightSegTabs,shelf);
+if(homeFolderHostEl){
+ homeFolderHostEl.dataset.inSwitcher='1';
+ homeFolderHostEl.hidden=true;
+ homeDualGrid.append(homeFolderHostEl);
+}
+function setRightActiveTab(which){
+ const isBooks=which!=='folders';
+ tabBooksBtn.classList.toggle('active',isBooks);
+ tabBooksBtn.setAttribute('aria-selected',String(isBooks));
+ tabFoldersBtn.classList.toggle('active',!isBooks);
+ tabFoldersBtn.setAttribute('aria-selected',String(!isBooks));
+ shelf.hidden=!isBooks;
+ if(homeFolderHostEl)homeFolderHostEl.hidden=isBooks;
+}
+tabBooksBtn.addEventListener('click',()=>setRightActiveTab('books'));
+tabFoldersBtn.addEventListener('click',()=>setRightActiveTab('folders'));
+if(homeRightColEl)homeRightColEl.append(homeDualGrid);
+else hubHost.after(homeDualGrid);
+
 mountKitobkhonaHub({container:hubHost,orgId:school?.id||'',activePosition:'school-teacher',pdfReader});
 shelfAll.addEventListener('click',()=>showBooks(null,shelfAll));
 
