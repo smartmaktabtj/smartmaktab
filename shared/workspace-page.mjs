@@ -878,6 +878,9 @@ export function setupWorkspace({configured,school}){
   tabFoldersBtn.addEventListener('click',()=>setCenterTab('folders'));
   syncCenterSegLabels();
   homeCenterCol.append(centerCard);
+ }else{
+  homeFolderBarHost.dataset.inSwitcher='1';
+  homeCenterCol.append(homeFolderBarHost);
  }
 
  homeSplitGrid.append(homeLeftCol,homeCenterCol,homeRightCol);
