@@ -609,8 +609,8 @@
             </div>
           </section>
 
-          <!-- 6. ДОКУМЕНТЫ И ШАБЛОНЫ -->
-          <section class="adm-card" data-pane="documents" hidden>
+          <!-- 6. ҲУҶҶАТҲО ВА ҚОЛАБҲО (100% ТОҶИКӢ) -->
+          <section class="adm-card" data-pane="documents" lang="tg" hidden>
             <h2 data-t="tabDocuments"></h2>
             <p class="adm-hint" data-t="docsHint"></p>
 
@@ -625,7 +625,7 @@
                   </label>
                   <label class="adm-field">
                     <span data-t="docTitleRu"></span>
-                    <input id="docCatTitleRu" maxlength="140" placeholder="Планы и отчёты">
+                    <input id="docCatTitleRu" maxlength="140" placeholder="Номи русӣ (ихтиёрӣ)">
                   </label>
                   <label class="adm-field">
                     <span data-t="docIcon"></span>
@@ -642,8 +642,9 @@
                     </span>
                   </label>
                   <div class="adm-wide">
-                    <div class="adm-row" style="margin-bottom:6px">
+                    <div class="adm-row" style="margin-bottom:8px;flex-wrap:wrap">
                       <strong style="font-size:0.86rem" data-t="docPositionsLabel"></strong>
+                      <button type="button" class="btn alt sm" id="docCatPickTeacher" data-t="docPickTeacher">Танҳо Омӯзгор</button>
                       <button type="button" class="btn alt sm" id="docCatPickSchool" data-t="docPickSchool"></button>
                       <button type="button" class="btn alt sm" id="docCatPickMaorif" data-t="docPickMaorif"></button>
                       <button type="button" class="btn alt sm" id="docCatPickRaesat" data-t="docPickRaesat"></button>
@@ -658,7 +659,7 @@
                 </form>
               </details>
 
-              <!-- Подкатегория -->
+              <!-- Зеркатегория -->
               <details class="adm-tree-box" open>
                 <summary data-t="docSubSection"></summary>
                 <form id="docSubForm" class="adm-grid" style="margin-top:10px">
@@ -672,7 +673,7 @@
                   </label>
                   <label class="adm-field">
                     <span data-t="docTitleRu"></span>
-                    <input id="docSubTitleRu" maxlength="140" placeholder="Годовой план">
+                    <input id="docSubTitleRu" maxlength="140" placeholder="Номи русӣ (ихтиёрӣ)">
                   </label>
                   <label class="adm-field">
                     <span data-t="docSort"></span>
@@ -691,7 +692,7 @@
                 </form>
               </details>
 
-              <!-- Шаблон документа + Мини-Word редактор -->
+              <!-- Қолаби ҳуҷҷат + Мини-Word редактор -->
               <details class="adm-tree-box" open>
                 <summary data-t="docTplSection"></summary>
                 <form id="docTplForm" class="adm-grid" style="margin-top:10px">
@@ -705,28 +706,28 @@
                   </label>
                   <label class="adm-field">
                     <span data-t="docTitleTg"></span>
-                    <input id="docTplTitleTg" required maxlength="180" placeholder="Фармоиш оид ба...">
+                    <input id="docTplTitleTg" required maxlength="180" placeholder="Нақшаи тақвимӣ оид ба...">
                   </label>
                   <label class="adm-field">
                     <span data-t="docTitleRu"></span>
-                    <input id="docTplTitleRu" maxlength="180" placeholder="Приказ о...">
+                    <input id="docTplTitleRu" maxlength="180" placeholder="Номи русӣ (ихтиёрӣ)">
                   </label>
                   <label class="adm-field">
                     <span data-t="docDescTg"></span>
-                    <input id="docTplDescTg" maxlength="400">
+                    <input id="docTplDescTg" maxlength="400" placeholder="Шарҳи мухтасар барои корбар...">
                   </label>
                   <label class="adm-field">
                     <span data-t="docLangFilter"></span>
                     <select id="docTplLang">
-                      <option value="both">tg + ru</option>
-                      <option value="tg">tg</option>
-                      <option value="ru">ru</option>
+                      <option value="both">Ҳарду забон (Тоҷикӣ + Русӣ)</option>
+                      <option value="tg">Танҳо Тоҷикӣ</option>
+                      <option value="ru">Танҳо Русӣ</option>
                     </select>
                   </label>
                   <label class="adm-field">
                     <span data-t="docSchoolTypeFilter"></span>
                     <select id="docTplSchoolType">
-                      <option value="all">Ҳама / Все</option>
+                      <option value="all">Ҳамаи намудҳои муассиса</option>
                       <option value="Мактаби миёна">Мактаби миёна</option>
                       <option value="Гимназия">Гимназия</option>
                       <option value="Литсей">Литсей</option>
@@ -737,7 +738,7 @@
                   <label class="adm-field">
                     <span data-t="docShiftFilter"></span>
                     <select id="docTplShift">
-                      <option value="all">Ҳама / Все</option>
+                      <option value="all">Ҳамаи бастҳо</option>
                       <option value="1">1 баст</option>
                       <option value="2">2 баст</option>
                     </select>
@@ -774,8 +775,34 @@
                     </span>
                   </label>
                   <div class="adm-wide">
-                    <small style="display:block;margin-bottom:4px;color:var(--sub)" data-t="docTplPosHint"></small>
+                    <div class="adm-row" style="margin-bottom:6px;flex-wrap:wrap;justify-content:space-between">
+                      <strong style="font-size:0.86rem" data-t="docTplPosHint"></strong>
+                      <div class="adm-row" style="margin-top:0;flex-wrap:wrap">
+                        <button type="button" class="btn alt sm" id="docTplPickTeacher">Танҳо Омӯзгор</button>
+                        <button type="button" class="btn alt sm" id="docTplPickSchool">Мактаб (20)</button>
+                        <button type="button" class="btn alt sm" id="docTplPickMaorif">Шӯъбаи маориф (2)</button>
+                        <button type="button" class="btn alt sm" id="docTplPickRaesat">Раёсати маориф (2)</button>
+                        <button type="button" class="btn alt sm" id="docTplPickClear">Аз категория гирифтан (тоза)</button>
+                      </div>
+                    </div>
+                    <div id="docTplEffectivePosSummary" class="adm-doc-effective-pos"></div>
                     <div id="docTplPositionsBox" class="adm-pos-grid"></div>
+                  </div>
+                  <div class="adm-wide adm-subjects-card" id="docTplSubjectsSection" hidden>
+                    <div class="adm-subjects-head">
+                      <div>
+                        <strong>Фанни омӯзгор (интихоби фан ҳатмист *)</strong>
+                        <p class="adm-subjects-hint">Барои нашри ҳуҷҷат ба вазифаи «Омӯзгор» ҳатман фан(ҳо)-и дахлдорро интихоб кунед — ҳар як омӯзгор танҳо маводи фанни худро мебинад ва ҳуҷҷатҳои фанҳои дигар ба ӯ нишон дода намешаванд.</p>
+                      </div>
+                      <span class="pill" id="docTplSubjectsCountBadge">Интихоб шуд: 0 фан</span>
+                    </div>
+                    <div class="adm-subjects-toolbar">
+                      <input id="docTplSubjectSearch" type="search" placeholder="Ҷустуҷӯи фан (масалан: Математика, Физика, Забони тоҷикӣ)..." maxlength="80">
+                      <button type="button" class="btn alt sm" id="docTplPickAllSubjects">Ҳамаи фанҳо (умумӣ)</button>
+                      <button type="button" class="btn alt sm" id="docTplClearSubjects">Тоза кардан</button>
+                    </div>
+                    <div id="docTplSubjectsBox" class="adm-subjects-grid"></div>
+                    <p id="docTplSubjectsError" class="adm-subjects-error" hidden>Интихоби фанни омӯзгор ҳатмист! Лутфан пеш аз нашри ҳуҷҷат ҳадди ақал як фанро интихоб намоед.</p>
                   </div>
                   <div class="adm-wide adm-docx-import-bar">
                     <label class="adm-field" style="flex:1">
@@ -788,7 +815,7 @@
                       <strong id="docTplPdfStatus" style="display:inline-flex;align-items:center;gap:6px;">PDF / Скан</strong>
                       <div id="docTplPdfMeta" style="font-size:0.84rem;opacity:.9;margin-top:3px"></div>
                     </div>
-                    <button type="button" class="btn alt sm" id="docTplPdfPreviewBtn"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Пешнамоиш / Просмотр</span></button>
+                    <button type="button" class="btn alt sm" id="docTplPdfPreviewBtn"><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg><span>Пешнамоиш</span></button>
                   </div>
                   <div class="adm-wide">
                     <div id="docTplEditorHost" class="adm-doc-editor-host"></div>
@@ -804,12 +831,16 @@
             <h3 class="adm-subhead" data-t="docCatalogTreeTitle"></h3>
             <div class="adm-filters">
               <label class="adm-field">
-                <span data-t="colPosition"></span>
+                <span>Филтри вазифа</span>
                 <select id="docCatalogPosFilter"></select>
               </label>
               <label class="adm-field">
-                <span data-t="filterSearch"></span>
-                <input id="docCatalogSearch" type="search" maxlength="100">
+                <span>Филтри фанни омӯзгор</span>
+                <select id="docCatalogSubjectFilter"></select>
+              </label>
+              <label class="adm-field">
+                <span>Ҷустуҷӯи ном</span>
+                <input id="docCatalogSearch" type="search" maxlength="100" placeholder="Номи категория ё ҳуҷҷат...">
               </label>
               <div class="adm-row" style="margin-top:0">
                 <button type="button" class="btn alt" id="docCatalogRefreshBtn" data-t="reload"></button>

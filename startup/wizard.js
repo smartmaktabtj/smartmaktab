@@ -817,6 +817,17 @@ $('loginForm')?.addEventListener('submit',async ev=>{
    writeStoreItem('smartmaktab.cloud.last_org.v1',primaryMem.organization_id);
 
    const profDetails=ctx?.profile?.profile_details||{};
+   const teacherProfFromCloud=primaryMem.position_profiles?.['school-teacher']||{};
+   const cloudTeacherTeaching=Array.isArray(profDetails.teacherTeaching)&&profDetails.teacherTeaching.length
+    ?profDetails.teacherTeaching
+    :(Array.isArray(teacherProfFromCloud.teacherTeaching)?teacherProfFromCloud.teacherTeaching:[]);
+   const cloudTeacherClasses=Array.isArray(profDetails.teacherClasses)
+    ?profDetails.teacherClasses
+    :(Array.isArray(teacherProfFromCloud.teacherClasses)?teacherProfFromCloud.teacherClasses:[]);
+   const cloudTeacherLang=profDetails.teacherLanguage||teacherProfFromCloud.teacherLanguage||'tg';
+   const cloudTeacherSubjects=Array.isArray(profDetails.teacherSubjects)&&profDetails.teacherSubjects.length
+    ?profDetails.teacherSubjects
+    :[...new Set(cloudTeacherTeaching.map(x=>x?.subject).filter(Boolean))];
    const savedProf={
     fullName:ctx?.profile?.full_name||'',
     loginName:ctx?.profile?.login_name||displayLoginIdentifier(email),
@@ -836,6 +847,10 @@ $('loginForm')?.addEventListener('submit',async ev=>{
      otherLanguage:profDetails.otherLanguage||'',
     },
     methodGroups:Array.isArray(profDetails.methodGroups)?profDetails.methodGroups:[],
+    teacherTeaching:cloudTeacherTeaching,
+    teacherClasses:cloudTeacherClasses,
+    teacherLanguage:cloudTeacherLang,
+    teacherSubjects:cloudTeacherSubjects,
     customMethodName:primaryMem.custom_method_name||'',
     includeAliya:Boolean(primaryMem.aliya_enabled),
     positions:primaryMem.position_profiles||{},
@@ -847,6 +862,12 @@ $('loginForm')?.addEventListener('submit',async ev=>{
     canReviewVerifications:Boolean(ctx?.is_super_admin)||(primaryMem.kind==='education_authority'?primaryMem.verification_status==='verified':(primaryMem.verification_status==='verified'&&canPositionVerifySchoolStaff(primaryMem.primary_position))),
    };
    writeStoreItem(profileStorageKey,JSON.stringify(savedProf));
+   if(uniquePos.includes('school-teacher')&&cloudTeacherTeaching.length){
+    const teacherKey=`smartmaktab.demo.teacher.v1.${primaryMem.organization_id}`;
+    const teacherJson=JSON.stringify({language:cloudTeacherLang,teaching:cloudTeacherTeaching,classes:cloudTeacherClasses});
+    writeStoreItem(teacherKey,teacherJson);
+    try{sessionStorage.setItem(teacherKey,teacherJson);}catch{}
+   }
 
    const targetRow=roster.get(roles[0].id);
    const targetLang='tg';
@@ -1135,10 +1156,34 @@ $('begin').addEventListener('click',async()=>{
   }
   const fullName=[state.person.last,state.person.first,state.person.middle].filter(Boolean).join(' ').trim();
   const methodGroups=hasMethodGroupsRole()?(state.methodGroups||[]):[];
-  const profileDetails={...state.person,methodGroups};
+  const hasTeacherRole=state.primary==='school-teacher'||state.extras.includes('school-teacher');
+  const teacherData=hasTeacherRole?(dataForRole('school-teacher')||{}):{};
+  const teacherTeaching=Array.isArray(teacherData.teaching)?teacherData.teaching:[];
+  const teacherClasses=Array.isArray(teacherData.classes)?teacherData.classes:[];
+  const teacherLanguage=teacherData.language||lang||'tg';
+  const teacherSubjects=[...new Set(teacherTeaching.map(x=>x?.subject).filter(Boolean))];
+  const profileDetails={
+   ...state.person,
+   methodGroups,
+   ...(hasTeacherRole?{teacherTeaching,teacherClasses,teacherLanguage,teacherSubjects}:{}),
+  };
   const positionProfiles=Object.fromEntries(
-   state.extras.map(id=>[id,{usePrimary:true,...state.person}])
+   state.extras.map(id=>[id,{
+    usePrimary:true,
+    ...state.person,
+    ...(id==='school-teacher'?{teacherTeaching,teacherClasses,teacherLanguage,teacherSubjects}:{}),
+   }])
   );
+  if(state.primary==='school-teacher'){
+   positionProfiles['school-teacher']={
+    usePrimary:true,
+    ...state.person,
+    teacherTeaching,
+    teacherClasses,
+    teacherLanguage,
+    teacherSubjects,
+   };
+  }
 
   let targetSchoolId=state.creatingNewSchool?'':state.school;
   let newSchoolPayload=null;
@@ -1310,6 +1355,7 @@ $('begin').addEventListener('click',async()=>{
    loginName:loginVal,
    person:{...state.person},
    methodGroups,
+   ...(hasTeacherRole?{teacherTeaching,teacherClasses,teacherLanguage,teacherSubjects}:{}),
    customMethodName:state.customMethodName,
    includeAliya:state.includeAliya,
    positions:positionProfiles,

@@ -146,6 +146,7 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
           category_id: b.p_category_id,
           subcategory_id: b.p_subcategory_id,
           position_codes: b.p_position_codes || [],
+          target_subjects: b.p_target_subjects || [],
           title_tg: b.p_title_tg,
           title_ru: b.p_title_ru || '',
           description_tg: b.p_description_tg || '',
@@ -229,11 +230,19 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
 
     await page.locator('#docTplTitleTg').fill('Ҳисоботи солонаи фаннӣ');
     await page.locator('#docTplStrictNative').uncheck();
+    // Mandatory teacher subject check: saving without subject shows error and does not publish
+    await page.locator('#docTplSaveBtn').click();
+    await page.locator('#docTplSubjectsError:not([hidden])').waitFor();
+    assert.equal(tpls.length, 0);
+
+    // Select Mathematics subject and publish
+    await page.locator('#docTplSubjectsBox input[value="mathematics"]').check();
     await page.locator('#docTplSaveBtn').click();
 
     await page.waitForFunction(() => (document.getElementById('docCatalogTree')?.textContent || '').includes('Ҳисоботи солонаи фаннӣ'));
     assert.equal(storageSaveCalls, 1);
     assert.ok(tpls.length === 1 && tpls[0].storage_path.includes('v1.html.gz'));
+    assert.deepEqual(tpls[0].target_subjects, ['mathematics']);
     assert.match(tpls[0].content_json.html, /\{\{school\.name\}\}/);
     assert.match(tpls[0].content_json.html, /Қ/);
 
@@ -247,6 +256,7 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
     await page.locator('#docTplPdfBox:not([hidden])').waitFor();
     assert.equal(await page.locator('#docTplFormat').inputValue(), 'pdf');
     await page.locator('#docTplTitleTg').fill('Скан-фармоиши №15');
+    await page.locator('#docTplSubjectsBox input[value="mathematics"]').check();
     await page.locator('#docTplSaveBtn').click();
     await page.waitForFunction(() => (document.getElementById('docCatalogTree')?.textContent || '').includes('Скан-фармоиши №15'));
     assert.equal(pdfSaveCalls, 1);
