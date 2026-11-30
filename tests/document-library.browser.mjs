@@ -113,6 +113,7 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
         const row = {
           id,
           position_codes: b.p_position_codes || [],
+          target_subjects: b.p_target_subjects || [],
           title_tg: b.p_title_tg,
           title_ru: b.p_title_ru || '',
           icon: b.p_icon || '📁',
@@ -129,6 +130,7 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
         const row = {
           id,
           category_id: b.p_category_id,
+          target_subjects: b.p_target_subjects || [],
           title_tg: b.p_title_tg,
           title_ru: b.p_title_ru || '',
           sort_order: b.p_sort_order ?? 100,
@@ -202,17 +204,27 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
     await page.locator('.adm-tabs button[data-tab="documents"]').click();
     await page.locator('#docCatForm').waitFor();
 
-    // 1. Create Category for Teacher
+    // 1. Create Category for Teacher (requires mandatory subject selection)
     await page.locator('#docCatTitleTg').fill('Ҳуҷҷатҳои таълимӣ');
     await page.locator('#docCatTitleRu').fill('Учебные документы');
     await page.locator('#docCatPositionsBox input[value="school-teacher"]').check();
     await page.locator('#docCatSaveBtn').click();
+    await page.locator('#docCatSubjectsError:not([hidden])').waitFor();
+    assert.equal(cats.length, 0);
+    await page.locator('#docCatSubjectsBox input[value="mathematics"]').check();
+    await page.locator('#docCatSaveBtn').click();
     await page.waitForFunction(() => document.querySelectorAll('#docSubCatSelect option').length >= 1);
+    assert.deepEqual(cats[0].target_subjects, ['mathematics']);
 
-    // 2. Create Subcategory
+    // 2. Create Subcategory (requires mandatory subject selection for teacher category)
     await page.locator('#docSubTitleTg').fill('Ҳисоботҳои синфӣ');
     await page.locator('#docSubSaveBtn').click();
+    await page.locator('#docSubSubjectsError:not([hidden])').waitFor();
+    assert.equal(subs.length, 0);
+    await page.locator('#docSubSubjectsBox input[value="mathematics"]').check();
+    await page.locator('#docSubSaveBtn').click();
     await page.waitForFunction(() => document.querySelectorAll('#docTplSubSelect option').length >= 1);
+    assert.deepEqual(subs[0].target_subjects, ['mathematics']);
 
     // 3. Import .docx into Mini-Word Editor, press Tajik button Қ and insert {{school.name}} tag
     const docxBytes = buildSimpleDocxBytes('Нақшаи омӯзгор', ['№', 'Фан', 'Соат'], [
