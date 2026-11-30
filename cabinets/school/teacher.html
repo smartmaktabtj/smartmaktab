@@ -717,7 +717,7 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   .sm-prof-ownership-footer{margin:18px 0 4px!important;padding-top:12px;border-top:1px dashed var(--line);font-size:.76rem;color:var(--muted);text-align:center}
 
   /* Teacher Left-Column Dual Stack (#smKitobkhonaHub + #teacherShelf) & Kitobkhona Feed Hub */
-  .sm-home-dual-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch;min-height:0;margin:0}
+  .sm-home-dual-grid{display:flex;flex-direction:column;gap:10px;min-height:0;margin:0}
   .sm-home-dual-grid>#teacherShelf{border-top:0;margin:0;padding:11px 14px;background:var(--paper,#fff);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0;max-height:280px;box-shadow:var(--sm-shadow-xs)}
   [data-theme="dark"] .sm-home-dual-grid>#teacherShelf{background:#1b2a24;border-color:var(--line)}
   .sm-home-dual-grid>#teacherShelf>header h2{font-size:1.02rem}
@@ -732,9 +732,9 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   [data-theme="dark"] .sm-book-move-btn{background:#15231d;border-color:#355044;color:#9fbdb0}
   .teacher-book-actions{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;flex-shrink:0}
 
-  .sm-kitobkhona-hub{background:var(--paper,#fff);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;height:calc(100dvh - 104px);min-height:500px;max-height:860px;flex:none;overflow:hidden;box-shadow:var(--sm-shadow-xs)}
+  .sm-kitobkhona-hub{background:var(--paper,#fff);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-height:480px;max-height:860px;flex:none;overflow:hidden;box-shadow:var(--sm-shadow-xs)}
   [data-theme="dark"] .sm-kitobkhona-hub{background:#1b2a24;border-color:var(--line)}
-  .sm-home-dual-grid .sm-kitobkhona-hub{height:calc(100dvh - 340px);min-height:380px;max-height:620px}
+  .sm-home-dual-grid .sm-kitobkhona-hub{min-height:320px;max-height:560px}
   .sm-hub-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
   .sm-hub-header h2{margin:0;font-size:1.06rem;font-weight:760;letter-spacing:-.02em;display:inline-flex;align-items:center;gap:8px;color:var(--ink)}
   .sm-hub-header h2 .sm-ico{color:var(--brand)}
@@ -790,6 +790,20 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   .sm-hub-article-body p{margin:0}
   .sm-hub-article-foot{display:flex;justify-content:flex-end;padding-top:8px;border-top:1px solid var(--line)}
 
+  /* Desktop Zero-Outer-Scroll Full-Viewport 50/50 Home Split */
+  @media (min-width:900px) and (min-height:540px){
+    .sm-app-layout .frame:has(>article[data-sm-screen=""]){display:flex;flex-direction:column;overflow:hidden;padding-top:12px;padding-bottom:12px}
+    .sm-app-layout article[data-sm-screen=""]{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+    .sm-app-layout article[data-sm-screen=""]>#smHomeLayout,.sm-app-layout article[data-sm-screen=""] #smHomeMain{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+    .sm-app-layout article[data-sm-screen=""] .sm-home-split-grid{flex:1 1 0;min-height:0;align-items:stretch}
+    .sm-app-layout article[data-sm-screen=""] .sm-home-left-col{min-height:0;overflow:hidden}
+    .sm-app-layout article[data-sm-screen=""] .sm-home-left-col>section{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+    .sm-app-layout article[data-sm-screen=""] .sm-kitobkhona-hub{flex:1 1 0;height:100%;min-height:0;max-height:none}
+    .sm-app-layout article[data-sm-screen=""] .sm-home-dual-grid{flex:1 1 0;min-height:0}
+    .sm-app-layout article[data-sm-screen=""] .sm-home-dual-grid>section:first-child{flex:3 1 0;min-height:0}
+    .sm-app-layout article[data-sm-screen=""] .sm-home-dual-grid>#teacherShelf{flex:2 1 0;min-height:0;max-height:none}
+    .sm-app-layout article[data-sm-screen=""] .sm-home-right-col{min-height:0;overflow-y:auto;padding-inline-end:2px;scrollbar-width:thin}
+  }
   @media (max-width:899px){
     .sm-home-split-grid{grid-template-columns:minmax(0,1fr);gap:14px}
     .sm-home-right-col{order:1}
