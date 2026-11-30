@@ -699,9 +699,9 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   }
 
   /* Home 3-Column Full-Height Split: Left = Narrow Real Kitobkhona, Center = Textbooks & Folders, Right = Compact Module Buttons */
-  .sm-home-split-grid{display:grid;grid-template-columns:minmax(310px,385px) minmax(260px,1fr) minmax(205px,265px);gap:13px;align-items:stretch;min-height:0}
+  .sm-home-split-grid{display:grid;grid-template-columns:clamp(270px,24vw,390px) minmax(240px,1fr) clamp(195px,17vw,265px);gap:13px;align-items:stretch;min-height:0}
   @media (min-width:900px) and (max-width:1240px){
-    .sm-workspace-shell:not(.sm-doc-collapsed):has(>#smDocSidebar:not([hidden])) .sm-home-split-grid{grid-template-columns:minmax(270px,335px) minmax(215px,1fr) minmax(185px,225px);gap:10px}
+    .sm-workspace-shell:not(.sm-doc-collapsed):has(>#smDocSidebar:not([hidden])) .sm-home-split-grid{grid-template-columns:minmax(255px,315px) minmax(215px,1fr) minmax(180px,215px);gap:10px}
   }
   .sm-home-left-col,.sm-home-center-col,.sm-home-right-col{min-width:0;display:flex;flex-direction:column;gap:8px}
 
