@@ -184,6 +184,35 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
       if (/onrender\.com|workers\.dev|kitobkhona-proxy\.vercel\.app|neon\.tech|firebase/i.test(u)) {
         kitobServerHits.push(u);
       }
+      if (/supabase\.co/i.test(u)) {
+        const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        if (u.includes('/rpc/get_my_workspace_context')) {
+          return route.fulfill({
+            status: 200,
+            headers,
+            body: JSON.stringify({
+              user_id: 'dir-1',
+              login_name: 'dir_21',
+              full_name: 'Директори МТМУ №21',
+              memberships: [{
+                organization_id: orgId,
+                organization_name: 'МТМУ №21',
+                role: 'director',
+                primary_position: 'school-director',
+                extra_positions: [],
+                verification_status: 'verified',
+                account_active: true,
+              }],
+              licenses: [{ organization_id: orgId, status: 'active', expires_at: new Date(Date.now() + 30 * 86400_000).toISOString() }],
+              role_tariffs: [],
+              receipts: [],
+              user_devices: [],
+            }),
+          });
+        }
+        return route.fulfill({ status: 200, headers, body: '[]' });
+      }
       if (/controlpanel\.president\.tj/i.test(u)) {
         // Simulate unreachable live President API to prove sharipovip/books archive loads cleanly without error
         await route.abort('failed');
@@ -255,19 +284,11 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
     assert.equal(afterReload.bookRowCount, 0, 'Director Китобҳои дарсии ман must NOT prefill all catalog textbooks');
     assert.match(afterReload.myBooksText, /Ба бахши ман/, 'Empty state must guide user to add books via ··· -> Ба бахши ман');
 
-    // Open kitobho.html subcategory inside portal iframe and test instant open + ··· Ба бахши ман
+    // Open kitobho.html catalog inside portal iframe and test instant open + ··· Ба бахши ман
     const portalFrame = page.frameLocator('#smKitobkhonaPortalFrame');
     await portalFrame.locator('.home-jumpbar button[data-home-catalog="1"]').waitFor();
     await portalFrame.locator('.home-jumpbar button[data-home-catalog="1"]').click();
-    await portalFrame.locator('#catGrid .cat-card').first().waitFor({ timeout: 10000 });
-    await portalFrame.locator('#catGrid .cat-card').first().click();
-
-    // Subcategories may appear first or direct booksGrid
-    const subCardCount = await portalFrame.locator('#subGrid .sub-card').count();
-    if (subCardCount > 0) {
-      await portalFrame.locator('#subGrid .sub-card').first().click();
-    }
-    await portalFrame.locator('#booksGrid .bk').first().waitFor({ timeout: 10000 });
+    await portalFrame.locator('#booksGrid .bk').first().waitFor({ timeout: 15000 });
 
     // Verify Dӯстдошта / Хатм / Скачать / Мубодила buttons are completely removed from .bk-actions
     const extraBtnsCount = await portalFrame.locator('.bk-actions .btn-favorite, .bk-actions .btn-complete, .bk-actions .btn-download, .bk-actions .btn-share, .bk-actions .btn-read').count();

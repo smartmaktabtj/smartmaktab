@@ -216,12 +216,9 @@ test('Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag ba
     await page.waitForFunction(() => document.querySelectorAll('#docSubCatSelect option').length >= 1);
     assert.deepEqual(cats[0].target_subjects, ['mathematics']);
 
-    // 2. Create Subcategory (requires mandatory subject selection for teacher category)
+    // 2. Create Subcategory (automatically inherits mathematics from parent teacher category)
     await page.locator('#docSubTitleTg').fill('Ҳисоботҳои синфӣ');
-    await page.locator('#docSubSaveBtn').click();
-    await page.locator('#docSubSubjectsError:not([hidden])').waitFor();
-    assert.equal(subs.length, 0);
-    await page.locator('#docSubSubjectsBox input[value="mathematics"]').check();
+    assert.equal(await page.locator('#docSubSubjectsBox input[value="mathematics"]').isChecked(), true);
     await page.locator('#docSubSaveBtn').click();
     await page.waitForFunction(() => document.querySelectorAll('#docTplSubSelect option').length >= 1);
     assert.deepEqual(subs[0].target_subjects, ['mathematics']);
