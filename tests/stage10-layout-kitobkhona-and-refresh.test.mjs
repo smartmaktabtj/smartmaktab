@@ -17,7 +17,7 @@ test('Stage 10: Director refresh splash guard, empty-by-default Китобҳои
 
   // 1. Pre-boot splash never prematurely fires at 3200ms before window.load, and restores data-theme synchronously
   assert.doesNotMatch(directorHtml, /setTimeout\(function\(\)\{document\.documentElement\.classList\.add\("sm-workspace-ready"\);\},3200\)/);
-  assert.match(directorHtml, /localStorage\.getItem\("smartmaktab\.theme"\)/);
+  assert.match(directorHtml, /localStorage\.getItem\("smartmaktab\.theme\.v1"\)/);
   assert.match(directorHtml, /window\.addEventListener\("load",done,\{once:true\}\)/);
 
   // 2. Cloud UUID refresh stays configured on Home (never drops to Анкета директора)

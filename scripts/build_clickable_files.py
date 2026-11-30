@@ -40,7 +40,7 @@ def assemble():
         bundles[entry]=js
     preboot_js=(
         '(function(){'
-        'try{var t=localStorage.getItem("smartmaktab.theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}'
+        'try{var t=localStorage.getItem("smartmaktab.theme.v1")||localStorage.getItem("smartmaktab.theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}'
         'var done=function(){setTimeout(function(){document.documentElement.classList.add("sm-workspace-ready");},8000);};'
         'if(document.readyState==="complete")done();else window.addEventListener("load",done,{once:true});'
         '})();'

@@ -244,7 +244,7 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
 
     await page.addInitScript((oid) => {
       if (window !== window.top) return;
-      localStorage.setItem('smartmaktab.theme', 'dark');
+      localStorage.setItem('smartmaktab.theme.v1', 'dark');
       localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({
         access_token: 'mock_dir_jwt',
         user: { id: 'dir-1', email: 'dir@smartmaktab.tj' },
