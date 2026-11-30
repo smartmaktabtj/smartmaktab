@@ -267,7 +267,8 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
 
     const afterReload = await page.evaluate(() => {
       const art = document.querySelector('article[data-sm-screen]');
-      const settingsHidden = document.getElementById('workspaceSettings')?.hidden;
+      const wsEl = document.getElementById('workspaceSettings');
+      const settingsHidden = !wsEl || getComputedStyle(wsEl).display === 'none';
       const theme = document.documentElement.dataset.theme;
       const myBooksText = document.querySelector('.sm-center-books-list')?.innerText || '';
       const bookRowCount = document.querySelectorAll('.sm-center-book-row').length;
