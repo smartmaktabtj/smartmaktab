@@ -937,11 +937,12 @@ test('Stage 5: cabinet pre-boot splash, collapsed profile accordions + language 
 
     // 2. Profile & Settings: all accordions collapsed by default + language checkboxes instead of text box
     await page.locator('#workspaceSettingsToggle').click();
-    await page.locator('#smUnifiedProfileCard').waitFor({ state: 'visible' });
+    await page.locator('#workspaceSettings').waitFor({ state: 'visible' });
     const openAccordions = await page.locator('details[data-acc-target][open]').count();
     assert.equal(openAccordions, 0, 'all profile accordions must be collapsed by default');
 
     await page.locator('details[data-acc-target="smUnifiedProfileCard"] > summary').click();
+    await page.locator('#smUnifiedProfileCard').waitFor({ state: 'visible' });
     const langCheckCount = await page.locator('#profLangsGroup input[type="checkbox"]').count();
     assert.ok(langCheckCount >= 4, 'profLangsGroup must render language checkboxes');
 

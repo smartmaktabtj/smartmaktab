@@ -170,6 +170,7 @@ test('teacher marks multiple workplaces and class profiles stay separate across 
   assert.equal(await page.locator('#workspaceSchool').textContent(),'МТМУ № 4');
   await settings('9Б','ru');
   assert.equal(await page.locator('#profileClasses').textContent(),'9Б · Технологияи иттилоотӣ');
+  await page.locator('details[data-acc-target="teacherWorkplaces"] > summary').click();
   await page.locator('#teacherSchoolLinks a').click();
   await page.waitForURL(`**/teacher.html?school=${TEST_SCHOOL_UUID_1}&lang=tg`);
   await page.locator('#workspaceSettingsToggle').click();

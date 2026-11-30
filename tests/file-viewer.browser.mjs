@@ -90,6 +90,7 @@ test('standalone start opens the primary job, remembers selected schools, and sw
   await cabinet.locator('#libraryProfile input[type=checkbox]').first().check();
   await cabinet.locator('#libraryProfile').getByRole('button',{name:'Сабти профил'}).click();
   await cabinet.locator('#workspaceSettingsToggle').click();
+  await cabinet.locator('details[data-acc-target="libraryProfilePanel"] > summary').click();
   await cabinet.locator('#librarySummary').waitFor();
   await cabinet.locator('#workspaceSwitch').selectOption('school-teacher');
   assert.equal(await cabinet.locator('#selectedSchool').textContent(),'МТМУ № 1');
