@@ -722,13 +722,13 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
   .sm-right-seg-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;background:var(--surface-alt,#f4faf7);border:1px solid var(--line,#c8ddd1);border-radius:10px;padding:3px;flex:none}
   [data-theme="dark"] .sm-right-seg-tabs{background:#13211b;border-color:#355044}
   .sm-right-seg-tabs .sm-doc-tab{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 8px;font-size:.78rem}
-  .sm-right-switcher-card>#teacherShelf{border:0;margin:0;padding:2px 0 0;background:transparent;box-shadow:none;display:flex;flex-direction:column;flex:1 1 0;min-height:0}
+  .sm-right-switcher-card>#teacherShelf{border:0;margin:0;padding:2px 0 0;background:transparent;box-shadow:none;display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
   .sm-right-switcher-card>#teacherShelf[hidden]{display:none!important}
   .sm-right-switcher-card>#teacherShelf>header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
   .sm-right-switcher-card>#teacherShelf>header h2{font-size:.94rem;margin:0}
   .sm-right-switcher-card>#teacherShelf>header .button{min-height:29px;padding:3px 9px;font-size:.76rem}
-  .sm-right-switcher-card>#teacherShelf>ul{grid-template-columns:minmax(0,1fr);margin:6px 0 0;flex:1 1 0;min-height:0;overflow-y:auto;align-content:start;padding-inline-end:2px;scrollbar-width:thin;gap:6px}
-  .sm-right-switcher-card>#smHomeFolderBarHost{flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  .sm-right-switcher-card>#teacherShelf>ul{grid-template-columns:minmax(0,1fr);margin:6px 0 0;flex:0 1 auto;min-height:0;overflow-y:auto;align-content:start;padding-inline-end:2px;scrollbar-width:thin;gap:6px}
+  .sm-right-switcher-card>#smHomeFolderBarHost{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
   .sm-right-switcher-card>#smHomeFolderBarHost[hidden]{display:none!important}
   .sm-doc-main-folders{display:flex;flex-direction:column;gap:8px}
   .sm-doc-main-folders-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -875,6 +875,7 @@ tr.sm-stu-row-delpending td{opacity:.65;text-decoration:line-through}
     .sm-app-layout article[data-sm-screen=""] .sm-kitobkhona-hub{flex:1 1 0;height:100%;min-height:0;max-height:none}
     .sm-app-layout article[data-sm-screen=""] .sm-home-right-col{min-height:0;overflow-y:auto;overflow-x:hidden;padding-inline-end:2px;scrollbar-width:thin}
     .sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card.sm-home-dual-grid{flex:1 1 0;min-height:0;overflow:hidden}
+    .sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card>#teacherShelf,.sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card>#teacherShelf>ul,.sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card>#smHomeFolderBarHost{flex:1 1 0;min-height:0}
   }
   @media (max-width:899px){
     .sm-home-split-grid{grid-template-columns:minmax(0,1fr);gap:12px}
