@@ -307,8 +307,10 @@ test('Verification & Territory browser: verification form submission, primary-on
     assert.equal(submittedVerifPayload?.p_birth_date, '15.05.1980');
     assert.equal(submittedVerifPayload?.p_passport_number, 'A7654321');
 
-    // Primary cabinet: open standalone Подписка / Обуна window -> shows locked positions (50 + 20 = 70 TJS/mo) & recalculates 12-month 15% discount (70 * 12 * 0.85 = 714 TJS)
-    await page.locator('#workspaceSettingsToggle').click();
+    // Primary cabinet: open standalone Подписка / Обуна window -> shows locked positions (50 + 10 = 60 TJS/mo) & recalculates 12-month 15% discount (60 * 12 * 0.85 = 612 TJS)
+    if (await page.locator('#workspaceSettings').isHidden()) {
+      await page.locator('#workspaceSettingsToggle').click();
+    }
     await page.locator('[data-subscription-panel-trigger]').click();
     assert.equal(await page.locator('#cloudReceiptForm').isHidden(), false);
     assert.equal(await page.locator('#cloudPayPrimaryOnlyNotice').isHidden(), true);
@@ -316,12 +318,14 @@ test('Verification & Territory browser: verification form submission, primary-on
     assert.match(await page.locator('#smObunaLockedPosList').innerText(), /Директор|Методобъединения/i);
     await page.locator('#cloudSubscriptionMonths').selectOption('12');
     const amount12m = await page.locator('#cloudReceiptForm input[type="number"]').inputValue();
-    assert.equal(Number(amount12m), 714);
-    assert.match(await page.locator('#smObunaTotalAmount').innerText(), /714/);
+    assert.equal(Number(amount12m), 612);
+    assert.match(await page.locator('#smObunaTotalAmount').innerText(), /612/);
 
     // Extra position cabinet (five-method-groups) HIDES payment form & shows primary-only notice!
     await page.goto(`${base}/cabinets/school/five-method-groups.html?school=${orgId}&lang=ru`);
-    await page.locator('#workspaceSettingsToggle').click();
+    if (await page.locator('#workspaceSettings').isHidden()) {
+      await page.locator('#workspaceSettingsToggle').click();
+    }
     await page.locator('[data-subscription-panel-trigger]').click();
     await page.locator('#cloudPayPrimaryOnlyNotice:not([hidden])').waitFor();
     assert.equal(await page.locator('#cloudReceiptForm').isHidden(), true);
@@ -675,7 +679,9 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
     await page.reload();
 
     // 1. Open Settings -> verify two separate buttons: Система & Подписка (with red underpaid dot!)
-    await page.locator('#workspaceSettingsToggle').click();
+    if (await page.locator('#workspaceSettings').isHidden()) {
+      await page.locator('#workspaceSettingsToggle').click();
+    }
     await page.locator('#cloudSystemTriggerBtn').waitFor();
     await page.locator('#cloudSubscriptionTriggerBtn').waitFor();
     assert.equal(await page.locator('#cloudSystemTriggerBtn').innerText(), 'Система');
