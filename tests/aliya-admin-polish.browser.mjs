@@ -929,9 +929,11 @@ test('Stage 5: cabinet pre-boot splash, collapsed profile accordions + language 
     page.on('pageerror', e => errors.push(String(e)));
 
     await mockSupabaseRoutes(page, { isSuperAdmin: false, aliyaEnabled: false });
-    await homeView(page, `${base}/cabinets/school/teacher.html`);
+    await page.goto(`${base}/cabinets/school/teacher.html?school=demo-a&lang=tg`);
+    await homeView(page);
 
     // 1. Pre-boot splash sets html.sm-workspace-ready once workspace boots
+    await page.waitForFunction(() => document.documentElement.classList.contains('sm-workspace-ready'));
     const isReady = await page.evaluate(() => document.documentElement.classList.contains('sm-workspace-ready'));
     assert.equal(isReady, true);
 
