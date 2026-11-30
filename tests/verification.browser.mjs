@@ -741,7 +741,9 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
 
     await page.locator('[data-tab="payments"]').click();
     await page.locator('#admUnderpaidSection:not([hidden])').waitFor();
-    assert.match(await page.locator('#underpaidTbody').innerText(), /TX-SHORT-10/);
+    const underpaidTxt = await page.locator('#underpaidTbody').innerText();
+    assert.match(underpaidTxt, /karimova_short/);
+    assert.match(underpaidTxt, /(?:Намерасад|Не хватает):\s*5/i);
 
     await page.locator('[data-tab="documents"]').click();
     await page.locator('#docCatPositionsBox input[value="school-teacher"]').check();

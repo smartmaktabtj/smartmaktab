@@ -3264,4 +3264,9 @@ window.addEventListener('storage',e=>{if(e.key==='kk_profile_cache')applySocialB
   window.autoCheckCacheControl = function () {};
   window.showUpdateBanner = function () {};
   window.initFirebaseMessaging = function () {};
+  window.getActiveAnnouncement = async function () { return null; };
+  window.getAdminQuotes = async function () { return []; };
+  window.getBookStatsBatch = async function () { return {}; };
+  window.rateBook = async function () { return null; };
+  window.getBookRating = async function () { return { avg: 0, count: 0 }; };
 })();

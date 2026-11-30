@@ -72,15 +72,15 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
     const portalHomeCheck = await portalFrame.locator('body').evaluate(() => {
       const jumpTexts = [...document.querySelectorAll('.home-jumpbar button')].map(b => b.textContent.trim());
       const heroImg = document.getElementById('heroImg');
-      const flagImg = document.querySelector('img[src*="parcham.png"]');
-      const emblemImg = document.querySelector('img[src*="nishon.jpg"]');
+      const topSymbolsBar = document.querySelector('header.new-top-bar-v3, .state-symbols-v3');
+      const topSymbolsHidden = !topSymbolsBar || getComputedStyle(topSymbolsBar).display === 'none';
       const foreignNav = document.querySelector('.nav-bottom, #topProfileBtn, #notifBtn, #kkUpdateBtn, #offlineBooksHomeSection');
+      const foreignNavHidden = !foreignNav || getComputedStyle(foreignNav).display === 'none';
       return {
         jumpTexts,
         heroLoaded: Boolean(heroImg && heroImg.complete && heroImg.naturalWidth > 0),
-        flagLoaded: Boolean(flagImg && flagImg.complete && flagImg.naturalWidth > 0),
-        emblemLoaded: Boolean(emblemImg && emblemImg.complete && emblemImg.naturalWidth > 0),
-        foreignNavExists: Boolean(foreignNav),
+        topSymbolsHidden,
+        foreignNavHidden,
         newsCount: document.querySelectorAll('#newsScroll .news-card-v3').length,
       };
     });
@@ -91,10 +91,25 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
       'Jumpbar must expose all 4 required buttons including 📚 Китобхона',
     );
     assert.equal(portalHomeCheck.heroLoaded, true, 'Hero image must load cleanly with non-zero dimensions');
-    assert.equal(portalHomeCheck.flagLoaded, true, 'State flag image must load cleanly');
-    assert.equal(portalHomeCheck.emblemLoaded, true, 'State emblem image must load cleanly');
-    assert.equal(portalHomeCheck.foreignNavExists, false, 'Unneeded foreign buttons/bottom-nav must be stripped');
+    assert.equal(portalHomeCheck.topSymbolsHidden, true, 'Flag / Emblem / National Anthem top bar must be completely hidden');
+    assert.equal(portalHomeCheck.foreignNavHidden, true, 'Unneeded foreign buttons/bottom-nav must be hidden');
     assert.ok(portalHomeCheck.newsCount > 0, 'Official news cards must render inside Kitobkhona');
+
+    // Verify flat non-nested layout & top clearance of first right-column button (Алия AI 30с)
+    const flatCheck = await page.evaluate(() => {
+      const topBar = document.querySelector('.sm-app-layout .top');
+      const firstRightBtn = document.querySelector('#smHomeRightCol button, #smHomeRightCol .sm-module-card');
+      const dualCard = document.getElementById('smHomeDualGrid');
+      const hubCard = document.getElementById('smKitobkhonaHub');
+      return {
+        firstBtnClearance: firstRightBtn && topBar ? Math.round(firstRightBtn.getBoundingClientRect().top - topBar.getBoundingClientRect().bottom) : 0,
+        dualBorder: dualCard ? getComputedStyle(dualCard).borderTopWidth : '',
+        hubBorder: hubCard ? getComputedStyle(hubCard).borderTopWidth : '',
+      };
+    });
+    assert.ok(flatCheck.firstBtnClearance >= 10, `First right button (Алия AI 30с) must have clean top gap from top bar, got ${flatCheck.firstBtnClearance}px`);
+    assert.equal(flatCheck.dualBorder, '0px', 'Center textbooks/folders switcher must sit directly on main menu without nested window border');
+    assert.equal(flatCheck.hubBorder, '0px', 'Kitobkhona portal shell must sit directly in layout without outer card border');
 
     // 3. Clicking a news item opens SmartMaktab's in-app news viewer modal (#smInappBrowserModal)
     await page.route('https://**/*', async route => {
@@ -149,6 +164,147 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
     }
 
     assert.deepEqual(errors, [], `Expected zero page errors across cabinet & portal subpages, got: ${errors.join('; ')}`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Director UUID refresh stays on Home, Китобҳои дарсии ман is empty until ··· Ба бахши ман, books open immediately, President archive loads, and zero Kitobkhona servers are woken', async () => {
+  const browser = await chromium.launch();
+  const kitobServerHits = [];
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 820 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', err => errors.push(err.message));
+
+    const orgId = 'f36681e9-693f-4d9d-9dff-44ad8eb6676e';
+    await page.route('**/*', async route => {
+      const u = route.request().url();
+      if (/onrender\.com|workers\.dev|kitobkhona-proxy\.vercel\.app|neon\.tech|firebase/i.test(u)) {
+        kitobServerHits.push(u);
+      }
+      if (/controlpanel\.president\.tj/i.test(u)) {
+        // Simulate unreachable live President API to prove sharipovip/books archive loads cleanly without error
+        await route.abort('failed');
+        return;
+      }
+      if (/president\/meetings\/56404\.json/i.test(u)) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json; charset=utf-8',
+          body: JSON.stringify({
+            id: 56404,
+            cat: 'meetings',
+            cat_label: 'Вохӯриҳо',
+            title: 'Мулоқоти Сарвари давлат оид ба рушди маориф',
+            publish: '2026-11-28 10:00:00',
+            site_path: '/event/meetings/56404',
+            teaser: 'Дар мулоқот масъалаҳои рушди мактабҳо баррасӣ шуданд.',
+            text: 'Дар мулоқот масъалаҳои рушди мактабҳо ва рақамисозии соҳаи маориф муфассал баррасӣ гардиданд.\n\nСарвари давлат дастурҳои мушаххас доданд.',
+            photos: {
+              thumbs: ['data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='],
+              big: ['data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='],
+            },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.addInitScript((oid) => {
+      localStorage.setItem('smartmaktab.theme', 'dark');
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({
+        access_token: 'mock_dir_jwt',
+        user: { id: 'dir-1', email: 'dir@smartmaktab.tj' },
+      }));
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({
+        organizationId: oid,
+        schoolName: 'МТМУ №21',
+        schoolDistrict: 'Хуҷанд',
+        schoolRegion: 'Вилояти Суғд',
+        activeRole: 'school-director',
+        person: { fullName: 'Директори МТМУ №21', phone: '900112233' },
+      }));
+    }, orgId);
+
+    // Navigate WITH empty sessionStorage (simulating fresh tab / hard refresh with cloud session)
+    await page.goto(`${server.url}/cabinets/school/director.html?school=${orgId}&lang=tg`);
+    await page.locator('#smHomeSplitGrid').waitFor();
+    await page.reload();
+    await page.locator('#smHomeSplitGrid').waitFor();
+
+    const afterReload = await page.evaluate(() => {
+      const art = document.querySelector('article[data-sm-screen]');
+      const settingsHidden = document.getElementById('workspaceSettings')?.hidden;
+      const theme = document.documentElement.dataset.theme;
+      const myBooksText = document.querySelector('.sm-center-books-list')?.innerText || '';
+      const bookRowCount = document.querySelectorAll('.sm-center-book-row').length;
+      return {
+        screen: art?.getAttribute('data-sm-screen'),
+        settingsHidden,
+        theme,
+        myBooksText,
+        bookRowCount,
+      };
+    });
+    assert.equal(afterReload.screen, '', 'Refreshing active cloud Director cabinet must stay on Home, never fall back to workspaceSettings');
+    assert.equal(afterReload.settingsHidden, true, 'Анкета директора (#workspaceSettings) must stay hidden on refresh');
+    assert.equal(afterReload.theme, 'dark', 'Saved dark theme must stay active immediately on refresh');
+    assert.equal(afterReload.bookRowCount, 0, 'Director Китобҳои дарсии ман must NOT prefill all catalog textbooks');
+    assert.match(afterReload.myBooksText, /Ба бахши ман/, 'Empty state must guide user to add books via ··· -> Ба бахши ман');
+
+    // Open kitobho.html subcategory inside portal iframe and test instant open + ··· Ба бахши ман
+    const portalFrame = page.frameLocator('#smKitobkhonaPortalFrame');
+    await portalFrame.locator('.home-jumpbar button[data-home-catalog="1"]').waitFor();
+    await portalFrame.locator('.home-jumpbar button[data-home-catalog="1"]').click();
+    await portalFrame.locator('#catGrid .cat-card').first().waitFor({ timeout: 10000 });
+    await portalFrame.locator('#catGrid .cat-card').first().click();
+
+    // Subcategories may appear first or direct booksGrid
+    const subCardCount = await portalFrame.locator('#subGrid .sub-card').count();
+    if (subCardCount > 0) {
+      await portalFrame.locator('#subGrid .sub-card').first().click();
+    }
+    await portalFrame.locator('#booksGrid .bk').first().waitFor({ timeout: 10000 });
+
+    // Verify Dӯстдошта / Хатм / Скачать / Мубодила buttons are completely removed from .bk-actions
+    const extraBtnsCount = await portalFrame.locator('.bk-actions .btn-favorite, .bk-actions .btn-complete, .bk-actions .btn-download, .bk-actions .btn-share, .bk-actions .btn-read').count();
+    assert.equal(extraBtnsCount, 0, 'Extra book popup buttons (Хондан/Дӯстдошта/Хатм/Скачать/Мубодила) must be removed');
+
+    // Clicking the book cover opens SmartMaktab reader modal IMMEDIATELY without opening catalog-actions-dialog
+    await portalFrame.locator('#booksGrid .bk .bk-cover').first().click();
+    const readerDialog = page.locator('dialog.sm-aliya-iframe-dialog.is-reader[open]');
+    await readerDialog.waitFor();
+    const actionsDialogOpen = await portalFrame.locator('dialog.catalog-actions-dialog[open]').count();
+    assert.equal(actionsDialogOpen, 0, 'Clicking book cover must open reader immediately without popup dialog');
+    await page.keyboard.press('Escape');
+
+    // Clicking ··· (.bk-more) opens "+ Ба бахши ман" and adds the book live to Director's "Китобҳои дарсии ман"
+    await portalFrame.locator('#booksGrid .bk .bk-more').first().click();
+    await portalFrame.locator('dialog.catalog-actions-dialog[open] .btn-mybook').waitFor();
+    await portalFrame.locator('dialog.catalog-actions-dialog[open] .btn-mybook').click();
+
+    await page.locator('.sm-center-book-row').first().waitFor();
+    assert.equal(await page.locator('.sm-center-book-row').count(), 1, 'Selected book must appear immediately in Китобҳои дарсии ман');
+
+    // Removing via ✕ clears Китобҳои дарсии ман back to empty state
+    await page.locator('.sm-center-book-row .sm-mybook-remove-btn').first().click();
+    assert.equal(await page.locator('.sm-center-book-row').count(), 0, 'Removing book must return Китобҳои дарсии ман to empty state');
+
+    // Open President news article (president.html?cat=meetings&id=56404) and verify full archived text loads without error
+    await page.evaluate(() => {
+      const f = document.getElementById('smKitobkhonaPortalFrame');
+      f.src = new URL('president.html?cat=meetings&id=56404', f.src).href;
+    });
+    await portalFrame.locator('.art .art-title').waitFor({ timeout: 10000 });
+    const artText = await portalFrame.locator('#content').innerText();
+    assert.doesNotMatch(artText, /Хабар бор карда нашуд/, 'President news article must load from archive without error');
+    assert.match(artText, /рушди мактабҳо/, 'Archived President article full text must render cleanly');
+
+    assert.deepEqual(kitobServerHits, [], `Zero Kitobkhona backend servers may be hit, got: ${kitobServerHits.join(', ')}`);
+    assert.deepEqual(errors, [], `Expected zero page errors, got: ${errors.join('; ')}`);
   } finally {
     await browser.close();
   }

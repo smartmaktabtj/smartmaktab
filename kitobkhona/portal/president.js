@@ -38,7 +38,7 @@
     }).join('&');
     var url = API + path + (qs ? '?' + qs : '');
     var ctrl = ('AbortController' in window) ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 9000) : null;
+    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 4500) : null;
     return fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -85,21 +85,177 @@
     return flickrCache[id];
   }
 
-  // ---------- полный текст новости ----------
-  function fetchArticle(id) {
-    return apiGet('/api/event/show', { id: id, lang_id: LANG_ID }, 12000)
+  var ARCHIVE_ART_BASES = [
+    'https://cdn.jsdelivr.net/gh/sharipovip/books@main/president',
+    'https://raw.githubusercontent.com/sharipovip/books/main/president'
+  ];
+
+  function escapePlainHtml(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function formatPlainTextToHtml(rawText) {
+    var s = String(rawText || '').trim();
+    if (!s) return '';
+    if (/<(?:p|div|br|ul|ol|blockquote|h[1-6])\b/i.test(s)) return s;
+    return s.split(/\n{2,}/).map(function (para) {
+      return '<p>' + escapePlainHtml(para.trim()).replace(/\n/g, '<br>') + '</p>';
+    }).join('');
+  }
+
+  function findCatInCachedLists(id) {
+    var byCat = readCache();
+    if (!byCat) return '';
+    var sid = String(id);
+    var keys = Object.keys(byCat);
+    for (var i = 0; i < keys.length; i++) {
+      var arr = byCat[keys[i]] || [];
+      for (var j = 0; j < arr.length; j++) {
+        if (String(arr[j].id) === sid) return keys[i];
+      }
+    }
+    return '';
+  }
+
+  function findItemInCachedLists(id, preferredCat) {
+    var byCat = readCache();
+    if (!byCat) return null;
+    var sid = String(id);
+    var keys = preferredCat ? [preferredCat].concat(Object.keys(byCat)) : Object.keys(byCat);
+    for (var i = 0; i < keys.length; i++) {
+      var arr = byCat[keys[i]] || [];
+      for (var j = 0; j < arr.length; j++) {
+        if (String(arr[j].id) === sid) return arr[j];
+      }
+    }
+    return null;
+  }
+
+  function fetchArchivedArticleFromCat(id, catKey) {
+    var bi = 0;
+    var cleanId = encodeURIComponent(String(id).trim());
+    var cleanCat = encodeURIComponent(String(catKey).trim());
+    function tryBase() {
+      if (bi >= ARCHIVE_ART_BASES.length) return Promise.reject(new Error('archive article miss'));
+      var u = ARCHIVE_ART_BASES[bi++] + '/' + cleanCat + '/' + cleanId + '.json';
+      return fetch(u, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).catch(tryBase);
+    }
+    return tryBase().then(function (d) {
+      if (!d || (!d.title && !d.text && !d.teaser)) throw new Error('bad archive json');
+      var ph = d.photos && typeof d.photos === 'object'
+        ? { thumbs: Array.isArray(d.photos.thumbs) ? d.photos.thumbs : [], big: Array.isArray(d.photos.big) ? d.photos.big : [] }
+        : { thumbs: [], big: [] };
+      if (!ph.thumbs.length && ph.big.length) ph.thumbs = ph.big.slice();
+      if (!ph.big.length && ph.thumbs.length) ph.big = ph.thumbs.slice();
+      return {
+        a: {
+          id: d.id || id,
+          cat: d.cat || catKey,
+          title: d.title || '',
+          publish: d.publish || d.date || '',
+          teaser: d.teaser || '',
+          text: formatPlainTextToHtml(d.text || d.teaser || ''),
+          site_path: d.site_path || ''
+        },
+        ph: ph
+      };
+    });
+  }
+
+  function fetchArchivedArticle(id, catKey) {
+    var candidateCats = [];
+    function pushCat(k) {
+      if (k && CAT_BY_KEY[k] && candidateCats.indexOf(k) === -1) candidateCats.push(k);
+    }
+    pushCat(catKey);
+    pushCat(findCatInCachedLists(id));
+    CATS.forEach(function (c) { pushCat(c.key); });
+
+    var idx = 0;
+    function tryNextCat() {
+      if (idx >= candidateCats.length) {
+        var summary = findItemInCachedLists(id, catKey);
+        if (summary && summary.title) {
+          var fallbackPhotos = summary.thumb ? { thumbs: [summary.thumb], big: [summary.thumb] } : { thumbs: [], big: [] };
+          return Promise.resolve({
+            a: {
+              id: summary.id || id,
+              title: summary.title,
+              publish: summary.publish || '',
+              teaser: '',
+              text: '<p>' + escapePlainHtml(summary.title) + '</p>',
+              site_path: summary.site_path || ''
+            },
+            ph: fallbackPhotos
+          });
+        }
+        return Promise.reject(new Error('Хабар ёфт нашуд'));
+      }
+      return fetchArchivedArticleFromCat(id, candidateCats[idx++]).catch(tryNextCat);
+    }
+    return tryNextCat();
+  }
+
+  // ---------- полный текст новости (live API + резервный архив books-репо) ----------
+  function fetchArticleBundle(id, catKey) {
+    return apiGet('/api/event/show', { id: id, lang_id: LANG_ID }, 5000)
       .then(function (d) {
-        if (!d || !d.success || !d.data) throw new Error('Хабар ёфт нашуд');
+        if (!d || !d.success || !d.data || (!d.data.text && !d.data.teaser)) throw new Error('Хабар ёфт нашуд');
         var a = d.data;
-        return {
-          id: a.id,
-          title: a.title || '',
-          publish: a.publish_date || a.news_date || '',
-          teaser: a.teaser || '',
-          text: a.text || a.teaser || '',
-          site_path: a.remote_url || ''
-        };
+        return fetchPhotos(id).then(function (ph) {
+          if (ph && (ph.thumbs.length || ph.big.length)) return { a: {
+            id: a.id,
+            title: a.title || '',
+            publish: a.publish_date || a.news_date || '',
+            teaser: a.teaser || '',
+            text: formatPlainTextToHtml(a.text || a.teaser || ''),
+            site_path: a.remote_url || ''
+          }, ph: ph };
+          // Подтягиваем фото из архива, если Flickr пуст
+          return fetchArchivedArticle(id, catKey).then(function (arch) {
+            return {
+              a: {
+                id: a.id,
+                title: a.title || arch.a.title || '',
+                publish: a.publish_date || a.news_date || arch.a.publish || '',
+                teaser: a.teaser || arch.a.teaser || '',
+                text: formatPlainTextToHtml(a.text || a.teaser || arch.a.text || ''),
+                site_path: a.remote_url || arch.a.site_path || ''
+              },
+              ph: arch.ph || { thumbs: [], big: [] }
+            };
+          }, function () {
+            return {
+              a: {
+                id: a.id,
+                title: a.title || '',
+                publish: a.publish_date || a.news_date || '',
+                teaser: a.teaser || '',
+                text: formatPlainTextToHtml(a.text || a.teaser || ''),
+                site_path: a.remote_url || ''
+              },
+              ph: { thumbs: [], big: [] }
+            };
+          });
+        });
+      })
+      .catch(function () {
+        return fetchArchivedArticle(id, catKey);
       });
+  }
+
+  function fetchArticle(id, catKey) {
+    return fetchArticleBundle(id, catKey).then(function (bundle) {
+      if (bundle.ph && (bundle.ph.thumbs.length || bundle.ph.big.length)) {
+        flickrCache[id] = Promise.resolve(bundle.ph);
+      }
+      return bundle.a;
+    });
   }
 
   // ---------- кэш прочитанной новости (localStorage, без TTL) ----------
@@ -310,6 +466,7 @@
     fetchCat: fetchCat,
     fetchPhotos: fetchPhotos,
     fetchArticle: fetchArticle,
+    fetchArticleBundle: fetchArticleBundle,
     articleCacheGet: artCacheGet,
     articleCachePut: artCachePut,
     sanitizeHtml: sanitizeHtml,

@@ -138,6 +138,7 @@ const SIDEBAR_CSS = `
 
 .sm-doc-main-folders{background:var(--paper,#fff);border:1px solid var(--line,#c8ddd1);border-radius:14px;padding:8px 13px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;box-shadow:var(--sm-shadow-xs,0 1px 2px rgba(15,46,34,.04))}
 [data-theme="dark"] .sm-doc-main-folders{background:#1b2a24}
+[data-in-switcher="1"] .sm-doc-main-folders{background:transparent !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;padding:2px 0 !important}
 .sm-doc-folder-chips{display:flex;flex-wrap:wrap;align-items:center;gap:7px;flex:1;min-width:0}
 .sm-doc-chip{border:1px solid var(--line,#c8ddd1);background:var(--tint,#e6f4ed);color:var(--brand,#0f6248);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:650;cursor:pointer;transition:border-color .14s,transform .12s}
 .sm-doc-chip:hover{border-color:var(--brand,#0f6248)}
@@ -847,10 +848,12 @@ export function setupDocumentSidebar({
 
     const left = document.createElement('div');
     left.className = 'sm-doc-folder-chips';
-    const titleEl = document.createElement('strong');
-    titleEl.style.cssText = 'font-size:13.5px;display:inline-flex;align-items:center;gap:6px;';
-    titleEl.innerHTML = `${smIcon('folder', 15)}<span>${escapeHtml(t.mainFoldersTitle)}</span>`;
-    left.appendChild(titleEl);
+    if (!inSwitcher) {
+      const titleEl = document.createElement('strong');
+      titleEl.style.cssText = 'font-size:13.5px;display:inline-flex;align-items:center;gap:6px;';
+      titleEl.innerHTML = `${smIcon('folder', 15)}<span>${escapeHtml(t.mainFoldersTitle)}</span>`;
+      left.appendChild(titleEl);
+    }
 
     if (hasSession && library?.folders?.length) {
       for (const f of library.folders.slice(0, 8)) {

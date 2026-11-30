@@ -25,9 +25,16 @@
     st.textContent = [
       '#startupSplash, .nav-bottom, #topProfileBtn, #notifBtn, #kkUpdateBtn, #offlineBooksHomeSection,',
       '.kk-side, #kkhDesktopNav, #kkhDesktopNavToggle, #mobileNavigation, .mobile-menu-backdrop, .mobile-menu-trigger,',
+      'header.new-top-bar-v3, .state-symbols-v3, #symbolModal, #weatherModal, #announcementBannerTop,',
+      '.rating-badge, .stars-v3, .bm-v3, .bookmark-badge,',
+      '#detailDownloadBtn, #detailShareBtn, #detailBookmarkBtn, #detailCompletedBtn,',
+      '#actionFavBtn, #actionReadDoneBtn, #actionShareBtn, #bookRatingBox,',
       '#kk-update-banner, .kk-update-toast { display: none !important; }',
-      '.phone-wrapper, .app-container, .page, .topbar { max-width: 100% !important; width: 100% !important; }',
-      'main.main-content, .content-wrapper { padding-bottom: 18px !important; }',
+      '.book-foot-v3 { justify-content: flex-end !important; }',
+      '.bk-more.is-pinned, .pin-v3.active { color: #8af0b4 !important; border-color: rgba(46,204,113,.5) !important; background: rgba(46,204,113,.16) !important; }',
+      '.phone-wrapper { max-width: 100% !important; width: 100% !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; }',
+      '.app-container, .page, .topbar { max-width: 100% !important; width: 100% !important; }',
+      'main.main-content, .content-wrapper { padding-top: 8px !important; padding-bottom: 18px !important; }',
       '.home-jumpbar {',
       '  display: grid !important;',
       '  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;',
@@ -291,6 +298,22 @@
       }
     }
   }, true);
+
+  window.smNotifyMyBooksChanged = function () {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'sm-kitobkhona-mybooks-changed' }, '*');
+      }
+    } catch (e) {}
+  };
+
+  window.addEventListener('message', function (ev) {
+    if (!ev || !ev.data || ev.data.type !== 'sm-sync-mybooks') return;
+    try {
+      if (typeof window.syncMyBookButtons === 'function') window.syncMyBookButtons();
+      if (typeof window.renderMyBooks === 'function') window.renderMyBooks();
+    } catch (e) {}
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', installOverrides);

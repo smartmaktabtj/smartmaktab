@@ -522,6 +522,7 @@ function saveMyBooks(list) {
     localStorage.setItem(MY_BOOKS_KEY, JSON.stringify(list || []));
     localStorage.setItem('kk_my_books', JSON.stringify(list || []));
   } catch(e) {}
+  if (typeof window.smNotifyMyBooksChanged === 'function') window.smNotifyMyBooksChanged();
 }
 
 function isMyBook(queryVal) {
@@ -535,10 +536,13 @@ function syncMyBookButtons(root = document) {
     const qVal = btn.dataset.bookId || btn.dataset.file || btn.dataset.bookTitle || '';
     const active = list.some(b => matchesBook(b, qVal));
     btn.classList.toggle('active', active);
-    btn.innerHTML = active ? '📌' : '➕';
-    btn.setAttribute('aria-label', active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан');
-    btn.setAttribute('title', active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан');
+    btn.innerHTML = '···';
+    btn.setAttribute('aria-label', active ? 'Дар бахши ман' : 'Ба бахши ман');
+    btn.setAttribute('title', active ? 'Дар бахши ман' : 'Ба бахши ман');
   });
+  if (root === document && typeof renderMyBooksSection === 'function') {
+    try { renderMyBooksSection(); } catch(e) {}
+  }
 }
 
 const BOOKMARK_OUTLINE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.9a5.4 5.4 0 0 0-7.6 0L12 6.1l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6L12 21l8.8-8.5a5.4 5.4 0 0 0 0-7.6z"/></svg>';
@@ -550,7 +554,7 @@ function bookmarkButton(bookId,name,author){return `<button type="button" class=
 function pinButton(bookId, name, author, folder, file, cover) {
   const cleanId = normalizeBookKey(bookId || file || name);
   const active = isMyBook(cleanId);
-  return `<button type="button" class="pin-v3 ${active ? 'active' : ''}" data-pin data-book-id="${esc(cleanId)}" data-book-title="${esc(name)}" data-book-author="${esc(author || '')}" data-folder="${esc(folder || '')}" data-file="${esc(file || '')}" data-cover="${esc(cover || '')}" aria-label="${active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан'}" onclick="toggleMyBook(event,this)" title="${active ? 'Аз Китобҳои ман хориҷ кардан' : 'Ба Китобҳои ман илова кардан'}">${active ? '📌' : '➕'}</button>`;
+  return `<button type="button" class="pin-v3 ${active ? 'active' : ''}" data-pin data-book-id="${esc(cleanId)}" data-book-title="${esc(name)}" data-book-author="${esc(author || '')}" data-folder="${esc(folder || '')}" data-file="${esc(file || '')}" data-cover="${esc(cover || '')}" aria-label="${active ? 'Дар бахши ман' : 'Ба бахши ман'}" onclick="openHomeBookMenu(event,this)" title="${active ? 'Дар бахши ман' : 'Ба бахши ман'}">···</button>`;
 }
 
 function cleanBookCardTitle(value){
@@ -902,6 +906,48 @@ function removeMyBookByIndex(event, index) {
   }
   syncMyBookButtons();
   renderMyBooksSection();
+}
+
+function openHomeBookMenu(event, btn) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  const existing = document.getElementById('smHomeBookMenuOverlay');
+  if (existing) existing.remove();
+  const bookId = btn.dataset.bookId || '';
+  const bookTitle = btn.dataset.bookTitle || 'Китоб';
+  const active = isMyBook(bookId || btn.dataset.file || bookTitle);
+  const ov = document.createElement('div');
+  ov.id = 'smHomeBookMenuOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(5,12,20,.65);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+  const box = document.createElement('div');
+  box.style.cssText = 'width:min(100%,300px);background:#152538;border:1px solid rgba(201,168,76,.35);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 40px rgba(0,0,0,.45);color:#F0EAD6;';
+  const head = document.createElement('div');
+  head.style.cssText = 'display:flex;align-items:flex-start;justify-content:space-between;gap:8px;';
+  const titleEl = document.createElement('strong');
+  titleEl.style.cssText = 'font-size:13.5px;line-height:1.35;';
+  titleEl.textContent = bookTitle;
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = '✕';
+  closeBtn.style.cssText = 'background:transparent;border:0;color:#A8B8CC;font-size:16px;cursor:pointer;padding:0 4px;';
+  closeBtn.onclick = () => ov.remove();
+  head.append(titleEl, closeBtn);
+  const actBtn = document.createElement('button');
+  actBtn.type = 'button';
+  actBtn.style.cssText = active
+    ? 'width:100%;padding:10px 12px;border-radius:11px;border:1px solid rgba(46,204,113,.45);background:rgba(46,204,113,.2);color:#8af0b4;font-weight:700;font-size:13px;cursor:pointer;'
+    : 'width:100%;padding:10px 12px;border-radius:11px;border:1px solid rgba(232,201,109,.55);background:linear-gradient(135deg,#C9A84C,#A8862D);color:#0D1B2A;font-weight:800;font-size:13px;cursor:pointer;';
+  actBtn.textContent = active ? '✓ Дар бахши ман · Хориҷ кардан' : '➕ Ба бахши ман';
+  actBtn.onclick = (e) => {
+    toggleMyBook(e, btn);
+    ov.remove();
+  };
+  box.append(head, actBtn);
+  ov.append(box);
+  ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
 }
 
 function toggleMyBook(event, btn) {

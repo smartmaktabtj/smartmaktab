@@ -332,8 +332,12 @@
     var cached = P.articleCacheGet(id);
     if (cached && !force) { drawArticle(cached.a, cached.ph || { thumbs: [], big: [] }); return; }
     content.innerHTML = '<div class="loader">Боркунии хабар...</div>';
-    Promise.all([P.fetchArticle(id), P.fetchPhotos(id)]).then(function (res) {
-      var a = res[0], ph = res[1];
+    var bundlePromise = typeof P.fetchArticleBundle === 'function'
+      ? P.fetchArticleBundle(id, key)
+      : Promise.all([P.fetchArticle(id, key), P.fetchPhotos(id)]).then(function (res) { return { a: res[0], ph: res[1] }; });
+    bundlePromise.then(function (bundle) {
+      var a = bundle.a, ph = bundle.ph || { thumbs: [], big: [] };
+      if (a && a.cat && !catKey) catKey = a.cat;
       P.articleCachePut(id, a, ph); // сохраняем: следующий раз — из кэша, даже без интернета
       drawArticle(a, ph);
     }).catch(function () {

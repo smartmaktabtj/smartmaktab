@@ -38,11 +38,18 @@ def assemble():
         js=subprocess.check_output(['node',str(ROOT/'scripts/bundle-inline.cjs'),str(ROOT/entry)],encoding='utf8')
         assert '</script' not in js.lower()
         bundles[entry]=js
+    preboot_js=(
+        '(function(){'
+        'try{var t=localStorage.getItem("smartmaktab.theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}'
+        'var done=function(){setTimeout(function(){document.documentElement.classList.add("sm-workspace-ready");},8000);};'
+        'if(document.readyState==="complete")done();else window.addEventListener("load",done,{once:true});'
+        '})();'
+    )
     head_block=(
         '<!-- SMARTMAKTAB HEAD START -->'
         f'<style id="smPreBootCss">{PREBOOT_CSS}</style>'
         f'<style>{css}</style>'
-        '<script>setTimeout(function(){document.documentElement.classList.add("sm-workspace-ready");},3200);</script>'
+        f'<script>{preboot_js}</script>'
         '<!-- SMARTMAKTAB HEAD END -->'
     )
     for path,entry in paths.items():
