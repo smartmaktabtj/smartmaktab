@@ -28,8 +28,10 @@ shelfAll.type='button';shelfAll.className='button alt';shelfAll.dataset.teacherL
 shelfHeader.append(shelfTitle,shelfAll);shelf.append(shelfHeader,shelfEmpty,shelfList);
 const homeDualGrid=document.createElement('div');homeDualGrid.className='sm-home-dual-grid no-print';homeDualGrid.id='smHomeDualGrid';
 const hubHost=document.createElement('section');
-homeDualGrid.append(shelf,hubHost);
-document.querySelector('.sm-shortcuts').before(homeDualGrid);
+homeDualGrid.append(hubHost,shelf);
+const homeLeftColEl=document.getElementById('smHomeLeftCol');
+if(homeLeftColEl)homeLeftColEl.append(homeDualGrid);
+else document.querySelector('.sm-shortcuts').before(homeDualGrid);
 mountKitobkhonaHub({container:hubHost,orgId:school?.id||'',activePosition:'school-teacher',pdfReader});
 shelfAll.addEventListener('click',()=>showBooks(null,shelfAll));
 

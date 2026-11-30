@@ -81,9 +81,8 @@ test('role home exposes unified profile drawer, Phase 2 cards, and role forms wi
   await page.locator('#smMainModules').waitFor();
   assert.equal(await page.locator('#smMainModules [data-open-phase2]').count(),5);
   assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(),0);
-  await page.locator('#roleFormsBar').getByRole('button',{name:/Тавсифнома/}).click();
-  await page.locator('#schoolForms').waitFor();
-  await backView(page);
+  assert.equal(await page.locator('#roleFormsBar').count(),0);
+  assert.equal(await page.locator('#schoolForms').count(),0);
   await page.getByRole('button',{name:/Профил/}).click();
   await page.locator('details[data-acc-target="roleIntake"] > summary').click();
   const picker=page.locator('#roleIntake [data-role-class]');

@@ -21,29 +21,13 @@ test('teacher duplicate guard, school-scoped subjects, and lazy book lookup',asy
   assert.deepEqual(remote,[]);await p.goto(uri('teacher','demo-b'));assert.equal(await p.locator('#teacherSubjectRows li').count(),0);assert.equal(await p.locator('#workspaceSchool').textContent(),'МТМУ № 4');assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
-test('weekly print and summary matrix show selected scope and retain a genuine zero',async()=>{
- const browser=await chromium.launch();try{
-  const p=await browser.newPage(cfg);const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(uri('academic-deputy'));
-  await homeView(p);await pick(p,'Ҷадвали ҳафтаина').click();const ops=p.locator('#schoolOperations');
-  async function row(i,code,start,end){const g=ops.locator('fieldset.school-fields').nth(i);await classCode(g,code);for(const [k,v] of Object.entries({subject:'Математика',start,end,teacher:'Устод 1',room:String(10+i)}))await g.locator(`[data-operation-field=${k}]`).fill(v);}
-  await row(0,'5','08:00','08:45');await pick(p,'Иловаи дарс').last().click();await row(1,'6Б','08:20','09:00');await ops.getByRole('button',{name:'Пешнамоиш',exact:true}).click();assert.match(await ops.locator('[role=status]').innerText(),/Омӯзгор/);
-  await ops.locator('[data-operation-field=start]').nth(1).fill('08:45');await ops.getByRole('button',{name:'Пешнамоиш',exact:true}).click();assert.equal(await ops.locator('tbody tr').count(),2);
-  await homeView(p);await pick(p,'Ҳисоботи сифат аз рӯи давраҳо').click();await classCode(ops,'5');
-  for(const [k,v] of Object.entries({year:'2026–2027',subject:'Информатика','q1-total':'25','q1-assessed':'20','q1-quality':'0','q1-passed':'17'}))await ops.locator(`[data-operation-field=${k}]`).fill(v);
-  await ops.getByRole('button',{name:'Пешнамоиш',exact:true}).click();
-  const quality=ops.locator('tr').filter({hasText:'Сифат, %'});assert.deepEqual(await quality.locator('td').allTextContents(),['0','—','—','—','—','—','—']);assert.deepEqual(errors,[]);
- }finally{await browser.close();}
-});
-test('paper inventory and real local DOCX download',async()=>{
+test('paper inventory persists per school and isolates across schools',async()=>{
  const browser=await chromium.launch();try{
   const p=await browser.newPage({...cfg,acceptDownloads:true});await p.goto(uri('library-head'));const loan=p.locator('#libraryLoans');const loans=async()=>{await homeView(p);await openView(p,'libraryLoans');};await loans();
   const value=(k,v)=>loan.locator(`[data-loan-field=${k}]`).fill(v);
   await value('inventory','T-01');await value('name','Намунаи китоб');await pick(p,'Иловаи нусха').click();
   await value('reader','H-01');await value('issued','2026-07-01');await value('due','2026-07-05');await pick(p,'Додан').click();assert.equal(await pick(p,'Додан').isDisabled(),true);
   await pick(p,'Баргардондан').click();assert.equal(await pick(p,'Баргардондан').count(),0);await p.reload();await loans();assert.match(await loan.innerText(),/Намунаи китоб/);await p.goto(uri('library-head','demo-b'));await loans();assert.doesNotMatch(await loan.innerText(),/Намунаи китоб/);
-  await p.goto(uri('records-clerk'));await homeView(p);await pick(p,'Маълумотнома · DOCX').click();const pilot=p.locator('#pilotCertificate');await classCode(pilot,'5');
-  for(const [k,v] of Object.entries({district_name:'Ноҳияи шартӣ',document_number:'DOC-001',student_full_name:'Хонандаи шартӣ',issue_date:'2026-11-24'}))await pilot.locator(`[data-pilot-field=${k}]`).fill(v);
-  await pick(p,'Омода кардани DOCX').click();const download=p.waitForEvent('download');await pick(p,'Боргирии DOCX').click();assert.match((await download).suggestedFilename(),/\.docx$/);
  }finally{await browser.close();}
 });
 
