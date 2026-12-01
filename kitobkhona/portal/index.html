@@ -35,7 +35,7 @@
 })();
 </script>
 <script src="cache.js?v=45"></script>
-<script src="president.js?v=4"></script>
+<script src="president.js?v=20261201-news"></script>
 <script src="quotes-data.js?v=45"></script>
 
 
@@ -2057,11 +2057,10 @@ loadNews(); // ахбороти расмӣ — баъди таърифи ҳам�
     });
     var flat = [];
     rounds.forEach(function (r) { flat = flat.concat(r); });
-    // v102: сначала новости с НАСТОЯЩИМИ фото (API prezident.tj), потом остальные —
-    // раздел сразу показывает живые фотографии из новостей
-    var withPhoto = flat.filter(function (x) { return x.item.has_photos || x.item.thumb; });
-    var noPhoto = flat.filter(function (x) { return !(x.item.has_photos || x.item.thumb); });
-    return withPhoto.concat(noPhoto);
+    // Newest articles appear first even when they have no photograph.
+    return flat.sort(function (a, b) {
+      return String(b.item.publish || '').localeCompare(String(a.item.publish || ''));
+    });
   }
 
   function renderChips(activeKey) {
@@ -2116,11 +2115,7 @@ loadNews(); // ахбороти расмӣ — баъди таърифи ҳам�
   function initByCat(byCat) {
     queue = buildQueue(byCat);
     if (!queue.length) { elSec.style.display = 'none'; return; }
-    // случайный старт при каждом открытии приложения — среди новостей С ФОТО
-    // (они первые в очереди), чтобы раздел сразу показывал живую фотографию
-    var photoCount = 0;
-    while (photoCount < queue.length && (queue[photoCount].item.has_photos || queue[photoCount].item.thumb)) photoCount++;
-    qIdx = Math.floor(Math.random() * (photoCount || queue.length));
+    qIdx = 0; // Показываем последнюю новость сразу, затем остальные по порядку.
     elSec.style.display = 'block';
     showCurrent();
     startRotation();

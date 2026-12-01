@@ -363,3 +363,26 @@ test('cloud school URL stays on Home across reloads without cached session or pr
     await browser.close();
   }
 });
+
+test('updated president feed opens a recent fallback article when official API is unavailable', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    await page.route('https://controlpanel.president.tj/**', route => route.abort());
+    await page.route('https://raw.githubusercontent.com/sharipovip/kitobkhona/main/news.json', route => route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [{
+        title: 'Навтарин хабари Президент', source: 'Президенти Тоҷикистон',
+        url: 'https://khovar.tj/news/new-president-article', published: '2026-11-30T12:00:00Z',
+        desc: 'Матни мухтасари хабар', image: '',
+      }] }),
+    }));
+    await page.goto(`${host}/kitobkhona/portal/president.html?cat=news`);
+    await page.getByText('Навтарин хабари Президент').first().click();
+    await page.locator('.art-title').waitFor();
+    assert.match(await page.locator('.art-title').innerText(), /Навтарин хабари Президент/);
+    assert.match(await page.locator('.art-text').innerText(), /Матни мухтасари хабар/);
+    assert.equal(await page.locator('.art-site').getAttribute('data-site-url'), 'https://khovar.tj/news/new-president-article');
+    assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('kk_prez_art_v2_'))), false);
+  } finally { await browser.close(); }
+});
