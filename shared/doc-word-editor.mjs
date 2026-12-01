@@ -159,6 +159,7 @@ const WORD_CSS = `
 /* Compact phone layout only. Keep the A4 geometry for export and printing. */
 @media (max-width:720px){
   .sm-we-root{min-width:0;min-height:0}
+  .sm-we-root>*{min-width:0}
   .sm-we-topbar{padding:5px 8px}
   .sm-we-actions{gap:4px}
   .sm-we-tabs-row{min-width:0;overflow-x:auto;padding:0 6px}
