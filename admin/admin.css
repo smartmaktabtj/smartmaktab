@@ -1241,3 +1241,7 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
 .adm-org-actions-list { display: grid; gap: 5px; margin-top: 6px; }
 .adm-org-actions-list .btn { justify-content: flex-start; text-align: left; }
 .adm-org-actions > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.adm-sub-controls { display:grid; gap:9px; margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--panel-alt); }
+.adm-sub-controls .btn { justify-self:start; }
+.adm-sub-controls .adm-field { max-width:320px; }

@@ -708,6 +708,7 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
     await page.locator('#cloudSubscriptionTriggerBtn').waitFor();
     assert.equal(await page.locator('#cloudSystemTriggerBtn').innerText(), 'Система');
     assert.match(await page.locator('#cloudSubscriptionTriggerBtn').innerText(), /(Обуна|Подписка)/);
+    await page.locator('#cloudSubscriptionTriggerBtn .sm-obuna-sub-dot').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#cloudSubscriptionTriggerBtn .sm-obuna-sub-dot').count(), 1);
 
     // 2. Open Обуна / Подписка -> verify shortfall card, cumulative 23d stacking hint, and clean receipt history (verified shown, rejected hidden!)

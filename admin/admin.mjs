@@ -184,6 +184,10 @@ const copy = {
     docCatalogTreeTitle: 'Дарахти қолабҳои мавҷуда (Категория → Зеркатегория → Файлҳо)',
     orgsHint: 'Муассисаҳоро ҷустуҷӯ кунед ё сохтори онҳоро бинед.',
     orgEditorTitle: 'Илова ё таҳрири муассиса',
+    subscriptionControlTitle: 'Санҷиш ва муҳлати обуна',
+    subscriptionExpiryLabel: 'Сана ва вақти воқеии анҷом',
+    subscriptionExpiryHint: 'Вақти Тоҷикистон (UTC+5). Ин муҳлати воқеии обунаро тағйир медиҳад.',
+    subscriptionSetExpiry: 'Тағйири муҳлати воқеӣ',
     hierarchyTitle: 'Дарахти сохтори ҳудудӣ (Раёсат → Маориф → Мактаб)',
     addMaorifUnder: '+ Маорифи нав',
     addSchoolUnder: '+ Мактаби нав',
@@ -466,6 +470,10 @@ const copy = {
     docCatalogTreeTitle: 'Дерево каталога (Категория → Подкатегория → Файлы)',
     orgsHint: 'Найдите учреждение или просмотрите его структуру.',
     orgEditorTitle: 'Добавить или изменить учреждение',
+    subscriptionControlTitle: 'Тест и срок подписки',
+    subscriptionExpiryLabel: 'Реальные дата и время окончания',
+    subscriptionExpiryHint: 'Время Таджикистана (UTC+5). Это меняет реальный срок подписки.',
+    subscriptionSetExpiry: 'Изменить реальный срок',
     hierarchyTitle: 'Дерево территориальной иерархии (Раёсат → Маориф → Школа)',
     addMaorifUnder: '+ Добавить Маориф',
     addSchoolUnder: '+ Добавить школу',
@@ -1148,7 +1156,7 @@ async function refreshAll() {
     const [o, m, l, pl, rt, pRpc, pFallback, blRows, ds, pv, locRows, uRes, mgrRows] = await Promise.all([
       client.select('organizations', 'select=id,name,kind,parent_id,authority_tier,region_name,district_name,jamoat_name,village_name,verification_status,school_code&order=name.asc').catch(() => []),
       (canRoles || canLic)
-        ? client.select('school_memberships', 'select=id,user_id,organization_id,role,primary_position,extra_positions,max_extra_positions,max_devices,account_active,aliya_enabled,aliya_expires_at,storage_pack_count,storage_pack_expires_at,custom_method_name,verification_status,subscription_status,subscription_expires_at,subscription_test_locked,created_at&order=created_at.desc').catch(() => [])
+        ? client.select('school_memberships', 'select=id,user_id,organization_id,role,primary_position,extra_positions,max_extra_positions,max_devices,account_active,aliya_enabled,aliya_expires_at,storage_pack_count,storage_pack_expires_at,custom_method_name,verification_status,subscription_status,subscription_expires_at,subscription_test_locked,created_at&order=created_at.desc')
         : Promise.resolve([]),
       (canRoles || canLic)
         ? client.select('school_licenses', 'select=id,organization_id,status,plan_code,starts_at,expires_at,grace_days,max_accounts,max_positions_per_account,default_max_devices,notes,updated_at&order=updated_at.desc').catch(() => [])
@@ -1485,13 +1493,28 @@ function syncRoleEditorModeUi() {
       ? memberships.find(mm => mm.id === selectedRoleUser.membershipId)
       : memberships.find(mm => mm.user_id === selectedRoleUser.userId && (!selectedRoleUser.orgId || mm.organization_id === selectedRoleUser.orgId)) || null;
     const paid = isMembershipPaidActive(mem);
+    const controls = $('roleSubscriptionControls');
+    controls.hidden = !mem;
+    if (mem) {
+      const expiryMs = Date.parse(mem.subscription_expires_at || '');
+      const display = Number.isFinite(expiryMs) ? new Date(expiryMs + 5 * 3600000).toISOString().slice(0, 16) : '';
+      $('roleSubscriptionExpiry').value = display;
+      $('roleSubscriptionState').textContent = lang === 'ru'
+        ? `Реальный срок: ${display ? display.replace('T', ' ') : 'не задан'} (UTC+5). ${mem.subscription_test_locked ? 'Тестовая блокировка включена.' : 'Тестовая блокировка выключена.'}`
+        : `Муҳлати воқеӣ: ${display ? display.replace('T', ' ') : 'муқаррар нашудааст'} (UTC+5). ${mem.subscription_test_locked ? 'Маҳдудияти санҷишӣ фаъол аст.' : 'Маҳдудияти санҷишӣ хомӯш аст.'}`;
+      $('roleTestSubscriptionBtn').textContent = mem.subscription_test_locked
+        ? (lang === 'ru' ? 'Снять тестовую блокировку' : 'Хомӯш кардани маҳдудияти санҷишӣ')
+        : (lang === 'ru' ? 'Заблокировать для теста' : 'Маҳдуд кардан барои санҷиш');
+    }
     if (subBadge) {
       subBadge.className = `pill${!mem ? ' warn' : paid ? '' : ' warn'}`;
       subBadge.textContent = !mem
         ? t('unassignedPill')
-        : paid
-          ? t('paidActivePill').replace('{date}', String(mem.subscription_expires_at).slice(0, 10))
-          : `${t('unpaidPill')} (${mem.subscription_status || 'trial'})`;
+        : mem.subscription_test_locked
+          ? (lang === 'ru' ? 'Тестовая блокировка' : 'Маҳдудияти санҷишӣ')
+          : paid
+            ? t('paidActivePill').replace('{date}', String(mem.subscription_expires_at).slice(0, 10))
+            : `${t('unpaidPill')} (${mem.subscription_status || 'trial'})`;
     }
     if (subHint) {
       if (!mem) {
@@ -1510,6 +1533,7 @@ function syncRoleEditorModeUi() {
     }
   } else {
     if (selectedCard) selectedCard.hidden = true;
+    $('roleSubscriptionControls').hidden = true;
     if (newAccBox) {
       newAccBox.hidden = false;
       for (const ctrl of newAccBox.querySelectorAll('input, select')) {
@@ -2142,9 +2166,10 @@ function renderTables() {
 
       const paid = isMembershipPaidActive(m);
       const subPill = document.createElement('span');
-      subPill.className = `pill${paid ? '' : ' warn'}`;
-      subPill.textContent = paid
-        ? t('paidActivePill').replace('{date}', String(m.subscription_expires_at).slice(0, 10))
+      subPill.className = `pill${paid && !m.subscription_test_locked ? '' : ' warn'}`;
+      subPill.textContent = m.subscription_test_locked
+        ? (lang === 'ru' ? 'Тестовая блокировка' : 'Маҳдудияти санҷишӣ')
+        : paid ? t('paidActivePill').replace('{date}', String(m.subscription_expires_at).slice(0, 10))
         : `${t('unpaidPill')} (${m.subscription_status || 'trial'})`;
       pillsWrap.append(subPill);
 
@@ -2227,51 +2252,6 @@ function renderTables() {
     wrap.append(editUserBtn);
 
     if (m) {
-      const testSubBtn = document.createElement('button');
-      testSubBtn.type = 'button';
-      testSubBtn.className = 'btn alt sm';
-      testSubBtn.textContent = m.subscription_test_locked
-        ? (lang === 'ru' ? 'Снять тест блокировки' : 'Қатъи санҷиши маҳдудият')
-        : (lang === 'ru' ? 'Тест блокировки' : 'Санҷиши маҳдудият');
-      testSubBtn.addEventListener('click', async () => {
-        const next = !m.subscription_test_locked;
-        const message = lang === 'ru'
-          ? (next ? 'Включить тестовую блокировку? Оплаченный срок не изменится.' : 'Отключить тестовую блокировку?')
-          : (next ? 'Маҳдудияти санҷиширо фаъол мекунед? Муҳлати пардохтшуда тағйир намеёбад.' : 'Маҳдудияти санҷиширо хомӯш мекунед?');
-        if (!confirm(message)) return;
-        testSubBtn.disabled = true;
-        try {
-          await client.adminControlPersonalSubscription({ p_membership_id: m.id, p_action: 'test', p_test_locked: next });
-          setStatus(t('saved')); await refreshAll();
-        } catch (err) { setStatus(err.message, 'error'); testSubBtn.disabled = false; }
-      });
-      const expiryBtn = document.createElement('button');
-      expiryBtn.type = 'button';
-      expiryBtn.className = 'btn alt sm';
-      expiryBtn.textContent = lang === 'ru' ? 'Срок подписки' : 'Муҳлати обуна';
-      expiryBtn.addEventListener('click', async () => {
-        const answer = prompt(lang === 'ru'
-          ? 'Введите новую дату окончания ГГГГ-ММ-ДД (до конца дня по времени Таджикистана). Для немедленного окончания введите 0.'
-          : 'Санаи нави анҷомро нависед СССС-ММ-РР (то охири рӯз бо вақти Тоҷикистон). Барои анҷоми фаврӣ 0 нависед.',
-          String(m.subscription_expires_at || '').slice(0, 10));
-        if (answer === null) return;
-        const date = answer.trim();
-        let action = 'expire_now', expires = null;
-        if (date !== '0') {
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setStatus(lang === 'ru' ? 'Некорректная дата' : 'Сана нодуруст аст', 'error'); return; }
-          const calendar = new Date(`${date}T00:00:00.000Z`);
-          const parsed = new Date(`${date}T23:59:59.999+05:00`);
-          if (!Number.isFinite(parsed.getTime()) || calendar.toISOString().slice(0,10) !== date) { setStatus(lang === 'ru' ? 'Некорректная дата' : 'Сана нодуруст аст', 'error'); return; }
-          action = 'set_expiry'; expires = parsed.toISOString();
-        }
-        if (!confirm(lang === 'ru' ? 'Изменить РЕАЛЬНЫЙ срок подписки пользователя?' : 'Муҳлати ВОҚЕИИ обунаи корбар тағйир дода шавад?')) return;
-        expiryBtn.disabled = true;
-        try {
-          await client.adminControlPersonalSubscription({ p_membership_id: m.id, p_action: action, p_expires_at: expires });
-          setStatus(t('saved')); await refreshAll();
-        } catch (err) { setStatus(err.message, 'error'); expiryBtn.disabled = false; }
-      });
-      wrap.append(testSubBtn, expiryBtn);
       const resetDevBtn = document.createElement('button');
       resetDevBtn.type = 'button';
       resetDevBtn.className = 'btn alt sm';
@@ -3357,6 +3337,54 @@ $('admReceiptImageModal')?.addEventListener('click', e => {
 $('roleSwitchToCreateBtn')?.addEventListener('click', () => {
   resetRoleFormToCreateMode({ openModal: true });
 });
+function selectedSubscriptionMembership() {
+  return memberships.find(m => m.id === selectedRoleUser?.membershipId) || null;
+}
+
+$('roleTestSubscriptionBtn')?.addEventListener('click', async () => {
+  const mem = selectedSubscriptionMembership();
+  if (!mem) return;
+  const next = !mem.subscription_test_locked;
+  const ok = await smConfirm({
+    title: lang === 'ru' ? 'Тестовая блокировка' : 'Маҳдудияти санҷишӣ',
+    message: lang === 'ru'
+      ? (next ? 'Показать пользователю экран оплаты? Реальный оплаченный срок сохранится.' : 'Снять тестовую блокировку? Реальный срок не изменится.')
+      : (next ? 'Равзанаи пардохт ба корбар нишон дода шавад? Муҳлати воқеӣ нигоҳ дошта мешавад.' : 'Маҳдудияти санҷишӣ хомӯш карда шавад? Муҳлати воқеӣ тағйир намеёбад.'),
+    confirmLabel: lang === 'ru' ? 'Подтвердить' : 'Тасдиқ', cancelLabel: t('cancelBtn'),
+  });
+  if (!ok) return;
+  const btn = $('roleTestSubscriptionBtn'); btn.disabled = true;
+  try {
+    await client.adminControlPersonalSubscription({ p_membership_id: mem.id, p_action: 'test', p_test_locked: next });
+    await refreshAll(); setRoleFormStatus(t('saved'));
+  } catch (err) { setRoleFormStatus(err.message, 'error'); }
+  finally { btn.disabled = false; }
+});
+
+$('roleSetExpiryBtn')?.addEventListener('click', async () => {
+  const mem = selectedSubscriptionMembership();
+  if (!mem) return;
+  const raw = $('roleSubscriptionExpiry').value;
+  const parsed = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw) ? new Date(`${raw}:00+05:00`) : new Date(NaN);
+  if (!Number.isFinite(parsed.getTime()) || new Date(parsed.getTime() + 5 * 3600000).toISOString().slice(0, 16) !== raw) {
+    setRoleFormStatus(lang === 'ru' ? 'Укажите корректные дату и время.' : 'Сана ва вақти дурустро ворид кунед.', 'error'); return;
+  }
+  const ok = await smConfirm({
+    title: lang === 'ru' ? 'Изменение реального срока' : 'Тағйири муҳлати воқеӣ',
+    message: lang === 'ru'
+      ? `Изменить РЕАЛЬНЫЙ оплаченный срок на ${raw.replace('T', ' ')} по времени Таджикистана? Это не тестовая блокировка.`
+      : `Муҳлати ВОҚЕИИ пардохтшударо ба ${raw.replace('T', ' ')} бо вақти Тоҷикистон иваз мекунед? Ин санҷиши маҳдудият нест.`,
+    confirmLabel: lang === 'ru' ? 'Изменить срок' : 'Тағйири муҳлат', cancelLabel: t('cancelBtn'), danger: true,
+  });
+  if (!ok) return;
+  const btn = $('roleSetExpiryBtn'); btn.disabled = true;
+  try {
+    await client.adminControlPersonalSubscription({ p_membership_id: mem.id, p_action: 'set_expiry', p_expires_at: parsed.toISOString() });
+    await refreshAll(); setRoleFormStatus(t('saved'));
+  } catch (err) { setRoleFormStatus(err.message, 'error'); }
+  finally { btn.disabled = false; }
+});
+
 $('roleModalCloseBtn')?.addEventListener('click', closeRoleEditorModal);
 $('roleModalCancelBtn')?.addEventListener('click', closeRoleEditorModal);
 $('roleEditorModal')?.addEventListener('click', e => {
