@@ -1245,3 +1245,13 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
 .adm-sub-controls { display:grid; gap:9px; margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:var(--panel-alt); }
 .adm-sub-controls .btn { justify-self:start; }
 .adm-sub-controls .adm-field { max-width:320px; }
+
+/* The page scrolls as a whole; user rows do not need a nested vertical viewport. */
+.adm-users-table-wrap { max-height: none; overflow-x: auto; overflow-y: visible; }
+.adm-users-table-wrap thead th { position: static; }
+.adm-users-table-wrap table { table-layout: fixed; min-width: 700px; }
+.adm-users-table-wrap th:nth-child(1) { width: 23%; }
+.adm-users-table-wrap th:nth-child(2) { width: 30%; }
+.adm-users-table-wrap th:nth-child(3) { width: 32%; }
+.adm-users-table-wrap th:nth-child(4) { width: 15%; }
+.adm-users-table-wrap td { overflow-wrap: anywhere; vertical-align: middle; }
