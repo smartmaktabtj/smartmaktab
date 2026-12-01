@@ -803,7 +803,10 @@ export function setupWorkspace({configured,school}){
  const keepInitialIntakeOpen=!configured;
  drawer.append(wrapAccordion(profCard.card,label('Личные данные и анкета','Маълумоти шахсӣ ва анкета'),false,'personal'));
  const personalSectionIds=new Set(['directorPersonnel','directorCourses','directorProfilePanel','teacherProfilePanel','libraryProfilePanel']);
- const ids=['directorPersonnel','institutionPicker','roleIntake','directorInstitution','directorCourses','directorProfilePanel','teacherWorkplaceScope','teacherWorkplaces','teacherProfilePanel','libraryWorkplaceScope','libraryProfilePanel'];
+ // Keep the legacy data nodes for cabinet scripts, but do not expose this redundant section in Profile.
+ const legacyInstitution=$('directorInstitution');
+ if(legacyInstitution){legacyInstitution.hidden=true;drawer.append(legacyInstitution);}
+ const ids=['directorPersonnel','institutionPicker','roleIntake','directorCourses','directorProfilePanel','teacherWorkplaceScope','teacherWorkplaces','teacherProfilePanel','libraryWorkplaceScope','libraryProfilePanel'];
  const openByDefault=new Set(['directorPersonnel','directorCourses','institutionPicker','roleIntake','directorProfilePanel','teacherWorkplaceScope','teacherWorkplaces','teacherProfilePanel','libraryWorkplaceScope','libraryProfilePanel']);
  for(const id of ids){
   const element=$(id);
