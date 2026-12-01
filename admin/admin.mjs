@@ -99,7 +99,6 @@ const copy = {
     recoverySent: 'Пайванди воридшавӣ / ивази рамз ба почта фиристода шуд.',
     setPasswordTitle: 'Таъин ё навсозии рамзи маъмур',
     newPassword: 'Рамзи нав (на кам аз 8 рамз)',
-    projectInfo: 'Лоиҳаи Supabase',
     needSuperAdmin: 'Ин ҳисоб ҳуқуқи маъмури низом (Супер-админ ё Менеҷер) надорад.',
     signedIn: 'Ворид шудед ба панели маъмурӣ.',
     tabManagers: 'Менеҷерони админка',
@@ -183,7 +182,8 @@ const copy = {
     docTplPosHint: 'Вазифаҳои хос барои ин қолаб (агар интихоб нашавад — аз категория гирифта мешавад):',
     docImportFileLabel: 'Вориди файли омода (.docx, .txt ё .pdf / скан то 15 МБ):',
     docCatalogTreeTitle: 'Дарахти қолабҳои мавҷуда (Категория → Зеркатегория → Файлҳо)',
-    orgsHint: 'Ин ҷо сохтори маъмуриро идора кунед: Раёсат (вилоят) → Шуъбаи маориф (шаҳр/ноҳия) → Мактаб. Барои тағйир тугмаи «Таҳрир» ва барои нест кардан «Нест кардан»-ро пахш кунед.',
+    orgsHint: 'Муассисаҳоро ҷустуҷӯ кунед ё сохтори онҳоро бинед.',
+    orgEditorTitle: 'Илова ё таҳрири муассиса',
     hierarchyTitle: 'Дарахти сохтори ҳудудӣ (Раёсат → Маориф → Мактаб)',
     addMaorifUnder: '+ Маорифи нав',
     addSchoolUnder: '+ Мактаби нав',
@@ -382,7 +382,6 @@ const copy = {
     recoverySent: 'Ссылка для входа / смены пароля отправлена на почту.',
     setPasswordTitle: 'Установка / смена пароля администратора',
     newPassword: 'Новый пароль (мин. 8 символов)',
-    projectInfo: 'Проект Supabase',
     needSuperAdmin: 'У этого аккаунта нет прав администратора или активного менеджера.',
     signedIn: 'Вы вошли в панель администратора.',
     tabManagers: 'Менеджеры админки',
@@ -465,7 +464,8 @@ const copy = {
     docTplPosHint: 'Особые должности для шаблона (если не выбрано — берутся из категории):',
     docImportFileLabel: 'Импорт готового .docx, .txt или PDF / скана (до 15 МБ):',
     docCatalogTreeTitle: 'Дерево каталога (Категория → Подкатегория → Файлы)',
-    orgsHint: 'Здесь настраивается иерархия: Управление (область) → Отдел образования (район/город) → Школа. Вы можете добавить, отредактировать или полностью удалить любую организацию.',
+    orgsHint: 'Найдите учреждение или просмотрите его структуру.',
+    orgEditorTitle: 'Добавить или изменить учреждение',
     hierarchyTitle: 'Дерево территориальной иерархии (Раёсат → Маориф → Школа)',
     addMaorifUnder: '+ Добавить Маориф',
     addSchoolUnder: '+ Добавить школу',
@@ -1029,6 +1029,7 @@ function renderEditBanner() {
 }
 
 function startEditingOrg(org) {
+  $('orgEditorBox').open = true;
   editingOrgId = org.id;
   $('orgName').value = org.name || '';
   $('orgTypePreset').value = orgTypeKey(org);
@@ -1749,6 +1750,7 @@ function renderHierarchyTree() {
 
   const prefillChild = (preset, parentOrg) => {
     resetOrgEditor();
+    $('orgEditorBox').open = true;
     $('orgTypePreset').value = preset;
     $('orgRegion').value = parentOrg.region_name || '';
     $('orgDistrict').value = preset === 'school' ? (parentOrg.district_name || '') : '';
@@ -1980,7 +1982,15 @@ function renderTables() {
       }
     });
 
-    actions.append(editBtn, roleBtn, licBtn, delBtn);
+    const more = document.createElement('details');
+    more.className = 'adm-org-actions';
+    const summary = document.createElement('summary');
+    summary.textContent = t('colActions');
+    const menu = document.createElement('div');
+    menu.className = 'adm-org-actions-list';
+    menu.append(editBtn, roleBtn, licBtn, delBtn);
+    more.append(summary, menu);
+    actions.append(more);
     td4.append(actions);
     tr.append(td1, td2, td3, tdParent, td4);
     return tr;
@@ -3733,7 +3743,6 @@ $('licForm').addEventListener('submit', async e => {
   }
 });
 
-$('projectEndpoint').textContent = `${getCloudConfig().url} (${getCloudConfig().projectRef})`;
 $('licExpires').value = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
 
 $('sendRecoveryBtn').addEventListener('click', async () => {

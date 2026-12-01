@@ -334,9 +334,17 @@ test('Stage 4 browser: Admin sidebar, Day/Night theme, tg/ru toggle, Territory t
 
     await page.goto(`${adminSrv.url}/admin/index.html#access_token=mock_jwt&refresh_token=mock_ref`);
     assert.equal(await page.locator('#loginEmail').getAttribute('type'), 'text');
+    assert.equal(await page.locator('#projectEndpoint').count(), 0);
     await page.locator('#admWorkspace:not([hidden])').waitFor();
+    await page.locator('#orgHierarchyBox > summary').click();
     await page.locator('#orgHierarchyTree').waitFor();
     await page.waitForFunction(() => (document.getElementById('orgHierarchyTree')?.textContent || '').includes('Раёсати маорифи Суғд'));
+    assert.equal(await page.locator('#orgEditorBox').evaluate(el => el.open), false);
+    const orgActions = page.locator('#orgsTbody .adm-org-actions').first();
+    assert.equal(await orgActions.evaluate(el => el.open), false);
+    await orgActions.locator('summary').click();
+    await orgActions.getByRole('button', { name: 'Таҳрир' }).click();
+    assert.equal(await page.locator('#orgEditorBox').evaluate(el => el.open), true);
 
     // Day/Night theme toggle + tg/ru language toggle
     await page.locator('#admThemeToggle').click();
