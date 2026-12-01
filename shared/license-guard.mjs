@@ -25,6 +25,7 @@ const copy = {
     'Пардохти обуна танҳо аз тирезаи вазифаи асосии шумо анҷом дода мешавад:',
     'Оплата подписки выполняется только в окне вашей основной должности:',
   ],
+  lockUnverified: ['Барои санҷиши обуна ба интернет пайваст шавед.', 'Подключитесь к интернету для проверки подписки.'],
   lockClock: [
     'Таърихи дастгоҳ ба ақиб баргардонида шудааст. Иҷозатномаро онлайн санҷед.',
     'Обнаружен перевод часов устройства назад. Выполните онлайн-проверку лицензии.',
@@ -238,9 +239,9 @@ export function readCachedLicense(orgId, storage, nowMs = Date.now()) {
 
 // A cached entitlement belongs to a user, not just an organisation. Never
 // reuse another user's paid time when switching accounts offline.
-export function readCachedLicenseForUser(orgId, userId, storage, nowMs = Date.now()) {
+export function readCachedLicenseForUser(orgId, userId, storage, nowMs = Date.now(), requireVerified = false) {
   const entry = readCachedLicense(orgId, storage, nowMs);
-  if (entry?.strict_personal && (!userId || entry.owner_user_id !== userId)) {
+  if ((requireVerified && (!entry || !userId || entry.owner_user_id !== userId)) || (entry?.strict_personal && (!userId || entry.owner_user_id !== userId))) {
     return { configured: false, strict_personal: true };
   }
   return entry;
@@ -254,12 +255,12 @@ export function clearCachedLicense(orgId, storage) {
   try { store?.setItem?.(CACHE_KEY, JSON.stringify(all)); } catch {}
 }
 
-export function mountLicenseGate(container, { orgId, cabinetId = '', storage, onVerifyOnline, onOpenPayment, onLoadDevices, onRevokeDevice, onSignOut, isPrimaryPosition = true, primaryPosition = null, userId = '' } = {}) {
+export function mountLicenseGate(container, { orgId, cabinetId = '', storage, onVerifyOnline, onOpenPayment, onLoadDevices, onRevokeDevice, onSignOut, isPrimaryPosition = true, primaryPosition = null, userId = '', requireVerified = false } = {}) {
   const lang = document.documentElement.lang === 'ru' ? 'ru' : 'tg';
   const tg = () => lang === 'tg';
   const t = k => copy[k][tg() ? 0 : 1];
   const currentDevId = getOrCreateDeviceId(safeStorage(storage));
-  const record = readCachedLicenseForUser(orgId, userId, safeStorage(storage));
+  const record = readCachedLicenseForUser(orgId, userId, safeStorage(storage), Date.now(), requireVerified);
   const state = evaluateLicenseState(record, Date.now(), cabinetId);
   container.replaceChildren();
   container.hidden = state.allowed && state.status !== 'grace';
@@ -288,6 +289,7 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
       p.textContent = `${t('lockDeviceLimit')}${kindInfo}`;
     } else if (state.reason === 'account_disabled') p.textContent = t('lockDisabled');
     else if (state.reason === 'trial_expired') p.textContent = t('lockTrialExpired');
+    else if (state.reason === 'invalid_license') p.textContent = t('lockUnverified');
     else if (state.reason === 'position_not_allowed') {
       const posLabel = state.primaryPosition ? ` (${t('allowedPositionPrefix')} ${formatPositionTitle(state.primaryPosition, lang)})` : '';
       p.textContent = `${t('lockPosition')}${posLabel}`;

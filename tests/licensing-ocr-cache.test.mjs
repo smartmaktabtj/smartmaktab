@@ -99,6 +99,7 @@ test('strict personal subscriptions stop exactly at expiry without an offline gr
 test('cached personal subscriptions cannot be reused by another user of the same organisation', () => {
   const now = Date.UTC(2026, 10, 29);
   const storage = makeMemoryStorage();
+  assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', 'user-a', storage, now, true), now).allowed, false);
   cacheVerifiedLicense('school', { configured: true, strict_personal: true, owner_user_id: 'user-a', status: 'active', expires_at: new Date(now + 86400000).toISOString(), grace_days: 0, server_now: new Date(now).toISOString() }, storage, now);
   assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', 'user-a', storage, now), now).allowed, true);
   assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', 'user-b', storage, now), now).allowed, false);

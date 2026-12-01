@@ -624,7 +624,7 @@ export function setupCloudWorkspace(article, group, school) {
   }
 
   function isPersonalPaymentLock() {
-    const r = readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore);
+    const r = readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore, Date.now(), Boolean(client.session?.access_token && selectedOrgId));
     const s = evaluateLicenseState(r, Date.now(), cabinetId);
     return Boolean(r?.strict_personal && !s.allowed && ['trial_expired', 'grace_expired', 'invalid_license', 'test_locked'].includes(s.reason));
   }
@@ -728,6 +728,7 @@ export function setupCloudWorkspace(article, group, school) {
     const state = mountLicenseGate(gateHost, {
       orgId: selectedOrgId,
       userId: client.session?.user?.id || '',
+      requireVerified: Boolean(client.session?.access_token && selectedOrgId),
       cabinetId,
       storage: persistentStore,
       isPrimaryPosition: isPrimary,
@@ -992,7 +993,7 @@ export function setupCloudWorkspace(article, group, school) {
   }
 
   function publishExpiryReminder() {
-    const res = lastLicenseRes || readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore);
+    const res = lastLicenseRes || readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore, Date.now(), Boolean(client.session?.access_token && selectedOrgId));
     const exp = Date.parse(res?.expires_at || '');
     const remaining = exp - Date.now();
     const m = activeOrg();
@@ -2288,7 +2289,7 @@ export function setupCloudWorkspace(article, group, school) {
   });
   rebuildPositionSelectors();
   renderLabels();
-  scheduleLicenseBoundaries(readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore));
+  scheduleLicenseBoundaries(readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore, Date.now(), Boolean(client.session?.access_token && selectedOrgId)));
   if (client.session?.access_token) {
     void applySignedInContext().then(async () => {
       try {

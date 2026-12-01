@@ -2241,16 +2241,17 @@ function renderTables() {
       expiryBtn.textContent = lang === 'ru' ? 'Срок подписки' : 'Муҳлати обуна';
       expiryBtn.addEventListener('click', async () => {
         const answer = prompt(lang === 'ru'
-          ? 'Введите новую дату окончания ГГГГ-ММ-ДД (до конца дня UTC). Для немедленного окончания введите 0.'
-          : 'Санаи нави анҷомро нависед СССС-ММ-РР (то охири рӯз UTC). Барои анҷоми фаврӣ 0 нависед.',
+          ? 'Введите новую дату окончания ГГГГ-ММ-ДД (до конца дня по времени Таджикистана). Для немедленного окончания введите 0.'
+          : 'Санаи нави анҷомро нависед СССС-ММ-РР (то охири рӯз бо вақти Тоҷикистон). Барои анҷоми фаврӣ 0 нависед.',
           String(m.subscription_expires_at || '').slice(0, 10));
         if (answer === null) return;
         const date = answer.trim();
         let action = 'expire_now', expires = null;
         if (date !== '0') {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setStatus(lang === 'ru' ? 'Некорректная дата' : 'Сана нодуруст аст', 'error'); return; }
-          const parsed = new Date(`${date}T23:59:59.999Z`);
-          if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10) !== date) { setStatus(lang === 'ru' ? 'Некорректная дата' : 'Сана нодуруст аст', 'error'); return; }
+          const calendar = new Date(`${date}T00:00:00.000Z`);
+          const parsed = new Date(`${date}T23:59:59.999+05:00`);
+          if (!Number.isFinite(parsed.getTime()) || calendar.toISOString().slice(0,10) !== date) { setStatus(lang === 'ru' ? 'Некорректная дата' : 'Сана нодуруст аст', 'error'); return; }
           action = 'set_expiry'; expires = parsed.toISOString();
         }
         if (!confirm(lang === 'ru' ? 'Изменить РЕАЛЬНЫЙ срок подписки пользователя?' : 'Муҳлати ВОҚЕИИ обунаи корбар тағйир дода шавад?')) return;
