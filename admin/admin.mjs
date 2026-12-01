@@ -1219,8 +1219,10 @@ async function refreshAll() {
     }
     renderTables();
     if (canDocs) await docsPanel?.refresh?.();
+    return true;
   } catch (err) {
     setStatus(formatActionError(err), 'error');
+    return false;
   }
 }
 
@@ -3374,9 +3376,13 @@ $('roleModalResetDevBtn')?.addEventListener('click', async () => {
       p_org_id: selectedRoleUser.orgId,
       p_device_id: null,
     });
-    await refreshAll();
-    setStatus(t('saved'));
-    setRoleFormStatus(t('saved'));
+    const refreshed = await refreshAll();
+    if (refreshed) {
+      setStatus(t('saved'));
+      setRoleFormStatus(t('saved'));
+    } else {
+      setRoleFormStatus(lang === 'ru' ? 'Команда выполнена, но список не обновился. Проверьте соединение и обновите страницу.' : 'Амалиёт иҷро шуд, вале рӯйхат нав нашуд. Пайвастро санҷида, саҳифаро нав кунед.', 'warn');
+    }
   } catch (err) {
     const msg = formatDeviceActionError(err);
     setRoleFormStatus(msg, 'error');
