@@ -82,6 +82,24 @@ test('Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll,
     await page.locator('#smStuSaveBtn').waitFor();
     assert.equal(await page.locator('[data-stu-field="full_name"]').count(), 2);
     assert.equal(await page.locator('[data-stu-field="full_name"]').first().inputValue(), 'Алиев Беҳрӯз');
+    // The correction shows an animated typing indicator until the request ends.
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('smartmaktab.profile.v1') || '{}'); p.isSuperAdmin = true; localStorage.setItem('smartmaktab.profile.v1', JSON.stringify(p)); });
+    let resolveAliya; const aliyaWait = new Promise(resolve => { resolveAliya = resolve; });
+    await page.route('https://sharipovip-aliya-gateway.hf.space/v1/chat', async route => {
+      await aliyaWait;
+      await route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({reply:JSON.stringify([
+        {full_name:'Алиев Беҳрӯз',class_code:'5А',birth_date:'2013-05-14',gender:'male'}, {full_name:'Саидова Мадина',class_code:'5А',birth_date:'2013-08-22',gender:'female'}
+      ])})});
+    });
+    await page.locator('#smStuAliyaFixBtn').click();
+    await page.locator('#smStuStatus[aria-busy="true"] .sm-aliya-list-dots').waitFor();
+    assert.equal(await page.locator('#smStuStatus .sm-aliya-list-dots i').count(),3);
+    assert.equal(await page.locator('#smStuAliyaFixBtn').isDisabled(),true);
+    resolveAliya();
+    await page.waitForFunction(() => document.querySelector('#smStuStatus')?.getAttribute('aria-busy') === 'false');
+    assert.equal(await page.locator('#smStuStatus .sm-aliya-list-dots').count(),0);
+    assert.equal(await page.locator('#smStuAliyaFixBtn').isEnabled(),true);
+    await page.unroute('https://sharipovip-aliya-gateway.hf.space/v1/chat');
     // Inline edit before saving
     await page.locator('[data-stu-field="full_name"]').first().fill('Алиев Беҳрӯз Рустамович');
     // 2) Clicking Save saves & automatically sends the request
@@ -140,6 +158,22 @@ test('Phase 2 browser: Accountant tariffs & Tajik holiday calendar exclusions', 
     await page.locator('#smWkHours').fill('18');
     await page.locator('#smWkSaveBtn').click();
     await page.waitForFunction(() => (document.getElementById('smTeacherWorkloadPanel')?.textContent || '').includes('Раҳимов Далер'));
+
+    // Teacher-list indicator is removed and the error shown if Aliya fails.
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('smartmaktab.profile.v1') || '{}'); p.isSuperAdmin = true; localStorage.setItem('smartmaktab.profile.v1', JSON.stringify(p)); });
+    let releaseFix; const waitFix = new Promise(resolve => { releaseFix = resolve; });
+    await page.route('https://sharipovip-aliya-gateway.hf.space/v1/chat', async route => {
+      await waitFix; await route.fulfill({status:500, contentType:'application/json', body:JSON.stringify({detail:'Тестовая ошибка'})});
+    });
+    await page.locator('#smWkAliyaFixBtn').click();
+    await page.locator('#smWkStatus[aria-busy="true"] .sm-aliya-list-dots').waitFor();
+    assert.equal(await page.locator('#smWkAliyaFixBtn').isDisabled(),true);
+    releaseFix();
+    await page.waitForFunction(() => document.querySelector('#smWkStatus')?.getAttribute('aria-busy') === 'false');
+    assert.match(await page.locator('#smWkStatus').innerText(),/Тестовая ошибка/);
+    assert.equal(await page.locator('#smWkStatus .sm-aliya-list-dots').count(),0);
+    assert.equal(await page.locator('#smWkAliyaFixBtn').isEnabled(),true);
+    await page.unroute('https://sharipovip-aliya-gateway.hf.space/v1/chat');
 
     // Return home -> Open Payroll & switch to March 2026 + Tajik official holidays (8 March + Navruz)
     await homeView(page);
