@@ -60,3 +60,43 @@ test('Android viewport: manifest assets exist, self-cleaning SW unregisters, and
   assert.equal(await page.locator('#workspaceSchool').textContent(),'МТМУ № 4');
  }finally{await browser.close();}
 });
+
+test('verified package can show the startup screen with all network access blocked', async () => {
+ const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+ const { tmpdir } = await import('node:os');
+ const { join } = await import('node:path');
+ const { spawnSync } = await import('node:child_process');
+ const { createRequire } = await import('node:module');
+ const { generateKeyPairSync } = await import('node:crypto');
+ const require = createRequire(import.meta.url);
+ const { signPackage } = require('../native/windows/offline-package-signature.cjs');
+ const { openVerifiedResources } = require('../native/windows/offline-package-resources.cjs');
+ const dir = await mkdtemp(join(tmpdir(), 'sm-offline-browser-'));
+ let browser;
+ try {
+  const file = join(dir, 'web.zip');
+  const build = spawnSync('python3', ['scripts/offline-web-package.py', 'build', '--version', '1.0.0', '--output', file], { encoding:'utf8' });
+  assert.equal(build.status, 0, build.stderr);
+  const key = generateKeyPairSync('ed25519', { privateKeyEncoding:{type:'pkcs8',format:'pem'}, publicKeyEncoding:{type:'spki',format:'pem'} });
+  const signature = Buffer.from(JSON.stringify(await signPackage(file, key.privateKey)));
+  const resources = await openVerifiedResources(await readFile(file), signature, key.publicKey);
+  browser = await chromium.launch();
+  const ctx = await browser.newContext({ serviceWorkers:'block', reducedMotion:'reduce', offline:true, viewport:{width:1280,height:720} });
+  const blocked=[];
+  await ctx.route('**/*', async route => {
+   const req=route.request();
+   const res=resources.respond(req.url(),req.method(),req.headers()['range'] || '');
+   if (!res) { blocked.push(req.url()); await route.abort(); return; }
+   await route.fulfill({ status:res.status, headers:res.headers, body:res.body ?? '' });
+  });
+  const page=await ctx.newPage();page.setDefaultTimeout(10000);
+  await page.goto('https://smartmaktabtj.github.io/smartmaktab/?lang=tg');
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  await page.locator('#startupShell').waitFor({state:'visible'});
+  await page.locator('#goToRegister').click();
+  await page.locator('#primaryChoices input[value=school-teacher]').waitFor({state:'attached'});
+  const cabinet=await page.evaluate(async()=>{const r=await fetch('./cabinets/school/director.html');return [r.status,(await r.text()).includes('workspaceSchool')];});
+  assert.deepEqual(cabinet,[200,true]);
+  await ctx.close();
+ } finally { if(browser)await browser.close();await rm(dir,{recursive:true,force:true}); }
+});

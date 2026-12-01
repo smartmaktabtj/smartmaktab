@@ -37,12 +37,12 @@ function validateManifest(manifest, actual) {
   return { version: manifest.version, revision: manifest.revision, files: actual.size };
 }
 
-function inspectZip(bytes) {
+function inspectZip(bytes, collectAssets = false) {
   return new Promise((resolve, reject) => {
     yauzl.fromBuffer(bytes, { lazyEntries: true, autoClose: true, strictFileNames: true, validateEntrySizes: true }, (openError, zip) => {
       if (openError) return reject(openError);
       let failed = false, total = 0, manifestBytes = null;
-      const seen = new Set(), actual = new Map();
+      const seen = new Set(), actual = new Map(), assets = collectAssets ? new Map() : null;
       const fail = error => { if (failed) return; failed = true; zip.close(); reject(error); };
       zip.on('error', fail);
       zip.on('entry', entry => {
@@ -64,13 +64,17 @@ function inspectZip(bytes) {
           stream.on('data', chunk => {
             count += chunk.length;
             if (count > entry.uncompressedSize) { stream.destroy(); fail(new Error('Invalid stream size')); return; }
-            if (asset === null) chunks.push(chunk); else hash.update(chunk);
+            if (asset === null || collectAssets) chunks.push(chunk);
+            if (asset !== null) hash.update(chunk);
           });
           stream.on('end', () => {
             if (failed) return;
             if (count !== entry.uncompressedSize) return fail(new Error('Invalid stream size'));
             if (asset === null) manifestBytes = Buffer.concat(chunks, count);
-            else actual.set(asset, { size: count, sha256: hash.digest('hex') });
+            else {
+              actual.set(asset, { size: count, sha256: hash.digest('hex') });
+              if (collectAssets) assets.set(asset, Buffer.concat(chunks, count));
+            }
             zip.readEntry();
           });
         });
@@ -79,7 +83,8 @@ function inspectZip(bytes) {
         if (failed) return;
         try {
           if (!manifestBytes) throw new Error('Missing manifest');
-          resolve(validateManifest(JSON.parse(manifestBytes.toString('utf8')), actual));
+          const info = validateManifest(JSON.parse(manifestBytes.toString('utf8')), actual);
+          resolve(collectAssets ? { info, assets } : info);
         } catch (error) { fail(error); }
       });
       zip.readEntry();
@@ -87,12 +92,12 @@ function inspectZip(bytes) {
   });
 }
 
-async function inspectSignedPackage(source, signature, trustedKey) {
+async function inspectSignedPackage(source, signature, trustedKey, { collectAssets = false } = {}) {
   if (!Buffer.isBuffer(source) || !source.length || source.length > MAX_PACKAGE_BYTES) throw new Error('Invalid package size');
   // Clone before authentication: parser and signature see exactly the same bytes.
   const bytes = Buffer.from(source);
   const verified = verifyPackageBytes(bytes, signature, trustedKey);
-  const manifest = await inspectZip(bytes);
-  return { ...verified, ...manifest };
+  const result = await inspectZip(bytes, collectAssets);
+  return collectAssets ? { ...verified, ...result.info, assets: result.assets } : { ...verified, ...result };
 }
 module.exports = { inspectSignedPackage };
