@@ -342,7 +342,8 @@ test('Stage 4 browser: Admin sidebar, Day/Night theme, tg/ru toggle, Territory t
     assert.equal(await page.locator('#orgEditorBox').evaluate(el => el.open), false);
     assert.equal(await page.locator('[data-org-kind="school"]').getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('#orgsTbody').innerText(), /МТМУ № 88/);
-    assert.doesNotMatch(await page.locator('#orgsTbody').innerText(), /Раёсати маорифи Суғд|Шуъбаи маорифи Хуҷанд/);
+    assert.equal(await page.locator('#orgsTbody tr').count(), 1);
+    assert.match(await page.locator('#orgsTbody tr td:first-child').innerText(), /МТМУ № 88/);
     await page.locator('[data-org-kind="maorif"]').click();
     assert.match(await page.locator('#orgsTbody').innerText(), /Шуъбаи маорифи Хуҷанд/);
     assert.doesNotMatch(await page.locator('#orgsTbody').innerText(), /МТМУ № 88/);
