@@ -995,7 +995,7 @@ export function makePdfReader(host) {
     preview: n => renderOffscreenPreview(n),
     busy: flag => { curlBusy = flag; },
     commit: async n => { await go(n, { animate: false }); },
-    activity: wakeBars,
+    activity: () => { if (!barsHidden) wakeBars(); },
   });
 
   // Desktop Ctrl+Wheel zoom, Pan when zoomed, Double-tap zoom, & Tap zones (<15% / center / >85%)
