@@ -3374,9 +3374,9 @@ $('roleModalResetDevBtn')?.addEventListener('click', async () => {
       p_org_id: selectedRoleUser.orgId,
       p_device_id: null,
     });
+    await refreshAll();
     setStatus(t('saved'));
     setRoleFormStatus(t('saved'));
-    await refreshAll();
   } catch (err) {
     const msg = formatDeviceActionError(err);
     setRoleFormStatus(msg, 'error');
