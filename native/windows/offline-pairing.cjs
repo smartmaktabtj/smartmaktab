@@ -1,0 +1,130 @@
+'use strict';
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { createPairingRequest, validatePairingRequest, verifyGrant, validateLocalTime } = require('./offline-authorization.cjs');
+const { decryptDataBundle, planMerge, resolveConflicts, MAX_DATA_BYTES } = require('./offline-data-transfer.cjs');
+const { readSelection } = require('./offline-package-selection.cjs');
+const MAX_FILE = MAX_DATA_BYTES + 256 * 1024;
+
+function createOfflinePairingController({ dialog, safeStorage, storeRoot, packagePublicKey, grantPublicKey }) {
+  const configured = Boolean(packagePublicKey && grantPublicKey && safeStorage?.isEncryptionAvailable?.());
+  const secureFile = name => path.join(storeRoot, name);
+  function encryptRecord(value) {
+    if (!safeStorage?.isEncryptionAvailable?.()) throw new Error('Windows secure storage unavailable');
+    return safeStorage.encryptString(JSON.stringify(value)).toString('base64');
+  }
+  async function saveSecure(name, value) {
+    await fs.mkdir(storeRoot, { recursive: true, mode: 0o700 });
+    const target = secureFile(name), temp = `${target}.${crypto.randomBytes(12).toString('hex')}.part`;
+    await fs.writeFile(temp, encryptRecord(value), { flag: 'wx', mode: 0o600 });
+    try { await fs.rename(temp, target); } finally { await fs.unlink(temp).catch(() => {}); }
+  }
+  async function readSecure(name) {
+    try {
+      const stat = await fs.lstat(secureFile(name));
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size < 1 || stat.size > MAX_FILE * 2) throw new Error('Invalid encrypted offline file');
+      const encoded = await fs.readFile(secureFile(name), 'utf8');
+      const raw = safeStorage.decryptString(Buffer.from(encoded, 'base64'));
+      return JSON.parse(raw);
+    } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  }
+  async function readUserFile(win, title, extensions, maxBytes) {
+    const result = await dialog.showOpenDialog(win, { title, properties: ['openFile'], filters: [{ name: title, extensions }] });
+    if (result.canceled || result.filePaths?.length !== 1) return null;
+    const file = result.filePaths[0], stat = await fs.lstat(file);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size < 1 || stat.size > maxBytes) throw new Error('Invalid transfer file size');
+    const bytes = await fs.readFile(file);
+    if (bytes.length !== stat.size || bytes.length > maxBytes) throw new Error('Transfer file changed');
+    return bytes;
+  }
+  function parseJson(bytes) {
+    if (!Buffer.isBuffer(bytes) || bytes.length > MAX_FILE) throw new Error('Invalid transfer file');
+    const value = JSON.parse(bytes.toString('utf8'));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid transfer file');
+    return value;
+  }
+  async function identity() { return readSecure('device-identity.v1.enc'); }
+  async function selectedPackage() { return readSelection(storeRoot, packagePublicKey); }
+  async function authorization({ now = Date.now(), persistClock = true } = {}) {
+    const state = await readSecure('offline-authorization.v1.enc');
+    const id = await identity();
+    if (!state || !id) return null;
+    const grant = verifyGrant(state.grant, grantPublicKey, { now, expectedDeviceId: id.request.deviceId, expectedRequestId: id.request.requestId, expectedNonce: id.request.challengeNonce });
+    const lastSeen = Number(state.lastSeenMs);
+    const safeNow = validateLocalTime(now, lastSeen, Date.parse(grant.expiresAt));
+    if (persistClock && safeNow > lastSeen) await saveSecure('offline-authorization.v1.enc', { ...state, lastSeenMs: safeNow });
+    return Object.freeze({ grant, request: id.request, devicePrivateKey: id.devicePrivateKey, dataEncryptionPrivateKey: id.dataEncryptionPrivateKey });
+  }
+  async function status() {
+    if (!configured) return { configured: false, authorized: false, selectedPackage: false };
+    try {
+      const [selection, access] = await Promise.all([selectedPackage(), authorization()]);
+      return { configured: true, authorized: Boolean(access), selectedPackage: Boolean(selection), expiresAt: access?.grant.expiresAt || null,
+        cabinetId: access?.grant.cabinetId || null, organizationId: access?.grant.organizationId || null };
+    } catch { return { configured: true, authorized: false, selectedPackage: false, needsOnlineCheck: true }; }
+  }
+  async function createRequest(win) {
+    if (!configured) return { status: 'not_configured' };
+    try {
+      const previous = await identity();
+      const fresh = createPairingRequest({ label: 'SmartMaktab Windows', ...(previous ? { devicePrivateKey: previous.devicePrivateKey, dataEncryptionPrivateKey: previous.dataEncryptionPrivateKey } : {}) });
+      const result = await dialog.showSaveDialog(win, { title: 'Захира кардани дархости пайвастшавии компютер', defaultPath: `SmartMaktab-PC-${fresh.request.requestId}.pair.json`, filters: [{ name: 'Дархости SmartMaktab', extensions: ['json'] }] });
+      if (result.canceled || !result.filePath) return { status: 'cancelled' };
+      const temp = `${result.filePath}.${crypto.randomBytes(8).toString('hex')}.part`;
+      await fs.writeFile(temp, JSON.stringify(fresh.request) + '\n', { flag: 'wx', mode: 0o600 });
+      try { await fs.rename(temp, result.filePath); } finally { await fs.unlink(temp).catch(() => {}); }
+      await saveSecure('device-identity.v1.enc', { request: fresh.request, devicePrivateKey: fresh.devicePrivateKey, dataEncryptionPrivateKey: fresh.dataEncryptionPrivateKey });
+      return { status: 'request_saved', confirmationCode: fresh.request.confirmationCode, expiresAt: fresh.request.expiresAt };
+    } catch { return { status: 'failed' }; }
+  }
+  async function importGrant(win) {
+    if (!configured) return { status: 'not_configured' };
+    try {
+      const id = await identity();
+      if (!id) return { status: 'pair_request_required' };
+      const grantBytes = await readUserFile(win, 'Имзои иҷозати офлайн', ['json','grant'], 32 * 1024);
+      if (!grantBytes) return { status: 'cancelled' };
+      const dataBytes = await readUserFile(win, 'Маълумоти рамзгузоришудаи SmartMaktab', ['json','smdat'], MAX_FILE);
+      if (!dataBytes) return { status: 'cancelled' };
+      const envelope = parseJson(grantBytes), dataEnvelope = parseJson(dataBytes);
+      const now = Date.now();
+      // The server only issues a grant while the one-use PC request is still valid.
+      const signedAt = Date.parse(Buffer.from(envelope.payload || '', 'base64url').toString('utf8') && JSON.parse(Buffer.from(envelope.payload, 'base64url').toString('utf8')).issuedAt);
+      validatePairingRequest(id.request, { now: signedAt });
+      const grant = verifyGrant(envelope, grantPublicKey, { now, expectedDeviceId: id.request.deviceId, expectedRequestId: id.request.requestId, expectedNonce: id.request.challengeNonce });
+      const privatePublic = crypto.createPublicKey(crypto.createPrivateKey(id.devicePrivateKey)).export({ type: 'spki', format: 'der' });
+      if (privatePublic.toString('base64') !== grant.devicePublicKey) throw new Error('PC identity key mismatch');
+      const bundle = decryptDataBundle(dataEnvelope, id.request, grant, id.dataEncryptionPrivateKey, { now });
+      const existing = await readSecure('offline-user-data.v1.enc');
+      const current = new Map(Array.isArray(existing?.items) ? existing.items.map(x => [x.key, x.value]) : []);
+      const merge = planMerge(current, bundle);
+      const choices = Object.create(null);
+      for (const conflict of merge.conflicts) {
+        const response = await dialog.showMessageBox(win, { type: 'warning', title: 'Ихтилофи тағйирот',
+          message: `Ин маълумот ҳам дар компютер ва ҳам дар телефон тағйир ёфтааст: ${conflict.key}`,
+          detail: 'Ҳар ду нусха дар бойгонии ихтилоф нигоҳ дошта мешаванд. Кадомашро дар барномаи компютер фаъол кунем?',
+          buttons: ['Нусхаи компютер', 'Нусхаи телефон'], defaultId: 0, cancelId: 0 });
+        choices[conflict.key] = response.response === 1 ? 'incoming' : 'local';
+      }
+      const resolved = resolveConflicts(merge, choices);
+      for (const item of resolved.updates) current.set(item.key, item.value);
+      const conflictArchive = [...(Array.isArray(existing?.conflictArchive) ? existing.conflictArchive : []), ...resolved.conflictArchive].slice(-1000);
+      await saveSecure('offline-user-data.v1.enc', { format: 'smartmaktab-offline-local-data-v1', userId: grant.userId, organizationId: grant.organizationId,
+        cabinetId: grant.cabinetId, items: [...current].map(([key,value]) => ({ key, value })), conflictArchive });
+      await saveSecure('offline-authorization.v1.enc', { grant: envelope, lastSeenMs: now });
+      return { status: 'authorized', expiresAt: grant.expiresAt, conflictCount: merge.conflicts.length };
+    } catch { return { status: 'invalid_or_expired' }; }
+  }
+  async function context() {
+    const access = await authorization();
+    if (!access) return null;
+      const data = await readSecure('offline-user-data.v1.enc');
+      if (!data || data.userId !== access.grant.userId || data.organizationId !== access.grant.organizationId || data.cabinetId !== access.grant.cabinetId) return null;
+      return { userId: access.grant.userId, organizationId: access.grant.organizationId, membershipId: access.grant.membershipId,
+      cabinetId: access.grant.cabinetId, primaryPosition: access.grant.primaryPosition, expiresAt: access.grant.expiresAt,
+      personal: true, data: data.items, conflictArchive: data.conflictArchive || [] };
+  }
+  return Object.freeze({ status, createRequest, importGrant, context, authorization });
+}
+module.exports = { createOfflinePairingController };

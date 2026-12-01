@@ -1,11 +1,12 @@
 'use strict';
-const { app, BrowserWindow, session, shell, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, session, shell, dialog, ipcMain, safeStorage } = require('electron');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
 const { createOfflineImportController } = require('./offline-import.cjs');
 const { openOfflinePreview } = require('./offline-preview.cjs');
-const { publicKey: offlinePublicKey } = require('./offline-trust.cjs');
+const { packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey } = require('./offline-trust.cjs');
+const { createOfflinePairingController } = require('./offline-pairing.cjs');
 
 const LIVE_HOST = 'smartmaktabtj.github.io';
 const LIVE_ORIGIN = `https://${LIVE_HOST}`;
@@ -109,7 +110,9 @@ function fetchGithubReleasesJson() {
 
 let mainWindow = null;
 let offlineImport = null;
+let offlinePairing = null;
 const offlineStoreRoot = () => path.join(app.getPath('userData'), 'offline-web-packages');
+const offlinePairingRoot = () => path.join(app.getPath('userData'), 'offline-private');
 const launchOfflinePreview = digest => openOfflinePreview({ BrowserWindow, session, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey, digest });
 
 function create() {
@@ -263,6 +266,8 @@ function startDesktopApp() {
         dialog, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey,
         preview: launchOfflinePreview,
       });
+      offlinePairing = createOfflinePairingController({ dialog, safeStorage, storeRoot: offlinePairingRoot(),
+        packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());
       ipcMain.handle('sm:offline:status', event => isOwnMainFrame(event) ? offlineImport.status() : { available: false });
@@ -270,6 +275,11 @@ function startDesktopApp() {
         if (!isOwnMainFrame(event)) return { status: 'denied' };
         return offlineImport.run(BrowserWindow.fromWebContents(event.sender));
       });
+      ipcMain.handle('sm:offline:pairingStatus', event => isOwnMainFrame(event) ? offlinePairing.status() : { configured: false });
+      ipcMain.handle('sm:offline:createPairingRequest', async event => isOwnMainFrame(event)
+        ? offlinePairing.createRequest(BrowserWindow.fromWebContents(event.sender)) : { status: 'denied' });
+      ipcMain.handle('sm:offline:importGrant', async event => isOwnMainFrame(event)
+        ? offlinePairing.importGrant(BrowserWindow.fromWebContents(event.sender)) : { status: 'denied' });
 
       ipcMain.handle('sm:app:checkRelease', async event => {
         if (!own(event.senderFrame?.url) || !own(event.sender.getURL())) return { status: 'denied' };
