@@ -158,17 +158,16 @@
             </form>
             </details>
 
+            <div class="adm-org-kind-switch" role="group" aria-labelledby="orgKindLabel">
+              <span id="orgKindLabel" class="sm-sr-only" data-t="filterKind"></span>
+              <input id="filterKind" type="hidden" value="school">
+              <button type="button" class="btn alt sm" data-org-kind="school" aria-pressed="true" data-t="orgListSchools"></button>
+              <button type="button" class="btn alt sm" data-org-kind="maorif" aria-pressed="false" data-t="orgListMaorif"></button>
+              <button type="button" class="btn alt sm" data-org-kind="raesat" aria-pressed="false" data-t="orgListRaesat"></button>
+            </div>
             <div class="adm-filters">
               <label class="adm-field"><span data-t="filterRegion"></span><select id="filterRegion"></select></label>
               <label class="adm-field"><span data-t="filterDistrict"></span><select id="filterDistrict"></select></label>
-              <label class="adm-field"><span data-t="filterKind"></span>
-                <select id="filterKind">
-                  <option value="all" data-t="allKinds"></option>
-                  <option value="school" data-t="presetSchool"></option>
-                  <option value="maorif" data-t="presetMaorif"></option>
-                  <option value="raesat" data-t="presetRaesat"></option>
-                </select>
-              </label>
               <label class="adm-field"><span data-t="filterSearch"></span><input id="filterSearch" type="search" maxlength="80"></label>
             </div>
             <details id="orgHierarchyBox" class="adm-tree-box">

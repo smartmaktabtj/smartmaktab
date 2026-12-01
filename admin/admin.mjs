@@ -184,6 +184,9 @@ const copy = {
     docCatalogTreeTitle: 'Дарахти қолабҳои мавҷуда (Категория → Зеркатегория → Файлҳо)',
     orgsHint: 'Муассисаҳоро ҷустуҷӯ кунед ё сохтори онҳоро бинед.',
     orgEditorTitle: 'Илова ё таҳрири муассиса',
+    orgListSchools: 'Муассисаҳо',
+    orgListMaorif: 'Шуъбаҳои маориф',
+    orgListRaesat: 'Раёсатҳои маориф',
     removeMembership: 'Ҷудо аз муассиса',
     subscriptionControlTitle: 'Санҷиш ва муҳлати обуна',
     subscriptionExpiryLabel: 'Сана ва вақти воқеии анҷом',
@@ -471,6 +474,9 @@ const copy = {
     docCatalogTreeTitle: 'Дерево каталога (Категория → Подкатегория → Файлы)',
     orgsHint: 'Найдите учреждение или просмотрите его структуру.',
     orgEditorTitle: 'Добавить или изменить учреждение',
+    orgListSchools: 'Учреждения',
+    orgListMaorif: 'Отделы образования',
+    orgListRaesat: 'Управления образования',
     removeMembership: 'Открепить от учреждения',
     subscriptionControlTitle: 'Тест и срок подписки',
     subscriptionExpiryLabel: 'Реальные дата и время окончания',
@@ -1907,7 +1913,11 @@ function renderTables() {
   // 1. Организации
   renderHierarchyTree();
   const shownOrgs = filteredOrgs();
-  $('orgsCountInfo').textContent = t('showingCount').replace('{shown}', String(shownOrgs.length)).replace('{total}', String(orgs.length));
+  const kindTotal = orgs.filter(o => orgTypeKey(o) === $('filterKind').value).length;
+  $('orgsCountInfo').textContent = t('showingCount').replace('{shown}', String(shownOrgs.length)).replace('{total}', String(kindTotal));
+  document.querySelectorAll('[data-org-kind]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.orgKind === $('filterKind').value));
+  });
 
   const orgBody = $('orgsTbody');
   orgBody.replaceChildren(...(shownOrgs.length ? shownOrgs.map(o => {
@@ -3159,7 +3169,10 @@ $('filterRegion').addEventListener('change', () => {
   renderTables();
 });
 $('filterDistrict').addEventListener('change', renderTables);
-$('filterKind').addEventListener('change', renderTables);
+document.querySelectorAll('[data-org-kind]').forEach(button => button.addEventListener('click', () => {
+  $('filterKind').value = button.dataset.orgKind;
+  renderTables();
+}));
 $('filterSearch').addEventListener('input', renderTables);
 
 $('tariffGroupFilter').addEventListener('change', renderTables);

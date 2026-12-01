@@ -340,6 +340,16 @@ test('Stage 4 browser: Admin sidebar, Day/Night theme, tg/ru toggle, Territory t
     await page.locator('#orgHierarchyTree').waitFor();
     await page.waitForFunction(() => (document.getElementById('orgHierarchyTree')?.textContent || '').includes('Раёсати маорифи Суғд'));
     assert.equal(await page.locator('#orgEditorBox').evaluate(el => el.open), false);
+    assert.equal(await page.locator('[data-org-kind="school"]').getAttribute('aria-pressed'), 'true');
+    assert.match(await page.locator('#orgsTbody').innerText(), /МТМУ № 88/);
+    assert.doesNotMatch(await page.locator('#orgsTbody').innerText(), /Раёсати маорифи Суғд|Шуъбаи маорифи Хуҷанд/);
+    await page.locator('[data-org-kind="maorif"]').click();
+    assert.match(await page.locator('#orgsTbody').innerText(), /Шуъбаи маорифи Хуҷанд/);
+    assert.doesNotMatch(await page.locator('#orgsTbody').innerText(), /МТМУ № 88/);
+    assert.equal(await page.locator('[data-org-kind="maorif"]').getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-org-kind="raesat"]').click();
+    assert.match(await page.locator('#orgsTbody').innerText(), /Раёсати маорифи Суғд/);
+    await page.locator('[data-org-kind="school"]').click();
     const orgActions = page.locator('#orgsTbody .adm-org-actions').first();
     assert.equal(await orgActions.evaluate(el => el.open), false);
     await orgActions.locator('summary').click();

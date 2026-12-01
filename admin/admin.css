@@ -1258,3 +1258,6 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
 
 .adm-test-lock-notice { margin: 0; padding: 9px 11px; border: 1px solid var(--danger); border-radius: 8px; background: var(--danger-bg); color: var(--danger); font-weight: 700; }
 .adm-sub-controls .adm-test-unlock { border-color: var(--danger); color: var(--danger); }
+
+.adm-org-kind-switch { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px; }
+.adm-org-kind-switch .btn[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
