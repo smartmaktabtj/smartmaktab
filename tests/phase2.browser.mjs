@@ -88,7 +88,7 @@ test('Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll,
     await page.route('https://sharipovip-aliya-gateway.hf.space/v1/chat', async route => {
       await aliyaWait;
       await route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({reply:JSON.stringify([
-        {full_name:'Алиев Беҳрӯз',class_code:'5А'}, {full_name:'Саидова Мадина',class_code:'5А'}
+        {full_name:'Алиев Беҳрӯз',class_code:'5А',birth_date:'2013-05-14',gender:'male'}, {full_name:'Саидова Мадина',class_code:'5А',birth_date:'2013-08-22',gender:'female'}
       ])})});
     });
     await page.locator('#smStuAliyaFixBtn').click();
