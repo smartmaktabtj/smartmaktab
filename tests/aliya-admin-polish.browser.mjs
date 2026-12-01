@@ -598,6 +598,15 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
     await page.waitForFunction(() => /Снять тестовую/.test(document.getElementById('roleTestSubscriptionBtn')?.textContent || ''));
     assert.equal(membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at, oldExpiry);
+    assert.equal(await page.locator('#roleTestLockNotice').isVisible(), true);
+    assert.match(await page.locator('#roleTestLockNotice').innerText(), /ограничен/);
+    assert.equal(await page.locator('#roleTestSubscriptionBtn').evaluate(el => el.classList.contains('adm-test-unlock')), true);
+    await page.locator('#roleTestSubscriptionBtn').click();
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
+    await page.waitForFunction(() => /Заблокировать для теста/.test(document.getElementById('roleTestSubscriptionBtn')?.textContent || ''));
+    assert.equal(await page.locator('#roleTestLockNotice').isHidden(), true);
+    assert.equal(subscriptionCalls.at(-1).p_test_locked, false);
+    assert.equal(membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at, oldExpiry);
     await page.locator('#roleSubscriptionExpiry').fill('2030-02-03T14:30');
     await page.locator('#roleSetExpiryBtn').click();
     const expiryResponse = page.waitForResponse(response => response.url().includes('/rpc/admin_control_personal_subscription'));

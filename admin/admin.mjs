@@ -1508,12 +1508,19 @@ function syncRoleEditorModeUi() {
       $('roleSubscriptionState').textContent = lang === 'ru'
         ? `Реальный срок: ${display ? display.replace('T', ' ') : 'не задан'} (UTC+5). ${mem.subscription_test_locked ? 'Тестовая блокировка включена.' : 'Тестовая блокировка выключена.'}`
         : `Муҳлати воқеӣ: ${display ? display.replace('T', ' ') : 'муқаррар нашудааст'} (UTC+5). ${mem.subscription_test_locked ? 'Маҳдудияти санҷишӣ фаъол аст.' : 'Маҳдудияти санҷишӣ хомӯш аст.'}`;
-      $('roleTestSubscriptionBtn').textContent = mem.subscription_test_locked
-        ? (lang === 'ru' ? 'Снять тестовую блокировку' : 'Хомӯш кардани маҳдудияти санҷишӣ')
+      const lockNotice = $('roleTestLockNotice');
+      lockNotice.hidden = !mem.subscription_test_locked;
+      lockNotice.textContent = lang === 'ru'
+        ? 'Доступ ограничен для проверки. Оплаченный срок не изменён.'
+        : 'Дастрасӣ барои санҷиш маҳдуд карда шуд. Муҳлати пардохтшуда тағйир наёфтааст.';
+      const lockBtn = $('roleTestSubscriptionBtn');
+      lockBtn.textContent = mem.subscription_test_locked
+        ? (lang === 'ru' ? 'Снять тестовую блокировку' : 'Аз маҳдудият гирифтан')
         : (lang === 'ru' ? 'Заблокировать для теста' : 'Маҳдуд кардан барои санҷиш');
+      lockBtn.classList.toggle('adm-test-unlock', !!mem.subscription_test_locked);
     }
     if (subBadge) {
-      subBadge.className = `pill${!mem ? ' warn' : paid ? '' : ' warn'}`;
+      subBadge.className = `pill${mem?.subscription_test_locked ? ' danger' : !mem || !paid ? ' warn' : ''}`;
       subBadge.textContent = !mem
         ? t('unassignedPill')
         : mem.subscription_test_locked
@@ -1527,6 +1534,10 @@ function syncRoleEditorModeUi() {
         subHint.textContent = lang === 'ru'
           ? 'Пользователь ещё не привязан к школе. Выберите школу, должность и срок доступа (по умолчанию выставлен 1 год без оплаты).'
           : 'Корбар ҳанӯз ба мактаб пайваст нест. Мактаб, вазифа ва муҳлати дастрасиро интихоб кунед.';
+      } else if (mem.subscription_test_locked) {
+        subHint.textContent = lang === 'ru'
+          ? 'Тестовая блокировка включена. После её снятия доступ зависит от реального срока и статуса подписки.'
+          : 'Маҳдудияти санҷишӣ фаъол аст. Пас аз бекор кардани он, дастрасӣ аз муҳлат ва ҳолати воқеии обуна вобаста аст.';
       } else if (paid) {
         subHint.textContent = lang === 'ru'
           ? `Подписка активна до ${String(mem.subscription_expires_at).slice(0, 10)}. Оставьте галочку снятой, чтобы не менять срок, или выберите новый срок.`
@@ -2173,7 +2184,7 @@ function renderTables() {
 
       const paid = isMembershipPaidActive(m);
       const subPill = document.createElement('span');
-      subPill.className = `pill${paid && !m.subscription_test_locked ? '' : ' warn'}`;
+      subPill.className = `pill${m.subscription_test_locked ? ' danger' : paid ? '' : ' warn'}`;
       subPill.textContent = m.subscription_test_locked
         ? (lang === 'ru' ? 'Тестовая блокировка' : 'Маҳдудияти санҷишӣ')
         : paid ? t('paidActivePill').replace('{date}', String(m.subscription_expires_at).slice(0, 10))
@@ -3296,8 +3307,13 @@ $('roleTestSubscriptionBtn')?.addEventListener('click', async () => {
   const btn = $('roleTestSubscriptionBtn'); btn.disabled = true;
   try {
     await client.adminControlPersonalSubscription({ p_membership_id: mem.id, p_action: 'test', p_test_locked: next });
-    await refreshAll(); setRoleFormStatus(t('saved'));
-  } catch (err) { setRoleFormStatus(err.message, 'error'); }
+    mem.subscription_test_locked = next;
+    syncRoleEditorModeUi();
+    const refreshed = await refreshAll();
+    setRoleFormStatus(refreshed ? t('saved') : (lang === 'ru'
+      ? 'Команда выполнена, но обновить список не удалось. Проверьте соединение и обновите страницу.'
+      : 'Амалиёт иҷро шуд, вале рӯйхат нав нашуд. Пайвастро санҷида, саҳифаро нав кунед.'), refreshed ? '' : 'warn');
+  } catch (err) { setRoleFormStatus(formatDeviceActionError(err), 'error'); }
   finally { btn.disabled = false; }
 });
 
