@@ -32,7 +32,9 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
    interceptBufferProtocol:(scheme,fn)=>{assert.equal(scheme,'https');handler=fn;return true;},
    uninterceptProtocol:scheme=>{assert.equal(scheme,'https');handler=null;return true;},
   };
-  const runtime=await attachOfflineHttps({session:{protocol},storeRoot:root,trustedPublicKey:key.publicKey});
+  let filter=null;
+  const webRequest={onBeforeRequest:(opts,fn)=>{filter=fn || null;}};
+  const runtime=await attachOfflineHttps({session:{protocol,webRequest},storeRoot:root,trustedPublicKey:key.publicKey});
   assert.equal(runtime.info.version,'1.0.0');
   const call=(url,method='GET',headers={})=>new Promise(resolve=>handler({url,method,headers},resolve));
   const origin='https://smartmaktabtj.github.io/smartmaktab/';
@@ -41,10 +43,15 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
   assert.equal((await call(origin+'missing.js')).statusCode,404);
   assert.equal((await call(origin,'POST')).statusCode,405);
   assert.deepEqual(await call('https://evil.example/'),{error:-106});
-  await assert.rejects(attachOfflineHttps({session:{protocol},storeRoot:root,trustedPublicKey:key.publicKey}),/already intercepted/);
-  assert.equal(runtime.detach(),true);assert.equal(runtime.detach(),false);assert.equal(handler,null);
+  const filterResult=url=>new Promise(resolve=>filter({url},resolve));
+  assert.deepEqual(await filterResult('http://example.com/'),{cancel:true});
+  assert.deepEqual(await filterResult('ws://example.com/'),{cancel:true});
+  assert.deepEqual(await filterResult('wss://example.com/'),{cancel:true});
+  assert.deepEqual(await filterResult(origin),{cancel:false});
+  await assert.rejects(attachOfflineHttps({session:{protocol,webRequest},storeRoot:root,trustedPublicKey:key.publicKey}),/already intercepted/);
+  assert.equal(runtime.detach(),true);assert.equal(runtime.detach(),false);assert.equal(handler,null);assert.equal(filter,null);
   await writeFile(join(root,staged.sha256,'package.zip'),'broken');
-  await assert.rejects(attachOfflineHttps({session:{protocol},storeRoot:root,trustedPublicKey:key.publicKey}));
+  await assert.rejects(attachOfflineHttps({session:{protocol,webRequest},storeRoot:root,trustedPublicKey:key.publicKey}));
   assert.equal(handler,null);
  }finally{await rm(dir,{recursive:true,force:true});}
 });

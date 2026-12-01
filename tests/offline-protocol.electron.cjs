@@ -6,6 +6,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const http = require('node:http');
 const { execFileSync } = require('node:child_process');
 const { signPackage } = require('../native/windows/offline-package-signature.cjs');
 const { stagePackage } = require('../native/windows/offline-package-store.cjs');
@@ -14,8 +15,13 @@ const { attachOfflineHttps } = require('../native/windows/offline-protocol.cjs')
 
 async function run() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sm-electron-offline-'));
-  let win, runtime;
+  let win, runtime, server;
+  let httpRequests = 0, socketRequests = 0;
   try {
+    server = http.createServer((req, res) => { httpRequests++; res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/plain' }); res.end('online'); });
+    server.on('upgrade', (req, socket) => { socketRequests++; socket.destroy(); });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
     const root = path.join(dir, 'store'), zip = path.join(dir, 'web.zip');
     await fs.mkdir(root);
     const py = `
@@ -37,12 +43,24 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
     assert.equal(await win.webContents.executeJavaScript('localStorage.getItem("sm-offline-smoke")'), 'ok');
     const blocked = await win.webContents.executeJavaScript("fetch('https://example.com/').then(() => false, () => true)");
     assert.equal(blocked, true);
+    const httpBlocked = await win.webContents.executeJavaScript(`fetch('http://127.0.0.1:${port}/').then(() => false, () => true)`);
+    assert.equal(httpBlocked, true);
+    await win.webContents.executeJavaScript(`new Promise(resolve => {
+      const ws = new WebSocket('ws://127.0.0.1:${port}/');
+      ws.onerror = () => resolve(true);
+      setTimeout(() => { ws.close(); resolve(true); }, 2000);
+    })`);
+    assert.equal(httpRequests, 0, 'HTTP request left offline session');
+    assert.equal(socketRequests, 0, 'WebSocket request left offline session');
     const reloaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve));
     win.reload();
     await reloaded;
     assert.equal(await win.webContents.executeJavaScript('localStorage.getItem("sm-offline-smoke")'), 'ok');
     assert.equal(runtime.detach(), true); runtime = null;
     assert.equal(ses.protocol.isProtocolIntercepted('https'), false);
+    const restored = await win.webContents.executeJavaScript(`fetch('http://127.0.0.1:${port}/').then(r => r.text())`);
+    assert.equal(restored, 'online');
+    assert.equal(httpRequests, 1, 'HTTP network was not restored');
 
     // Test actual packaged SmartMaktab on the same origin and same isolated
     // session. This does not emulate a user login or a physical USB transfer.
@@ -76,6 +94,7 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
   } finally {
     if (win && !win.isDestroyed()) win.destroy();
     if (runtime) runtime.detach();
+    if (server) await new Promise(resolve => server.close(resolve));
     await fs.rm(dir, { recursive: true, force: true });
   }
 }
