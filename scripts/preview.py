@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUTES = {
     "/": "index.html",
     "/index.html": "index.html",
+    "/startup/offline-resume.mjs": "startup/offline-resume.mjs",
     "/sw.js": "sw.js",
     "/icon.svg": "icon.svg",
     "/pwa-192.png": "pwa-192.png",
