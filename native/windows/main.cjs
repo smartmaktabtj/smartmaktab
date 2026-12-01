@@ -3,6 +3,8 @@ const { app, BrowserWindow, session, shell, dialog, ipcMain } = require('electro
 const fsSync = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
+const { createOfflineImportController } = require('./offline-import.cjs');
+const { publicKey: offlinePublicKey } = require('./offline-trust.cjs');
 
 const LIVE_HOST = 'smartmaktabtj.github.io';
 const LIVE_ORIGIN = `https://${LIVE_HOST}`;
@@ -221,6 +223,18 @@ function startDesktopApp() {
           filters: [{ name: 'Ҳуҷҷатҳо ва медиа', extensions: ['pdf', 'docx', 'png', 'jpg', 'mp3', 'mp4', 'wav', 'txt'] }],
         });
         return !result.canceled && /[.](pdf|docx|png|jpg|mp3|mp4|wav|txt)$/i.test(result.filePaths[0]) && !(await shell.openPath(result.filePaths[0]));
+      });
+
+      // No import is enabled until a public key is pinned in the release build.
+      const offlineImport = createOfflineImportController({
+        dialog, storeRoot: path.join(app.getPath('userData'), 'offline-web-packages'), trustedPublicKey: offlinePublicKey,
+      });
+      const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
+        own(event.senderFrame.url) && own(event.sender.getURL());
+      ipcMain.handle('sm:offline:status', event => isOwnMainFrame(event) ? offlineImport.status() : { available: false });
+      ipcMain.handle('sm:offline:stage', async event => {
+        if (!isOwnMainFrame(event)) return { status: 'denied' };
+        return offlineImport.run(BrowserWindow.fromWebContents(event.sender));
       });
 
       ipcMain.handle('sm:app:checkRelease', async event => {
