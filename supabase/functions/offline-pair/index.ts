@@ -1,9 +1,9 @@
+import { validateOfflinePairRequest } from '../../../shared/offline-pair-request.mjs';
 // Authenticated, one-device offline enrolment. Uses existing membership,
 // personal-subscription and device-claim RPCs; no schema/service-role change.
 import { createClient } from 'npm:@supabase/supabase-js@2.100.1';
 
 const ORIGIN = 'https://smartmaktabtj.github.io';
-const REQUEST_FORMAT = 'smartmaktab-offline-pair-request-v1';
 const GRANT_FORMAT = 'smartmaktab-offline-grant-v1';
 const DOMAIN = new TextEncoder().encode('SmartMaktab offline authorization v1\0');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -37,26 +37,10 @@ async function sign(payload: Record<string, unknown>) {
   return { format: GRANT_FORMAT, keyId, payload: b64url(payloadBytes), signature: b64(signature) };
 }
 async function parseRequest(value: unknown, now: number) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_pair_request');
-  const r = value as Record<string, unknown>;
-  const names = Object.keys(r).sort().join(',');
-  if (names !== 'challengeNonce,confirmationCode,createdAt,dataEncryptionPublicKey,deviceId,deviceLabel,devicePublicKey,expiresAt,format,requestId' ||
-      r.format !== REQUEST_FORMAT || typeof r.requestId !== 'string' || !UUID.test(r.requestId) || typeof r.deviceId !== 'string' || !SHA256.test(r.deviceId) ||
-      typeof r.challengeNonce !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(r.challengeNonce) || typeof r.devicePublicKey !== 'string' || r.devicePublicKey.length > 1024 ||
-      typeof r.dataEncryptionPublicKey !== 'string' || r.dataEncryptionPublicKey.length > 2048 || typeof r.deviceLabel !== 'string' || r.deviceLabel.length > 80 ||
-      typeof r.confirmationCode !== 'string' || !/^[A-F0-9]{8}$/.test(r.confirmationCode) || typeof r.createdAt !== 'string' || typeof r.expiresAt !== 'string') throw new Error('invalid_pair_request');
-  const created = Date.parse(r.createdAt), expires = Date.parse(r.expiresAt);
-  if (!Number.isFinite(created) || !Number.isFinite(expires) || new Date(created).toISOString() !== r.createdAt || new Date(expires).toISOString() !== r.expiresAt ||
-      now < created - 30000 || now >= expires || expires <= created || expires - created > 15 * 60 * 1000) throw new Error('pair_request_expired');
-  const pub = unb64(r.devicePublicKey), enc = unb64(r.dataEncryptionPublicKey);
-  if (b64(pub) !== r.devicePublicKey || b64(enc) !== r.dataEncryptionPublicKey) throw new Error('invalid_pair_request');
-  const fingerprint = [...await sha256(pub)].map(x => x.toString(16).padStart(2,'0')).join('');
-  const confirmation = [...await sha256(new Uint8Array([...pub, ...new TextEncoder().encode(r.requestId)]))].map(x => x.toString(16).padStart(2,'0')).join('').slice(0,8).toUpperCase();
-  if (fingerprint !== r.deviceId || confirmation !== r.confirmationCode) throw new Error('invalid_pair_request');
-  const ed = await crypto.subtle.importKey('spki', pub, { name: 'Ed25519' }, false, ['verify']);
-  const rsa = await crypto.subtle.importKey('spki', enc, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
-  if (ed.algorithm.name !== 'Ed25519' || (rsa.algorithm as RsaHashedKeyAlgorithm).modulusLength < 3072) throw new Error('invalid_pair_request');
-  return { ...r, publicDer: pub, encryptionDer: enc, created, expires };
+  const request = await validateOfflinePairRequest(value, now) as Record<string, unknown>;
+  const publicDer = unb64(request.devicePublicKey as string);
+  const encryptionDer = unb64(request.dataEncryptionPublicKey as string);
+  return { ...request, publicDer, encryptionDer, created: Date.parse(request.createdAt as string), expires: Date.parse(request.expiresAt as string) };
 }
 Deno.serve(async req => {
   const origin = req.headers.get('origin') || '';

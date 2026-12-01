@@ -1,4 +1,4 @@
-const REQUEST_FORMAT='smartmaktab-offline-pair-request-v1';
+import { validateOfflinePairRequest } from './offline-pair-request.mjs';
 const GRANT_FORMAT='smartmaktab-offline-grant-v1';
 const DATA_FORMAT='smartmaktab-offline-data-v1';
 const DOMAIN=new TextEncoder().encode('SmartMaktab offline authorization v1\0');
@@ -30,21 +30,7 @@ function canonicalGrant(payload){
  if(!payload||typeof payload!=='object'||Array.isArray(payload)||Object.keys(payload).sort().join(',')!==[...keys].sort().join(','))throw Error('Grant has invalid fields.');
  return encoder.encode(JSON.stringify(Object.fromEntries(keys.map(k=>[k,payload[k]]))));
 }
-async function validatePairRequest(value,now=Date.now()){
- const r=value;
- const expected='challengeNonce,confirmationCode,createdAt,dataEncryptionPublicKey,deviceId,deviceLabel,devicePublicKey,expiresAt,format,requestId';
- if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).sort().join(',')!==expected||r.format!==REQUEST_FORMAT||!UUID.test(r.requestId)||!DIGEST.test(r.deviceId)||typeof r.deviceLabel!=='string'||r.deviceLabel.length>80||! /^[A-F0-9]{8}$/.test(r.confirmationCode)||! /^[A-Za-z0-9_-]{43}$/.test(r.challengeNonce))throw Error('Файли дархости компютер нодуруст аст.');
- const created=Date.parse(r.createdAt),expires=Date.parse(r.expiresAt);
- if(!Number.isFinite(created)||!Number.isFinite(expires)||new Date(created).toISOString()!==r.createdAt||new Date(expires).toISOString()!==r.expiresAt||now<created-30000||now>=expires||expires<=created||expires-created>900000)throw Error('Дархости компютер гузаштааст. Дар Windows дархости нав созед.');
- const signingDer=fromBase64(r.devicePublicKey),encryptionDer=fromBase64(r.dataEncryptionPublicKey);
- if(toBase64(signingDer)!==r.devicePublicKey||toBase64(encryptionDer)!==r.dataEncryptionPublicKey||hex(await sha(signingDer))!==r.deviceId)throw Error('Шиносаи компютер санҷида нашуд.');
- await crypto.subtle.importKey('spki',signingDer,{name:'Ed25519'},false,['verify']);
- const rsa=await crypto.subtle.importKey('spki',encryptionDer,{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
- if(rsa.algorithm.modulusLength<3072)throw Error('Калиди рамзгузории компютер заиф аст.');
- const code=hex(await sha(new Uint8Array([...signingDer,...encoder.encode(r.requestId)]))).slice(0,8).toUpperCase();
- if(code!==r.confirmationCode)throw Error('Рамзи тасдиқ бо дархости компютер мувофиқ нест.');
- return r;
-}
+
 async function verifyGrant(envelope,publicPem,request,now=Date.now()){
  if(!envelope||typeof envelope!=='object'||Object.keys(envelope).sort().join(',')!=='format,keyId,payload,signature'||envelope.format!==GRANT_FORMAT)throw Error('Сервер grant-и дуруст надод.');
  const publicDer=pemBytes(publicPem);
@@ -92,7 +78,7 @@ async function makeEncryptedData(request,grant,items){
  return {format:`${DATA_FORMAT}-encrypted`,requestId:request.requestId,deviceId:request.deviceId,wrappedKey:toBase64(wrapped),iv:toBase64(iv),ciphertext:toBase64(encrypted)};
 }
 export async function issueOfflineGrantAndBundle({pairRequest,confirmationCode,accessToken,organizationId,cabinetId,entries,config,grantPublicKey,fetchImpl=fetch}){
- const request=await validatePairRequest(pairRequest);
+ const request=await validateOfflinePairRequest(pairRequest);
  if(String(confirmationCode||'').trim().toUpperCase()!==request.confirmationCode)throw Error('Рамзи тасдиқро бо рақаме, ки Windows нишон медиҳад, муқоиса кунед.');
  if(!accessToken)throw Error('Аввал бо ҳисоби худ ворид шавед.');
  const endpoint=`${String(config?.url||'').replace(/\/+$/,'')}/functions/v1/offline-pair`;
@@ -108,7 +94,7 @@ export async function issueOfflineGrantAndBundle({pairRequest,confirmationCode,a
 export async function readOfflinePairRequest(file){
  if(!file||file.size<1||file.size>24000)throw Error('Файли дархост нодуруст ё калон аст.');
  let value;try{value=JSON.parse(await file.text());}catch{throw Error('Файли дархост JSON-и дуруст нест.');}
- const request=await validatePairRequest(value);return {request,confirmationCode:request.confirmationCode,deviceLabel:request.deviceLabel,deviceId:request.deviceId};
+ const request=await validateOfflinePairRequest(value);return {request,confirmationCode:request.confirmationCode,deviceLabel:request.deviceLabel,deviceId:request.deviceId};
 }
 export function saveOfflineFile(name,content){
  const blob=new Blob([typeof content==='string'?content:JSON.stringify(content)+'\n'],{type:'application/json'});
