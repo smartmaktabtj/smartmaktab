@@ -7,6 +7,11 @@ on:
         type: string
         default: '1.0.0'
         required: true
+      include_offline:
+        description: 'Нашри бастаи офлайн (танҳо баъди танзими калиди имзо)'
+        type: boolean
+        default: false
+        required: true
       confirm_unsigned:
         description: 'Барои нашр бе имзои рақамӣ PUBLISH-UNSIGNED нависед'
         type: string
@@ -111,10 +116,36 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out source for optional offline package
+        if: inputs.include_offline
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: SmartMaktab-Windows-UNSIGNED-${{ inputs.windows_version }}
           path: release-files
+      - name: Build and sign optional offline package
+        if: inputs.include_offline
+        env:
+          VERSION: ${{ inputs.windows_version }}
+          OFFLINE_SIGNING_KEY_BASE64: ${{ secrets.OFFLINE_WEB_SIGNING_KEY_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$OFFLINE_SIGNING_KEY_BASE64" || { echo 'Offline signing key is not configured'; exit 1; }
+          key="$RUNNER_TEMP/sm-offline-private.pem"
+          pub="$RUNNER_TEMP/sm-offline-public.pem"
+          trap 'rm -f "$key" "$pub"' EXIT
+          umask 077
+          printf '%s' "$OFFLINE_SIGNING_KEY_BASE64" | base64 --decode > "$key"
+          node -e 'const k=require("./native/windows/offline-trust.cjs").publicKey;if(!k)throw Error("Offline public key is not pinned in Windows");require("node:fs").writeFileSync(process.argv[1],k)' "$pub"
+          zip="release-files/SmartMaktab-$VERSION-Web.zip"
+          sig="release-files/SmartMaktab-$VERSION-Web.sig"
+          python3 scripts/offline-web-package.py build --version "$VERSION" --output "$zip"
+          node scripts/offline-package-sign.cjs sign "$zip" "$key" "$sig"
+          node scripts/offline-package-sign.cjs verify "$zip" "$pub" "$sig"
+          (cd release-files && sha256sum "SmartMaktab-$VERSION-Web.zip" "SmartMaktab-$VERSION-Web.sig" >> SHA256SUMS.txt)
       - name: Publish a versioned Windows release
         working-directory: release-files
         env:
@@ -122,6 +153,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ inputs.windows_version }}
           COMMIT: ${{ github.sha }}
+          INCLUDE_OFFLINE: ${{ inputs.include_offline }}
         shell: bash
         run: |
           set -euo pipefail
@@ -139,11 +171,20 @@ jobs:
           test "$(sha256sum -- "$setup" | cut -d' ' -f1)" = "$(grep -F "  $setup" SHA256SUMS.txt | cut -d' ' -f1)"
           test "$(sha256sum -- "$exe64" | cut -d' ' -f1)" = "$(grep -F "  $exe64" SHA256SUMS.txt | cut -d' ' -f1)"
           test "$(sha256sum -- "$exe32" | cut -d' ' -f1)" = "$(grep -F "  $exe32" SHA256SUMS.txt | cut -d' ' -f1)"
+          files=("$setup" "$exe64" "$exe32" SHA256SUMS.txt)
+          if [[ "$INCLUDE_OFFLINE" == 'true' ]]; then
+            offline_zip="SmartMaktab-$VERSION-Web.zip"
+            offline_sig="SmartMaktab-$VERSION-Web.sig"
+            test -s "$offline_zip" && test -s "$offline_sig"
+            test "$(sha256sum -- "$offline_zip" | cut -d' ' -f1)" = "$(grep -F "  $offline_zip" SHA256SUMS.txt | cut -d' ' -f1)"
+            test "$(sha256sum -- "$offline_sig" | cut -d' ' -f1)" = "$(grep -F "  $offline_sig" SHA256SUMS.txt | cut -d' ' -f1)"
+            files+=("$offline_zip" "$offline_sig")
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release delete "$tag" --yes --cleanup-tag || true
             sleep 2
           fi
-          gh release create "$tag" "$setup" "$exe64" "$exe32" SHA256SUMS.txt \
+          gh release create "$tag" "${files[@]}" \
             --target "$COMMIT" --title "SmartMaktab Windows $VERSION — насбкунандаи универсалӣ (бе имзо)" \
             --latest=false \
             --notes 'Файли асосӣ: SmartMaktab-*-Windows-Setup-UNSIGNED.exe — насбкунандаи универсалӣ барои Windows 7/8.1/10/11 (32- ва 64-бита). Барнома мустақиман аз платформаи зиндаи SmartMaktab кор мекунад.'

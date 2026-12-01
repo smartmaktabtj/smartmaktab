@@ -352,3 +352,38 @@ test('cloud self-registration saves account with canonical Tajik phone and signs
   await ctx2.close();
  }finally{await browser.close();}
 });
+
+test('offline package download is offered only inside Android and calls native bridge',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const desktop=await browser.newPage({serviceWorkers:'block'});
+  await desktop.goto(`${base}/?lang=tg`);
+  await desktop.locator('#startupUpdateBtn').click();
+  assert.equal(await desktop.locator('#updOfflineDownloadBtn').isVisible(),false);
+  const android=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:844}});
+  await android.addInitScript(()=>{
+   window.offlineBridgeCalls=[];
+   window.SmartMaktabAndroid={postMessage:message=>window.offlineBridgeCalls.push(JSON.parse(message))};
+  });
+  await android.goto(`${base}/?lang=tg`);
+  await android.locator('#startupUpdateBtn').click();
+  await android.locator('#updOfflineDownloadBtn').click();
+  const calls=await android.evaluate(()=>window.offlineBridgeCalls);
+  assert.ok(calls.some(x=>x.action==='downloadOfflineWindows'));
+ }finally{await browser.close();}
+});
+
+test('Windows offline import is shown only when native trust is configured',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({serviceWorkers:'block'});
+  await page.addInitScript(()=>{
+   window.SmartMaktabWindows={offlinePackageStatus:async()=>({available:true}),stageOfflinePackage:async()=>({status:'staged',version:'1.2.3',activated:false})};
+  });
+  await page.goto(`${base}/?lang=tg`);
+  await page.locator('#startupUpdateBtn').click();
+  const button=page.locator('#updOfflineImportBtn');await button.waitFor({state:'visible'});await button.click();
+  assert.match(await page.locator('#updStatusLine').innerText(),/1\.2\.3/);
+  assert.match(await page.locator('#updStatusLine').innerText(),/ҳоло омода нест/);
+ }finally{await browser.close();}
+});

@@ -23,10 +23,12 @@ import java.util.*;
 public final class MainActivity extends Activity {
  private static final String LIVE_HOST="smartmaktabtj.github.io", LIVE_ORIGIN="https://"+LIVE_HOST, LIVE_HOME=LIVE_ORIGIN+"/smartmaktab/", SUPABASE_HOST="waorfkkavzzpbrsvjjln.supabase.co";
  private static final long LIMIT=150L*1024*1024;
- private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35;
+ private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37;
  private WebView view;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
  private File windowsFile;private Thread windowsWorker;private TransferDialog windowsProgress;private WindowsRelease.CancelHandle windowsCancel;private boolean windowsBusy;
+ private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;
+ private WindowsRelease.CancelHandle offlineCancel;private Thread offlineWorker;private TransferDialog offlineProgress;private boolean offlineBusy;
  private SmartMaktabDb smartDb;
  private volatile boolean trustedOrigin = true;
  private volatile String pendingSharedReceiptJson = null;
@@ -237,6 +239,8 @@ public final class MainActivity extends Activity {
    switch(args.getString("action")){
     case "downloadWindows":
      confirmWindows();reply.postMessage("ok");return;
+    case "downloadOfflineWindows":
+     confirmOfflineDownload();reply.postMessage("ok");return;
     case "openFile":case "shareFile":
      Intent file=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(file,args.getString("action").equals("shareFile")?SHARE:OPEN);reply.postMessage("ok");return;
     case "begin":
@@ -263,6 +267,7 @@ public final class MainActivity extends Activity {
   if(id==PICK&&picker!=null){ValueCallback<Uri[]> selected=picker;picker=null;selected.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));return;}
   Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
   if(id==SAVE_WINDOWS){saveWindows(uri);return;}
+  if(id==SAVE_OFFLINE_ZIP||id==SAVE_OFFLINE_SIG){saveOfflinePart(uri,id);return;}
   if(id==SAVE){JavaScriptReplyProxy reply=finalReply;finalReply=null;File file=draft;draft=null;
    if(uri==null||file==null){if(file!=null)file.delete();if(reply!=null)reply.postMessage("cancel");return;}
    new Thread(()->{String outcome="ok";try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
@@ -340,7 +345,7 @@ public final class MainActivity extends Activity {
  }
 
  private void confirmWindows(){
-  if(windowsBusy)return;
+  if(windowsBusy||offlineBusy)return;
   windowsBusy=true;
   AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Боргирӣ барои Windows")
    .setMessage("Насбкунандаи универсалии .exe бе имзои рақамӣ ба телефон боргирӣ мешавад. Ҳангоми насб он худаш нусхаи 32- ё 64-битиро барои Windows-и шумо интихоб мекунад. Windows метавонад огоҳ кунад ё насбро манъ кунад. Пас аз боргирӣ ҷузвдони телефонро интихоб кунед, то файлро тавассути USB ба компютер гузаронед.")
@@ -431,6 +436,73 @@ public final class MainActivity extends Activity {
   windowsToast(ok?"Файли EXE захира шуд. Онро тавассути USB ба компютер гузаронед.":"EXE захира нашуд. Ҷузвдон ва ҷойи холиро санҷед.");
  }
 
+ private void confirmOfflineDownload(){
+  if(offlineBusy||windowsBusy)return;
+  offlineBusy=true;
+  AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Бастаи навсозӣ барои Windows")
+   .setMessage("Телефон ду файлро аз нашри GitHub боргирӣ мекунад: бастаи ZIP ва имзои он. Ҳар ду файлро захира карда, тавассути USB ба компютер гузаронед. Имзо дар компютер санҷида мешавад. Ин файлҳо ҳоло барномаро худкор насб намекунанд.")
+   .setPositiveButton("Боргирӣ",(d,w)->downloadOffline())
+   .setNegativeButton("Бекор кардан",(d,w)->offlineBusy=false).create();
+  prompt.setOnCancelListener(d->offlineBusy=false);prompt.show();
+ }
+ private void downloadOffline(){
+  final WindowsRelease.CancelHandle cancel=new WindowsRelease.CancelHandle();offlineCancel=cancel;
+  final TransferDialog dlg=new TransferDialog("Бастаи навсозӣ барои Windows","Ҷустуҷӯи баста дар GitHub...",()->{cancel.cancel();if(offlineWorker!=null)offlineWorker.interrupt();});
+  offlineProgress=dlg;
+  offlineWorker=new Thread(()->{
+   OfflineWebRelease release=null;OfflineWebRelease.DownloadedFiles files=null;int outcome=0;
+   try(BufferedReader input=new BufferedReader(new InputStreamReader(getAssets().open("windows-release-repository.txt"),java.nio.charset.StandardCharsets.US_ASCII))){
+    String repo=input.readLine();if(repo==null)throw new IOException("repository");
+    release=OfflineWebRelease.find(repo,cancel);
+    if(release==null)outcome=1;
+    else{
+     if(getCacheDir().getUsableSpace()<release.archiveSize+release.signatureSize+16L*1024*1024)throw new IOException("space");
+     final long[] throttle={0,-1};
+     files=release.fetchToCache(getCacheDir(),(bytes,total)->{
+      int pct=(int)Math.min(100L,bytes*100L/total);long now=SystemClock.uptimeMillis();
+      if(pct!=throttle[1]||now-throttle[0]>=120L){throttle[0]=now;throttle[1]=pct;dlg.setProgress("Боргирӣ ва санҷиши файлҳо...",pct,formatBytes(bytes)+" / "+formatBytes(total));}
+     },cancel);
+    }
+   }catch(Exception error){outcome=cancel.isCancelled()?3:2;}
+   if(cancel.isCancelled())outcome=3;
+   final OfflineWebRelease selected=release;final OfflineWebRelease.DownloadedFiles result=files;final int status=outcome;
+   runOnUiThread(()->{
+    if(isDestroyed()||isFinishing()){if(result!=null)result.delete();return;}
+    offlineWorker=null;offlineCancel=null;offlineProgress=null;dlg.dismiss();
+    if(status!=0||result==null||selected==null){
+     if(result!=null)result.delete();offlineBusy=false;
+     windowsToast(status==1?"Бастаи офлайн ҳанӯз нашр нашудааст.":status==3?"Боргирӣ бекор карда шуд.":"Боргирӣ ё санҷиш ноком шуд. Интернет ва ҷойи холиро санҷед.");return;
+    }
+    offlineRelease=selected;offlineFiles=result;promptOfflineSave(SAVE_OFFLINE_ZIP);
+   });
+  },"smartmaktab-offline-download");offlineWorker.start();
+ }
+ private void promptOfflineSave(int part){
+  if(offlineRelease==null||offlineFiles==null){clearOfflineDownload();return;}
+  String name=part==SAVE_OFFLINE_ZIP?offlineRelease.archiveName:offlineRelease.signatureName;
+  Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name);
+  try{startActivityForResult(save,part);}catch(ActivityNotFoundException error){clearOfflineDownload();windowsToast("Захира кардани файл кушода нашуд.");}
+ }
+ private void saveOfflinePart(Uri uri,int part){
+  final OfflineWebRelease.DownloadedFiles files=offlineFiles;
+  if(uri==null||files==null){clearOfflineDownload();windowsToast(part==SAVE_OFFLINE_SIG?"Имзо захира нашуд; ҳар ду файл лозим аст.":"Захира бекор шуд.");return;}
+  final File src=part==SAVE_OFFLINE_ZIP?files.archive:files.signature;
+  new Thread(()->{
+   boolean success=false;
+   try(InputStream in=new FileInputStream(src);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+    if(out==null)throw new IOException("destination");byte[] buffer=new byte[65536];for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);success=true;
+   }catch(IOException|RuntimeException ignored){success=false;}
+   final boolean ok=success;
+   runOnUiThread(()->{
+    if(isDestroyed()||isFinishing()){files.delete();return;}
+    if(!ok){clearOfflineDownload();windowsToast("Файл пурра захира нашуд. Онро санҷида, дубора боргирӣ кунед.");return;}
+    if(part==SAVE_OFFLINE_ZIP){windowsToast("Акнун имзоро дар ҳамон ҷузвдон захира кунед.");promptOfflineSave(SAVE_OFFLINE_SIG);}
+    else{clearOfflineDownload();windowsToast("Ҳар ду файл захира шуданд. Онҳоро тавассути USB ба компютер гузаронед.");}
+   });
+  },"smartmaktab-offline-save").start();
+ }
+ private void clearOfflineDownload(){if(offlineFiles!=null)offlineFiles.delete();offlineFiles=null;offlineRelease=null;offlineBusy=false;}
+
  private void windowsToast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
  private void clearDraft(){if(draftOut!=null)try{draftOut.close();}catch(IOException ignored){}draftOut=null;if(draft!=null)draft.delete();draft=null;}
 
@@ -468,6 +540,10 @@ public final class MainActivity extends Activity {
  }
 
  @Override protected void onDestroy(){
+  if(offlineCancel!=null)offlineCancel.cancel();
+  if(offlineWorker!=null)offlineWorker.interrupt();
+  if(offlineProgress!=null)offlineProgress.dismiss();
+  clearOfflineDownload();
   if(windowsCancel!=null)windowsCancel.cancel();
   if(windowsWorker!=null)windowsWorker.interrupt();
   if(windowsProgress!=null)windowsProgress.dismiss();
