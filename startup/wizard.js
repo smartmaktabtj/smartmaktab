@@ -238,6 +238,32 @@ if(updMenu){
   }
  });
 
+ if(globalThis.SmartMaktabWindows?.offlinePackageStatus){
+  const importBtn=$('updOfflineImportBtn');
+  void globalThis.SmartMaktabWindows.offlinePackageStatus().then(status=>{
+   if(importBtn&&status?.available)importBtn.hidden=false;
+  }).catch(()=>{});
+  importBtn?.addEventListener('click',async()=>{
+   importBtn.disabled=true;
+   try{
+    const result=await globalThis.SmartMaktabWindows.stageOfflinePackage();
+    if(result?.status==='cancelled')return;
+    updStatusLine.hidden=false;
+    updStatusLine.textContent=result?.status==='staged'
+     ?`Бастаи ${result.version} санҷида ва захира шуд. Оғози офлайн ҳоло омода нест.`
+     :'Баста захира нашуд. Файл ва имзои онро санҷед.';
+   }catch{updStatusLine.hidden=false;updStatusLine.textContent='Қабули баста ноком шуд.';}
+   finally{importBtn.disabled=false;}
+  });
+ }
+ if(globalThis.SmartMaktabAndroid){
+  const offlineBtn=$('updOfflineDownloadBtn');
+  if(offlineBtn){offlineBtn.hidden=false;offlineBtn.addEventListener('click',()=>{
+   updMenu.open=false;
+   globalThis.SmartMaktabAndroid.postMessage(JSON.stringify({action:'downloadOfflineWindows',lang}));
+  });}
+ }
+
  // Passive non-blocking update indicator check on Windows
  if(globalThis.SmartMaktabWindows?.checkAppRelease){
   void globalThis.SmartMaktabWindows.checkAppRelease().then(r=>{
