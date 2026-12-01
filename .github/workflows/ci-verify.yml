@@ -117,6 +117,16 @@ jobs:
           gradle --no-daemon :app:compileReleaseJavaWithJavac
         working-directory: native/android
 
+
+      - name: Test Android offline release selection on the JVM
+        run: |
+          mkdir -p /tmp/sm-java-test
+          javac -d /tmp/sm-java-test tests/java/org/json/*.java \
+            native/android/app/src/main/java/tj/smartmaktab/app/WindowsRelease.java \
+            native/android/app/src/main/java/tj/smartmaktab/app/OfflineWebRelease.java \
+            tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest
+
   electron-offline-smoke:
     runs-on: windows-2022
     timeout-minutes: 15
