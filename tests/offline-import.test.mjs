@@ -44,6 +44,30 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     assert.doesNotMatch(JSON.stringify(result), /sm-import|package\.zip/);
     const list = await readdir(root); assert.equal(list.length, 1); assert.match(list[0], /^[a-f0-9]{64}$/);
     assert.equal((await readFile(join(root, list[0], 'package.zip'))).length, (await readFile(zip)).length);
+    let previewDigest = '';
+    const previewPicks = [zip, sig];
+    const previewController = createOfflineImportController({
+      dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [previewPicks.shift()] }), showMessageBox: async () => ({ response: 1 }) },
+      storeRoot: root, trustedPublicKey: key.publicKey, preview: async digest => { previewDigest = digest; },
+    });
+    assert.deepEqual(await previewController.run(null), { status: 'preview', version: '1.2.3', activated: false });
+    assert.equal(previewDigest, list[0]);
+    const deniedPicks = [zip, sig];
+    let launched = false;
+    const deniedController = createOfflineImportController({
+      dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [deniedPicks.shift()] }), showMessageBox: async () => ({ response: 0 }) },
+      storeRoot: root, trustedPublicKey: key.publicKey, preview: async () => { launched = true; },
+    });
+    assert.equal((await deniedController.run(null)).status, 'staged');
+    assert.equal(launched, false, 'preview must require explicit confirmation');
+    const failingPicks = [zip, sig];
+    const failingController = createOfflineImportController({
+      dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [failingPicks.shift()] }), showMessageBox: async () => ({ response: 1 }) },
+      storeRoot: root, trustedPublicKey: key.publicKey, preview: async () => { throw Error('private path'); },
+    });
+    const failed = await failingController.run(null);
+    assert.deepEqual(failed, { status: 'preview_failed', version: '1.2.3', activated: false });
+    assert.doesNotMatch(JSON.stringify(failed), /private path/);
     const wrong = makeKey(); const badPicks = [zip, sig];
     const rejected = createOfflineImportController({ dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [badPicks.shift()] }) }, storeRoot: root, trustedPublicKey: wrong.publicKey });
     assert.equal((await rejected.run(null)).status, 'invalid_or_unavailable');
