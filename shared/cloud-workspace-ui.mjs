@@ -95,8 +95,8 @@ const copy = {
   verifSubmit: ['Фиристодан барои верификатсия', 'Отправить на верификацию'],
   verifSent: ['Дархости верификатсия фиристода шуд.', 'Заявка на верификацию отправлена.'],
   verifPendingNote: [
-    'Дархости шумо дар ҳоли баррасӣ аст. Пас аз тасдиқ дастрасӣ ба пойгоҳи додаҳо кушода мешавад.',
-    'Ваша заявка находится на рассмотрении. После подтверждения откроется доступ к базе данных.',
+    'Дархости шумо фиристода шуд ва дар ҳоли баррасӣ аст. Пас аз тасдиқ дастрасӣ ба пойгоҳи додаҳо кушода мешавад.',
+    'Ваша заявка отправлена и находится на рассмотрении. После подтверждения откроется доступ к базе данных.',
   ],
   verifVerifiedNote: [
     '✓ Ҳисоби шумо тасдиқ шудааст. Дастрасӣ ба пойгоҳи додаҳо пурра кушода аст.',
@@ -575,6 +575,7 @@ export function setupCloudWorkspace(article, group, school) {
   let ctx = null;
   let selectedOrgId = safeReadKey(persistentStore, LAST_ORG_KEY);
   let statusMessage = t('signedOut');
+  let verificationSubmitting = false;
   let roleTariffs = [...POSITION_CATALOG];
   let activePlan = {
     code: DEFAULT_PAYMENT_TARIFF.code,
@@ -1098,7 +1099,7 @@ export function setupCloudWorkspace(article, group, school) {
       verifForm.hidden = true;
     } else if (vStat === 'pending') {
       verifInfo.textContent = t('verifPendingNote');
-      verifForm.hidden = false;
+      verifForm.hidden = true;
     } else if (vStat === 'rejected') {
       verifInfo.textContent = isDir ? t('verifRejectedDirector') : t('verifRejectedStaff');
       verifForm.hidden = false;
@@ -1655,14 +1656,16 @@ export function setupCloudWorkspace(article, group, school) {
 
   verifForm.addEventListener('submit', async e => {
     e.preventDefault();
-    if (!client.session?.access_token || !selectedOrgId) return;
+    if (!client.session?.access_token || !selectedOrgId || verificationSubmitting || ['pending', 'verified'].includes(activeOrg()?.verification_status)) return;
     const birthDate = vBirthInp.value.trim();
     if (!/^\d{2}\.\d{2}\.\d{4}$/.test(birthDate)) {
       statusMessage = t('verifInvalidBirthDate');
       renderLabels();
       return;
     }
+    verificationSubmitting = true;
     vSubmitBtn.disabled = true;
+    const submittedOrgId = selectedOrgId;
     try {
       await client.submitAccountVerification({
         p_org_id: selectedOrgId,
@@ -1671,18 +1674,17 @@ export function setupCloudWorkspace(article, group, school) {
         p_phone: vPhoneInp.value.trim(),
         p_passport_number: vPassInp.value.trim(),
       });
-      const m = activeOrg();
+      const m = ctx?.memberships?.find(item => item.organization_id === submittedOrgId);
       if (m) m.verification_status = 'pending';
       panelFocusMode = 'system';
-      verifForm.hidden = true;
-      const sentLabel = tg() ? 'Дархост фиристода шуд' : 'Заявка отправлена';
-      vSubmitBtn.textContent = sentLabel;
-      statusMessage = sentLabel;
-      await applySignedInContext();
+      statusMessage = t('verifSent');
+      renderLabels();
+      try { await applySignedInContext(); } catch { /* Request succeeded; keep pending until refresh. */ }
     } catch (err) {
       statusMessage = err?.message || t('authError');
       renderLabels();
     } finally {
+      verificationSubmitting = false;
       vSubmitBtn.disabled = false;
     }
   });

@@ -537,17 +537,24 @@ test('Stage 2 browser: Director "Корбарон" module manages users, devices
     await page.locator('#smUsersPanel').waitFor();
     await page.waitForFunction(() => (document.getElementById('smUsersPanel')?.textContent || '').includes('Алиева Мадина'));
 
+    const openTeacherActions = async () => {
+      const details = page.locator(`[data-usr-reset-pass="${teacherUid}"]`).locator('xpath=ancestor::details');
+      if (!await details.evaluate(el => el.open)) await details.locator('summary').click();
+    };
     // Reset password -> displays SM-XXXX-XXXX box
+    await openTeacherActions();
     await page.locator(`[data-usr-reset-pass="${teacherUid}"]`).click();
     await page.locator('#smUsersPanel .sm-issued-box code').waitFor();
     const issuedCode = await page.locator('#smUsersPanel .sm-issued-box code').textContent();
     assert.match(issuedCode || '', /^SM-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
     // Reset devices -> clears active devices badge
+    await openTeacherActions();
     await page.locator(`[data-usr-reset-dev="${teacherMemId}"]`).click();
     await page.waitForFunction(() => (document.getElementById('smUsersPanel')?.textContent || '').includes('0/4'));
 
     // Disable user -> shows Фаъол кардан
+    await openTeacherActions();
     await page.locator(`[data-usr-toggle="0"][data-mem="${teacherMemId}"]`).click();
     await page.waitForFunction(id => {
       const btn = document.querySelector(`[data-usr-toggle="1"][data-mem="${id}"]`);
@@ -555,6 +562,7 @@ test('Stage 2 browser: Director "Корбарон" module manages users, devices
     }, teacherMemId);
 
     // Delete user -> confirm via in-app centered modal -> row disappears
+    await openTeacherActions();
     await page.locator(`[data-usr-delete="${teacherUid}"]`).click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.danger').click();
     await page.waitForFunction(() => !(document.querySelector('#smUsersPanel tbody')?.textContent || '').includes('Алиева Мадина'));
