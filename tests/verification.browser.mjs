@@ -795,7 +795,7 @@ test('personal expiry warns, locks extra cabinet, allows payment, and reopens af
     await page.locator('#smBellCount:not([hidden])').waitFor();
     await page.locator('#smBellBtn').click();
     assert.match(await page.locator('#smBellPopover').innerText(),/907972295/);
-    assert.match(await page.locator('#smBellPopover').innerText(),/60 сомони/i);
+    assert.match(await page.locator('#smBellPopover').innerText(),/60 сомон[иӣ]/i);
     mode='expired';
     await page.reload();
     await page.locator('.sm-license-lock').waitFor();
