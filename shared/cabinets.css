@@ -1027,3 +1027,19 @@ html.sm-reading-book header.top{display:none!important}
 .sm-stu-bulk-controls input,.sm-stu-bulk-controls select{min-height:38px;max-width:220px;border:1px solid var(--line);border-radius:8px;background:var(--paper,#fff);color:var(--ink);padding:6px 9px;font:inherit}
 [data-theme="dark"] .sm-stu-bulk{background:#192822;border-color:#355245}
 [data-theme="dark"] .sm-stu-bulk-controls input,[data-theme="dark"] .sm-stu-bulk-controls select{background:#14221c;color:#ebf6ef}
+
+/* Keep the payment form above the entire workspace while access is locked. */
+article[data-sm-locked="1"] #cloudWorkspacePanel.sm-screen-current {
+  position: fixed;
+  inset: 0;
+  z-index: 2001;
+  overflow: auto;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 0 !important;
+  max-height: 100dvh;
+  margin: 0;
+  padding: clamp(16px, 4vw, 48px) !important;
+  background: var(--paper, #fff) !important;
+  animation: none;
+}

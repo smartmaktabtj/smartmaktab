@@ -1,7 +1,7 @@
 import { appRoot, clearActiveResume, openCabinetView, persistentStore } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
-import { cacheVerifiedLicense, clearCachedLicense, detectDeviceKind, getOrCreateDeviceId, mountLicenseGate } from './license-guard.mjs';
+import { cacheVerifiedLicense, clearCachedLicense, detectDeviceKind, getOrCreateDeviceId, mountLicenseGate, readCachedLicenseForUser, evaluateLicenseState } from './license-guard.mjs';
 import {
   DEFAULT_PAYMENT_TARIFF,
   compressReceiptImageFile,
@@ -590,6 +590,7 @@ export function setupCloudWorkspace(article, group, school) {
   let lastLicenseRes = null;
   let receiptBannerTimer = null;
   let cloudNotifTimer = null;
+  let expiryTimer = null;
   let receiptConfidence = null;
   let manualAmountOverride = false;
   let pendingVerifQueue = [];
@@ -601,10 +602,31 @@ export function setupCloudWorkspace(article, group, school) {
     return (ctx?.memberships || []).find(m => m.organization_id === selectedOrgId) || null;
   }
 
+  function scheduleLicenseBoundaries(record) {
+    if (expiryTimer) clearTimeout(expiryTimer);
+    if (!record?.strict_personal) return;
+    const expires = Date.parse(record.expires_at || '');
+    if (!Number.isFinite(expires)) return;
+    const remaining = expires - Date.now();
+    if (remaining <= 0) return;
+    const untilReminder = remaining - 86_400_000;
+    const delay = untilReminder > 0 ? untilReminder : remaining;
+    expiryTimer = setTimeout(() => {
+      renderLabels();
+      scheduleLicenseBoundaries(record);
+    }, Math.min(delay + 10, 2147483647));
+  }
+
   function isCurrentCabinetPrimary() {
     const m = activeOrg();
     if (!m || !m.primary_position || !cabinetId) return true;
     return cabinetId === m.primary_position;
+  }
+
+  function isPersonalPaymentLock() {
+    const r = readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore, Date.now(), Boolean(client.session?.access_token && selectedOrgId));
+    const s = evaluateLicenseState(r, Date.now(), cabinetId);
+    return Boolean(r?.strict_personal && !s.allowed && ['trial_expired', 'grace_expired', 'invalid_license', 'test_locked'].includes(s.reason));
   }
 
   function isAccountVerified() {
@@ -705,6 +727,8 @@ export function setupCloudWorkspace(article, group, school) {
     const isPrimary = isCurrentCabinetPrimary();
     const state = mountLicenseGate(gateHost, {
       orgId: selectedOrgId,
+      userId: client.session?.user?.id || '',
+      requireVerified: Boolean(client.session?.access_token && selectedOrgId),
       cabinetId,
       storage: persistentStore,
       isPrimaryPosition: isPrimary,
@@ -721,15 +745,14 @@ export function setupCloudWorkspace(article, group, school) {
         }
         : undefined,
       onSignOut: performFullSignOut,
-      onOpenPayment: isPrimary ? () => {
-        openSubscriptionPanel();
-      } : undefined,
+      onOpenPayment: () => { openSubscriptionPanel(); },
     });
 
     const signedIn = Boolean(client.session?.access_token && m);
     const verified = isAccountVerified();
     const blockedByLic = !state.allowed;
     const blockedByVerif = signedIn && !verified;
+    if (blockedByLic && panelFocusMode !== 'payment' && panel.classList.contains('sm-screen-current')) closeWorkspaceView(panel.id);
     if (blockedByLic) article.dataset.smLocked = '1';
     else delete article.dataset.smLocked;
     const settingsBtn = document.getElementById('workspaceSettingsToggle');
@@ -967,6 +990,25 @@ export function setupCloudWorkspace(article, group, school) {
     }
 
     updateOverpayWarning();
+  }
+
+  function publishExpiryReminder() {
+    const res = lastLicenseRes || readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore, Date.now(), Boolean(client.session?.access_token && selectedOrgId));
+    const exp = Date.parse(res?.expires_at || '');
+    const remaining = exp - Date.now();
+    const m = activeOrg();
+    let reminder = null;
+    if (client.session?.access_token && res?.strict_personal && evaluateLicenseState(res, Date.now(), cabinetId).allowed && remaining > 0 && remaining <= 86_400_000) {
+      const positions = resolveLockedPositions();
+      const calc = computePositionTariffTotal({ primaryPosition: positions.primary, extraPositions: positions.extras, tariffs: roleTariffs, includeAliya: Boolean(m?.aliya_enabled || aliyaToggle.checked), storagePackCount: Math.max(0, Number(m?.storage_pack_count || 0)) });
+      const total = computeSubscriptionPackagePrice(calc.totalTjs, 1).totalTjs;
+      reminder = {
+        key: `subscription:${selectedOrgId}:${client.session.user?.id || ''}:${res.expires_at}`,
+        body_tg: `Корбари муҳтарам, то анҷоми обуна 1 рӯз ё камтар мондааст. Барои хизматрасонӣ ба рақами 907972295 пардохт кунед. Тарофаи ҷории якмоҳа: ${total} сомонӣ (давра ва иловаҳоро интихоб кардан мумкин аст).`,
+        body_ru: `Уважаемый пользователь, до окончания подписки остался 1 день или меньше. Оплатите услугу на номер 907972295. Текущий тариф на месяц: ${total} сомони (можно изменить период и дополнения).`,
+      };
+    }
+    if (typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('sm:subscription-reminder', { detail: reminder }));
   }
 
   function getExpectedTariffTotal() {
@@ -1217,7 +1259,7 @@ export function setupCloudWorkspace(article, group, school) {
     if (panelFocusMode === 'payment') {
       systemContentBox.hidden = true;
       paymentContentBox.hidden = false;
-      const isPrimary = isCurrentCabinetPrimary();
+      const isPrimary = isCurrentCabinetPrimary() || isPersonalPaymentLock();
       receiptForm.hidden = !isPrimary;
       payNoticeBox.hidden = isPrimary || !m;
       secondaryNoticeCloseBtn.hidden = isPrimary || !m;
@@ -1322,6 +1364,7 @@ export function setupCloudWorkspace(article, group, school) {
         if (claimed && typeof claimed === 'object' && !Array.isArray(claimed)) devRes = claimed;
       } catch {}
 
+      const wasPaymentLocked = isPersonalPaymentLock();
       const res = await client.getLicenseStatus(selectedOrgId);
       lastLicenseRes = res;
       const isBlockedDevice = devRes?.allowed === false && devRes?.reason === 'device_limit_reached';
@@ -1337,6 +1380,7 @@ export function setupCloudWorkspace(article, group, school) {
 
       cacheVerifiedLicense(selectedOrgId, {
         ...res,
+        owner_user_id: client.session?.user?.id || '',
         primary_position: m?.primary_position ?? null,
         extra_positions: m?.extra_positions ?? [],
         role: m?.role ?? '',
@@ -1352,6 +1396,12 @@ export function setupCloudWorkspace(article, group, school) {
         deviceBlocked: isBlockedDevice,
         accountDisabled: isDisabledAccount || m?.account_active === false,
       }, persistentStore);
+
+      scheduleLicenseBoundaries(res);
+      if (wasPaymentLocked && res.access_allowed) {
+        globalThis.location.reload();
+        return;
+      }
 
       const durVal = res.effective_status === 'grace' ? res.grace_days_left : res.days_left;
       const statusTxt = res.effective_status === 'trial'
@@ -1591,6 +1641,7 @@ export function setupCloudWorkspace(article, group, school) {
     sendReceiptBtn.textContent = t('sendReceipt');
     status.textContent = panelFocusMode === 'payment' ? '' : statusMessage;
     updateTariffSummary();
+    publishExpiryReminder();
     renderMyDevices();
     renderVerificationSection();
     updatePaymentVisibility();
@@ -1918,16 +1969,20 @@ export function setupCloudWorkspace(article, group, school) {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (client.session?.access_token) {
         void loadCloudNotifications();
+        void checkLicenseOnline();
       }
     }, 45_000);
   }
 
+  const refreshConnection = () => {
+    if (!client.session?.access_token) return;
+    if (!ctx) void applySignedInContext().catch(() => {});
+    else { void checkLicenseOnline(); void loadCloudNotifications(); void loadMyPaymentSubmissions(); }
+  };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && client.session?.access_token) {
-      void loadCloudNotifications();
-      void loadMyPaymentSubmissions();
-    }
+    if (document.visibilityState === 'visible') refreshConnection();
   });
+  globalThis.window?.addEventListener?.('online', refreshConnection);
 
   async function attachReceiptFile(file, sourceHint = '') {
     dismissReceiptResultBanner();
@@ -1997,7 +2052,7 @@ export function setupCloudWorkspace(article, group, school) {
       );
       return;
     }
-    if (!isCurrentCabinetPrimary()) {
+    if (!isCurrentCabinetPrimary() && !isPersonalPaymentLock()) {
       setReceiptResultBanner('warn', payNoticeBox.textContent || t('payPrimaryOnlyBox'), '', { autoDismissMs: 7000 });
       return;
     }
@@ -2234,6 +2289,7 @@ export function setupCloudWorkspace(article, group, school) {
   });
   rebuildPositionSelectors();
   renderLabels();
+  scheduleLicenseBoundaries(readCachedLicenseForUser(selectedOrgId, client.session?.user?.id, persistentStore, Date.now(), Boolean(client.session?.access_token && selectedOrgId)));
   if (client.session?.access_token) {
     void applySignedInContext().then(async () => {
       try {

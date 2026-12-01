@@ -1147,7 +1147,7 @@ async function refreshAll() {
     const [o, m, l, pl, rt, pRpc, pFallback, blRows, ds, pv, locRows, uRes, mgrRows] = await Promise.all([
       client.select('organizations', 'select=id,name,kind,parent_id,authority_tier,region_name,district_name,jamoat_name,village_name,verification_status,school_code&order=name.asc').catch(() => []),
       (canRoles || canLic)
-        ? client.select('school_memberships', 'select=id,user_id,organization_id,role,primary_position,extra_positions,max_extra_positions,max_devices,account_active,aliya_enabled,aliya_expires_at,storage_pack_count,storage_pack_expires_at,custom_method_name,verification_status,subscription_status,subscription_expires_at,created_at&order=created_at.desc').catch(() => [])
+        ? client.select('school_memberships', 'select=id,user_id,organization_id,role,primary_position,extra_positions,max_extra_positions,max_devices,account_active,aliya_enabled,aliya_expires_at,storage_pack_count,storage_pack_expires_at,custom_method_name,verification_status,subscription_status,subscription_expires_at,subscription_test_locked,created_at&order=created_at.desc').catch(() => [])
         : Promise.resolve([]),
       (canRoles || canLic)
         ? client.select('school_licenses', 'select=id,organization_id,status,plan_code,starts_at,expires_at,grace_days,max_accounts,max_positions_per_account,default_max_devices,notes,updated_at&order=updated_at.desc').catch(() => [])
@@ -2217,6 +2217,51 @@ function renderTables() {
     wrap.append(editUserBtn);
 
     if (m) {
+      const testSubBtn = document.createElement('button');
+      testSubBtn.type = 'button';
+      testSubBtn.className = 'btn alt sm';
+      testSubBtn.textContent = m.subscription_test_locked
+        ? (lang === 'ru' ? 'Снять тест блокировки' : 'Қатъи санҷиши маҳдудият')
+        : (lang === 'ru' ? 'Тест блокировки' : 'Санҷиши маҳдудият');
+      testSubBtn.addEventListener('click', async () => {
+        const next = !m.subscription_test_locked;
+        const message = lang === 'ru'
+          ? (next ? 'Включить тестовую блокировку? Оплаченный срок не изменится.' : 'Отключить тестовую блокировку?')
+          : (next ? 'Маҳдудияти санҷиширо фаъол мекунед? Муҳлати пардохтшуда тағйир намеёбад.' : 'Маҳдудияти санҷиширо хомӯш мекунед?');
+        if (!confirm(message)) return;
+        testSubBtn.disabled = true;
+        try {
+          await client.adminControlPersonalSubscription({ p_membership_id: m.id, p_action: 'test', p_test_locked: next });
+          setStatus(t('saved')); await refreshAll();
+        } catch (err) { setStatus(err.message, 'error'); testSubBtn.disabled = false; }
+      });
+      const expiryBtn = document.createElement('button');
+      expiryBtn.type = 'button';
+      expiryBtn.className = 'btn alt sm';
+      expiryBtn.textContent = lang === 'ru' ? 'Срок подписки' : 'Муҳлати обуна';
+      expiryBtn.addEventListener('click', async () => {
+        const answer = prompt(lang === 'ru'
+          ? 'Введите новую дату окончания ГГГГ-ММ-ДД (до конца дня по времени Таджикистана). Для немедленного окончания введите 0.'
+          : 'Санаи нави анҷомро нависед СССС-ММ-РР (то охири рӯз бо вақти Тоҷикистон). Барои анҷоми фаврӣ 0 нависед.',
+          String(m.subscription_expires_at || '').slice(0, 10));
+        if (answer === null) return;
+        const date = answer.trim();
+        let action = 'expire_now', expires = null;
+        if (date !== '0') {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { setStatus(lang === 'ru' ? 'Некорректная дата' : 'Сана нодуруст аст', 'error'); return; }
+          const calendar = new Date(`${date}T00:00:00.000Z`);
+          const parsed = new Date(`${date}T23:59:59.999+05:00`);
+          if (!Number.isFinite(parsed.getTime()) || calendar.toISOString().slice(0,10) !== date) { setStatus(lang === 'ru' ? 'Некорректная дата' : 'Сана нодуруст аст', 'error'); return; }
+          action = 'set_expiry'; expires = parsed.toISOString();
+        }
+        if (!confirm(lang === 'ru' ? 'Изменить РЕАЛЬНЫЙ срок подписки пользователя?' : 'Муҳлати ВОҚЕИИ обунаи корбар тағйир дода шавад?')) return;
+        expiryBtn.disabled = true;
+        try {
+          await client.adminControlPersonalSubscription({ p_membership_id: m.id, p_action: action, p_expires_at: expires });
+          setStatus(t('saved')); await refreshAll();
+        } catch (err) { setStatus(err.message, 'error'); expiryBtn.disabled = false; }
+      });
+      wrap.append(testSubBtn, expiryBtn);
       const resetDevBtn = document.createElement('button');
       resetDevBtn.type = 'button';
       resetDevBtn.className = 'btn alt sm';

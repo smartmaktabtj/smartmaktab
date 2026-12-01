@@ -272,6 +272,7 @@ export function createCloudClient({
     adminDeleteOrganization: (orgId, force = false) => rpc('admin_delete_organization', { p_org_id: orgId, p_force: force }),
     adminAssignMembership: args => rpc('admin_assign_membership', args),
     adminRemoveMembership: id => rpc('admin_remove_membership', { p_membership_id: id }),
+    adminControlPersonalSubscription: args => rpc('admin_control_personal_subscription', args),
     adminResetUserDevices: args => rpc('admin_reset_user_devices', args),
     adminDeleteUser: userId => invokeFunction('admin-users', { action: 'delete_user', user_id: userId }),
     deleteMyAccount: () => invokeFunction('admin-users', { action: 'delete_my_account' }),

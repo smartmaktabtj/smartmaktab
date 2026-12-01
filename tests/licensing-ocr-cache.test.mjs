@@ -5,6 +5,7 @@ import {
   evaluateLicenseState,
   cacheVerifiedLicense,
   readCachedLicense,
+  readCachedLicenseForUser,
 } from '../shared/license-guard.mjs';
 import {
   DEFAULT_PAYMENT_TARIFF,
@@ -80,6 +81,31 @@ test('30-day offline grace license guard evaluates active, grace window, expiry,
   assert.equal(tampered.allowed, false);
   assert.equal(tampered.clockTampered, true);
   assert.equal(tampered.reason, 'clock_tampered');
+});
+
+test('strict personal subscriptions stop exactly at expiry without an offline grace period', () => {
+  const now = Date.UTC(2026, 10, 29);
+  const record = { strict_personal: true, configured: true, status: 'active', expires_at: new Date(now + 86400000).toISOString(), grace_days: 30 };
+  assert.equal(evaluateLicenseState(record, now).daysLeft, 1);
+  assert.equal(evaluateLicenseState(record, now + 86400000 - 1).allowed, true);
+  assert.equal(evaluateLicenseState(record, now + 86400000).allowed, false);
+  assert.equal(evaluateLicenseState(record, now + 2 * 86400000).allowed, false);
+  assert.equal(evaluateLicenseState({ ...record, configured: false }, now).allowed, false);
+  assert.equal(evaluateLicenseState({ ...record, expires_at: null }, now).allowed, false);
+  assert.equal(evaluateLicenseState({ ...record, status: 'suspended' }, now).allowed, false);
+  assert.equal(evaluateLicenseState({ ...record, expires_at: new Date(now + 31 * 86400000).toISOString() }, now + 86400000).allowed, true);
+});
+
+test('cached personal subscriptions cannot be reused by another user of the same organisation', () => {
+  const now = Date.UTC(2026, 10, 29);
+  const storage = makeMemoryStorage();
+  assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', 'user-a', storage, now, true), now).allowed, false);
+  cacheVerifiedLicense('school', { configured: true, strict_personal: true, owner_user_id: 'user-a', status: 'active', expires_at: new Date(now + 86400000).toISOString(), grace_days: 0, server_now: new Date(now).toISOString() }, storage, now);
+  assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', 'user-a', storage, now), now).allowed, true);
+  assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', 'user-b', storage, now), now).allowed, false);
+  assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', '', storage, now), now).allowed, false);
+  cacheVerifiedLicense('school', { configured: true, strict_personal: true, owner_user_id: 'user-b', status: 'active', expires_at: null, server_now: new Date(now).toISOString() }, storage, now);
+  assert.equal(evaluateLicenseState(readCachedLicenseForUser('school', 'user-b', storage, now), now).allowed, false);
 });
 
 test('receipt parser, SHA-256 hash, and Edge Function submission format correctly', async () => {

@@ -25,6 +25,7 @@ const copy = {
     'Пардохти обуна танҳо аз тирезаи вазифаи асосии шумо анҷом дода мешавад:',
     'Оплата подписки выполняется только в окне вашей основной должности:',
   ],
+  lockUnverified: ['Барои санҷиши обуна ба интернет пайваст шавед.', 'Подключитесь к интернету для проверки подписки.'],
   lockClock: [
     'Таърихи дастгоҳ ба ақиб баргардонида шудааст. Иҷозатномаро онлайн санҷед.',
     'Обнаружен перевод часов устройства назад. Выполните онлайн-проверку лицензии.',
@@ -125,6 +126,12 @@ export function evaluateLicenseState(record, nowMs = Date.now(), cabinetId = '')
       };
     }
   }
+  if (record?.strict_personal && record.test_locked) {
+    return { status: 'locked', allowed: false, reason: 'test_locked', daysLeft: 0, graceDaysLeft: 0, clockTampered: false };
+  }
+  if (record?.strict_personal && !record.configured) {
+    return { status: 'locked', allowed: false, reason: 'invalid_license', daysLeft: 0, graceDaysLeft: 0, clockTampered: false };
+  }
   if (!record || !record.configured) {
     return { status: 'unconfigured', allowed: true, reason: 'no_cloud_license', daysLeft: 0, graceDaysLeft: 30, clockTampered: false };
   }
@@ -137,12 +144,12 @@ export function evaluateLicenseState(record, nowMs = Date.now(), cabinetId = '')
     return { status: 'locked', allowed: false, reason: 'suspended', daysLeft: 0, graceDaysLeft: 0, clockTampered: false };
   }
   const expiresMs = Date.parse(record.expires_at);
-  const graceDays = Number.isFinite(record.grace_days) ? Math.max(0, Math.min(90, Number(record.grace_days))) : 30;
+  const graceDays = record.strict_personal ? 0 : (Number.isFinite(record.grace_days) ? Math.max(0, Math.min(90, Number(record.grace_days))) : 30);
   if (!Number.isFinite(expiresMs)) {
     return { status: 'locked', allowed: false, reason: 'invalid_license', daysLeft: 0, graceDaysLeft: 0, clockTampered: false };
   }
   const graceEndMs = expiresMs + graceDays * MS_PER_DAY;
-  if (nowMs <= expiresMs && (record.status === 'active' || record.status === 'trial')) {
+  if ((record.strict_personal ? nowMs < expiresMs : nowMs <= expiresMs) && (record.status === 'active' || record.status === 'trial')) {
     const daysLeft = Math.max(0, Math.ceil((expiresMs - nowMs) / MS_PER_DAY));
     return { status: record.status, allowed: true, reason: 'valid', daysLeft, graceDaysLeft: graceDays, clockTampered: false };
   }
@@ -173,15 +180,19 @@ export function cacheVerifiedLicense(orgId, serverStatus, storage, nowMs = Date.
   if (!orgId || !serverStatus) return null;
   const store = safeStorage(storage);
   const all = readAllLicenseCache(store);
-  const prev = all[orgId];
+  const storedPrev = all[orgId];
+  const prev = serverStatus.owner_user_id && storedPrev?.owner_user_id !== serverStatus.owner_user_id ? null : storedPrev;
   const serverNowMs = serverStatus.server_now ? Date.parse(serverStatus.server_now) : nowMs;
   const entry = {
     ...(prev || {}),
+    owner_user_id: serverStatus.owner_user_id ?? prev?.owner_user_id ?? '',
     configured: serverStatus.configured ?? prev?.configured ?? false,
+    strict_personal: serverStatus.strict_personal ?? false,
+    test_locked: Boolean(serverStatus.test_locked),
     organization_id: orgId,
     status: serverStatus.status ?? prev?.status ?? 'none',
     plan_code: serverStatus.plan_code ?? prev?.plan_code ?? 'trial',
-    expires_at: serverStatus.expires_at ?? prev?.expires_at ?? null,
+    expires_at: serverStatus.expires_at !== undefined ? serverStatus.expires_at : (prev?.expires_at ?? null),
     grace_days: serverStatus.grace_days ?? prev?.grace_days ?? 30,
     offline_token_version: serverStatus.offline_token_version ?? prev?.offline_token_version ?? 1,
     primary_position: serverStatus.primary_position !== undefined ? serverStatus.primary_position : (prev?.primary_position ?? null),
@@ -226,6 +237,16 @@ export function readCachedLicense(orgId, storage, nowMs = Date.now()) {
   return entry;
 }
 
+// A cached entitlement belongs to a user, not just an organisation. Never
+// reuse another user's paid time when switching accounts offline.
+export function readCachedLicenseForUser(orgId, userId, storage, nowMs = Date.now(), requireVerified = false) {
+  const entry = readCachedLicense(orgId, storage, nowMs);
+  if ((requireVerified && (!entry || !userId || entry.owner_user_id !== userId)) || (entry?.strict_personal && (!userId || entry.owner_user_id !== userId))) {
+    return { configured: false, strict_personal: true };
+  }
+  return entry;
+}
+
 export function clearCachedLicense(orgId, storage) {
   if (!orgId) return;
   const store = safeStorage(storage);
@@ -234,12 +255,12 @@ export function clearCachedLicense(orgId, storage) {
   try { store?.setItem?.(CACHE_KEY, JSON.stringify(all)); } catch {}
 }
 
-export function mountLicenseGate(container, { orgId, cabinetId = '', storage, onVerifyOnline, onOpenPayment, onLoadDevices, onRevokeDevice, onSignOut, isPrimaryPosition = true, primaryPosition = null } = {}) {
+export function mountLicenseGate(container, { orgId, cabinetId = '', storage, onVerifyOnline, onOpenPayment, onLoadDevices, onRevokeDevice, onSignOut, isPrimaryPosition = true, primaryPosition = null, userId = '', requireVerified = false } = {}) {
   const lang = document.documentElement.lang === 'ru' ? 'ru' : 'tg';
   const tg = () => lang === 'tg';
   const t = k => copy[k][tg() ? 0 : 1];
   const currentDevId = getOrCreateDeviceId(safeStorage(storage));
-  const record = readCachedLicense(orgId, safeStorage(storage));
+  const record = readCachedLicenseForUser(orgId, userId, safeStorage(storage), Date.now(), requireVerified);
   const state = evaluateLicenseState(record, Date.now(), cabinetId);
   container.replaceChildren();
   container.hidden = state.allowed && state.status !== 'grace';
@@ -268,13 +289,15 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
       p.textContent = `${t('lockDeviceLimit')}${kindInfo}`;
     } else if (state.reason === 'account_disabled') p.textContent = t('lockDisabled');
     else if (state.reason === 'trial_expired') p.textContent = t('lockTrialExpired');
+    else if (state.reason === 'invalid_license') p.textContent = t('lockUnverified');
     else if (state.reason === 'position_not_allowed') {
       const posLabel = state.primaryPosition ? ` (${t('allowedPositionPrefix')} ${formatPositionTitle(state.primaryPosition, lang)})` : '';
       p.textContent = `${t('lockPosition')}${posLabel}`;
     } else {
       p.textContent = t('lockExpired');
     }
-    if (!isPrimaryPosition && (primaryPosition || record?.primary_position)) {
+    const subscriptionLock = record?.strict_personal && ['trial_expired', 'grace_expired', 'invalid_license', 'test_locked'].includes(state.reason);
+    if (!isPrimaryPosition && !subscriptionLock && (primaryPosition || record?.primary_position)) {
       const noteP = document.createElement('p');
       noteP.className = 'small';
       const primCode = primaryPosition || record?.primary_position;
@@ -329,7 +352,7 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
     }
     const row = document.createElement('div');
     row.className = 'control';
-    if (typeof onVerifyOnline === 'function') {
+    if (!subscriptionLock && typeof onVerifyOnline === 'function') {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'button';
@@ -337,7 +360,7 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
       btn.addEventListener('click', onVerifyOnline);
       row.append(btn);
     }
-    if (isPrimaryPosition && typeof onOpenPayment === 'function') {
+    if ((isPrimaryPosition || subscriptionLock) && typeof onOpenPayment === 'function') {
       const pay = document.createElement('button');
       pay.type = 'button';
       pay.className = 'button alt';
@@ -345,7 +368,7 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
       pay.addEventListener('click', onOpenPayment);
       row.append(pay);
     }
-    if (typeof onSignOut === 'function') {
+    if (!subscriptionLock && typeof onSignOut === 'function') {
       const out = document.createElement('button');
       out.type = 'button';
       out.className = 'button alt';
