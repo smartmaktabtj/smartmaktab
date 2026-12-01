@@ -7,6 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createOfflinePairingController } from '../native/windows/offline-pairing.cjs';
 import { makeDataBundle, encryptDataBundle } from '../native/windows/offline-data-transfer.cjs';
 import { signGrant } from '../native/windows/offline-authorization.cjs';
+import { issueOfflineGrantAndBundle, readOfflinePairRequest } from '../shared/offline-pairing.mjs';
 const id=(n)=>`${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
 const keys=()=>generateKeyPairSync('ed25519',{privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 const RSA=()=>generateKeyPairSync('rsa',{modulusLength:3072,publicExponent:0x10001,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
@@ -23,6 +24,19 @@ async function createTransfer(controller,requestFile,files,{userId=id(1),organiz
  await writeFile(grantFile,JSON.stringify(envelope));await writeFile(dataFile,JSON.stringify(encrypted));return {grantFile,dataFile,grant};
 }
 
+async function createPhoneIssuedTransfer(requestFile,files,grantKeys,{userId=id(1),organizationId=id(2),incoming='phone-data'}={}){
+ const parsed=await readOfflinePairRequest(new Blob([await readFile(requestFile,'utf8')]));
+ const result=await issueOfflineGrantAndBundle({pairRequest:parsed.request,confirmationCode:parsed.confirmationCode,accessToken:'phone-session-only',organizationId,cabinetId:'school-teacher',
+  grantPublicKey:grantKeys.publicKey,config:{url:'https://project.supabase.co',publishableKey:'publishable'},entries:{'smartmaktab.profile.v1':JSON.stringify({fullName:userId}),
+   [`smartmaktab.demo.teacher.v1.${organizationId}`]:JSON.stringify({value:incoming}),[`smartmaktab.demo.director.v1.${organizationId}`]:'must-not-transfer'},
+  fetchImpl:async(_url,options)=>{const body=JSON.parse(options.body),request=body.pairRequest,now=Date.now();const payload={format:'smartmaktab-offline-grant-v1',grantId:crypto.randomUUID(),requestId:request.requestId,
+   challengeNonce:request.challengeNonce,userId,organizationId,membershipId:id(9),cabinetId:'school-teacher',primaryPosition:'school-teacher',deviceId:request.deviceId,
+   devicePublicKey:request.devicePublicKey,dataEncryptionPublicKey:request.dataEncryptionPublicKey,issuedAt:new Date(now).toISOString(),expiresAt:new Date(now+2*60*60_000).toISOString(),subscriptionStatus:'active'};
+   return {ok:true,status:200,json:async()=>({grant:signGrant(payload,grantKeys.privateKey)})};}});
+ const grantFile=path.join(files,`${crypto.randomUUID()}.grant.json`),dataFile=path.join(files,`${crypto.randomUUID()}.smdat`);
+ await writeFile(grantFile,JSON.stringify(result.grant));await writeFile(dataFile,JSON.stringify(result.data));return {grantFile,dataFile,result};
+}
+
 test('Windows securely imports pairing files, persists scoped edits, archives conflicts, and drops previous-account data',async()=>{
  const root=await mkdtemp(path.join(os.tmpdir(),'sm-offline-pairing-')),grantKeys=keys(),pkgKeys=keys(),rsa=RSA(),savedRequests=[],openFiles=[],messages=[];
  const dialog={showSaveDialog:async()=>{const file=path.join(root,`pair-${savedRequests.length}.json`);savedRequests.push(file);return {canceled:false,filePath:file};},
@@ -32,7 +46,7 @@ test('Windows securely imports pairing files, persists scoped edits, archives co
  const controller=createOfflinePairingController({dialog,safeStorage,storeRoot:root,packagePublicKey:pkgKeys.publicKey,grantPublicKey:grantKeys.publicKey});
  try{
   const first=await controller.createRequest({});assert.equal(first.status,'request_saved');
-  const firstFiles=await createTransfer(controller,savedRequests[0],root,{grantKeys});
+  const firstFiles=await createPhoneIssuedTransfer(savedRequests[0],root,grantKeys);assert.equal(firstFiles.result.itemCount,2);
   openFiles.push(firstFiles.grantFile,firstFiles.dataFile);assert.equal((await controller.importGrant({})).status,'authorized');
   const schoolKey=`smartmaktab.demo.teacher.v1.${id(2)}`;assert.equal((await controller.getItem(schoolKey)),JSON.stringify({value:'phone-data'}));
   await controller.setItem(schoolKey,JSON.stringify({value:'pc-edited'}));
