@@ -246,7 +246,10 @@ public final class MainActivity extends Activity {
     case "begin":
      if(draft!=null||finalReply!=null)throw new IOException("busy");expected=args.getLong("size");if(expected<1||expected>LIMIT)throw new IOException("limit");
      fileName=args.getString("name");if(fileName.length()>110||!fileName.matches("[A-Za-z0-9._-]+"))throw new IOException("name");
-     fileMime=fileName.endsWith(".pdf")?"application/pdf":fileName.endsWith(".docx")?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":null;if(fileMime==null)throw new IOException("type");
+     boolean offlineGrant=fileName.matches("SmartMaktab-[0-9a-fA-F-]{36}\\.grant\\.json");
+     boolean offlineData=fileName.matches("SmartMaktab-[0-9a-fA-F-]{36}\\.smdat");
+     fileMime=fileName.endsWith(".pdf")?"application/pdf":fileName.endsWith(".docx")?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":offlineGrant&&expected<=32768L?"application/json":offlineData&&expected<=50L*1024*1024?"application/octet-stream":null;
+     if(fileMime==null)throw new IOException("type");
      draft=File.createTempFile("smartmaktab-",".tmp",getCacheDir());draftOut=new BufferedOutputStream(new FileOutputStream(draft));written=0;break;
     case "chunk":
      if(draftOut==null)throw new IOException("not_ready");byte[] bytes=Base64.decode(args.getString("chunk"),Base64.NO_WRAP);

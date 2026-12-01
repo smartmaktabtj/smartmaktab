@@ -139,7 +139,7 @@ jobs:
           trap 'rm -f "$key" "$pub"' EXIT
           umask 077
           printf '%s' "$OFFLINE_SIGNING_KEY_BASE64" | base64 --decode > "$key"
-          node -e 'const k=require("./native/windows/offline-trust.cjs").publicKey;if(!k)throw Error("Offline public key is not pinned in Windows");require("node:fs").writeFileSync(process.argv[1],k)' "$pub"
+          node -e 'const k=require("./native/windows/offline-trust.cjs").packagePublicKey;if(!k)throw Error("Offline package public key is not pinned in Windows");require("node:fs").writeFileSync(process.argv[1],k)' "$pub"
           zip="release-files/SmartMaktab-$VERSION-Web.zip"
           sig="release-files/SmartMaktab-$VERSION-Web.sig"
           python3 scripts/offline-web-package.py build --version "$VERSION" --output "$zip"

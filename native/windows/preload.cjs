@@ -7,6 +7,9 @@ contextBridge.exposeInMainWorld('SmartMaktabWindows', {
   openAppDownload: url => ipcRenderer.invoke('sm:app:openDownload', url),
   offlinePackageStatus: () => ipcRenderer.invoke('sm:offline:status'),
   stageOfflinePackage: () => ipcRenderer.invoke('sm:offline:stage'),
+  offlinePairingStatus: () => ipcRenderer.invoke('sm:offline:pairingStatus'),
+  createOfflinePairingRequest: () => ipcRenderer.invoke('sm:offline:createPairingRequest'),
+  importOfflineGrant: () => ipcRenderer.invoke('sm:offline:importGrant'),
 });
 
 contextBridge.exposeInMainWorld('smartmaktabDesktop', {

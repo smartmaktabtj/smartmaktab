@@ -1,9 +1,12 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
 const ctxNode=document.getElementById('sm-viewer-context');
-export const viewerContext=ctxNode?JSON.parse(ctxNode.textContent):null;
-export const offlineViewer=!!viewerContext||window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
+const offlineNative=globalThis.SmartMaktabOffline||null;
+const offlineNativeContext=offlineNative?offlineNative.context():null;
+export const viewerContext=ctxNode?JSON.parse(ctxNode.textContent):(offlineNativeContext||null);
+const embeddedViewer=!!ctxNode;
+export const offlineViewer=!!viewerContext||!!offlineNative||window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
 const memory=new Map(Object.entries(viewerContext?.store??{}));
-const canPostKey=key=>/^smartmaktab\.(?:demo|profile|cloud|active-cabinet)\.[a-z0-9_.-]{2,100}$/.test(key);
+const canPostKey=key=>/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key);
 const activeKey='smartmaktab.active-cabinet.v1';
 const routePattern=/^cabinets\/(?:[a-z-]+\/)*[a-z-]+\.html\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)$/;
 const sqlite=()=>typeof globalThis.SmartMaktabSqlite?.getItem==='function'?globalThis.SmartMaktabSqlite:null;
@@ -11,6 +14,13 @@ function tell(payload){if(viewerContext)parent.postMessage({channel:viewerContex
 export function publishLanguage(value){tell({type:'language',value});}
 export function publishReaderMode(value){tell({type:'reader-mode',value});}
 export function publishTheme(value){tell({type:'theme',value});}
+function durableEntries(){
+ const found=new Map();
+ if(offlineViewer){for(const [key,value] of memory)if(canPostKey(key))found.set(key,value);return [...found];}
+ try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&canPostKey(key)){const value=localStorage.getItem(key);if(typeof value==='string')found.set(key,value);}}}catch{}
+ try{const raw=sqlite()?.getAllJson?.();const parsed=typeof raw==='string'?JSON.parse(raw):raw;if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))for(const [key,value] of Object.entries(parsed))if(canPostKey(key)&&typeof value==='string')found.set(key,value);}catch{}
+ return [...found];
+}
 export const persistentStore={
  getItem(key){
   if(offlineViewer)return memory.get(key)??null;
@@ -20,13 +30,14 @@ export const persistentStore={
  },
  setItem(key,value){
   const text=String(value);
-  if(offlineViewer){memory.set(key,text);if(canPostKey(key))tell({type:'store',key,value:text});return;}
+  if(offlineViewer){memory.set(key,text);if(offlineNative&&canPostKey(key))void offlineNative.setItem(key,text).catch(()=>{});if(viewerContext)tell({type:'store',key,value:text});return;}
   try{localStorage.setItem(key,text);}catch{}
   try{sqlite()?.setItem?.(key,text);}catch{}
   memory.set(key,text);
  },
+ entries(){return durableEntries();},
  removeItem(key){
-  if(offlineViewer){memory.delete(key);if(canPostKey(key))tell({type:'remove',key});return;}
+  if(offlineViewer){memory.delete(key);if(offlineNative&&canPostKey(key))void offlineNative.removeItem(key).catch(()=>{});if(viewerContext)tell({type:'remove',key});return;}
   try{localStorage.removeItem(key);}catch{}
   try{sqlite()?.removeItem?.(key);}catch{}
   memory.delete(key);
@@ -49,7 +60,7 @@ export const tabStorage={
    try{sqlite()?.setItem?.(key,text);}catch{}
    return;
   }
-  memory.set(key,text);if(canPostKey(key))tell({type:'store',key,value:text});
+  memory.set(key,text);if(offlineNative&&canPostKey(key))void offlineNative.setItem(key,text).catch(()=>{});if(viewerContext)tell({type:'store',key,value:text});
  },
  removeItem(key){
   if(!offlineViewer){
@@ -58,7 +69,7 @@ export const tabStorage={
    try{sqlite()?.removeItem?.(key);}catch{}
    return;
   }
-  memory.delete(key);if(canPostKey(key))tell({type:'remove',key});
+  memory.delete(key);if(offlineNative&&canPostKey(key))void offlineNative.removeItem(key).catch(()=>{});if(viewerContext)tell({type:'remove',key});
  }
 };
 export function saveActiveResume({role='',school='',lang='tg',route=''}){
@@ -80,7 +91,8 @@ const fragment=cabinetPageURL.pathname.match(/^(.*\/)cabinets\//)?.[1]??'/';
 export const appRoot=new URL(fragment,cabinetPageURL);
 export function openCabinetView(url){
  if(!offlineViewer){location.assign(url);return;}
- if(viewerContext){tell({type:'open',path:url.pathname.replace(/^\//,''),school:url.searchParams.get('school')||'',lang:url.searchParams.get('lang')||'',hash:url.hash});return;}
+ if(embeddedViewer){tell({type:'open',path:url.pathname.replace(/^\//,''),school:url.searchParams.get('school')||'',lang:url.searchParams.get('lang')||'',hash:url.hash});return;}
+ if(offlineNative){location.assign(url.href);return;}
  showViewerHint(document.documentElement.lang==='tg'?'Барои гузариш байни утоқҳо файли оғози SmartMaktab-ро кушоед.':'Для перехода между кабинетами откройте стартовый файл SmartMaktab.');
 }
 function showViewerHint(text,anchor){

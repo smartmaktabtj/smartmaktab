@@ -52,3 +52,6 @@ verify_jwt = false
 
 [functions.verify-payment-receipt]
 verify_jwt = false
+
+[functions.offline-pair]
+verify_jwt = true
