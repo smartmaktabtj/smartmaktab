@@ -1,5 +1,5 @@
 'use strict';
-// Isolated Electron smoke test; uses only ephemeral keys and a tiny fixture.
+// Isolated Electron smoke test; uses ephemeral keys and no production accounts.
 const { app, BrowserWindow, session } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -43,7 +43,36 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
     assert.equal(await win.webContents.executeJavaScript('localStorage.getItem("sm-offline-smoke")'), 'ok');
     assert.equal(runtime.detach(), true); runtime = null;
     assert.equal(ses.protocol.isProtocolIntercepted('https'), false);
-    console.log('Electron offline HTTPS interception smoke passed');
+
+    // Test actual packaged SmartMaktab on the same origin and same isolated
+    // session. This does not emulate a user login or a physical USB transfer.
+    const actualRoot = path.join(dir, 'actual-store'), actualZip = path.join(dir, 'actual.zip');
+    await fs.mkdir(actualRoot);
+    execFileSync('python', ['scripts/offline-web-package.py', 'build', '--version', '1.0.0', '--output', actualZip], { cwd: path.join(__dirname, '..'), timeout: 60000 });
+    const actualStaged = await stagePackage(actualRoot, await fs.readFile(actualZip), Buffer.from(JSON.stringify(await signPackage(actualZip, keys.privateKey))), keys.publicKey);
+    await selectPackage(actualRoot, actualStaged.sha256, keys.publicKey);
+    runtime = await attachOfflineHttps({ session: ses, storeRoot: actualRoot, trustedPublicKey: keys.publicKey });
+    await win.loadURL('https://smartmaktabtj.github.io/smartmaktab/?lang=tg');
+    assert.equal(await win.webContents.executeJavaScript('location.origin'), 'https://smartmaktabtj.github.io');
+    assert.equal(await win.webContents.executeJavaScript('localStorage.getItem("sm-offline-smoke")'), 'ok');
+    assert.equal(await win.webContents.executeJavaScript('!!document.querySelector("#loginForm")'), true);
+    const registered = await win.webContents.executeJavaScript(`(async () => {
+      document.querySelector('#goToRegister').click();
+      for (let i = 0; i < 100; i++) {
+        if (document.querySelector('#startupShell')?.dataset.screen === '1' && document.querySelector('#primaryChoices input[value="school-teacher"]')) return true;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      return false;
+    })()`);
+    assert.equal(registered, true, 'real startup script did not open registration');
+    const cabinet = await win.webContents.executeJavaScript(`(async () => {
+      const response = await fetch('./cabinets/school/director.html');
+      return { status: response.status, hasWorkspace: (await response.text()).includes('workspaceSchool') };
+    })()`);
+    assert.deepEqual(cabinet, { status: 200, hasWorkspace: true });
+    assert.equal(await win.webContents.executeJavaScript("fetch('https://example.com/').then(() => false, () => true)"), true);
+    assert.equal(runtime.detach(), true); runtime = null;
+    console.log('Electron actual SmartMaktab package smoke passed');
   } finally {
     if (win && !win.isDestroyed()) win.destroy();
     if (runtime) runtime.detach();
@@ -51,4 +80,4 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
   }
 }
 app.whenReady().then(run).then(() => app.exit(0), error => { console.error(error); app.exit(1); });
-setTimeout(() => { console.error('Electron smoke timed out'); app.exit(1); }, 60000).unref();
+setTimeout(() => { console.error('Electron smoke timed out'); app.exit(1); }, 180000).unref();
