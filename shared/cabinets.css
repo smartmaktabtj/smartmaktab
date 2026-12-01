@@ -1034,7 +1034,12 @@ article[data-sm-locked="1"] #cloudWorkspacePanel.sm-screen-current {
   inset: 0;
   z-index: 2001;
   overflow: auto;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 0 !important;
+  max-height: 100dvh;
   margin: 0;
-  padding: clamp(16px, 4vw, 48px);
-  background: var(--paper, #fff);
+  padding: clamp(16px, 4vw, 48px) !important;
+  background: var(--paper, #fff) !important;
+  animation: none;
 }

@@ -1046,9 +1046,14 @@ article[data-sm-locked="1"] #cloudWorkspacePanel.sm-screen-current {
   inset: 0;
   z-index: 2001;
   overflow: auto;
+  width: 100vw;
+  height: 100dvh;
+  min-height: 0 !important;
+  max-height: 100dvh;
   margin: 0;
-  padding: clamp(16px, 4vw, 48px);
-  background: var(--paper, #fff);
+  padding: clamp(16px, 4vw, 48px) !important;
+  background: var(--paper, #fff) !important;
+  animation: none;
 }
 </style><script>(function(){try{var t=localStorage.getItem("smartmaktab.theme.v1")||localStorage.getItem("smartmaktab.theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}var done=function(){setTimeout(function(){document.documentElement.classList.add("sm-workspace-ready");},8000);};if(document.readyState==="complete")done();else window.addEventListener("load",done,{once:true});})();</script><!-- SMARTMAKTAB HEAD END --></head>
 <body><!-- SMARTMAKTAB SPLASH START --><div id="smBootSplash" aria-hidden="true"><div class="sm-boot-card"><span class="sm-boot-ring"></span><strong>SmartMaktab</strong><small>Омодасозии утоқи корӣ...</small></div></div><!-- SMARTMAKTAB SPLASH END --><div class="layout"><div class="page"><header class="top"><div class="teacher-context"><a class="brand top-brand" href="../../index.html"><img class="brand-logo" src="../../shared/brand-icon.png" alt="" width="30" height="30"><span class="brand-name">SmartMaktab</span></a><h1 class="crumb">Омӯзгор</h1><span class="tag" id="workspaceSchool">—</span></div><div class="actions"></div></header>
