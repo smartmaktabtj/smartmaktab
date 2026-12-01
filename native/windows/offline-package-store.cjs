@@ -88,4 +88,4 @@ async function stagePackage(root, source, signature, trustedKey) {
     if (!moved) await fs.rm(tmp, { recursive: true, force: true });
   }
 }
-module.exports = { stagePackage, readStoredPackage };
+module.exports = { stagePackage, readStoredPackage, readBounded };

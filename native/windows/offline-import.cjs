@@ -1,0 +1,43 @@
+'use strict';
+// Main-process-only import controller. Import means staging, not activation.
+const fs = require('node:fs/promises');
+const crypto = require('node:crypto');
+const { stagePackage, readBounded } = require('./offline-package-store.cjs');
+const { MAX_PACKAGE_BYTES, MAX_SIGNATURE_BYTES } = require('./offline-package-signature.cjs');
+
+function createOfflineImportController({ dialog, storeRoot, trustedPublicKey }) {
+  let busy = false;
+  let key = null;
+  try {
+    const parsed = crypto.createPublicKey(trustedPublicKey);
+    if (parsed.type === 'public' && parsed.asymmetricKeyType === 'ed25519') key = parsed.export({ type: 'spki', format: 'pem' });
+  } catch {}
+  function status() { return { available: !!key, activated: false }; }
+  async function run(win) {
+    if (!key) return { status: 'not_configured' };
+    if (busy) return { status: 'busy' };
+    busy = true;
+    try {
+      const packageChoice = await dialog.showOpenDialog(win, {
+        title: 'Интихоби бастаи барнома', properties: ['openFile'], filters: [{ name: 'Бастаи SmartMaktab', extensions: ['zip'] }],
+      });
+      if (packageChoice.canceled || packageChoice.filePaths?.length !== 1) return { status: 'cancelled' };
+      const signatureChoice = await dialog.showOpenDialog(win, {
+        title: 'Интихоби имзои баста', properties: ['openFile'], filters: [{ name: 'Имзои баста', extensions: ['json', 'sig'] }],
+      });
+      if (signatureChoice.canceled || signatureChoice.filePaths?.length !== 1) return { status: 'cancelled' };
+      const [archive, signature] = await Promise.all([
+        readBounded(packageChoice.filePaths[0], MAX_PACKAGE_BYTES),
+        readBounded(signatureChoice.filePaths[0], MAX_SIGNATURE_BYTES),
+      ]);
+      await fs.mkdir(storeRoot, { recursive: true, mode: 0o700 });
+      const info = await stagePackage(storeRoot, archive, signature, key);
+      return { status: 'staged', version: info.version, alreadyPresent: info.alreadyPresent, activated: false };
+    } catch {
+      // Avoid leaking local paths or internal error details to renderer content.
+      return { status: 'invalid_or_unavailable' };
+    } finally { busy = false; }
+  }
+  return Object.freeze({ status, run });
+}
+module.exports = { createOfflineImportController };
