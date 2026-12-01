@@ -2851,10 +2851,12 @@ export function setupPhase2Panels(article, docs, school, views) {
                       <div class="sm-p2-actions" style="margin:0">
                         ${u.verification_status !== 'verified' ? `<button type="button" class="button" data-usr-verify="verified" data-mem="${esc(u.membership_id)}">${esc(txt('Тасдиқ кардан', 'Подтвердить'))}</button>` : ''}
                         ${u.verification_status === 'pending' ? `<button type="button" class="button alt" data-usr-verify="rejected" data-mem="${esc(u.membership_id)}">${esc(txt('Рад кардан', 'Отклонить'))}</button>` : ''}
+                        <details class="sm-user-more"><summary>${esc(txt('Дигар амалҳо', 'Другие действия'))}</summary><div class="sm-user-more-list">
                         ${devs.length ? `<button type="button" class="button alt" data-usr-reset-dev="${esc(u.membership_id)}">${esc(txt('Қатъи дастгоҳҳо', 'Сброс устройств'))}</button>` : ''}
                         <button type="button" class="button alt" data-usr-reset-pass="${esc(u.user_id)}" data-org="${esc(u.organization_id)}">${esc(txt('Рамзи нав', 'Новый пароль'))}</button>
                         <button type="button" class="button alt" data-usr-toggle="${u.account_active === false ? '1' : '0'}" data-mem="${esc(u.membership_id)}">${esc(u.account_active === false ? txt('Фаъол кардан', 'Включить') : txt('Ғайрифаъол кардан', 'Отключить'))}</button>
                         <button type="button" class="button alt" data-usr-delete="${esc(u.user_id)}" data-org="${esc(u.organization_id)}" data-name="${esc(u.full_name || u.login_name || '')}">${esc(txt('Ҳазф', 'Удалить'))}</button>
+                        </div></details>
                       </div>
                     </td>
                   </tr>

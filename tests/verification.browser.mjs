@@ -303,6 +303,8 @@ test('Verification & Territory browser: verification form submission, primary-on
       const txt = document.getElementById('accountVerificationBanner')?.textContent || '';
       return /проверк|баррас/i.test(txt);
     });
+    assert.equal(await page.locator('#smAccVerifSubmitBtn').isVisible(), false);
+    assert.match(await page.locator('#smAccVerifSubmitBtn').locator('xpath=ancestor::form/..').innerText(), /отправлен|фиристода/i);
     assert.equal(submittedVerifPayload?.p_org_id, orgId);
     assert.equal(submittedVerifPayload?.p_birth_date, '15.05.1980');
     assert.equal(submittedVerifPayload?.p_passport_number, 'A7654321');
