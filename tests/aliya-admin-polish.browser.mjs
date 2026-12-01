@@ -251,11 +251,10 @@ test('Aliya AI fail-closed gate, PDF overpayment warning, Kitobkhona reader ifra
     await page.screenshot({ path: `${SHOT_DIR}/aliya-gate-unpaid.png` });
     await page.locator('[data-buy-aliya]').click();
 
-    // Verify ?preselectAliya opened step 2 payment with Aliya checked, then advance to step 3 & test PDF overpay warning
-    const nextPayBtn = page.locator('button:has-text("Гузаштан ба пардохт"), button:has-text("Перейти к оплате")').first();
-    await nextPayBtn.waitFor({ state: 'visible' });
-    await nextPayBtn.click();
-    const fileInput = page.locator('input[type="file"][accept*="pdf"]').first();
+    // Verify preselectAliya opened unified Обуна screen with Aliya checked & upload input ready, then test PDF overpay warning
+    await page.locator('#smObunaSummaryCard').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#cloudAliyaAddonToggle').isChecked(), true);
+    const fileInput = page.locator('#smObunaUploadBox input[type="file"]').first();
     await fileInput.waitFor({ state: 'visible' });
     await fileInput.setInputFiles({ name: 'overpay-receipt.pdf', mimeType: 'application/pdf', buffer: overpayPdf });
     await page.locator('#smOverpayWarn').waitFor({ state: 'visible' });

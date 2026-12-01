@@ -5,7 +5,6 @@ import {setupCloudWorkspace} from './cloud-workspace-ui.mjs';
 import {setupPhase2Panels} from './phase2-panels.mjs';
 import {setupDocumentSidebar} from './doc-sidebar.mjs';
 import {mountAliyaHeaderTrigger,openAliyaSchoolModal,openKitobkhonaBookModal,isHttpRuntime} from './aliya-school-assistant.mjs';
-import {allSchoolBooks} from './teacher-books.mjs';
 import {readableSize} from './book-transfer.mjs';
 import {createCloudClient} from './cloud-client.mjs';
 import {getCloudConfig} from './cloud-config.mjs';
@@ -17,6 +16,67 @@ const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
 const workspaceKey='smartmaktab.demo.workspace.v1';
 const cloudSessionKey='smartmaktab.cloud.session.v1';
+
+const MY_BOOKS_STORAGE_KEY='kk_my_books_v1';
+function normalizeMyBookKey(val){
+ if(!val)return '';
+ let s=String(val).trim().toLowerCase();
+ try{s=decodeURIComponent(s);}catch{}
+ s=s.replace(/^books\//i,'');
+ if(s.includes('/'))s=s.split('/').pop()||s;
+ return s.replace(/\.pdf$/i,'').trim();
+}
+function normalizeMyBookUrl(entry){
+ const raw=String(entry?.url||'').trim();
+ if(/^https?:\/\//i.test(raw))return raw;
+ const folder=String(entry?.folder||'').replace(/^\/+|\/+$/g,'');
+ const file=String(entry?.file||'').trim();
+ if(folder&&file){
+  const encFolder=folder.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  return `https://raw.githubusercontent.com/sharipovip/books/main/${encFolder}/${encodeURIComponent(file)}`;
+ }
+ return raw;
+}
+export function readUserMyBooks(){
+ try{
+  const raw=localStorage.getItem(MY_BOOKS_STORAGE_KEY)||persistentStore.getItem(MY_BOOKS_STORAGE_KEY);
+  const parsed=raw?JSON.parse(raw):[];
+  if(!Array.isArray(parsed))return [];
+  return parsed.map(b=>{
+   const title=String(b?.title||b?.name||b?.file||'Китоб').trim();
+   const url=normalizeMyBookUrl(b);
+   const key=normalizeMyBookKey(b?.id||b?.bookId||b?.file||title);
+   return {
+    id:key||title,
+    title,
+    author:String(b?.author||'').trim(),
+    folder:String(b?.folder||'').trim(),
+    url,
+    cover:String(b?.cover||'').trim(),
+    size:Number(b?.size||0)||0,
+   };
+  }).filter(b=>b.url&&b.title);
+ }catch{return [];}
+}
+export function removeUserMyBook(targetKeyOrUrl){
+ const targetKey=normalizeMyBookKey(targetKeyOrUrl);
+ try{
+  const raw=localStorage.getItem(MY_BOOKS_STORAGE_KEY)||persistentStore.getItem(MY_BOOKS_STORAGE_KEY);
+  const list=raw?JSON.parse(raw):[];
+  if(!Array.isArray(list))return;
+  const next=list.filter(b=>{
+   const k=normalizeMyBookKey(b?.id||b?.bookId||b?.file||b?.name||b?.title);
+   const u=normalizeMyBookUrl(b);
+   return k!==targetKey&&u!==targetKeyOrUrl;
+  });
+  const serialized=JSON.stringify(next);
+  try{localStorage.setItem(MY_BOOKS_STORAGE_KEY,serialized);localStorage.setItem('kk_my_books',serialized);}catch{}
+  persistentStore.setItem(MY_BOOKS_STORAGE_KEY,serialized);
+  const frame=document.getElementById('smKitobkhonaPortalFrame');
+  try{frame?.contentWindow?.postMessage({type:'sm-sync-mybooks'},'*');}catch{}
+  window.dispatchEvent(new CustomEvent('sm:mybooks-updated'));
+ }catch{}
+}
 
 function readJsonStore(key){
  try{
@@ -796,32 +856,31 @@ export function setupWorkspace({configured,school}){
   filterRow.append(searchInp,gradeRow);
   booksPane.append(filterRow,booksListEl);
 
-  const catalogBooks=allSchoolBooks();
-  let selectedGrade=0;
   let searchQuery='';
+  gradeRow.hidden=true;
 
   function renderCenterBooks(){
+   const myBooks=readUserMyBooks();
+   filterRow.hidden=myBooks.length<4;
    const q=searchQuery.trim().toLowerCase();
-   const filtered=catalogBooks.filter(b=>{
-    if(selectedGrade>0&&(selectedGrade<b.firstGrade||selectedGrade>b.lastGrade))return false;
-    if(q&&!b.title.toLowerCase().includes(q))return false;
-    return true;
-   });
-   gradeRow.replaceChildren();
-   for(const g of [0,1,2,3,4,5,6,7,8,9,10,11]){
-    const pill=document.createElement('button');
-    pill.type='button';
-    pill.className=`sm-hub-grade-pill${selectedGrade===g?' is-active':''}`;
-    pill.textContent=g===0?label('Все','Ҳама'):String(g);
-    pill.addEventListener('click',()=>{selectedGrade=g;renderCenterBooks();});
-    gradeRow.append(pill);
-   }
+   const filtered=q
+    ? myBooks.filter(b=>b.title.toLowerCase().includes(q)||(b.author||'').toLowerCase().includes(q))
+    : myBooks;
    booksListEl.replaceChildren();
+   if(!myBooks.length){
+    const emptyLi=document.createElement('li');
+    emptyLi.className='small sm-mybooks-empty';
+    emptyLi.textContent=label(
+     'Вы ещё не выбрали книги. В разделе «Китобхона» нажмите «⋯» на нужной книге и выберите «+ Ба бахши ман».',
+     'Шумо ҳоло китоб интихоб накардаед. Дар «Китобхона» тугмаи «⋯»-ро дар паҳлӯи китоб пахш карда, «+ Ба бахши ман»-ро интихоб намоед.',
+    );
+    booksListEl.append(emptyLi);
+    return;
+   }
    if(!filtered.length){
     const emptyLi=document.createElement('li');
-    emptyLi.className='small';
-    emptyLi.style.padding='8px 4px';
-    emptyLi.textContent=label('Учебники не найдены.','Китоби мувофиқ ёфт нашуд.');
+    emptyLi.className='small sm-mybooks-empty';
+    emptyLi.textContent=label('Книги не найдены.','Китоби мувофиқ ёфт нашуд.');
     booksListEl.append(emptyLi);
     return;
    }
@@ -833,9 +892,10 @@ export function setupWorkspace({configured,school}){
     const titleEl=document.createElement('strong');
     titleEl.textContent=b.title;
     const subEl=document.createElement('small');
-    const gradeTxt=b.firstGrade===b.lastGrade?`${label('Класс','Синфи')} ${b.firstGrade}`:`${label('Классы','Синфҳои')} ${b.firstGrade}–${b.lastGrade}`;
-    subEl.textContent=`${gradeTxt}${b.size?` · ${readableSize(b.size)}`:''}`;
+    subEl.textContent=[b.author||label('Китобхона · Бахши ман','Китобхона · Бахши ман'),b.size?readableSize(b.size):''].filter(Boolean).join(' · ');
     info.append(titleEl,subEl);
+    const actRow=document.createElement('div');
+    actRow.className='teacher-book-actions';
     const readBtn=document.createElement('button');
     readBtn.type='button';
     readBtn.className='button sm-compact-btn';
@@ -847,7 +907,18 @@ export function setupWorkspace({configured,school}){
       window.open(b.url,'_blank','noopener,noreferrer');
      }
     });
-    li.append(info,readBtn);
+    const remBtn=document.createElement('button');
+    remBtn.type='button';
+    remBtn.className='button alt sm-compact-btn sm-mybook-remove-btn';
+    remBtn.title=label('Убрать из моих книг','Аз бахши ман хориҷ кардан');
+    remBtn.setAttribute('aria-label',remBtn.title);
+    remBtn.textContent='✕';
+    remBtn.addEventListener('click',()=>{
+     removeUserMyBook(b.id||b.url);
+     renderCenterBooks();
+    });
+    actRow.append(readBtn,remBtn);
+    li.append(info,actRow);
     booksListEl.append(li);
    }
   }
@@ -855,11 +926,14 @@ export function setupWorkspace({configured,school}){
   function syncCenterSegLabels(){
    tabBooksBtn.innerHTML=`${smIcon('bookOpen',13)}<span>${label('Мои учебники','Китобҳои дарсии ман')}</span>`;
    tabFoldersBtn.innerHTML=`${smIcon('folder',13)}<span>${label('Мои папки и документы','Папкаҳои ман ва ҳуҷҷатҳо')}</span>`;
-   searchInp.placeholder=label('Поиск учебника…','Ҷустуҷӯи китоби дарсӣ…');
+   searchInp.placeholder=label('Поиск книги…','Ҷустуҷӯи китоб…');
    renderCenterBooks();
   }
   searchInp.addEventListener('input',()=>{searchQuery=searchInp.value||'';renderCenterBooks();});
   document.addEventListener('cabinet:language',syncCenterSegLabels);
+  window.addEventListener('sm:mybooks-updated',renderCenterBooks);
+  window.addEventListener('storage',ev=>{if(!ev.key||ev.key.startsWith('kk_my_books'))renderCenterBooks();});
+  window.addEventListener('message',ev=>{if(ev.data&&ev.data.type==='sm-kitobkhona-mybooks-changed')renderCenterBooks();});
 
   homeFolderBarHost.dataset.inSwitcher='1';
   homeFolderBarHost.hidden=true;

@@ -880,6 +880,35 @@ function orgShortName(id) {
   return o.school_code ? `${o.name} (${o.school_code})` : o.name;
 }
 
+function getActiveUnderpaidSummary(userId, orgId = null) {
+  if (!userId) return null;
+  const rows = payments.filter(p => (
+    p.submitted_by === userId
+    && (!orgId || p.organization_id === orgId)
+    && p.status === 'underpaid'
+  ));
+  if (!rows.length) return null;
+  const paidTotal = rows.reduce((s, r) => s + (Number(r.amount_declared) || 0), 0);
+  const expectedAmt = Math.max(
+    0,
+    ...rows.map(r => Number(r.expected_amount ?? r.ocr_payload?.expected_amount_tjs ?? r.ocr_payload?.expected_amount ?? 0)),
+  );
+  const explicitShortfall = Math.max(
+    0,
+    ...rows.map(r => Number(r.shortfall_amount ?? r.ocr_payload?.shortfall_amount_tjs ?? 0)),
+  );
+  const shortfall = expectedAmt > paidTotal
+    ? Number((expectedAmt - paidTotal).toFixed(2))
+    : Number(explicitShortfall.toFixed(2));
+  return {
+    count: rows.length,
+    paidTotal: Number(paidTotal.toFixed(2)),
+    expectedAmt: Number(expectedAmt.toFixed(2)),
+    shortfall,
+    rows,
+  };
+}
+
 function renderSummaryBar() {
   const bar = $('admSummaryBar');
   if (!bar) return;
@@ -888,6 +917,8 @@ function renderSummaryBar() {
   const schoolCnt = orgs.filter(o => orgTypeKey(o) === 'school').length;
   const pendingVerifCnt = pendingVerifications.length;
   const pendingPayCnt = payments.filter(p => p.status === 'pending').length;
+  const underpaidPayCnt = payments.filter(p => p.status === 'underpaid').length;
+  const actionablePayCnt = pendingPayCnt + underpaidPayCnt;
 
   const items = [
     [raesatCnt, t('statRaesat')],
@@ -895,11 +926,11 @@ function renderSummaryBar() {
     [schoolCnt, t('statSchools')],
     [memberships.length, t('statAccounts')],
     [pendingVerifCnt, t('statPendingVerif')],
-    [pendingPayCnt, t('statPendingPay')],
+    [actionablePayCnt, t('statPendingPay')],
   ];
-  bar.replaceChildren(...items.map(([num, label]) => {
+  bar.replaceChildren(...items.map(([num, label], idx) => {
     const card = document.createElement('div');
-    card.className = 'adm-stat';
+    card.className = `adm-stat${idx === 5 && underpaidPayCnt > 0 ? ' is-danger-stat' : ''}`;
     const strong = document.createElement('strong');
     strong.textContent = String(num);
     const span = document.createElement('span');
@@ -915,8 +946,9 @@ function renderSummaryBar() {
   }
   const payBadge = $('admTabBadgePay');
   if (payBadge) {
-    payBadge.textContent = pendingPayCnt > 0 ? String(pendingPayCnt) : '';
-    payBadge.hidden = pendingPayCnt === 0;
+    payBadge.textContent = actionablePayCnt > 0 ? String(actionablePayCnt) : '';
+    payBadge.hidden = actionablePayCnt === 0;
+    payBadge.classList.toggle('is-danger-alert', underpaidPayCnt > 0);
   }
 }
 
@@ -1125,8 +1157,8 @@ async function refreshAll() {
       canPay
         ? client.adminListPaymentSubmissions({ p_limit: 500 }).catch(() => [])
         : Promise.resolve([]),
-      canPay
-        ? client.select('payment_submissions', 'select=id,organization_id,submitted_by,provider_code,receipt_hash,amount_declared,currency,ocr_text,ocr_confidence,transaction_id,recipient_account,status_confirmed,plan_code,include_aliya,storage_pack_count,ocr_payload,status,review_note,created_at&order=created_at.desc').catch(() => [])
+      (canPay || canRoles)
+        ? client.select('payment_submissions', 'select=id,organization_id,submitted_by,provider_code,receipt_hash,amount_declared,expected_amount,shortfall_amount,currency,ocr_text,ocr_confidence,transaction_id,recipient_account,status_confirmed,plan_code,include_aliya,storage_pack_count,ocr_payload,status,review_note,created_at&order=created_at.desc').catch(() => [])
         : Promise.resolve([]),
       canPay
         ? client.adminListBlacklist().catch(() => [])
@@ -2029,15 +2061,19 @@ function renderTables() {
 
   memBody.replaceChildren(...(dirRows.length ? dirRows.map(({ user: u, membership: m }) => {
     const tr = document.createElement('tr');
+    const underpaidInfo = getActiveUnderpaidSummary(u.id, m?.organization_id || null);
     const isRowSelected = Boolean(
       selectedRoleUser
       && selectedRoleUser.userId === u.id
       && (!selectedRoleUser.membershipId || !m || selectedRoleUser.membershipId === m.id),
     );
-    if (isRowSelected) tr.className = 'adm-row-selected';
+    if (isRowSelected) tr.classList.add('adm-row-selected');
+    if (underpaidInfo) tr.classList.add('adm-row-underpaid');
 
     const td1 = document.createElement('td');
     const loginText = displayLoginOfUser(u);
+    const loginLine = document.createElement('div');
+    loginLine.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;';
     const loginBtn = document.createElement('button');
     loginBtn.type = 'button';
     loginBtn.className = 'adm-login-btn';
@@ -2047,7 +2083,17 @@ function renderTables() {
     loginBtn.append(loginSpan);
     loginBtn.title = lang === 'ru' ? 'Нажмите, чтобы настроить права без ввода логина/пароля' : 'Барои танзими ҳуқуқ пахш кунед';
     loginBtn.addEventListener('click', () => selectUserForPermissions(u, m, { scroll: true }));
-    td1.append(loginBtn);
+    loginLine.append(loginBtn);
+    if (underpaidInfo) {
+      const redDot = document.createElement('span');
+      redDot.className = 'adm-underpaid-acct-dot';
+      redDot.title = lang === 'ru'
+        ? `Недоплата: не хватает ${underpaidInfo.shortfall} сомони (оплачено ${underpaidInfo.paidTotal} из ${underpaidInfo.expectedAmt} сомони)`
+        : `Норасоии пардохт: намерасад ${underpaidInfo.shortfall} сомонӣ (пардохт ${underpaidInfo.paidTotal} аз ${underpaidInfo.expectedAmt} сомонӣ)`;
+      redDot.textContent = '!';
+      loginLine.append(redDot);
+    }
+    td1.append(loginLine);
     if (u?.full_name) {
       const nameDiv = document.createElement('div');
       nameDiv.style.marginTop = '4px';
@@ -2092,6 +2138,20 @@ function renderTables() {
         : `${t('unpaidPill')} (${m.subscription_status || 'trial'})`;
       pillsWrap.append(subPill);
 
+      if (underpaidInfo) {
+        const upPill = document.createElement('button');
+        upPill.type = 'button';
+        upPill.className = 'pill danger adm-underpaid-pill';
+        upPill.textContent = lang === 'ru'
+          ? `НЕДОПЛАТА: -${underpaidInfo.shortfall} с. (${underpaidInfo.paidTotal}/${underpaidInfo.expectedAmt} с.)`
+          : `НОРАСОӢ: -${underpaidInfo.shortfall} с. (${underpaidInfo.paidTotal}/${underpaidInfo.expectedAmt} с.)`;
+        upPill.addEventListener('click', () => {
+          showTab('payments');
+          $('admUnderpaidSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        pillsWrap.append(upPill);
+      }
+
       if (m.aliya_enabled === true) {
         const aPill = document.createElement('span');
         aPill.className = 'pill';
@@ -2123,6 +2183,19 @@ function renderTables() {
       noPayPill.className = 'pill warn';
       noPayPill.textContent = t('unpaidPill');
       pillsWrap.append(noPayPill);
+      if (underpaidInfo) {
+        const upPill = document.createElement('button');
+        upPill.type = 'button';
+        upPill.className = 'pill danger adm-underpaid-pill';
+        upPill.textContent = lang === 'ru'
+          ? `НЕДОПЛАТА: -${underpaidInfo.shortfall} с. (${underpaidInfo.paidTotal}/${underpaidInfo.expectedAmt} с.)`
+          : `НОРАСОӢ: -${underpaidInfo.shortfall} с. (${underpaidInfo.paidTotal}/${underpaidInfo.expectedAmt} с.)`;
+        upPill.addEventListener('click', () => {
+          showTab('payments');
+          $('admUnderpaidSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        pillsWrap.append(upPill);
+      }
       const regHint = document.createElement('div');
       regHint.style.marginTop = '4px';
       regHint.textContent = u?.created_at
@@ -2597,6 +2670,47 @@ async function openReceiptPreviewModal(p) {
   }
 }
 
+function buildPaymentReviewButtons(p, reqPkg, isRu) {
+  const wrap = document.createElement('div');
+  wrap.className = 'adm-row';
+  wrap.style.marginTop = '0';
+  wrap.style.flexWrap = 'wrap';
+  const btnSpecs = SUBSCRIPTION_PERIOD_PACKAGES.map(pkg => ({
+    months: pkg.months,
+    days: pkg.days,
+    label: pkg.months === 1
+      ? `+1 ${isRu ? 'мес' : 'моҳ'} (${pkg.days}д)`
+      : `+${pkg.months} ${isRu ? 'мес' : 'моҳ'} (-${pkg.discountPct}%)`,
+    cls: pkg.months === reqPkg.months ? 'btn sm' : 'btn alt sm',
+  }));
+  btnSpecs.push({ months: 0, days: 0, label: t('reject'), cls: 'btn danger sm' });
+  for (const spec of btnSpecs) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = spec.cls;
+    b.textContent = spec.label;
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        await client.adminReviewPayment({
+          p_payment_id: p.id,
+          p_decision: spec.days > 0 ? 'verified' : 'rejected',
+          p_review_note: spec.days > 0 ? `Verified +${spec.days}d (${spec.months}m)` : 'Rejected by admin',
+          p_extend_days: spec.days,
+          p_plan_code: spec.months >= 12 ? 'annual' : 'monthly',
+        });
+        setStatus(t('saved'));
+        await refreshAll();
+      } catch (err) {
+        setStatus(err.message, 'error');
+        b.disabled = false;
+      }
+    });
+    wrap.append(b);
+  }
+  return wrap;
+}
+
 function renderPaymentsAndAnalytics() {
   const payBody = $('paymentsTbody');
   if (!payBody) return;
@@ -2605,13 +2719,28 @@ function renderPaymentsAndAnalytics() {
   if ($('admPayChartsHeading')) $('admPayChartsHeading').textContent = isRu ? 'Аналитика доходов и покупок (графики)' : 'Таҳлили даромад ва харидҳо (диаграммаҳо)';
   if ($('admPaySearchLabel')) $('admPaySearchLabel').textContent = isRu ? 'Поиск чека (логин, счёт/телефон отправителя, TX, школа)' : 'Ҷустуҷӯи чек (логин, рақами фиристанда, TX, мактаб)';
   if ($('admBlacklistTitle')) $('admBlacklistTitle').textContent = isRu ? 'Чёрный список и попытки мошенничества (3 страйка)' : 'Рӯйхати сиёҳ ва кӯшишҳои қаллобӣ (3 страйк)';
+  if ($('admUnderpaidTitleText')) {
+    $('admUnderpaidTitleText').textContent = isRu
+      ? 'Аккаунты с недоплатой (отправили меньше стоимости тарифа)'
+      : 'Ҳисобҳои кампулфиристода (Норасоии маблағ)';
+  }
+  if ($('admUnderpaidHint')) {
+    $('admUnderpaidHint').textContent = isRu
+      ? 'Пользователи ниже отправили меньше суммы тарифа. Им отправлено уведомление о точной сумме доплаты; после доплаты подписка активируется автоматически (либо вы можете принять решение вручную).'
+      : 'Корбароне, ки аз арзиши тарофаи худ камтар пул гузаронидаанд. То пардохти маблағи боқимонда обунаашон ба таври худкор фаъол намешавад (ё шумо метавонед дастӣ қарор қабул кунед).';
+  }
+  if ($('admUnderpaidColUser')) $('admUnderpaidColUser').textContent = isRu ? 'Аккаунт / Логин' : 'Ҳисоб / Логин';
+  if ($('admUnderpaidColTariff')) $('admUnderpaidColTariff').textContent = isRu ? 'Школа и Должность' : 'Мактаб ва Вазифа';
+  if ($('admUnderpaidColShortfall')) $('admUnderpaidColShortfall').textContent = isRu ? 'Оплачено / Тариф / Не хватает' : 'Пардохт / Тарофа / Норасоӣ';
+  if ($('admUnderpaidColActions')) $('admUnderpaidColActions').textContent = isRu ? 'Чек и Действия' : 'Чек ва Амалҳо';
 
   // Analytics KPIs & Charts
   const approvedList = payments.filter(p => p.status === 'verified');
   const pendingList = payments.filter(p => p.status === 'pending');
+  const underpaidList = payments.filter(p => p.status === 'underpaid');
   const totalRev = approvedList.reduce((s, p) => s + (Number(p.amount_declared) || 0), 0);
   const overpaidCnt = payments.filter(p => {
-    const exp = Number(p.expected_amount ?? p.ocr_payload?.expected_amount ?? 0);
+    const exp = Number(p.expected_amount ?? p.ocr_payload?.expected_amount_tjs ?? p.ocr_payload?.expected_amount ?? 0);
     const paid = Number(p.amount_declared || 0);
     return exp > 0 && (paid - exp) > 2;
   }).length;
@@ -2623,18 +2752,110 @@ function renderPaymentsAndAnalytics() {
     blBadge.hidden = blacklistRows.length === 0;
   }
 
+  const jumpUnderpaidBtn = $('admPayJumpUnderpaidBtn');
+  const jumpUnderpaidBadge = $('admUnderpaidJumpBadge');
+  if (jumpUnderpaidBtn) jumpUnderpaidBtn.hidden = underpaidList.length === 0;
+  if (jumpUnderpaidBadge) jumpUnderpaidBadge.textContent = String(underpaidList.length);
+
+  // Separate Dedicated Red Section for Underpaid Accounts
+  const underpaidSec = $('admUnderpaidSection');
+  const underpaidBody = $('underpaidTbody');
+  const underpaidCntBadge = $('admUnderpaidCountBadge');
+  if (underpaidCntBadge) underpaidCntBadge.textContent = String(underpaidList.length);
+  if (underpaidSec && underpaidBody) {
+    underpaidSec.hidden = underpaidList.length === 0;
+    underpaidBody.replaceChildren(...underpaidList.map(p => {
+      const tr = document.createElement('tr');
+      tr.className = 'adm-row-underpaid';
+      const uObj = userById(p.submitted_by);
+      const loginStr = p.user_login || p.login_name || displayLoginOfUser(uObj) || '—';
+      const fullStr = p.user_full_name || p.full_name || uObj?.full_name || '';
+
+      const tdU = document.createElement('td');
+      const headWrap = document.createElement('div');
+      headWrap.style.cssText = 'display:flex;align-items:center;gap:7px;flex-wrap:wrap;';
+      const dot = document.createElement('span');
+      dot.className = 'adm-underpaid-acct-dot';
+      dot.textContent = '!';
+      const st = document.createElement('strong');
+      st.textContent = loginStr;
+      headWrap.append(dot, st);
+      tdU.append(headWrap);
+      if (fullStr) {
+        const fn = document.createElement('div');
+        fn.className = 'adm-meta';
+        fn.textContent = fullStr;
+        tdU.append(fn);
+      }
+      if (p.sender_account) {
+        const sn = document.createElement('div');
+        sn.className = 'adm-meta';
+        sn.textContent = `${isRu ? 'Счёт/тел:' : 'Ҳисоб/тел:'} ${p.sender_account}`;
+        tdU.append(sn);
+      }
+      if (p.created_at) {
+        const dt = document.createElement('div');
+        dt.className = 'adm-meta';
+        dt.textContent = String(p.created_at).slice(0, 16).replace('T', ' ');
+        tdU.append(dt);
+      }
+
+      const tdTariff = document.createElement('td');
+      const orgLabel = p.organization_name || orgShortName(p.organization_id);
+      const mainPos = (p.primary_position || p.ocr_payload?.primary_position)
+        ? formatPositionTitle(p.primary_position || p.ocr_payload?.primary_position, lang)
+        : '';
+      const reqMonths = Number(p.months || p.ocr_payload?.months || 1);
+      const reqPkg = getSubscriptionPackage(reqMonths);
+      const orgStrong = document.createElement('strong');
+      orgStrong.textContent = orgLabel;
+      const posLine = document.createElement('div');
+      posLine.className = 'adm-meta';
+      posLine.textContent = `${mainPos || '—'} · ${reqPkg.months} ${isRu ? 'мес.' : 'моҳ'}${p.include_aliya ? ' · Алия AI' : ''}`;
+      tdTariff.append(orgStrong, posLine);
+
+      const tdMoney = document.createElement('td');
+      const paidAmt = Number(p.amount_declared || 0);
+      const acctSum = getActiveUnderpaidSummary(p.submitted_by, p.organization_id);
+      const expAmt = Number(p.expected_amount ?? p.ocr_payload?.expected_amount_tjs ?? acctSum?.expectedAmt ?? 0);
+      const creditedTotal = acctSum ? acctSum.paidTotal : paidAmt;
+      const missingAmt = acctSum ? acctSum.shortfall : Math.max(0, Number((expAmt - paidAmt).toFixed(2)));
+      const bd = document.createElement('div');
+      bd.className = 'adm-shortfall-breakdown';
+      bd.innerHTML = `
+        <div>${isRu ? 'Чек:' : 'Чек:'} <strong>${paidAmt} ${escHtmlAdm(p.currency || 'TJS')}</strong>${acctSum && acctSum.count > 1 ? ` (${isRu ? 'всего внесено' : 'ҳамагӣ'}: ${creditedTotal} с.)` : ''}</div>
+        <div>${isRu ? 'Тариф:' : 'Тарофа:'} <strong>${expAmt} TJS</strong></div>
+        <div class="adm-shortfall-missing">${isRu ? `Не хватает доплатить: ${missingAmt} сомони` : `Намерасад: ${missingAmt} сомонӣ`}</div>
+      `;
+      tdMoney.append(bd);
+
+      const tdAct = document.createElement('td');
+      const vBtn = document.createElement('button');
+      vBtn.type = 'button';
+      vBtn.className = 'btn alt sm';
+      vBtn.style.marginBottom = '6px';
+      vBtn.textContent = isRu ? 'Посмотреть чек' : 'Дидани чек';
+      vBtn.addEventListener('click', () => openReceiptPreviewModal(p));
+      tdAct.append(vBtn, buildPaymentReviewButtons(p, reqPkg, isRu));
+
+      tr.append(tdU, tdTariff, tdMoney, tdAct);
+      return tr;
+    }));
+  }
+
   const kpiHost = $('admPaymentsKpis');
   if (kpiHost) {
     const kpis = [
-      [`${totalRev.toFixed(0)} TJS`, isRu ? 'Одобрено всего' : 'Ҳамагӣ тасдиқшуда'],
-      [String(approvedList.length), isRu ? 'Оплаченных чеков' : 'Чекҳои тасдиқшуда'],
-      [String(pendingList.length), isRu ? 'Ожидают проверки' : 'Интизори тафтиш'],
-      [String(overpaidCnt), isRu ? 'Переплата (>2 с.)' : 'Барзиёд (>2 с.)'],
-      [String(activeBlacklistCnt), isRu ? 'В чёрном списке' : 'Дар рӯйхати сиёҳ'],
+      [`${totalRev.toFixed(0)} TJS`, isRu ? 'Одобрено всего' : 'Ҳамагӣ тасдиқшуда', false],
+      [String(approvedList.length), isRu ? 'Оплаченных чеков' : 'Чекҳои тасдиқшуда', false],
+      [String(underpaidList.length), isRu ? 'Недоплата (чеки)' : 'Норасоӣ (чекҳо)', underpaidList.length > 0],
+      [String(pendingList.length), isRu ? 'Ожидают проверки' : 'Интизори тафтиш', false],
+      [String(overpaidCnt), isRu ? 'Переплата (>2 с.)' : 'Барзиёд (>2 с.)', false],
+      [String(activeBlacklistCnt), isRu ? 'В чёрном списке' : 'Дар рӯйхати сиёҳ', false],
     ];
-    kpiHost.replaceChildren(...kpis.map(([val, lbl]) => {
+    kpiHost.replaceChildren(...kpis.map(([val, lbl, isDanger]) => {
       const d = document.createElement('div');
-      d.className = 'adm-stat';
+      d.className = `adm-stat${isDanger ? ' is-danger-stat' : ''}`;
       d.innerHTML = `<strong>${escHtmlAdm(val)}</strong><span>${escHtmlAdm(lbl)}</span>`;
       return d;
     }));
@@ -2715,14 +2936,24 @@ function renderPaymentsAndAnalytics() {
 
   payBody.replaceChildren(...(filteredPay.length ? filteredPay.map(p => {
     const tr = document.createElement('tr');
+    if (p.status === 'underpaid') tr.className = 'adm-row-underpaid';
     const uObj = userById(p.submitted_by);
     const loginStr = p.user_login || p.login_name || displayLoginOfUser(uObj) || '—';
     const fullStr = p.user_full_name || p.full_name || uObj?.full_name || '';
 
     const tdUser = document.createElement('td');
+    const loginTop = document.createElement('div');
+    loginTop.style.cssText = 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;';
+    if (p.status === 'underpaid') {
+      const dot = document.createElement('span');
+      dot.className = 'adm-underpaid-acct-dot';
+      dot.textContent = '!';
+      loginTop.append(dot);
+    }
     const stLogin = document.createElement('strong');
     stLogin.textContent = loginStr;
-    tdUser.append(stLogin);
+    loginTop.append(stLogin);
+    tdUser.append(loginTop);
     if (fullStr) {
       const fDiv = document.createElement('div');
       fDiv.className = 'adm-meta';
@@ -2758,9 +2989,19 @@ function renderPaymentsAndAnalytics() {
     mainLine.textContent = `${orgLabel} · ${p.provider_code} · ${p.amount_declared ?? '—'} ${p.currency}${posStr}${pkgInfo}${aliyaInfo}${proInfo}`;
     td1.append(mainLine);
 
-    const exp = Number(p.expected_amount ?? p.ocr_payload?.expected_amount ?? 0);
+    const exp = Number(p.expected_amount ?? p.ocr_payload?.expected_amount_tjs ?? p.ocr_payload?.expected_amount ?? 0);
     const paid = Number(p.amount_declared || 0);
-    if (exp > 0 && (paid - exp) > 2) {
+    if (p.status === 'underpaid') {
+      const acctSum = getActiveUnderpaidSummary(p.submitted_by, p.organization_id);
+      const missingAmt = acctSum ? acctSum.shortfall : Math.max(0, Number((exp - paid).toFixed(2)));
+      const shortPill = document.createElement('span');
+      shortPill.className = 'pill danger';
+      shortPill.style.marginTop = '4px';
+      shortPill.textContent = isRu
+        ? `НЕДОПЛАТА: тариф ${exp} с., не хватает ${missingAmt} с.`
+        : `НОРАСОӢ: тарофа ${exp} с., намерасад ${missingAmt} с.`;
+      td1.append(shortPill);
+    } else if (exp > 0 && (paid - exp) > 2) {
       const overPill = document.createElement('span');
       overPill.className = 'pill warn';
       overPill.style.marginTop = '4px';
@@ -2779,7 +3020,9 @@ function renderPaymentsAndAnalytics() {
       ? (isRu ? 'Подтверждён' : 'Тасдиқшуда')
       : p.status === 'rejected'
         ? (isRu ? 'Отклонён' : 'Радшуда')
-        : (isRu ? 'Ожидает проверки' : 'Интизори тафтиш');
+        : p.status === 'underpaid'
+          ? (isRu ? 'Недоплата' : 'Норасоии пардохт')
+          : (isRu ? 'Ожидает проверки' : 'Интизори тафтиш');
     hashEl.textContent = `${payStatusLabel}${txPart}${recPart}${okPart}`;
     const ocrEl = document.createElement('div');
     ocrEl.textContent = p.ocr_text ? p.ocr_text.slice(0, 140) : '—';
@@ -2794,44 +3037,8 @@ function renderPaymentsAndAnalytics() {
     td2.append(viewBtn);
 
     const td3 = document.createElement('td');
-    if (p.status === 'pending') {
-      const wrap = document.createElement('div');
-      wrap.className = 'adm-row';
-      wrap.style.marginTop = '0';
-      const btnSpecs = SUBSCRIPTION_PERIOD_PACKAGES.map(pkg => ({
-        months: pkg.months,
-        days: pkg.days,
-        label: pkg.months === 1
-          ? `+1 ${isRu ? 'мес' : 'моҳ'} (${pkg.days}д)`
-          : `+${pkg.months} ${isRu ? 'мес' : 'моҳ'} (-${pkg.discountPct}%)`,
-        cls: pkg.months === reqPkg.months ? 'btn sm' : 'btn alt sm',
-      }));
-      btnSpecs.push({ months: 0, days: 0, label: t('reject'), cls: 'btn danger sm' });
-      for (const spec of btnSpecs) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = spec.cls;
-        b.textContent = spec.label;
-        b.addEventListener('click', async () => {
-          b.disabled = true;
-          try {
-            await client.adminReviewPayment({
-              p_payment_id: p.id,
-              p_decision: spec.days > 0 ? 'verified' : 'rejected',
-              p_review_note: spec.days > 0 ? `Verified +${spec.days}d (${spec.months}m)` : 'Rejected by admin',
-              p_extend_days: spec.days,
-              p_plan_code: spec.months >= 12 ? 'annual' : 'monthly',
-            });
-            setStatus(t('saved'));
-            await refreshAll();
-          } catch (err) {
-            setStatus(err.message, 'error');
-            b.disabled = false;
-          }
-        });
-        wrap.append(b);
-      }
-      td3.append(wrap);
+    if (p.status === 'pending' || p.status === 'underpaid') {
+      td3.append(buildPaymentReviewButtons(p, reqPkg, isRu));
     } else {
       td3.textContent = p.review_note || payStatusLabel;
     }
@@ -3079,6 +3286,9 @@ $('payStatusFilter')?.addEventListener('change', e => {
 $('paySortSelect')?.addEventListener('change', e => {
   paySortOrder = e.target.value || 'newest';
   renderPaymentsAndAnalytics();
+});
+$('admPayJumpUnderpaidBtn')?.addEventListener('click', () => {
+  $('admUnderpaidSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('admPayJumpBlacklistBtn')?.addEventListener('click', () => {
   $('admBlacklistSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

@@ -307,17 +307,26 @@ test('Verification & Territory browser: verification form submission, primary-on
     assert.equal(submittedVerifPayload?.p_birth_date, '15.05.1980');
     assert.equal(submittedVerifPayload?.p_passport_number, 'A7654321');
 
-    // Primary cabinet SHOWS payment form & recalculates 12-month 15% discount (50 * 12 * 0.85 = 510 TJS)
+    // Primary cabinet: open standalone Подписка / Обуна window -> shows locked positions (50 + 10 = 60 TJS/mo) & recalculates 12-month 15% discount (60 * 12 * 0.85 = 612 TJS)
+    if (await page.locator('#workspaceSettings').isHidden()) {
+      await page.locator('#workspaceSettingsToggle').click();
+    }
+    await page.locator('[data-subscription-panel-trigger]').click();
     assert.equal(await page.locator('#cloudReceiptForm').isHidden(), false);
     assert.equal(await page.locator('#cloudPayPrimaryOnlyNotice').isHidden(), true);
+    assert.equal(await page.locator('#cloudReceiptPosition').count(), 0);
+    assert.match(await page.locator('#smObunaLockedPosList').innerText(), /Директор|Методобъединения/i);
     await page.locator('#cloudSubscriptionMonths').selectOption('12');
     const amount12m = await page.locator('#cloudReceiptForm input[type="number"]').inputValue();
-    assert.equal(Number(amount12m), 510);
+    assert.equal(Number(amount12m), 612);
+    assert.match(await page.locator('#smObunaTotalAmount').innerText(), /612/);
 
     // Extra position cabinet (five-method-groups) HIDES payment form & shows primary-only notice!
     await page.goto(`${base}/cabinets/school/five-method-groups.html?school=${orgId}&lang=ru`);
-    await page.locator('#workspaceSettingsToggle').click();
-    await page.locator('[data-cloud-panel-trigger]').click();
+    if (await page.locator('#workspaceSettings').isHidden()) {
+      await page.locator('#workspaceSettingsToggle').click();
+    }
+    await page.locator('[data-subscription-panel-trigger]').click();
     await page.locator('#cloudPayPrimaryOnlyNotice:not([hidden])').waitFor();
     assert.equal(await page.locator('#cloudReceiptForm').isHidden(), true);
     assert.match(await page.locator('#cloudPayPrimaryOnlyNotice').innerText(), /основной должности|асос/i);
@@ -496,5 +505,253 @@ test('Step 4 bootstrap falls back/uses Data API RPC when Edge Function bootstrap
     assert.equal(capturedPayload?.new_school?.name, 'МТМУ № 81');
   } finally {
     await browser.close();
+  }
+});
+
+test('Stage 9 browser: split Система / Обуна buttons, underpaid shortfall card, cumulative stacking hint, instant invalid receipt cleanup, and Admin underpaid + category subject UI', async () => {
+  const browser = await chromium.launch();
+  const adminSrv = await startAdminStaticServer();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const orgId = '77777777-7777-4777-8777-777777777777';
+    const userId = '88888888-8888-4888-8888-888888888888';
+    const exp23d = new Date(Date.now() + 23 * 86_400_000).toISOString();
+
+    await ctx.route('https://*.supabase.co/**', async route => {
+      const url = route.request().url();
+      const json = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+
+      if (url.includes('/rpc/get_my_workspace_context')) {
+        return json({
+          is_super_admin: true,
+          user_id: userId,
+          memberships: [{
+            organization_id: orgId,
+            organization_name: 'МТМУ № 90',
+            kind: 'school',
+            role: 'teacher',
+            primary_position: 'school-teacher',
+            extra_positions: [],
+            verification_status: 'verified',
+            account_active: true,
+            aliya_enabled: false,
+            subscription_status: 'active',
+            subscription_expires_at: exp23d,
+            max_devices: 2,
+          }],
+        });
+      }
+      if (url.includes('/rpc/get_license_status')) {
+        return json({
+          configured: true,
+          organization_id: orgId,
+          status: 'active',
+          effective_status: 'active',
+          access_allowed: true,
+          days_left: 23,
+          grace_days_left: 30,
+          expires_at: exp23d,
+          verification_status: 'verified',
+        });
+      }
+      if (url.includes('/rpc/get_payment_plans')) {
+        return json([{ code: 'std', title_tg: 'Стандарт', title_ru: 'Стандарт', price_tjs: 15, duration_days: 30, recipient_phone: '+992 907972295', is_active: true }]);
+      }
+      if (url.includes('/rpc/get_role_tariffs')) {
+        return json([{ position_code: 'school-teacher', title_tg: 'Омӯзгор', title_ru: 'Учитель', base_price_tjs: 15, extra_price_tjs: 10, is_active: true }]);
+      }
+      if (url.includes('/rpc/get_my_payment_submissions')) {
+        return json([
+          {
+            id: 'sub-under-1',
+            status: 'underpaid',
+            amount_declared: 10,
+            expected_amount: 15,
+            shortfall_amount: 5,
+            primary_position: 'school-teacher',
+            months: 1,
+            target_expires_at: new Date(Date.now() + 53 * 86_400_000).toISOString(),
+            created_at: new Date().toISOString(),
+          },
+          {
+            id: 'sub-ver-1',
+            status: 'verified',
+            amount_declared: 15,
+            expected_amount: 15,
+            shortfall_amount: 0,
+            primary_position: 'school-teacher',
+            months: 1,
+            transaction_id: 'TX-PASSED-1',
+            subscription_expires_at: exp23d,
+            created_at: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+          },
+          {
+            id: 'sub-rej-1',
+            status: 'rejected',
+            amount_declared: 3,
+            transaction_id: 'TX-REJECTED-HIDE',
+            review_note: 'Чужой чек',
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
+      if (url.includes('/functions/v1/verify-payment-receipt')) {
+        return json({
+          ok: false,
+          code: 'wrong_recipient',
+          recipient_account: '992907809403',
+          expected_recipient: '992907972295',
+          strike_count: 1,
+          blacklisted: false,
+        });
+      }
+      if (url.includes('/functions/v1/admin-users')) {
+        return json({
+          users: [{
+            id: userId,
+            email: 'shortfall@smartmaktab.tj',
+            login_name: 'karimova_short',
+            full_name: 'Каримова М.',
+            memberships: [{
+              id: 'mem-short-1',
+              organization_id: orgId,
+              organization_name: 'МТМУ № 90',
+              role: 'teacher',
+              primary_position: 'school-teacher',
+              extra_positions: [],
+              verification_status: 'verified',
+              account_active: true,
+              subscription_status: 'expired',
+            }],
+          }],
+        });
+      }
+      if (url.includes('/rpc/admin_list_payment_submissions')) {
+        return json([{
+          id: 'sub-under-1',
+          organization_id: orgId,
+          organization_name: 'МТМУ № 90',
+          submitted_by: userId,
+          submitter_login: 'karimova_short',
+          submitter_name: 'Каримова М.',
+          provider_code: 'dcity',
+          amount_declared: 10,
+          expected_amount: 15,
+          shortfall_amount: 5,
+          is_underpaid: true,
+          status: 'underpaid',
+          transaction_id: 'TX-SHORT-10',
+          created_at: new Date().toISOString(),
+        }]);
+      }
+      if (url.includes('/rest/v1/organizations')) {
+        return json([{ id: orgId, name: 'МТМУ № 90', kind: 'school', region_name: 'Суғд', district_name: 'Хуҷанд' }]);
+      }
+      if (url.includes('/rest/v1/school_memberships')) {
+        return json([{
+          id: 'mem-short-1',
+          user_id: userId,
+          organization_id: orgId,
+          role: 'teacher',
+          primary_position: 'school-teacher',
+          extra_positions: [],
+          max_extra_positions: 0,
+          max_devices: 2,
+          verification_status: 'verified',
+          account_active: true,
+          subscription_status: 'expired',
+          subscription_expires_at: null,
+          created_at: new Date().toISOString(),
+        }]);
+      }
+      if (url.includes('/rpc/admin_list_document_catalog') || url.includes('/rpc/admin_get_document_catalog')) {
+        return json({ categories: [], subcategories: [], templates: [] });
+      }
+      return json([]);
+    });
+
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+
+    await page.goto(`${base}/cabinets/school/teacher.html?school=${orgId}&lang=ru`);
+    await page.evaluate(({ orgId, userId }) => {
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({
+        access_token: 'mock_jwt',
+        refresh_token: 'mock_ref',
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: userId, email: 'shortfall@smartmaktab.tj' },
+      }));
+      localStorage.setItem('smartmaktab.cloud.last_org.v1', orgId);
+      localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({
+        version: 1,
+        primary: 'school-teacher',
+        extras: [],
+        schools: {
+          'school-teacher': { id: orgId, name: 'МТМУ № 90', subjects: ['Физика'], classes: ['9А'], lang: 'ru' },
+        },
+        roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html', title: 'Учитель' }],
+        person: { first: 'Малика', last: 'Каримова' },
+        lang: 'ru',
+      }));
+    }, { orgId, userId });
+    await page.reload();
+
+    // 1. Open Settings -> verify two separate buttons: Система & Подписка (with red underpaid dot!)
+    if (await page.locator('#workspaceSettings').isHidden()) {
+      await page.locator('#workspaceSettingsToggle').click();
+    }
+    await page.locator('#cloudSystemTriggerBtn').waitFor();
+    await page.locator('#cloudSubscriptionTriggerBtn').waitFor();
+    assert.equal(await page.locator('#cloudSystemTriggerBtn').innerText(), 'Система');
+    assert.match(await page.locator('#cloudSubscriptionTriggerBtn').innerText(), /(Обуна|Подписка)/);
+    assert.equal(await page.locator('#cloudSubscriptionTriggerBtn .sm-obuna-sub-dot').count(), 1);
+
+    // 2. Open Обуна / Подписка -> verify shortfall card, cumulative 23d stacking hint, and clean receipt history (verified shown, rejected hidden!)
+    await page.locator('#cloudSubscriptionTriggerBtn').click();
+    await page.locator('#smUnderpaidBalanceCard:not([hidden])').waitFor();
+    assert.match(await page.locator('#smUnderpaidBalanceCard').innerText(), /(15 сомонӣ.*5 сомонӣ|ваш тариф стоит 15 сомони.*не хватает ещё оплатить 5 сомони)/i);
+    assert.equal(await page.locator('#smObunaStackHint').isHidden(), false);
+    assert.match(await page.locator('#smObunaStackHint').innerText(), /(намесӯзанд|не сгорают)/i);
+    assert.match(await page.locator('#cloudMyReceiptsList').innerText(), /TX-PASSED-1/);
+    assert.doesNotMatch(await page.locator('#cloudMyReceiptsList').innerText(), /TX-REJECTED-HIDE/);
+
+    // 3. Submit invalid receipt -> verify attached file & preview are immediately purged
+    const pdfBuf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+    await page.locator('#smObunaUploadBox input[type="file"]').setInputFiles({
+      name: 'bad-receipt.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdfBuf,
+    });
+    await page.locator('#smReceiptPreviewBox:not([hidden])').waitFor();
+    await page.locator('#cloudSubmitReceiptBtn').click();
+    await page.locator('#cloudReceiptResultDismissBtn').waitFor();
+    assert.equal(await page.locator('#smReceiptPreviewBox').isHidden(), true, 'rejected receipt preview must be immediately cleared');
+    assert.equal(await page.locator('#smObunaUploadBox input[type="file"]').inputValue(), '', 'rejected file input must be immediately cleared');
+    await page.locator('#cloudReceiptResultDismissBtn').click();
+    assert.equal(await page.locator('#cloudReceiptResultCard').isHidden(), true);
+
+    // 4. Open Admin panel -> verify red underpaid badge on account, separate #admUnderpaidSection, and Category subject picker
+    await page.goto(`${adminSrv.url}/admin/index.html#access_token=mock_jwt&refresh_token=mock_ref`);
+    await page.locator('#admWorkspace:not([hidden])').waitFor();
+    await page.locator('[data-tab="roles"]').click();
+    await page.locator('#rolesTbody .adm-underpaid-pill').waitFor();
+    assert.match(await page.locator('#rolesTbody').innerText(), /НОРАСОӢ|НЕДОПЛАТА/i);
+
+    await page.locator('[data-tab="payments"]').click();
+    await page.locator('#admUnderpaidSection:not([hidden])').waitFor();
+    const underpaidTxt = await page.locator('#underpaidTbody').innerText();
+    assert.match(underpaidTxt, /karimova_short/);
+    assert.match(underpaidTxt, /(?:Намерасад|Не хватает):\s*5/i);
+
+    await page.locator('[data-tab="documents"]').click();
+    await page.locator('#docCatPositionsBox input[value="school-teacher"]').check();
+    assert.equal(await page.locator('#docCatSubjectsSection').isHidden(), false, 'Selecting Омӯзгор on Category must reveal subject picker');
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await adminSrv.close();
   }
 });

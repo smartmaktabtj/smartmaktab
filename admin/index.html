@@ -524,14 +524,41 @@
 
           <!-- 5. ПЛАТЕЖИ, ЧЕКИ (OCR), АНАЛИТИКА ДОХОДОВ И ЧЁРНЫЙ СПИСОК -->
           <section class="adm-card" data-pane="payments" hidden>
-            <div class="adm-row" style="justify-content:space-between;margin-top:0">
+            <div class="adm-row" style="justify-content:space-between;margin-top:0;flex-wrap:wrap;gap:8px">
               <h2 data-t="tabPayments" style="margin:0"></h2>
-              <div class="adm-row" style="margin-top:0">
+              <div class="adm-row" style="margin-top:0;flex-wrap:wrap;gap:8px">
+                <button type="button" class="btn danger sm" id="admPayJumpUnderpaidBtn" hidden>Недоплата / Норасоӣ <span id="admUnderpaidJumpBadge" class="pill danger">0</span></button>
                 <button type="button" class="btn alt sm" id="admPayJumpBlacklistBtn">Чёрный список / Рӯйхати сиёҳ <span id="admBlacklistCountBadge" class="pill danger" hidden>0</span></button>
               </div>
             </div>
 
             <div id="admPaymentsKpis" class="adm-stats" style="margin:12px 0"></div>
+
+            <section id="admUnderpaidSection" class="adm-tree-box adm-underpaid-alert-box" hidden>
+              <div class="adm-underpaid-head">
+                <div>
+                  <h3 id="admUnderpaidTitle" style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span class="adm-underpaid-acct-dot" aria-hidden="true">!</span>
+                    <span id="admUnderpaidTitleText">Ҳисобҳои кампулфиристода (Норасоии маблағ)</span>
+                    <span id="admUnderpaidCountBadge" class="pill danger">0</span>
+                  </h3>
+                  <p id="admUnderpaidHint" class="adm-meta" style="margin:4px 0 0">Корбароне, ки аз арзиши тарофаи худ камтар пул гузаронидаанд. То пардохти маблағи боқимонда обунаашон ба таври худкор фаъол намешавад (ё шумо метавонед дастӣ қарор қабул кунед).</p>
+                </div>
+              </div>
+              <div class="adm-table-wrap" style="margin-top:10px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th id="admUnderpaidColUser">Ҳисоб / Логин</th>
+                      <th id="admUnderpaidColTariff">Мактаб ва Вазифа</th>
+                      <th id="admUnderpaidColShortfall">Пардохт / Тарофа / Норасоӣ</th>
+                      <th id="admUnderpaidColActions">Чек ва Амалҳо</th>
+                    </tr>
+                  </thead>
+                  <tbody id="underpaidTbody"></tbody>
+                </table>
+              </div>
+            </section>
 
             <details id="admPaymentsAnalytics" class="adm-tree-box" open style="margin-bottom:14px">
               <summary style="cursor:pointer;font-weight:700" id="admPayChartsHeading">Аналитика оплат и покупок (графики)</summary>
@@ -547,6 +574,7 @@
                 <span id="admPayStatusFilterLabel">Ҳолат / Статус</span>
                 <select id="payStatusFilter">
                   <option value="all">Ҳама / Все</option>
+                  <option value="underpaid">Норасоӣ / Недоплата</option>
                   <option value="pending">Интизор / Ожидает</option>
                   <option value="verified">Тасдиқшуда / Одобрен</option>
                   <option value="rejected">Радшуда / Отклонён</option>
@@ -652,6 +680,22 @@
                     </div>
                     <div id="docCatPositionsBox" class="adm-pos-grid"></div>
                   </div>
+                  <div class="adm-wide adm-subjects-card" id="docCatSubjectsSection" hidden>
+                    <div class="adm-subjects-head">
+                      <div>
+                        <strong>Фанҳои омӯзгор барои ин категория (интихоби фан ҳатмист *)</strong>
+                        <p class="adm-subjects-hint">Агар ин категория барои вазифаи «Омӯзгор» пешбинӣ шуда бошад, фан(ҳо)-и дахлдорро интихоб намоед (ё «Ҳамаи фанҳо»-ро пахш кунед) — то ба омӯзгорони фанҳои дигар категорияи холӣ ё бегона нишон дода нашавад.</p>
+                      </div>
+                      <span class="pill" id="docCatSubjectsCountBadge">Интихоб шуд: 0 фан</span>
+                    </div>
+                    <div class="adm-subjects-toolbar">
+                      <input id="docCatSubjectSearch" type="search" placeholder="Ҷустуҷӯи фан (масалан: Математика, Физика, Забони тоҷикӣ)..." maxlength="80">
+                      <button type="button" class="btn alt sm" id="docCatPickAllSubjects">Ҳамаи фанҳо (умумӣ)</button>
+                      <button type="button" class="btn alt sm" id="docCatClearSubjects">Тоза кардан</button>
+                    </div>
+                    <div id="docCatSubjectsBox" class="adm-subjects-grid"></div>
+                    <p id="docCatSubjectsError" class="adm-subjects-error" hidden>Барои вазифаи «Омӯзгор» интихоби ҳадди ақал як фан (ё «Ҳамаи фанҳо») дар категория ҳатмист!</p>
+                  </div>
                   <div class="adm-row adm-wide">
                     <button type="submit" class="btn" id="docCatSaveBtn" data-t="docSaveCat"></button>
                     <button type="button" class="btn alt" id="docCatCancelBtn" hidden data-t="cancelEdit"></button>
@@ -685,6 +729,22 @@
                       <span data-t="colActive"></span>
                     </span>
                   </label>
+                  <div class="adm-wide adm-subjects-card" id="docSubSubjectsSection" hidden>
+                    <div class="adm-subjects-head">
+                      <div>
+                        <strong>Фанҳои омӯзгор барои ин зеркатегория (интихоби фан ҳатмист *)</strong>
+                        <p class="adm-subjects-hint">Фан(ҳо)-и ин зеркатегорияро интихоб намоед (ё «Ҳамаи фанҳо»-ро пахш кунед) — танҳо омӯзгорони ҳамин фан ин зеркатегорияро мебинанд.</p>
+                      </div>
+                      <span class="pill" id="docSubSubjectsCountBadge">Интихоб шуд: 0 фан</span>
+                    </div>
+                    <div class="adm-subjects-toolbar">
+                      <input id="docSubSubjectSearch" type="search" placeholder="Ҷустуҷӯи фан (масалан: Алгебра, Геометрия, Химия)..." maxlength="80">
+                      <button type="button" class="btn alt sm" id="docSubPickAllSubjects">Ҳамаи фанҳо (умумӣ)</button>
+                      <button type="button" class="btn alt sm" id="docSubClearSubjects">Тоза кардан</button>
+                    </div>
+                    <div id="docSubSubjectsBox" class="adm-subjects-grid"></div>
+                    <p id="docSubSubjectsError" class="adm-subjects-error" hidden>Барои зеркатегорияи «Омӯзгор» интихоби ҳадди ақал як фан (ё «Ҳамаи фанҳо») ҳатмист!</p>
+                  </div>
                   <div class="adm-row adm-wide">
                     <button type="submit" class="btn" id="docSubSaveBtn" data-t="docSaveSub"></button>
                     <button type="button" class="btn alt" id="docSubCancelBtn" hidden data-t="cancelEdit"></button>

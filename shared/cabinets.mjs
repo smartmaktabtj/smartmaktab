@@ -58,7 +58,8 @@ function getWorkspace(){
   try{
     const rawWs=tabStorage.getItem(workspaceKey)||persistentStore.getItem(workspaceKey);
     const data=JSON.parse(rawWs);
-    const assigned=data?.schools?.[cabinet.dataset.cabinetId]??'';
+    const assignedRaw=data?.schools?.[cabinet.dataset.cabinetId]??'';
+    const assigned=typeof assignedRaw==='object'&&assignedRaw!==null?(assignedRaw.id??''):assignedRaw;
     const teacherAlternate=cabinet.dataset.cabinetId==='school-teacher'&&readTeacherWorkplaces().includes(fromURL);
     if(!data||(assigned!==fromURL&&!(isUuid(assigned)&&!fromURL)&&!teacherAlternate)||!Array.isArray(data.roles)||data.roles.length<1||data.roles.length>20||data.roles[0]?.id!==data.primary)return null;
     if(!data.roles.every(role=>role&&typeof role.id==='string'&&typeof role.title==='string'&&role.title.length<=150&&
@@ -254,5 +255,6 @@ if(offlineViewer){
   event.preventDefault();openCabinetView(url);
  });
 }
-setupWorkspace({configured:!!workspace&&!!selectedDemoSchool,school:()=>selectedDemoSchool});
+const hasCloudSchoolSession=Boolean(selectedDemoSchool&&isUuid(selectedDemoSchool.id)&&(persistentStore.getItem('smartmaktab.cloud.session.v1')||savedProf?.organizationId===selectedDemoSchool.id));
+setupWorkspace({configured:(!!workspace||hasCloudSchoolSession)&&!!selectedDemoSchool,school:()=>selectedDemoSchool});
 applyLanguage(); readHash();

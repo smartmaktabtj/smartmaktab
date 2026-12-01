@@ -3,6 +3,7 @@ import {openWorkspaceView,closeWorkspaceView} from '../../shared/workspace-view.
 import {readableSize} from '../../shared/book-transfer.mjs';
 import {makePdfReader} from '../../shared/pdf-reader.mjs';
 import {openKitobkhonaBookModal,isHttpRuntime} from '../../shared/aliya-school-assistant.mjs';
+import {readUserMyBooks,removeUserMyBook} from '../../shared/workspace-page.mjs';
 import {mountKitobkhonaHub} from '../../shared/kitobkhona-feed-hub.mjs';
 import {mountTeachingEditor} from '../../shared/teaching-editor.mjs';
 import {subjectName} from '../../shared/subjects.mjs';
@@ -219,19 +220,39 @@ function renderBooks(){
 }
 function renderShelf(){
  const rows=profile?.teaching??[];
- const items=applyCustomBookOrder(teacherShelf(rows).items);
+ const baseItems=applyCustomBookOrder(teacherShelf(rows).items);
+ const seenUrls=new Set(baseItems.map(b=>b.url));
+ const pinnedItems=readUserMyBooks().filter(b=>b.url&&!seenUrls.has(b.url)).map(b=>({...b,pinnedFromKitobkhona:true,rows:[]}));
+ const items=[...baseItems,...pinnedItems];
  shelfTitle.textContent=text('Китобҳои дарсии ман','Мои учебники');shelfAll.textContent=text(`Ҳамаи китобҳо (${items.length})`,`Все учебники (${items.length})`);
- shelfEmpty.hidden=!!items.length;shelfEmpty.textContent=rows.length?text('Барои ин синфу фанҳо дар феҳрист китоб ёфт нашуд.','Для этих классов и предметов в каталоге пока нет подходящих книг.'):text('Синфу фанҳоро дар профили корӣ илова кунед. Китобҳои мувофиқ дар ин ҷо нишон дода мешаванд.','Добавьте классы и предметы в профиль. Подходящие книги появятся здесь автоматически.');
+ shelfEmpty.hidden=!!items.length;shelfEmpty.textContent=rows.length?text('Барои ин синфу фанҳо дар феҳрист китоб ёфт нашуд. Шумо инчунин метавонед дар «Китобхона» тавассути «⋯» → «+ Ба бахши ман» китоб илова кунед.','Для этих классов и предметов пока нет книг. Вы также можете добавить книгу из «Китобхона» через «⋯» → «+ Ба бахши ман».'):text('Синфу фанҳоро дар профили корӣ илова кунед ё дар «Китобхона» тугмаи «⋯» → «+ Ба бахши ман»-ро пахш кунед.','Добавьте классы и предметы в профиль или выберите книги в «Китобхона» через «⋯» → «+ Ба бахши ман».');
  shelfList.hidden=!items.length;
  shelfList.replaceChildren(...items.map((book,idx)=>{
   const li=document.createElement('li'),group=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('small');
-  title.textContent=book.title;note.textContent=`${contextLabel(book.rows)} · ${readableSize(book.size)}`;group.append(title,note);
-  const mv=reorderButtons(items,idx);
+  title.textContent=book.title;
+  note.textContent=book.pinnedFromKitobkhona
+   ? [book.author||text('Китобхона · Бахши ман','Китобхона · Бахши ман'),book.size?readableSize(book.size):''].filter(Boolean).join(' · ')
+   : `${contextLabel(book.rows)} · ${readableSize(book.size)}`;
+  group.append(title,note);
+  const mv=!book.pinnedFromKitobkhona?reorderButtons(baseItems,idx):null;
   if(mv)li.append(mv);
   li.append(group);
-  if(pdfReader)bookControls(li,book,true);else li.append(bookLink(book));return li;
+  if(pdfReader)bookControls(li,book,true);else li.append(bookLink(book));
+  if(book.pinnedFromKitobkhona){
+   const remBtn=document.createElement('button');
+   remBtn.type='button';
+   remBtn.className='button alt sm-compact-btn sm-mybook-remove-btn';
+   remBtn.title=text('Аз бахши ман хориҷ кардан','Убрать из моих книг');
+   remBtn.textContent='✕';
+   remBtn.addEventListener('click',()=>{removeUserMyBook(book.id||book.url);renderShelf();});
+   (li.querySelector('.teacher-book-actions')||li).append(remBtn);
+  }
+  return li;
  }));
 }
+window.addEventListener('sm:mybooks-updated',renderShelf);
+window.addEventListener('storage',ev=>{if(!ev.key||ev.key.startsWith('kk_my_books'))renderShelf();});
+window.addEventListener('message',ev=>{if(ev.data&&ev.data.type==='sm-kitobkhona-mybooks-changed')renderShelf();});
 $('teacherCloseBooks').addEventListener('click',()=>{closeWorkspaceView('teacherBookPanel');activeBook=null;pdfReader?.close();renderBooks();});
 function render(){
  const rows=profile?.teaching??[];
