@@ -116,3 +116,22 @@ jobs:
           SM_ANDROID_VERSION_CODE=1 \
           gradle --no-daemon :app:compileReleaseJavaWithJavac
         working-directory: native/android
+
+  electron-offline-smoke:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: native/windows/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm --prefix native/windows ci --no-audit --no-fund
+      - name: Run isolated Electron offline HTTPS smoke test
+        run: node native/windows/node_modules/electron/cli.js tests/offline-protocol.electron.cjs
