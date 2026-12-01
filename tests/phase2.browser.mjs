@@ -771,3 +771,49 @@ test('student imports use document classes instead of the selected class and kee
     assert.deepEqual(stored.map(x=>x.class_code).sort(),['5А','7Б','9А']);
   } finally { await browser.close(); }
 });
+
+test('student bulk class and gender edits affect selected or all visible rows and save as drafts', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport:{width:1280,height:800}, serviceWorkers:'block' });
+    await page.route('https://*.supabase.co/**', route => route.abort());
+    await page.goto(`${base}/cabinets/school/director.html?school=demo-a&lang=tg`);
+    await homeView(page);
+    await page.locator('[data-open-phase2="smStudentsPanel"]').click();
+    const csv='Ному насаб,Синф,Ҷинс\nАлиев Беҳрӯз,5А,писар\nСаидова Мадина,5А,духтар\nРаҳимов Далер,7Б,писар\n';
+    await page.locator('#smStuFile').setInputFiles({name:'students.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+    await page.waitForFunction(()=>document.querySelectorAll('[data-stu-select]').length===3);
+    const row = name => page.locator('tr[data-stu-tr]').filter({has:page.locator(`[data-stu-field="full_name"][value="${name}"]`)});
+    // Selecting nobody does not change any records.
+    await page.locator('#smStuBulkClass').fill('8Б');
+    await page.locator('#smStuBulkApplyClass').click();
+    assert.match(await page.locator('#smStuBulkStatus').innerText(),/интихоб/i);
+    await row('Алиев Беҳрӯз').locator('[data-stu-select]').check();
+    await page.locator('#smStuBulkClass').fill('8B');
+    await page.locator('#smStuBulkApplyClass').click();
+    assert.equal(await row('Алиев Беҳрӯз').locator('[data-stu-field="class_code"]').inputValue(),'8Б');
+    assert.equal(await row('Саидова Мадина').locator('[data-stu-field="class_code"]').inputValue(),'5А');
+    await page.locator('#smStuBulkGender').selectOption('female');
+    await page.locator('#smStuBulkApplyGender').click();
+    assert.equal(await row('Алиев Беҳрӯз').locator('[data-stu-field="gender"]').inputValue(),'female');
+    assert.equal(await row('Раҳимов Далер').locator('[data-stu-field="gender"]').inputValue(),'male');
+    // Explicitly target all shown rows even when only one is checked.
+    await page.locator('#smStuBulkScope').selectOption('visible');
+    await page.locator('#smStuBulkGender').selectOption('male');
+    await page.locator('#smStuBulkApplyGender').click();
+    assert.deepEqual(await page.locator('[data-stu-field="gender"]').evaluateAll(nodes=>nodes.map(n=>n.value)),['male','male','male']);
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('smartmaktab.phase2.students.demo-a')||'[]')),[]);
+    await page.locator('#smStuSaveBtn').click();
+    await page.waitForFunction(()=>/захира шуд/i.test(document.querySelector('#smStuStatus')?.textContent||''));
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('smartmaktab.phase2.students.demo-a')||'[]'));
+    assert.equal(saved.length,3);
+    assert.equal(saved.find(x=>x.full_name==='Алиев Беҳрӯз').class_code,'8Б');
+    assert.ok(saved.every(x=>x.gender==='male'));
+    // Select all only applies to the currently displayed class; switching filters clears selection.
+    await page.locator('[data-cls-pick="5А"]').click();
+    await page.locator('#smStuSelectVisible').check();
+    assert.equal(await page.locator('[data-stu-select]:checked').count(),1);
+    await page.locator('[data-cls-pick=""]').click();
+    assert.equal(await page.locator('[data-stu-select]:checked').count(),0);
+  } finally { await browser.close(); }
+});

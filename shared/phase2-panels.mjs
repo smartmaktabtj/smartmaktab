@@ -40,6 +40,7 @@ import {
 } from './position-catalog.mjs';
 import {
   parseStudentImportFile,
+  normalizeClassCode,
   parseTeacherImportFile,
   refineListWithAliya,
   inferGenderFromName,
@@ -342,6 +343,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       rows: [],
       requests: [],
       workingRows: [],
+      selectedStuUids: new Set(),
       hasUnsavedChanges: false,
       draftReplaceClass: '',
       draftImportFormat: '',
@@ -455,6 +457,8 @@ export function setupPhase2Panels(article, docs, school, views) {
       emitNotificationsSnapshot({ studentRequests: canApprove ? pendingReqs : [] });
 
       const activeList = state.workingRows;
+      const eligibleUids = new Set(activeList.filter(r => r._source !== 'pending_delete').map(r => r._uid));
+      for (const uid of state.selectedStuUids) if (!eligibleUids.has(uid)) state.selectedStuUids.delete(uid);
       const classes = [...new Set(activeList.map(r => String(r.class_code || '').toUpperCase()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       if (state.classFilter && !classes.includes(state.classFilter)) {
         state.classFilter = '';
@@ -557,10 +561,25 @@ export function setupPhase2Panels(article, docs, school, views) {
         </div>
         ${pendingStripsHtml}
         ${editorBarHtml}
+        ${activeList.length ? `
+          <section class="sm-stu-bulk" aria-labelledby="smStuBulkTitle">
+            <strong id="smStuBulkTitle">${esc(txt('Тағйири гурӯҳии хонандагон', 'Групповое изменение учеников'))}</strong>
+            <p class="small">${esc(txt('Хонандагонро дар ҷадвал интихоб кунед ё ҳамаи хонандагони намоёнро интихоб намоед. Тағйирот танҳо пас аз «Захира кардан» сабт мешавад.', 'Выберите учеников в таблице или всех показанных. Изменения сохраняются только после нажатия «Сохранить».'))}</p>
+            <div class="sm-stu-bulk-controls">
+              <label><span>${esc(txt('Ба кӣ татбиқ шавад', 'Применить к'))}</span><select id="smStuBulkScope"><option value="selected">${esc(txt('Хонандагони интихобшуда', 'Выбранным ученикам'))}</option><option value="visible">${esc(txt('Ҳамаи хонандагони намоён', 'Всем показанным ученикам'))}</option></select></label>
+              <label><span>${esc(txt('Синфи нав', 'Новый класс'))}</span><input id="smStuBulkClass" list="smStuClassOptions" maxlength="12" placeholder="7А" autocomplete="off"><datalist id="smStuClassOptions">${[...new Set([...classes, ...Array.from({length:11}, (_,i) => [String(i+1), ...['А','Б','В','Г','Д'].map(letter => `${i+1}${letter}`)]).flat()])].map(cls => `<option value="${esc(cls)}"></option>`).join('')}</datalist></label>
+              <button type="button" class="button alt" id="smStuBulkApplyClass" ${state.aliyaFixing ? 'disabled' : ''}>${esc(txt('Тағйири синф', 'Изменить класс'))}</button>
+              <label><span>${esc(txt('Ҷинс', 'Пол'))}</span><select id="smStuBulkGender"><option value="">${esc(txt('Интихоб кунед', 'Выберите'))}</option><option value="male">${esc(txt('Писар', 'Мужской'))}</option><option value="female">${esc(txt('Духтар', 'Женский'))}</option></select></label>
+              <button type="button" class="button alt" id="smStuBulkApplyGender" ${state.aliyaFixing ? 'disabled' : ''}>${esc(txt('Тағйири ҷинс', 'Изменить пол'))}</button>
+            </div>
+            <p id="smStuBulkStatus" class="small" role="status">${esc(txt('Интихоб шуд:', 'Выбрано:'))} ${state.selectedStuUids.size}</p>
+          </section>
+        ` : ''}
         <div class="table-scroll">
           <table>
             <thead>
               <tr>
+                <th><input type="checkbox" id="smStuSelectVisible" aria-label="${esc(txt('Интихоби ҳамаи хонандагони намоён', 'Выбрать всех показанных учеников'))}" ${filtered.filter(r=>r._source !== 'pending_delete').length && filtered.filter(r=>r._source !== 'pending_delete').every(r=>state.selectedStuUids.has(r._uid)) ? 'checked' : ''}></th>
                 <th>№</th>
                 <th>${esc(txt('Ному насаб', 'ФИО'))}</th>
                 <th>${esc(txt('Синф', 'Класс'))}</th>
@@ -591,6 +610,7 @@ export function setupPhase2Panels(article, docs, school, views) {
                 }
                 return `
                   <tr class="${rowCls}" data-stu-tr="${esc(r._uid)}">
+                    <td><input type="checkbox" data-stu-select="${esc(r._uid)}" aria-label="${esc(txt('Интихоби', 'Выбрать') + ' ' + r.full_name)}" ${state.selectedStuUids.has(r._uid) ? 'checked' : ''} ${isDelPending ? 'disabled' : ''}></td>
                     <td>${i + 1}</td>
                     <td>
                       <input type="text" class="sm-stu-cell-input" data-stu-uid="${esc(r._uid)}" data-stu-field="full_name" maxlength="180" value="${esc(r.full_name)}" ${isDelPending ? 'disabled' : ''} aria-label="${esc(txt('Ному насаб', 'ФИО'))}">
@@ -620,7 +640,7 @@ export function setupPhase2Panels(article, docs, school, views) {
                     </td>
                   </tr>
                 `;
-              }).join('') : `<tr><td colspan="7" class="small">${esc(txt('Рӯйхат холӣ аст. Синфро интихоб кунед, файл ворид кунед ё дастӣ илова намоед.', 'Список пуст. Выберите класс, импортируйте файл или добавьте ученика вручную.'))}</td></tr>`}
+              }).join('') : `<tr><td colspan="8" class="small">${esc(txt('Рӯйхат холӣ аст. Синфро интихоб кунед, файл ворид кунед ё дастӣ илова намоед.', 'Список пуст. Выберите класс, импортируйте файл или добавьте ученика вручную.'))}</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -688,6 +708,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       });
       panel.querySelectorAll('[data-cls-pick]').forEach(btn => {
         btn.addEventListener('click', () => {
+          state.selectedStuUids.clear(); // Selection is always limited to the visible class.
           state.classFilter = btn.dataset.clsPick || '';
           if (state.classFilter) state.defaultClass = state.classFilter;
           renderStudents({ refresh: false, preserveWorking: true });
@@ -696,6 +717,47 @@ export function setupPhase2Panels(article, docs, school, views) {
       panel.querySelector('#smStuImportClass')?.addEventListener('input', ev => {
         state.defaultClass = ev.target.value.trim().toUpperCase() || '5А';
       });
+
+      // Selection is scoped to the visible rows; pending deletion cannot be edited.
+      const visibleEditable = () => state.workingRows.filter(r => r._source !== 'pending_delete' && (!state.classFilter || String(r.class_code || '').toUpperCase() === state.classFilter));
+      const updateSelectionUI = () => {
+        const visible = visibleEditable();
+        const count = visible.filter(r => state.selectedStuUids.has(r._uid)).length;
+        const all = panel.querySelector('#smStuSelectVisible');
+        if (all) { all.checked = Boolean(visible.length && count === visible.length); all.indeterminate = count > 0 && count < visible.length; }
+        const status = panel.querySelector('#smStuBulkStatus');
+        if (status) status.textContent = `${txt('Интихоб шуд:', 'Выбрано:')} ${count}`;
+      };
+      panel.querySelectorAll('[data-stu-select]').forEach(box => box.addEventListener('change', () => {
+        if (box.checked) state.selectedStuUids.add(box.dataset.stuSelect);
+        else state.selectedStuUids.delete(box.dataset.stuSelect);
+        updateSelectionUI();
+      }));
+      panel.querySelector('#smStuSelectVisible')?.addEventListener('change', ev => {
+        visibleEditable().forEach(r => ev.target.checked ? state.selectedStuUids.add(r._uid) : state.selectedStuUids.delete(r._uid));
+        panel.querySelectorAll('[data-stu-select]:not(:disabled)').forEach(box => { box.checked = ev.target.checked; });
+        updateSelectionUI();
+      });
+      updateSelectionUI();
+      const applyBulk = field => {
+        if (state.aliyaFixing) return;
+        const status = panel.querySelector('#smStuBulkStatus');
+        const targets = visibleEditable().filter(r => panel.querySelector('#smStuBulkScope')?.value === 'visible' || state.selectedStuUids.has(r._uid));
+        if (!targets.length) { status.textContent = txt('Аввал хонандагонро интихоб кунед.', 'Сначала выберите учеников.'); return; }
+        const value = field === 'class_code' ? normalizeClassCode(panel.querySelector('#smStuBulkClass')?.value) : panel.querySelector('#smStuBulkGender')?.value;
+        if (!value || (field === 'gender' && !['male','female'].includes(value))) {
+          status.textContent = field === 'class_code' ? txt('Синфи дурустро интихоб кунед, масалан 7А.', 'Выберите корректный класс, например 7А.') : txt('Ҷинсро интихоб кунед.', 'Выберите пол.');
+          return;
+        }
+        for (const row of targets) { row[field] = value; row._dirty = true; }
+        state.hasUnsavedChanges = true;
+        state.statusMsg = txt(`Тағйир ёфт: ${targets.length} хонанда. Барои сабт «Захира кардан»-ро пахш кунед.`, `Изменено учеников: ${targets.length}. Для сохранения нажмите «Сохранить».`);
+        // When a class filter is active, moved students should remain visible.
+        if (field === 'class_code' && state.classFilter && value !== state.classFilter) { state.classFilter = ''; state.selectedStuUids.clear(); }
+        renderStudents({ refresh: false, preserveWorking: true });
+      };
+      panel.querySelector('#smStuBulkApplyClass')?.addEventListener('click', () => applyBulk('class_code'));
+      panel.querySelector('#smStuBulkApplyGender')?.addEventListener('click', () => applyBulk('gender'));
 
       // Live inline editing inside table without losing cursor focus
       const handleInlineEdit = ev => {
