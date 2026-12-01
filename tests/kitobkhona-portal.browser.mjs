@@ -73,7 +73,7 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
       const jumpTexts = [...document.querySelectorAll('.home-jumpbar button')].map(b => b.textContent.trim());
       const heroImg = document.getElementById('heroImg');
       const topSymbolsBar = document.querySelector('header.new-top-bar-v3, .state-symbols-v3');
-      const topSymbolsHidden = !topSymbolsBar || getComputedStyle(topSymbolsBar).display === 'none';
+      const topSymbolsHidden = !topSymbolsBar;
       const foreignNav = document.querySelector('.nav-bottom, #topProfileBtn, #notifBtn, #kkUpdateBtn, #offlineBooksHomeSection');
       const foreignNavHidden = !foreignNav || getComputedStyle(foreignNav).display === 'none';
       return {
