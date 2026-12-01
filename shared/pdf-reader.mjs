@@ -60,7 +60,7 @@ const words = {
   searchLimit: ['Аз саҳифаи ҷорӣ то ҳамаи саҳифаҳо санҷида мешавад.', 'Проверяется по всей книге, начиная с текущей страницы.'],
   searching: ['Ҷустуҷӯ идома дорад…', 'Идёт поиск…'],
   notFound: ['Натиҷа ёфт нашуд. Агар китоб скан бошад, матни он ҷустуҷӯшаванда нест.', 'Ничего не найдено. Если это скан, в нём может не быть текстового слоя.'],
-  screen: ['Экрани пурра', 'Полный экран'],
+  screen: ['Реҷаи мутолиа', 'Режим чтения'],
   notes: ['Ёддоштҳо', 'Заметки'],
   saveFile: ['Сабти файл', 'Сохранить файл'],
   last: ['Ҷойи хониш сабт мешавад', 'Позиция чтения сохраняется на этом устройстве'],
@@ -406,12 +406,11 @@ export function makePdfReader(host) {
     if (name === 'notes') aliya.showNotes();
   }
 
+  // The reader already fills the app viewport. Use its existing distraction-free
+  // controls rather than entering browser fullscreen, whose origin warning is
+  // controlled by the browser and cannot be suppressed by the application.
   function toggleScreen() {
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-      return;
-    }
-    if (view.requestFullscreen) view.requestFullscreen().catch(() => {});
+    toggleBars();
   }
 
   function changeZoom(by) {
@@ -944,7 +943,6 @@ export function makePdfReader(host) {
     document.body.classList.remove('reader-modal-open');
     document.documentElement.classList.remove('sm-reading-book');
     publishReaderMode(false);
-    if (document.fullscreenElement === view) document.exitFullscreen().catch(() => {});
     if (focus) (launch?.isConnected ? launch : host.querySelector('[data-reader-launch]'))?.focus();
   }
 
@@ -997,7 +995,7 @@ export function makePdfReader(host) {
     preview: n => renderOffscreenPreview(n),
     busy: flag => { curlBusy = flag; },
     commit: async n => { await go(n, { animate: false }); },
-    activity: wakeBars,
+    activity: () => { if (!barsHidden) wakeBars(); },
   });
 
   // Desktop Ctrl+Wheel zoom, Pan when zoomed, Double-tap zoom, & Tap zones (<15% / center / >85%)

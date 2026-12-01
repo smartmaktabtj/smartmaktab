@@ -27,6 +27,10 @@ test('mobile fullscreen Kitobkhona reader has a file size, download feedback and
   const pending=p.waitForEvent('download');go();const download=await pending;assert.match(download.suggestedFilename(),/\.pdf$/);assert.deepEqual(await readFile(await download.path()),body);
   assert.match(await reader.locator('.reader-transfer [role=status]').innerText(),/100%/);
   await reader.getByRole('button',{name:'Хондан',exact:true}).click();await reader.locator('output').getByText('1 / 1').waitFor();
+  await reader.locator('[data-reader-action=screen]').click();
+  assert.equal(await p.evaluate(()=>document.fullscreenElement),null);
+  assert.equal(await reader.evaluate(n=>n.classList.contains('reader-bars-hidden')),true);
+  await reader.locator('.pdf-stage').click();
   await reader.getByRole('button',{name:/Алия/}).click();
   const stage=reader.locator('.aliya-reading-pane');assert.equal(await stage.locator('.aliya-actions').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),2);
   const reference=process.env.SM_ALIYA_REFERENCE_DIR, output=process.env.SM_ALIYA_SCREENSHOT_DIR;
@@ -90,5 +94,20 @@ test('Windows-style file launch: full-width setup, automatic teacher bookshelf a
   await reader.locator('.aliya-phone-head button').first().click();await reader.locator('[data-reader-action=close]').click();await p.locator('#offlineDeckHeader').waitFor();
   await list.locator('[data-teacher-library]').click();const download=p.waitForEvent('download');await f.locator('#teacherBooks [data-book-download]').first().click();assert.deepEqual(await readFile(await (await download).path()),textPdf());
   assert.deepEqual(errors,[]);assert.equal(requested.length,1);
+ }finally{await browser.close();}
+});
+
+test('Kitobkhona reading mode never invokes browser fullscreen and Escape restores controls',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const p=await browser.newPage({serviceWorkers:'block'});
+  await p.goto(`${base}/kitobkhona/reader.html`);
+  await p.evaluate(()=>{ window.toggleReaderFullscreen(); });
+  assert.equal(await p.evaluate(()=>document.fullscreenElement),null);
+  assert.equal(await p.locator('body').evaluate(n=>n.classList.contains('reader-immersive')),true);
+  assert.equal(await p.locator('#readerFullscreenBtn').getAttribute('aria-pressed'),'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('body').evaluate(n=>n.classList.contains('reader-immersive')),false);
+  assert.equal(await p.locator('#readerFullscreenBtn').getAttribute('aria-pressed'),'false');
  }finally{await browser.close();}
 });

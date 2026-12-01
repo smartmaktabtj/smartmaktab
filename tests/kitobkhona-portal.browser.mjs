@@ -73,7 +73,7 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
       const jumpTexts = [...document.querySelectorAll('.home-jumpbar button')].map(b => b.textContent.trim());
       const heroImg = document.getElementById('heroImg');
       const topSymbolsBar = document.querySelector('header.new-top-bar-v3, .state-symbols-v3');
-      const topSymbolsHidden = !topSymbolsBar || getComputedStyle(topSymbolsBar).display === 'none';
+      const topSymbolsHidden = !topSymbolsBar;
       const foreignNav = document.querySelector('.nav-bottom, #topProfileBtn, #notifBtn, #kkUpdateBtn, #offlineBooksHomeSection');
       const foreignNavHidden = !foreignNav || getComputedStyle(foreignNav).display === 'none';
       return {
@@ -328,6 +328,37 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
 
     assert.deepEqual(kitobServerHits, [], `Zero Kitobkhona backend servers may be hit, got: ${kitobServerHits.join(', ')}`);
     assert.deepEqual(errors, [], `Expected zero page errors, got: ${errors.join('; ')}`);
+  } finally {
+    await browser.close();
+  }
+});
+
+// A cloud cabinet URL must not open the profile just because browser session
+// or profile data has not yet been restored. This does not grant cloud access.
+test('cloud school URL stays on Home across reloads without cached session or profile', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    await page.goto(`${host}/cabinets/school/director.html?school=f36681e9-693f-4d9d-9dff-44ad8eb6676e&lang=tg`);
+    for (let i = 0; i < 3; i++) {
+      await page.locator('#smHomeSplitGrid').waitFor();
+      assert.equal(await page.locator('article[data-sm-screen]').getAttribute('data-sm-screen'), '');
+      assert.equal(await page.locator('#workspaceSettings').isHidden(), true);
+      if (i < 2) await page.reload();
+    }
+    const schoolId = 'f36681e9-693f-4d9d-9dff-44ad8eb6676e';
+    assert.doesNotMatch(await page.locator('#workspaceSchool').innerText(), /f36681e9/);
+    await page.locator('#workspaceSettingsToggle').click();
+    assert.equal(await page.locator('#workspaceSettings').isVisible(), true);
+    assert.doesNotMatch(await page.locator('.sm-prof-subline').innerText(), /f36681e9/);
+    // Simulate an asynchronously restored cloud profile and membership.
+    await page.evaluate((id) => {
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ organizationId: id, organizationName: 'МТМУ 45', fullName: 'Номи корбар' }));
+      document.dispatchEvent(new CustomEvent('sm:cloud-context-changed'));
+    }, schoolId);
+    assert.equal(await page.locator('#workspaceSchool').innerText(), 'МТМУ 45');
+    assert.match(await page.locator('.sm-prof-subline').innerText(), /МТМУ 45/);
+    assert.match(await page.locator('.sm-prof-name').innerText(), /Номи корбар/);
   } finally {
     await browser.close();
   }

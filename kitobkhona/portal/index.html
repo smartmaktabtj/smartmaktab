@@ -65,45 +65,6 @@
     <button class="announce-close" onclick="hideAnnouncementTop()">✕</button>
   </div>
 
-  <!-- TOP BAR — точь-в-точь как на фото, subtitle изменен на Китоб манбаи дониш -->
-  <header class="new-top-bar-v3">
-    <div class="new-logo-v3">
-      <!-- РАМЗҲОИ ДАВЛАТӢ: Парчам, Нишон, Суруди Миллӣ (ба ҷои тоҷ) -->
-      <div class="state-symbols-v3" role="group" aria-label="Рамзҳои давлатии Ҷумҳурии Тоҷикистон">
-        <button type="button" class="sym-btn" onclick="openSymbolModal('parcham')" title="Парчами давлатӣ" aria-label="Парчами давлатӣ">
-          <img src="assets/symbols/parcham.png" alt="Парчами давлатии ҶТ">
-        </button>
-        <button type="button" class="sym-btn" onclick="openSymbolModal('nishon')" title="Нишони давлатӣ" aria-label="Нишони давлатӣ">
-          <img src="assets/symbols/nishon.jpg" alt="Нишони давлатии ҶТ">
-        </button>
-        <button type="button" class="sym-btn sym-surud" onclick="openSymbolModal('surud')" title="Суруди Миллӣ" aria-label="Суруди Миллӣ">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M9 18.5V5.8c0-.5.35-.9.84-.98l7-1.25c.6-.1 1.16.36 1.16.98v11.4" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="6.6" cy="18.4" r="2.6" fill="#fff"/>
-            <circle cx="15.4" cy="16.9" r="2.6" fill="#fff"/>
-            <path d="M9 9.2l9-1.7" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-    <div class="new-top-actions-v3">
-      <div class="header-datetime-widget" id="headerWidget" onclick="openWeatherModal()" title="Обу ҳаво ва тақвим">
-        <div class="hdw-col">
-          <span class="hdw-date" id="headerLiveDate">25.09.2026</span>
-          <span class="hdw-time" id="headerLiveTime">--:--</span>
-        </div>
-        <span class="hdw-divider">|</span>
-        <span class="hdw-weather" id="headerWeatherCity">☀️ Душанбе +24°</span>
-      </div>
-
-      <!-- v179: тугмаи «Обновить» — куӣ дастӣ кэши барномаро тоза мекунад,
-           агар фармони админ автоматики кор накард. Пайдо мешавад танҳо
-           ҳангоми вай ба вай будан (inline-стиль, то бо тарзи саҳифа
-           хаос наоварад). -->
-      <div class="new-icon-btn-v3" id="themeBtn" style="display:none">🌙</div>
-    </div>
-  </header>
-
   <main class="main-content">
     <!-- Persistent search from selected home v20; original form handler retained. -->
     <div class="search-section-v3" id="searchSection">

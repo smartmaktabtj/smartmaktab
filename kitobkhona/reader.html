@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="assets/css/desktop-layout.css">
 <script src="./aliya/aliya-tasks.js?v=184" defer></script>
 
-<link rel="stylesheet" href="assets/css/reader.css?v=clean-2">
+<link rel="stylesheet" href="assets/css/reader.css?v=reading-focus-1">
 <style>
   html[data-sm-embed="1"] #topBar #bookTitle{opacity:.82;font-weight:600;font-size:13px}
   /* PC / Desktop (>=821px): keep top & bottom 100% clear for the book; dock compact rails on left & right */
@@ -127,7 +127,7 @@
     <div id="bookTitle" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:14px;padding:0 8px;"></div>
     <button class="top-btn" onclick="toggleSearch()" aria-label="Ҷустуҷӯ"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
     <button class="top-btn notes-btn" id="notesBtn" onclick="toggleNotes()" aria-label="Ёддоштҳо" title="Ёддоштҳо"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg><span class="notes-badge" id="notesBadge" hidden>0</span></button>
-    <button class="top-btn pc-fullscreen-btn" id="readerFullscreenBtn" onclick="toggleReaderFullscreen()" title="Экрани пурра (F)" aria-label="Экрани пурра"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
+    <button class="top-btn pc-fullscreen-btn" id="readerFullscreenBtn" onclick="toggleReaderFullscreen()" title="Реҷаи мутолиа (F)" aria-label="Реҷаи мутолиа" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
     <div class="size-control" aria-label="Андоза"><button onclick="adjustZoom(-10)" aria-label="Кам кардани андоза">−</button><button class="zoom-exact" id="zoomExactBtn" onclick="promptExactZoom()" aria-label="Фоизи дақиқи андоза">100%</button><button onclick="adjustZoom(10)" aria-label="Зиёд кардани андоза">＋</button></div>
   </div>
 
@@ -1073,18 +1073,15 @@
     syncZoomUI();
   }
   window.promptExactZoom=promptExactZoom;
-  async function toggleReaderFullscreen(){
-    const root=document.documentElement,active=document.fullscreenElement||document.webkitFullscreenElement;
-    try{
-      if(!active){const enter=root.requestFullscreen||root.webkitRequestFullscreen;if(!enter)throw new Error('unsupported');await enter.call(root);}
-      else{const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);}
-    }catch(e){
-      document.body.classList.toggle('reader-immersive');
-      toast(document.body.classList.contains('reader-immersive')?'Экрани пурра фаъол шуд':'Экрани пурра баста шуд');
-    }
+  function setReaderFocusMode(active){
+    document.body.classList.toggle('reader-immersive',active);
+    $('readerFullscreenBtn')?.setAttribute('aria-pressed',String(active));
+    window.dispatchEvent(new Event('resize'));
+  }
+  function toggleReaderFullscreen(){
+    setReaderFocusMode(!document.body.classList.contains('reader-immersive'));
   }
   window.toggleReaderFullscreen=toggleReaderFullscreen;
-  document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('reader-native-fullscreen',!!document.fullscreenElement));
   // v132: «Баҳо диҳед» + звёзды всегда помещаются целиком — при нехватке места слегка уменьшаются
   function fitRatingLabel() { const box=document.querySelector('.top-rating'); if(box)box.style.zoom=''; }
   window.addEventListener('resize', fitRatingLabel);
@@ -1896,6 +1893,7 @@ document.addEventListener('DOMContentLoaded', function initReaderDesktopAndAliya
     } else if (e.key === 'f' || e.key === 'F') {
       if (typeof toggleReaderFullscreen === 'function') toggleReaderFullscreen();
     } else if (e.key === 'Escape') {
+      if (document.body.classList.contains('reader-immersive')) setReaderFocusMode(false);
       document.querySelectorAll('.panel.open').forEach(function (el) { el.classList.remove('open'); });
     }
   });

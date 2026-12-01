@@ -21,8 +21,8 @@ test('Stage 10: Director refresh splash guard, empty-by-default Китобҳои
   assert.match(directorHtml, /window\.addEventListener\("load",done,\{once:true\}\)/);
 
   // 2. Cloud UUID refresh stays configured on Home (never drops to Анкета директора)
-  assert.match(cabinetsJs, /hasCloudSchoolSession/);
-  assert.match(cabinetsJs, /configured:\(!!workspace\|\|hasCloudSchoolSession\)&&!!selectedDemoSchool/);
+  assert.match(cabinetsJs, /hasSelectedCloudSchool/);
+  assert.match(cabinetsJs, /configured:\(!!workspace\|\|hasSelectedCloudSchool\)&&!!selectedDemoSchool/);
 
   // 3. Non-teacher Китобҳои дарсии ман reads only user-selected kk_my_books_v1, never allSchoolBooks()
   assert.doesNotMatch(workspacePageJs, /allSchoolBooks/);
@@ -45,7 +45,9 @@ test('Stage 10: Kitobkhona removes state symbols bar, opens books immediately on
     fs.readFile(path.join(ROOT, 'kitobkhona', 'portal', 'config.js'), 'utf8'),
   ]);
 
-  // 1. State symbols top bar (парчам / нишон / суруди миллӣ) hidden
+  // 1. The state symbols top bar is absent from the portal HTML, not just hidden.
+  assert.doesNotMatch(indexHtml, /<header[^>]*class="new-top-bar-v3"/);
+  assert.doesNotMatch(indexHtml, /class="state-symbols-v3"/);
   assert.match(bridgeJs, /header\.new-top-bar-v3,\s*\.state-symbols-v3,\s*#symbolModal,\s*#weatherModal,\s*#announcementBannerTop/);
   assert.match(bridgeJs, /sm-kitobkhona-mybooks-changed/);
 
