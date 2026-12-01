@@ -755,3 +755,65 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
     await adminSrv.close();
   }
 });
+
+test('personal expiry warns, locks extra cabinet, allows payment, and reopens after verified receipt', async () => {
+  const browser = await chromium.launch();
+  const orgId = '81111111-1111-4111-8111-111111111111';
+  const userId = '82222222-2222-4222-8222-222222222222';
+  let mode = 'warning';
+  let payments = 0;
+  try {
+    const ctx = await browser.newContext({ viewport: {width:1280,height:800}, reducedMotion:'reduce', serviceWorkers:'block' });
+    await ctx.route('https://*.supabase.co/**', async route => {
+      const url = route.request().url();
+      const json = data => route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
+      const expires = new Date(Date.now() + (mode === 'warning' ? 12*3600_000 : mode === 'paid' ? 30*86400_000 : -86400_000)).toISOString();
+      if (url.includes('/rpc/get_my_workspace_context')) return json({is_super_admin:false,profile:{full_name:'Тест',preferred_lang:'ru'},memberships:[{organization_id:orgId,organization_name:'Школа',kind:'school',role:'director',primary_position:'school-director',extra_positions:['school-five-method-groups'],verification_status:'verified',account_active:true,subscription_status:'active',subscription_expires_at:expires,max_devices:4}]});
+      if (url.includes('/rpc/get_license_status')) return json({configured:true,strict_personal:true,organization_id:orgId,status:'active',effective_status:mode==='expired'?'expired':'active',access_allowed:mode!=='expired',expires_at:expires,grace_days:0,days_left:mode==='expired'?0:1,server_now:new Date().toISOString()});
+      if (url.includes('/rpc/claim_device_session')) return json({allowed:true,reason:'existing_device',active_devices:1,max_devices:4});
+      if (url.includes('/rest/v1/role_tariffs')) return json([{position_code:'school-director',title_ru:'Директор',base_price_tjs:50,extra_price_tjs:20,is_active:true},{position_code:'school-five-method-groups',title_ru:'Методобъединение',base_price_tjs:15,extra_price_tjs:10,is_active:true}]);
+      if (url.includes('/rest/v1/subscription_plans')) return json([{code:'monthly',recipient_phone:'907972295',price_tjs:50,is_active:true}]);
+      if (url.includes('/functions/v1/verify-payment-receipt')) {
+        payments++;
+        if (payments === 1) return json({ok:false,code:'missing_recipient'});
+        mode='paid';
+        return json({ok:true,status:'verified',amount_declared:60,expected_amount:60,expires_at:new Date(Date.now()+30*86400_000).toISOString()});
+      }
+      return json([]);
+    });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    const errors=[]; page.on('pageerror', e=>errors.push(e.message));
+    await page.goto(`${base}/cabinets/school/five-method-groups.html?school=${orgId}&lang=ru`);
+    await page.evaluate(({orgId,userId})=>{
+      localStorage.setItem('smartmaktab.cloud.session.v1',JSON.stringify({access_token:'mock_token',refresh_token:'mock_ref',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:userId}}));
+      localStorage.setItem('smartmaktab.cloud.last_org.v1',orgId);
+      localStorage.setItem('smartmaktab.demo.workspace.v1',JSON.stringify({primary:'school-director',extras:['school-five-method-groups'],schools:{'school-director':{id:orgId,name:'Школа'},'school-five-method-groups':{id:orgId,name:'Школа'}},roles:[{id:'school-director',path:'cabinets/school/director.html',title:'Директор'},{id:'school-five-method-groups',path:'cabinets/school/five-method-groups.html',title:'Методобъединение'}],person:{first:'Тест',last:'Тестов'},lang:'ru'}));
+      localStorage.setItem('smartmaktab.profile.v1',JSON.stringify({organizationId:orgId,organizationName:'Школа',primaryPosition:'school-director',verificationStatus:'verified',lang:'ru'}));
+    },{orgId,userId});
+    await page.reload();
+    await page.locator('#smBellCount:not([hidden])').waitFor();
+    await page.locator('#smBellBtn').click();
+    assert.match(await page.locator('#smBellPopover').innerText(),/907972295/);
+    assert.match(await page.locator('#smBellPopover').innerText(),/60 сомони/i);
+    mode='expired';
+    await page.reload();
+    await page.locator('.sm-license-lock').waitFor();
+    assert.equal(await page.locator('.sm-license-lock button').count(),1);
+    assert.equal(await page.locator('#smMainModules').isVisible(),false);
+    await page.locator('.sm-license-lock button').click();
+    await page.locator('#cloudReceiptForm:visible').waitFor();
+    const pdf=Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+    await page.locator('#smObunaUploadBox input[type=file]').setInputFiles({name:'receipt.pdf',mimeType:'application/pdf',buffer:pdf});
+    await page.locator('#smReceiptPreviewBox:not([hidden])').waitFor();
+    await page.locator('#cloudSubmitReceiptBtn').click();
+    await page.locator('#cloudReceiptResultDismissBtn').waitFor();
+    assert.equal(await page.locator('#smMainModules').isVisible(),false);
+    await page.locator('#smObunaUploadBox input[type=file]').setInputFiles({name:'receipt2.pdf',mimeType:'application/pdf',buffer:pdf});
+    await page.locator('#smReceiptPreviewBox:not([hidden])').waitFor();
+    await page.locator('#cloudSubmitReceiptBtn').click();
+    await page.waitForFunction(()=>document.querySelector('article')?.dataset.smLocked !== '1');
+    assert.equal(mode,'paid');
+    assert.deepEqual(errors,[]);
+  } finally { await browser.close(); }
+});

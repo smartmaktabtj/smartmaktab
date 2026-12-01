@@ -1054,13 +1054,14 @@ export function setupWorkspace({configured,school}){
  const accReqKey=req=>`acc:${req?.membership_id||req?.user_id||req?.login_name||req?.full_name||''}`;
  const stuReqKey=req=>`stu:${req?.id||req?.request_id||`${req?.class_code||''}:${req?.summary_text||''}`}`;
 
- const notifState={studentRequests:[],accountVerifications:[],cloudNotifications:[],markCloudRead:null};
+ const notifState={studentRequests:[],accountVerifications:[],cloudNotifications:[],markCloudRead:null,subscriptionReminder:null};
  function getActiveBellLists(){
   const dismissed=readDismissedBellIds();
   const stuReqs=(Array.isArray(notifState.studentRequests)?notifState.studentRequests:[]).filter(r=>!dismissed.has(stuReqKey(r)));
   const accReqs=(Array.isArray(notifState.accountVerifications)?notifState.accountVerifications:[]).filter(r=>!dismissed.has(accReqKey(r)));
   const unreadCloud=(Array.isArray(notifState.cloudNotifications)?notifState.cloudNotifications:[]).filter(n=>!n.is_read);
-  return {stuReqs,accReqs,unreadCloud};
+  const reminder=notifState.subscriptionReminder&&!dismissed.has(notifState.subscriptionReminder.key)?notifState.subscriptionReminder:null;
+  return {stuReqs,accReqs,unreadCloud,reminder};
  }
  function clampBellPopover(){
   if(bellPopover.hidden)return;
@@ -1077,13 +1078,14 @@ export function setupWorkspace({configured,school}){
   }catch{}
  }
  function purgeViewedBellNotifications(){
-  const {stuReqs,accReqs,unreadCloud}=getActiveBellLists();
+  const {stuReqs,accReqs,unreadCloud,reminder}=getActiveBellLists();
   const cloudIds=unreadCloud.map(n=>n.id).filter(Boolean);
   if(cloudIds.length&&typeof notifState.markCloudRead==='function'){
    notifState.markCloudRead(cloudIds);
   }
   notifState.cloudNotifications=[];
   rememberDismissedBellIds([
+   ...(reminder?[reminder.key]:[]),
    ...accReqs.map(accReqKey),
    ...stuReqs.map(stuReqKey),
   ]);
@@ -1096,8 +1098,8 @@ export function setupWorkspace({configured,school}){
   if(purgeViewed)purgeViewedBellNotifications();
  }
  function renderBell(){
-  const {stuReqs,accReqs,unreadCloud}=getActiveBellLists();
-  const total=stuReqs.length+accReqs.length+unreadCloud.length;
+  const {stuReqs,accReqs,unreadCloud,reminder}=getActiveBellLists();
+  const total=stuReqs.length+accReqs.length+unreadCloud.length+(reminder?1:0);
   bellBtn.setAttribute('aria-label',label(`Уведомления (${total})`,`Огоҳиномаҳо (${total})`));
   if(total>0){
    bellCount.textContent=total>99?'99+':String(total);
@@ -1133,6 +1135,14 @@ export function setupWorkspace({configured,school}){
    emptyEl.textContent=label('Новых уведомлений пока нет.','Ҳоло огоҳиномаи нав нест.');
    bellPopover.append(emptyEl);
    return;
+  }
+  if(reminder){
+   const item=document.createElement('button');item.type='button';item.className='sm-bell-item';
+   item.style.cssText='width:100%;text-align:left;padding:8px 10px;margin-bottom:6px;border-radius:10px;border:0;border-left:3px solid #d97706;background:rgba(217,119,6,.08);color:inherit;cursor:pointer;';
+   const title=document.createElement('strong');title.textContent=label('Скоро окончание подписки','Муҳлати обуна наздик аст');
+   const desc=document.createElement('span');desc.className='small';desc.style.cssText='display:block;margin-top:3px;line-height:1.4;';desc.textContent=tg()?reminder.body_tg:reminder.body_ru;
+   item.append(title,desc);item.addEventListener('click',()=>{rememberDismissedBellIds([reminder.key]);renderBell();bellPopover.hidden=true;bellBtn.setAttribute('aria-expanded','false');document.dispatchEvent(new CustomEvent('sm:open-payment-wizard'));});
+   bellPopover.append(item);
   }
   for(const n of unreadCloud.slice(0,12)){
    const item=document.createElement('div');
@@ -1243,6 +1253,7 @@ export function setupWorkspace({configured,school}){
   if(Array.isArray(d.accountVerifications))notifState.accountVerifications=d.accountVerifications;
   renderBell();
  });
+ document.addEventListener('sm:subscription-reminder',ev=>{notifState.subscriptionReminder=ev?.detail||null;renderBell();});
  document.addEventListener('sm:cloud-notifications',ev=>{
   const d=ev?.detail||{};
   if(Array.isArray(d.items))notifState.cloudNotifications=d.items.filter(x=>!x.is_read).map(x=>({...x}));

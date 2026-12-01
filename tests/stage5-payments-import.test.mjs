@@ -504,3 +504,53 @@ test('built index.html, cabinet HTML, PWA manifest, and Android manifest include
   assert.match(androidXml, /image\/\*/);
   assert.match(androidXml, /application\/pdf/);
 });
+
+test('subscription administrative controls preserve paid time in test mode and restrict access', async () => {
+  const db = await bootDb();
+  const dev = '00000000-0000-0000-0000-000000000101';
+  const user = '00000000-0000-0000-0000-000000000102';
+  try {
+    await db.query('insert into auth.users (id,email) values ($1,$2),($3,$4)', [dev,'dev101@example.test',user,'u102@example.test']);
+    await db.query('insert into smartmaktab_private.platform_developers (user_id) values ($1)', [dev]);
+    const org = await asUser(db, dev, 'authenticated', async () => (await db.query("select public.admin_upsert_organization('Школа','school',null,null,'Суғд','Хуҷанд','101') id")).rows[0].id);
+    const id = await asUser(db, dev, 'authenticated', async () => (await db.query("select public.admin_assign_membership($1,$2,'teacher','school-teacher') id", [user,org])).rows[0].id);
+    const exp = '2030-01-01T00:00:00.000Z';
+    await db.query("update public.school_memberships set verification_status='verified',subscription_status='active',subscription_expires_at=$1 where id=$2",[exp,id]);
+    await db.query("insert into public.school_students(organization_id,class_code,full_name) values($1,'5А','Тестовый ученик')",[org]);
+    let visible = await asUser(db,user,'authenticated',async () => (await db.query('select id from public.school_students where organization_id=$1',[org])).rows);
+    assert.equal(visible.length,1);
+    await assert.rejects(asUser(db,user,'authenticated',()=>db.query("select public.admin_control_personal_subscription($1,'test',null,true)",[id])), {code:'42501'});
+    await asUser(db,dev,'authenticated',()=>db.query("select public.admin_control_personal_subscription($1,'test',null,true)",[id]));
+    let row=(await db.query('select subscription_expires_at,subscription_test_locked from public.school_memberships where id=$1',[id])).rows[0];
+    assert.equal(new Date(row.subscription_expires_at).toISOString(),exp);
+    assert.equal(row.subscription_test_locked,true);
+    let status = await asUser(db,user,'authenticated', async () => (await db.query('select public.get_license_status($1) s',[org])).rows[0].s);
+    assert.equal(status.effective_status,'test_locked');
+    assert.equal(status.access_allowed,false);
+    visible = await asUser(db,user,'authenticated',async () => (await db.query('select id from public.school_students where organization_id=$1',[org])).rows);
+    assert.equal(visible.length,0);
+    await assert.rejects(asUser(db,user,'authenticated',()=>db.query("select public.upsert_school_students($1,'[]'::jsonb)",[org])),{code:'42501'});
+    await assert.rejects(asUser(db,user,'authenticated',()=>db.query("select public.create_user_document_folder('Test')")),{code:'42501'});
+    await assert.rejects(asUser(db,user,'authenticated',()=>db.query("select public.get_position_document_library('school-teacher',$1,null)",[org])),{code:'42501'});
+    const payment = (await db.query("insert into public.payment_submissions(organization_id,submitted_by,receipt_hash,status) values($1,$2,$3,'pending') returning id",[org,user,'e'.repeat(64)])).rows[0].id;
+    assert.equal((await db.query('select subscription_test_locked from public.school_memberships where id=$1',[id])).rows[0].subscription_test_locked,true);
+    await db.query("update public.payment_submissions set status='verified' where id=$1",[payment]);
+    assert.equal((await db.query('select subscription_test_locked from public.school_memberships where id=$1',[id])).rows[0].subscription_test_locked,false);
+    visible = await asUser(db,user,'authenticated',async () => (await db.query('select id from public.school_students where organization_id=$1',[org])).rows);
+    assert.equal(visible.length,1);
+    await asUser(db,user,'authenticated',()=>db.query("select public.upsert_school_students($1,'[]'::jsonb)",[org]));
+    await asUser(db,dev,'authenticated',()=>db.query("select public.admin_control_personal_subscription($1,'test',null,true)",[id]));
+    await asUser(db,dev,'authenticated',()=>db.query("select public.admin_control_personal_subscription($1,'test',null,false)",[id]));
+    row=(await db.query('select subscription_expires_at,subscription_test_locked from public.school_memberships where id=$1',[id])).rows[0];
+    assert.equal(new Date(row.subscription_expires_at).toISOString(),exp);
+    assert.equal(row.subscription_test_locked,false);
+    await asUser(db,dev,'authenticated',()=>db.query("select public.admin_set_license($1,'active','trial_10',now()+interval '1 year',30,'school contract',10,1,2)",[org]));
+    await asUser(db,dev,'authenticated',()=>db.query("select public.admin_control_personal_subscription($1,'expire_now')",[id]));
+    row=(await db.query('select subscription_expires_at from public.school_memberships where id=$1',[id])).rows[0];
+    assert.ok(new Date(row.subscription_expires_at).getTime() <= Date.now());
+    assert.equal((await db.query('select count(*)::int count from smartmaktab_private.subscription_admin_audit where membership_id=$1',[id])).rows[0].count,4);
+    status = await asUser(db,user,'authenticated', async () => (await db.query('select public.get_license_status($1) s',[org])).rows[0].s);
+    assert.equal(status.access_allowed,false);
+    assert.equal(status.effective_status,'expired');
+  } finally { await db.close(); }
+});
