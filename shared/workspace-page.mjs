@@ -665,7 +665,7 @@ export function setupWorkspace({configured,school}){
   profNameEl.textContent=fullName;
   profAvatar.textContent=computeInitials(fullName);
   const roleTitle=(document.querySelector('header.top h1.crumb')?.textContent||'').trim();
-  const schoolName=(school?.()?.name||p?.organizationName||label('Учреждение не выбрано','Муассиса интихоб нашудааст')).trim();
+  const schoolName=(school?.()?.name||label('Учреждение не выбрано','Муассиса интихоб нашудааст')).trim();
   profRoleSub.textContent=[roleTitle,schoolName].filter(Boolean).join(' · ');
 
   const comp=computeProfileCompleteness(p,school?.());
@@ -1385,7 +1385,7 @@ export function setupWorkspace({configured,school}){
   syncFilterBar();
   syncDangerZone();
   const badge=$('workspaceSchool');
-  if(badge)badge.textContent=school()?.name??label('Не выбрано','Интихоб нашудааст');
+  if(badge)badge.textContent=school()?.name||label('Не выбрано','Интихоб нашудааст');
   profCard.syncLabels();
   syncProfTopBar();
   syncProfSubBar();

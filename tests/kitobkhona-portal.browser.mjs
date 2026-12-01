@@ -346,8 +346,19 @@ test('cloud school URL stays on Home across reloads without cached session or pr
       assert.equal(await page.locator('#workspaceSettings').isHidden(), true);
       if (i < 2) await page.reload();
     }
+    const schoolId = 'f36681e9-693f-4d9d-9dff-44ad8eb6676e';
+    assert.doesNotMatch(await page.locator('#workspaceSchool').innerText(), /f36681e9/);
     await page.locator('#workspaceSettingsToggle').click();
     assert.equal(await page.locator('#workspaceSettings').isVisible(), true);
+    assert.doesNotMatch(await page.locator('.sm-prof-subline').innerText(), /f36681e9/);
+    // Simulate an asynchronously restored cloud profile and membership.
+    await page.evaluate((id) => {
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ organizationId: id, organizationName: 'МТМУ 45', fullName: 'Номи корбар' }));
+      document.dispatchEvent(new CustomEvent('sm:cloud-context-changed'));
+    }, schoolId);
+    assert.equal(await page.locator('#workspaceSchool').innerText(), 'МТМУ 45');
+    assert.match(await page.locator('.sm-prof-subline').innerText(), /МТМУ 45/);
+    assert.match(await page.locator('.sm-prof-name').innerText(), /Номи корбар/);
   } finally {
     await browser.close();
   }

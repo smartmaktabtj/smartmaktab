@@ -40,11 +40,11 @@ function schoolDisplayName(id){
   try{
     const customs=JSON.parse(persistentStore.getItem('smartmaktab.custom_schools.v1')||'[]');
     const hit=Array.isArray(customs)?customs.find(x=>x.id===id):null;
-    if(hit?.name)return hit.name;
+    if(hit?.name&&!isUuid(hit.name))return hit.name;
   }catch{}
   const prof=readSavedProfile();
-  if(prof?.organizationId===id&&prof?.organizationName)return prof.organizationName;
-  return id;
+  if(prof?.organizationId===id&&prof?.organizationName&&!isUuid(prof.organizationName))return prof.organizationName;
+  return ''; // Never display an internal organization ID as a school name.
 }
 export let selectedDemoSchool=fromURL ? Object.freeze({id:fromURL,name:schoolDisplayName(fromURL)}) : null;
 const cabinet=document.querySelector('[data-cabinet-id]');
@@ -258,6 +258,14 @@ if(offlineViewer){
 // A selected cloud school in the cabinet URL is enough to open Home. Session and
 // profile hydration can happen later (or be unavailable on a reload); this is
 // only a navigation decision, not an authorization check.
+// Cloud membership may arrive after initial rendering; refresh the displayed name
+// without changing the selected organization or using another account's name.
+document.addEventListener('sm:cloud-context-changed',()=>{
+  if(!selectedDemoSchool)return;
+  const name=schoolDisplayName(selectedDemoSchool.id);
+  selectedDemoSchool=Object.freeze({id:selectedDemoSchool.id,name});
+  if($('selectedSchool'))$('selectedSchool').textContent=name||t('noneSchool');
+});
 const hasSelectedCloudSchool=Boolean(selectedDemoSchool&&isUuid(selectedDemoSchool.id));
 setupWorkspace({configured:(!!workspace||hasSelectedCloudSchool)&&!!selectedDemoSchool,school:()=>selectedDemoSchool});
 applyLanguage(); readHash();
