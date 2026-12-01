@@ -622,3 +622,35 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     await browser.close();
   }
 });
+
+test('Word editor fits a complete A4 page on phones without changing desktop geometry', async () => {
+  const server = await startAdminStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(`${server.url}/admin/index.html`);
+    await page.evaluate(async () => {
+      const { mountWordEditor } = await import('/shared/doc-word-editor.mjs');
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;inset:0;z-index:20000;display:flex';
+      document.body.appendChild(host);
+      window.phoneEditor = mountWordEditor(host, { initialHtml: '<p>Test document</p>' });
+      host.querySelector('.sm-we-root').style.cssText = 'width:100%;height:100%';
+    });
+    await page.waitForFunction(() => parseFloat(document.querySelector('.sm-we-sheet-wrap').style.zoom) < 1);
+    const geometry = await page.locator('.sm-we-workspace').evaluate(workspace => {
+      const sheet = workspace.querySelector('.sm-we-sheet').getBoundingClientRect();
+      const visible = workspace.getBoundingClientRect();
+      return { left: sheet.left, right: sheet.right, visibleLeft: visible.left, visibleRight: visible.right };
+    });
+    assert.ok(geometry.left >= geometry.visibleLeft && geometry.right <= geometry.visibleRight);
+    await page.locator('[data-zoom="in"]').click();
+    assert.ok(parseFloat(await page.locator('.sm-we-sheet-wrap').evaluate(el => el.style.zoom)) > 0.45);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForFunction(() => document.querySelector('.sm-we-sheet-wrap').style.zoom === '');
+    assert.equal(await page.locator('.sm-we-sheet').evaluate(el => el.style.width), '210mm');
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});

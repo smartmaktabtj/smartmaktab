@@ -116,3 +116,70 @@ jobs:
           SM_ANDROID_VERSION_CODE=1 \
           gradle --no-daemon :app:compileReleaseJavaWithJavac
         working-directory: native/android
+
+  android-package-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+          accept-android-sdk-licenses: 'true'
+      - run: python3 scripts/stage-native-web.py native/android/app/src/main/assets
+      - name: Build APK and AAB with temporary test key (not for release)
+        working-directory: native/android
+        run: |
+          keytool -genkeypair -storetype JKS -keystore /tmp/sm-package-check.jks \
+            -storepass ci-verify-pass -keypass ci-verify-pass -alias ci-key \
+            -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=CI Test,O=SmartMaktab'
+          SM_ANDROID_STORE_FILE=/tmp/sm-package-check.jks \
+          ANDROID_KEYSTORE_PASSWORD=ci-verify-pass ANDROID_KEY_ALIAS=ci-key \
+          ANDROID_KEY_PASSWORD=ci-verify-pass SM_RELEASE_VERSION=1.0.0 \
+          SM_ANDROID_VERSION_CODE=1 gradle --no-daemon :app:assembleRelease :app:bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android-TEST-ONLY-ephemeral-key
+          path: |
+            native/android/app/build/outputs/apk/release/*.apk
+            native/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 3
+
+  windows-package-check:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: native/windows/package-lock.json
+      - name: Build unsigned Windows installers for testing
+        shell: pwsh
+        env:
+          SM_RELEASE_VERSION: '1.0.0'
+        run: |
+          npm --prefix native/windows ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location native/windows
+          npx --no-install electron-builder --config unsigned-builder.cjs --win nsis --x64 --ia32 --publish never
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-TEST-ONLY-UNSIGNED
+          path: native/windows/unsigned-release/*.exe
+          if-no-files-found: error
+          retention-days: 3

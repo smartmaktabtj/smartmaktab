@@ -156,6 +156,22 @@ const WORD_CSS = `
 .sm-pdf-page-num{position:absolute;bottom:8px;right:10px;background:rgba(15,23,42,.68);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;pointer-events:none}
 .sm-pdf-loading{margin:40px auto;text-align:center;color:var(--we-muted);font-size:14px}
 
+/* Compact phone layout only. Keep the A4 geometry for export and printing. */
+@media (max-width:720px){
+  .sm-we-root{min-width:0;min-height:0}
+  .sm-we-topbar{padding:5px 8px}
+  .sm-we-actions{gap:4px}
+  .sm-we-tabs-row{min-width:0;overflow-x:auto;padding:0 6px}
+  .sm-we-page-pill{white-space:nowrap}
+  .sm-we-ribbon{flex-wrap:nowrap;overflow-x:auto;padding:4px 6px;min-height:0}
+  .sm-we-group{flex-shrink:0}
+  .sm-we-tajik-bar,.sm-we-tags-bar{flex-wrap:nowrap;overflow-x:auto;padding:3px 6px}
+  .sm-we-tajik-bar>*,.sm-we-tags-bar>*{flex-shrink:0}
+  .sm-we-workspace{display:block;min-height:0;padding:8px 6px 24px;overscroll-behavior:contain}
+  .sm-we-sheet-wrap{width:max-content;margin:0 auto;transform:none!important;transition:none}
+  .sm-we-statusbar{padding:3px 8px;gap:4px;font-size:11px}
+}
+
 /* Print frame: clean white A4, zero browser header/footer */
 #smDocPrintHost{display:none}
 @media print{
@@ -361,6 +377,7 @@ export function mountWordEditor(container, options = {}) {
   let pageOrientation = options.pageOrientation === 'landscape' ? 'landscape' : 'portrait';
   let pageMarginsMm = normalizePageMargins(options.pageMarginsMm || DEFAULT_PAGE_MARGINS_MM);
   let zoom = 1;
+  let phoneAutoFit = true;
   let isDirty = false;
   let internalClipboardHtml = '';
   let savedRange = null;
@@ -730,8 +747,16 @@ export function mountWordEditor(container, options = {}) {
     sheet.style.minHeight = `${hMm}mm`;
     sheet.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm ${pageMarginsMm.bottom}mm ${pageMarginsMm.left}mm`;
     renderRuler(wMm, hMm);
-    sheetWrap.style.transform = `scale(${zoom})`;
-    sheetWrap.style.marginBottom = zoom > 1 ? `${Math.round((zoom - 1) * 180)}px` : '0px';
+    const phone = window.matchMedia('(max-width:720px)').matches;
+    if (phone && phoneAutoFit && workspace.clientWidth) {
+      // CSS pixels per mm at the standard CSS reference resolution; include rulers.
+      const pageWidth = wMm * 96 / 25.4 + (showRulers ? 44 : 0);
+      zoom = Math.min(1, Math.max(0.2, (workspace.clientWidth - 12) / pageWidth));
+    }
+    // zoom affects layout as well as painting, so scrolling reaches the complete page.
+    sheetWrap.style.zoom = phone ? String(zoom) : '';
+    sheetWrap.style.transform = phone ? '' : `scale(${zoom})`;
+    sheetWrap.style.marginBottom = !phone && zoom > 1 ? `${Math.round((zoom - 1) * 180)}px` : '0px';
     const orientSel = ribbon.querySelector('[data-select="orientation"]');
     if (orientSel) orientSel.value = pageOrientation;
     const pagePill = tabsRow.querySelector('[data-page-pill]');
@@ -1061,7 +1086,9 @@ export function mountWordEditor(container, options = {}) {
   statusBar.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-zoom]');
     if (!btn) return;
-    zoom = btn.dataset.zoom === 'in' ? Math.min(1.5, zoom + 0.15) : Math.max(0.65, zoom - 0.15);
+    phoneAutoFit = false;
+    const minZoom = window.matchMedia('(max-width:720px)').matches ? 0.2 : 0.65;
+    zoom = btn.dataset.zoom === 'in' ? Math.min(1.5, zoom + 0.15) : Math.max(minZoom, zoom - 0.15);
     applyPageGeometry();
   });
 
@@ -1121,6 +1148,21 @@ export function mountWordEditor(container, options = {}) {
 
   applyPageGeometry();
   updateCounters();
+  let lastWorkspaceWidth = 0;
+  let lastPhoneLayout = window.matchMedia('(max-width:720px)').matches;
+  const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    const width = workspace.clientWidth;
+    if (width === lastWorkspaceWidth) return;
+    lastWorkspaceWidth = width;
+    const phone = window.matchMedia('(max-width:720px)').matches;
+    if (phone !== lastPhoneLayout) {
+      lastPhoneLayout = phone;
+      zoom = 1;
+      phoneAutoFit = true;
+      applyPageGeometry();
+    } else if (phoneAutoFit && phone) applyPageGeometry();
+  }) : null;
+  resizeObserver?.observe(workspace);
 
   return {
     getHtml: () => sanitizeDocHtml(sheet.innerHTML),
@@ -1154,6 +1196,7 @@ export function mountWordEditor(container, options = {}) {
       privacyVeil.classList.toggle('active', Boolean(active));
     },
     destroy: () => {
+      resizeObserver?.disconnect();
       root.remove();
     },
   };
