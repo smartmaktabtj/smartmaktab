@@ -702,7 +702,7 @@ html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden;backgrou
 .reader-aliya-btn.hidden{opacity:0;transform:translateX(65px);pointer-events:none}
 @keyframes readerAliyaOrbit{to{transform:rotate(360deg)}}
 @keyframes readerAliyaPulse{0%,100%{opacity:.8}50%{opacity:1}}
-.reader-immersive .reader-top-bar,.reader-immersive .reader-bottom-bar,.reader-immersive .reader-reactions,.reader-immersive .reader-aliya-btn{opacity:0;pointer-events:none}
+.reader-immersive .reader-bottom-bar,.reader-immersive .reader-reactions,.reader-immersive .reader-aliya-btn{opacity:0;pointer-events:none}
 .reader-immersive .page-stage{padding:0}
 @media(max-width:380px){.reader-reactions{right:5px;gap:3px}.reader-reactions .reaction-btn{width:29px}.reader-aliya-btn{right:8px;width:41px;height:41px}}
 @media(prefers-reduced-motion:reduce){.reader-aliya-btn,.reader-aliya-btn:before{animation:none}}
