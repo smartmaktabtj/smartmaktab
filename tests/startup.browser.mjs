@@ -333,8 +333,7 @@ test('cloud self-registration saves account with canonical Tajik phone and signs
   assert.equal(registeredBody?.action,'register');
   assert.equal(registeredBody?.organization_id,schoolUuid);
   assert.equal(registeredBody?.login,'+992 92 700 11 22');
-  const savedSess=await page1.evaluate(()=>JSON.parse(localStorage.getItem('smartmaktab.cloud.session.v1')||'null'));
-  assert.equal(savedSess?.access_token,'tok-reg-1');
+  await page1.waitForFunction(()=>JSON.parse(localStorage.getItem('smartmaktab.cloud.session.v1')||'null')?.access_token==='tok-reg-1');
   await ctx1.close();
 
   const ctx2=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',viewport:{width:390,height:844}});
