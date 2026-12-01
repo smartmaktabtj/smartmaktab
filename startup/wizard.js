@@ -12,7 +12,6 @@ const wantsShareReceipt=params.get('share_receipt')==='1'||Boolean(globalThis.Sm
 const activeCabinetKey='smartmaktab.active-cabinet.v1';
 const profileStorageKey='smartmaktab.profile.v1';
 const cloudSessionKey='smartmaktab.cloud.session.v1';
-const licenseCacheKey='smartmaktab.cloud.license.v1';
 const validResumeRoute=/^cabinets\/(?:[a-z-]+\/)*[a-z-]+\.html\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)$/;
 
 function hydrateFromSqlite(){
@@ -1441,14 +1440,24 @@ $('begin').addEventListener('click',async()=>{
  }
 });
 
-function hasValidOfflineLicense(orgId){
+async function hasValidOfflineLicense(active,session){
  try{
-  const raw=localStorage.getItem(licenseCacheKey)||globalThis.SmartMaktabSqlite?.getItem?.(licenseCacheKey)||'';
-  if(!raw)return false;
-  const cached=JSON.parse(raw);
-  if(!cached||typeof cached!=='object')return false;
-  if(orgId&&cached.orgId&&cached.orgId!==orgId)return false;
-  return Number(cached.expiresAt)>Date.now()&&cached.blocked!==true;
+  // Use the very same account-scoped personal-license cache as the cabinet.
+  // An old organisation-only cache must never unlock a different account.
+  const [routePath,routeQuery='']=String(active.route||'').split('?');
+  if(roster.get(active.role)?.path!==routePath||new URLSearchParams(routeQuery).get('school')!==active.school)return false;
+  const {mayResumeOffline}=await import('./startup/offline-resume.mjs');
+  const storage={
+   getItem(key){
+    try{const value=localStorage.getItem(key);if(value!==null)return value;}catch{}
+    try{return globalThis.SmartMaktabSqlite?.getItem?.(key)??null;}catch{return null;}
+   },
+   setItem(key,value){
+    try{localStorage.setItem(key,value);}catch{}
+    try{globalThis.SmartMaktabSqlite?.setItem?.(key,value);}catch{}
+   },
+  };
+  return mayResumeOffline({orgId:active.school,userId:session?.user?.id,cabinetId:active.role,storage});
  }catch{return false;}
 }
 
@@ -1462,7 +1471,7 @@ async function validateResumeAndNavigate(candidate){
   const {active,session}=candidate;
   const orgId=active.school||'';
   if(navigator.onLine===false){
-   if(hasValidOfflineLicense(orgId)){
+   if(await hasValidOfflineLicense(active,session)){
     location.replace('./'+active.route);
     return;
    }
@@ -1484,7 +1493,7 @@ async function validateResumeAndNavigate(candidate){
     return;
    }
    if(!ctxRes.ok){
-    if(hasValidOfflineLicense(orgId)){location.replace('./'+active.route);return;}
+    if(await hasValidOfflineLicense(active,session)){location.replace('./'+active.route);return;}
     document.documentElement.style.visibility='';
     return;
    }
@@ -1536,7 +1545,7 @@ async function validateResumeAndNavigate(candidate){
    const resumeDest=wantsShareReceipt?`${active.route}&share_receipt=1`:active.route;
    location.replace('./'+resumeDest);
   }catch{
-   if(hasValidOfflineLicense(orgId)){
+   if(await hasValidOfflineLicense(active,session)){
     const resumeDest=wantsShareReceipt?`${active.route}&share_receipt=1`:active.route;
     location.replace('./'+resumeDest);
     return;

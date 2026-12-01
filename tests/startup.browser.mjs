@@ -386,3 +386,27 @@ test('Windows offline import is shown only when native trust is configured',asyn
   assert.match(await page.locator('#updStatusLine').innerText(),/ҳоло омода нест/);
  }finally{await browser.close();}
 });
+
+test('offline resume uses the cabinet personal cache for the same user and exact expiry',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const valid of [true,false]){
+   const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce'});
+   await page.addInitScript(({valid,org})=>{
+    Object.defineProperty(navigator,'onLine',{get:()=>false});
+    localStorage.setItem('smartmaktab.active-cabinet.v1',JSON.stringify({role:'school-teacher',school:org,route:`cabinets/school/teacher.html?school=${org}&lang=tg`}));
+    localStorage.setItem('smartmaktab.demo.workspace.v1',JSON.stringify({primary:'school-teacher',roles:['school-teacher']}));
+    localStorage.setItem('smartmaktab.cloud.session.v1',JSON.stringify({access_token:'test-token',user:{id:'user-1'}}));
+    localStorage.setItem('sm:license-cache-v1',JSON.stringify({[org]:{configured:true,strict_personal:true,owner_user_id:'user-1',organization_id:org,status:'active',primary_position:'school-teacher',expires_at:new Date(Date.now()+(valid?600000:-1000)).toISOString(),lastVerifiedAt:new Date().toISOString(),maxSeenNowMs:Date.now()}}));
+   },{valid,org:TEST_SCHOOL_UUID_1});
+   await page.route('**/cabinets/school/teacher.html**',route=>route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Offline resume reached</title>'}));
+   await page.goto(`${base}/?lang=tg`);
+   if(valid) await page.waitForURL('**/cabinets/school/teacher.html?**');
+   else {
+    await page.locator('#loginForm').waitFor({state:'visible'});
+    assert.equal(new URL(page.url()).pathname,'/');
+   }
+   await page.close();
+  }
+ }finally{await browser.close();}
+});

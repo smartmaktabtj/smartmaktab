@@ -561,7 +561,9 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
 
     // Row now shows active paid/granted status, Aliya badge, and Pro badge; issued password card remains hidden
     assert.equal(await page.locator('#issuedAccessCard').isHidden(), true);
-    const testerRowText = await page.locator('#rolesTbody tr', { hasText: 'tester_no_pay' }).innerText();
+    const testerRow = page.locator('#rolesTbody tr', { hasText: 'tester_no_pay' });
+    await testerRow.getByText('Доступ до', { exact: false }).waitFor({ state: 'visible' });
+    const testerRowText = await testerRow.innerText();
     assert.ok(testerRowText.includes('Доступ до'));
     assert.ok(testerRowText.includes('✦ Алия'));
     assert.ok(testerRowText.includes('💾 Pro +50'));
