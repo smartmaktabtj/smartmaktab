@@ -402,6 +402,16 @@
                       <label class="adm-check"><input id="roleProStorageEnabled" type="checkbox"><span data-t="grantProStorageLabel"></span></label>
                     </div>
                     <small id="roleCurrentSubHint" class="adm-meta"></small>
+                    <div id="roleSubscriptionControls" class="adm-sub-controls" hidden>
+                      <strong data-t="subscriptionControlTitle"></strong>
+                      <p id="roleSubscriptionState" class="adm-meta"></p>
+                      <button id="roleTestSubscriptionBtn" type="button" class="btn alt sm"></button>
+                      <label class="adm-field"><span data-t="subscriptionExpiryLabel"></span>
+                        <input id="roleSubscriptionExpiry" type="datetime-local" step="60">
+                        <small data-t="subscriptionExpiryHint"></small>
+                      </label>
+                      <button id="roleSetExpiryBtn" type="button" class="btn alt sm" data-t="subscriptionSetExpiry"></button>
+                    </div>
                   </div>
 
                   <div class="adm-field adm-wide">

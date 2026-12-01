@@ -401,6 +401,7 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     ];
     const capturedAssignCalls = [];
     const capturedDeleteCalls = [];
+    const subscriptionCalls = [];
 
     await page.route('https://*.supabase.co/**', async route => {
       const url = route.request().url();
@@ -414,6 +415,14 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
           headers,
           body: JSON.stringify({ is_super_admin: true, is_admin_manager: false, user_id: paidId, login_name: 'super_admin' }),
         });
+      }
+      if (url.includes('/rpc/admin_control_personal_subscription')) {
+        const body = JSON.parse(route.request().postData() || '{}');
+        subscriptionCalls.push(body);
+        const mem = membershipsState.find(m => m.id === body.p_membership_id);
+        if (body.p_action === 'test') mem.subscription_test_locked = body.p_test_locked;
+        if (body.p_action === 'set_expiry') mem.subscription_expires_at = body.p_expires_at;
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({}) });
       }
       if (url.includes('/rest/v1/organizations')) {
         return route.fulfill({
@@ -564,6 +573,20 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     await page.locator('#rolesTbody .adm-login-btn', { hasText: 'paid_director' }).click();
     await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#roleDeleteUserBtn').isHidden(), true);
+    assert.match(await page.locator('#rolesTbody tr', { hasText: 'paid_director' }).innerText(), /МТМУ/);
+    const oldExpiry = membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at;
+    await page.locator('#roleTestSubscriptionBtn').click();
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
+    await page.waitForFunction(() => /Снять тестовую/.test(document.getElementById('roleTestSubscriptionBtn')?.textContent || ''));
+    assert.equal(membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at, oldExpiry);
+    await page.locator('#roleSubscriptionExpiry').fill('2030-02-03T14:30');
+    await page.locator('#roleSetExpiryBtn').click();
+    const expiryResponse = page.waitForResponse(response => response.url().includes('/rpc/admin_control_personal_subscription'));
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.danger').click();
+    await expiryResponse;
+    await page.waitForFunction(() => document.getElementById('roleSetExpiryBtn')?.disabled === false);
+    assert.equal(subscriptionCalls.at(-1).p_expires_at, '2030-02-03T09:30:00.000Z');
+    assert.equal(subscriptionCalls.at(-1).p_action, 'set_expiry');
     await page.locator('#roleModalCloseBtn').click();
 
     await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).click();
