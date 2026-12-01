@@ -1255,3 +1255,6 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
 .adm-users-table-wrap th:nth-child(3) { width: 32%; }
 .adm-users-table-wrap th:nth-child(4) { width: 15%; }
 .adm-users-table-wrap td { overflow-wrap: anywhere; vertical-align: middle; }
+
+.adm-test-lock-notice { margin: 0; padding: 9px 11px; border: 1px solid var(--danger); border-radius: 8px; background: var(--danger-bg); color: var(--danger); font-weight: 700; }
+.adm-sub-controls .adm-test-unlock { border-color: var(--danger); color: var(--danger); }
