@@ -12,6 +12,7 @@ const { signPackage } = require('../native/windows/offline-package-signature.cjs
 const { stagePackage } = require('../native/windows/offline-package-store.cjs');
 const { selectPackage } = require('../native/windows/offline-package-selection.cjs');
 const { attachOfflineHttps } = require('../native/windows/offline-protocol.cjs');
+const { openOfflinePreview } = require('../native/windows/offline-preview.cjs');
 
 async function run() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sm-electron-offline-'));
@@ -68,6 +69,16 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
     await fs.mkdir(actualRoot);
     execFileSync('python', ['scripts/offline-web-package.py', 'build', '--version', '1.0.0', '--output', actualZip], { cwd: path.join(__dirname, '..'), timeout: 60000 });
     const actualStaged = await stagePackage(actualRoot, await fs.readFile(actualZip), Buffer.from(JSON.stringify(await signPackage(actualZip, keys.privateKey))), keys.publicKey);
+    // Exercise the same preview entry point used by the Windows import UI.
+    const preview = await openOfflinePreview({ BrowserWindow, session, storeRoot: actualRoot, trustedPublicKey: keys.publicKey, digest: actualStaged.sha256 });
+    try {
+      assert.equal(preview.version, '1.0.0');
+      assert.equal(await preview.win.webContents.executeJavaScript('!!document.querySelector("#loginForm")'), true);
+      assert.equal(await preview.win.webContents.executeJavaScript('typeof SmartMaktabWindows'), 'undefined');
+      assert.equal(await preview.win.webContents.executeJavaScript('localStorage.getItem("sm-offline-smoke")'), null);
+      assert.equal(await preview.win.webContents.executeJavaScript(`fetch('http://127.0.0.1:${port}/').then(() => false, () => true)`), true);
+      assert.equal(httpRequests, 1, 'preview leaked HTTP request');
+    } finally { preview.win.destroy(); }
     await selectPackage(actualRoot, actualStaged.sha256, keys.publicKey);
     runtime = await attachOfflineHttps({ session: ses, storeRoot: actualRoot, trustedPublicKey: keys.publicKey });
     await win.loadURL('https://smartmaktabtj.github.io/smartmaktab/?lang=tg');

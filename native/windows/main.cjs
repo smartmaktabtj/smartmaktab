@@ -4,6 +4,7 @@ const fsSync = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
 const { createOfflineImportController } = require('./offline-import.cjs');
+const { openOfflinePreview } = require('./offline-preview.cjs');
 const { publicKey: offlinePublicKey } = require('./offline-trust.cjs');
 
 const LIVE_HOST = 'smartmaktabtj.github.io';
@@ -228,6 +229,7 @@ function startDesktopApp() {
       // No import is enabled until a public key is pinned in the release build.
       const offlineImport = createOfflineImportController({
         dialog, storeRoot: path.join(app.getPath('userData'), 'offline-web-packages'), trustedPublicKey: offlinePublicKey,
+        preview: digest => openOfflinePreview({ BrowserWindow, session, storeRoot: path.join(app.getPath('userData'), 'offline-web-packages'), trustedPublicKey: offlinePublicKey, digest }),
       });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());

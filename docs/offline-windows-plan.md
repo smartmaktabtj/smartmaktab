@@ -18,3 +18,6 @@ Keep individual paid expiry and test locks; no schoolwide override or grace peri
 
 ## Verification before release
 Test real Android USB/MTP and supported Windows versions, clean first run, online and offline restart, import while disconnected, cancellation, full disk, corrupted/hostile archives, rollback, data preservation, multiple accounts, expiry, device limits and recovery. Existing signed Android and unsigned Windows release workflows remain separate. This plan does not claim that offline login, sync or update works today.
+
+## Explicit offline preview integration
+After verified import and a native confirmation, the Windows app can open the selected signed package in a separate ephemeral Electron session with no preload bridge, permission grants, downloads, shared account storage or external navigation. HTTPS is served from the reverified package and other network schemes are blocked by the experimental adapter. This is a preview only, not account access: the public key is not yet pinned, data is not retained, pairing and subscription enforcement are not implemented, and it cannot be used as a production offline cabinet. The normal online session is not modified. Tests use temporary keys; a real signed release and real-device verification remain required.

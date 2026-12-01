@@ -249,7 +249,11 @@ if(updMenu){
     const result=await globalThis.SmartMaktabWindows.stageOfflinePackage();
     if(result?.status==='cancelled')return;
     updStatusLine.hidden=false;
-    updStatusLine.textContent=result?.status==='staged'
+    updStatusLine.textContent=result?.status==='preview'
+     ?`Бастаи ${result.version} дар равзанаи озмоишии бе интернет кушода шуд. Воридшавӣ ҳоло омода нест.`
+     :result?.status==='preview_failed'
+     ?'Баста захира шуд, аммо равзанаи озмоишӣ кушода нашуд.'
+     :result?.status==='staged'
      ?`Бастаи ${result.version} санҷида ва захира шуд. Оғози офлайн ҳоло омода нест.`
      :'Баста захира нашуд. Файл ва имзои онро санҷед.';
    }catch{updStatusLine.hidden=false;updStatusLine.textContent='Қабули баста ноком шуд.';}

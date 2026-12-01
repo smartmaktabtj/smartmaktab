@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { stagePackage, readBounded } = require('./offline-package-store.cjs');
 const { MAX_PACKAGE_BYTES, MAX_SIGNATURE_BYTES } = require('./offline-package-signature.cjs');
 
-function createOfflineImportController({ dialog, storeRoot, trustedPublicKey }) {
+function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, preview = null }) {
   let busy = false;
   let key = null;
   try {
@@ -32,6 +32,18 @@ function createOfflineImportController({ dialog, storeRoot, trustedPublicKey }) 
       ]);
       await fs.mkdir(storeRoot, { recursive: true, mode: 0o700 });
       const info = await stagePackage(storeRoot, archive, signature, key);
+      if (preview) {
+        const choice = await dialog.showMessageBox(win, {
+          type: 'question', title: 'SmartMaktab — озмоиши офлайн',
+          message: 'Баста санҷида шуд. Равзанаи озмоишии бе интернет кушода шавад?',
+          detail: 'Ин ҳоло барномаи офлайнии пурра нест: воридшавӣ, обуна ва маълумоти шахсӣ дастрас нестанд. Маълумоти ин равзана пас аз пӯшидан нигоҳ дошта намешавад.',
+          buttons: ['Не', 'Кушодани озмоиш'], defaultId: 0, cancelId: 0,
+        });
+        if (choice.response === 1) {
+          try { await preview(info.sha256); return { status: 'preview', version: info.version, activated: false }; }
+          catch { return { status: 'preview_failed', version: info.version, activated: false }; }
+        }
+      }
       return { status: 'staged', version: info.version, alreadyPresent: info.alreadyPresent, activated: false };
     } catch {
       // Avoid leaking local paths or internal error details to renderer content.
