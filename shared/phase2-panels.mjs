@@ -63,6 +63,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
 }[ch]));
 
+// Shared typing indicator for all list-correction screens. The text remains
+// available to assistive technology; decorative dots animate only while busy.
+function aliyaListStatus(state) {
+  return `${esc(state.statusMsg)}${state.aliyaFixing ? '<span class="sm-aliya-list-dots" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}`;
+}
+
 function downloadBlob(bytesOrText, mime, filename) {
   try {
     const blob = new Blob([bytesOrText], { type: mime });
@@ -493,7 +499,7 @@ export function setupPhase2Panels(article, docs, school, views) {
               : esc(txt('Рӯйхат дар дилхоҳ вақт барои таҳрир омода аст — пас аз тағйирот «Захира кардан»-ро пахш кунед.', 'Список в любое время готов к редактированию — после правок нажмите «Сохранить».'))}
           </div>
           <div class="sm-stu-editor-actions">
-            <button type="button" class="button alt" id="smStuAliyaFixBtn" title="${esc(txt('Алия рӯйхатро аз рақами шиноснома ва хатоҳо пок карда, ному насаб, синф, санаи таваллуд ва ҷинсро ба тартиб медарорад', 'Алия очистит список от серий документов, исправит ФИО, класс, дату рождения и определит пол'))}">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>
+            <button type="button" class="button alt" id="smStuAliyaFixBtn" ${state.aliyaFixing ? 'disabled' : ''} title="${esc(txt('Алия рӯйхатро аз рақами шиноснома ва хатоҳо пок карда, ному насаб, синф, санаи таваллуд ва ҷинсро ба тартиб медарорад', 'Алия очистит список от серий документов, исправит ФИО, класс, дату рождения и определит пол'))}">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>
             ${state.hasUnsavedChanges ? `<button type="button" class="button alt" id="smStuDiscardDraftBtn">${esc(txt('Бекор кардани лоиҳа', 'Сбросить черновик'))}</button>` : ''}
             <button type="button" class="button" id="smStuSaveBtn">${smIcon('check', 15)}<span>${esc(txt('Захира кардан', 'Сохранить'))}</span></button>
           </div>
@@ -547,7 +553,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         <div class="sm-p2-actions">
           <button type="button" class="button alt" id="smStuExportCsv">${esc(txt('Боргирии Excel (.csv)', 'Скачать Excel (.csv)'))}</button>
           <button type="button" class="button alt" id="smStuExportDocx">${esc(txt('Боргирии Word (.docx)', 'Скачать Word (.docx)'))}</button>
-          <span id="smStuStatus" class="small" role="status">${esc(state.statusMsg)}</span>
+          <span id="smStuStatus" class="small sm-aliya-list-status" role="status" aria-live="polite" aria-busy="${state.aliyaFixing ? 'true' : 'false'}">${aliyaListStatus(state)}</span>
         </div>
         ${pendingStripsHtml}
         ${editorBarHtml}
@@ -622,7 +628,7 @@ export function setupPhase2Panels(article, docs, school, views) {
 
       const requestsHtml = `
         <p class="small">${esc(txt('Дар ин бахш дархостҳои воридшуда бо ному насаб ва вазифаи фиристонанда намоиш дода мешаванд.', 'Здесь показаны входящие заявки с ФИО и должностью отправителя.'))}</p>
-        <p id="smStuReqStatus" class="small" role="status">${esc(state.statusMsg)}</p>
+        <p id="smStuReqStatus" class="small sm-aliya-list-status" role="status" aria-live="polite" aria-busy="${state.aliyaFixing ? 'true' : 'false'}">${aliyaListStatus(state)}</p>
         ${state.requests.length ? state.requests.map(req => {
           const rowsArr = Array.isArray(req.rows_payload) ? req.rows_payload : [];
           const stCls = req.status === 'approved'
@@ -802,12 +808,13 @@ export function setupPhase2Panels(article, docs, school, views) {
       // Optional AI list cleanup via Aliya (only when user explicitly clicks button)
       panel.querySelector('#smStuAliyaFixBtn')?.addEventListener('click', async ev => {
         const btn = ev.currentTarget;
-        if (!ensureAliyaAccessForListFix(btn)) return;
+        if (state.aliyaFixing || !ensureAliyaAccessForListFix(btn)) return;
         const targetScope = state.classFilter
           ? state.workingRows.filter(r => String(r.class_code || '').toUpperCase() === state.classFilter)
           : state.workingRows;
         if (!targetScope.length) return;
         btn.disabled = true;
+        state.aliyaFixing = true;
         state.statusMsg = txt('Алия рӯйхатро таҳлил ва ислоҳ карда истодааст…', 'Алия проверяет и исправляет список…');
         renderStudents({ refresh: false, preserveWorking: true });
         try {
@@ -816,6 +823,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             kind: 'students',
             defaultClassCode: state.classFilter || state.defaultClass || '5А',
           });
+          if (!Array.isArray(cleaned) || !cleaned.length) throw new Error(txt('Алия натиҷа надод. Рӯйхат тағйир наёфт.', 'Алия не вернула результат. Список не изменён.'));
           if (Array.isArray(cleaned) && cleaned.length) {
             const normalizedCleaned = cleaned.map((r, idx) =>
               normalizeWorkingRow(r, {
@@ -843,6 +851,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         } catch (err) {
           state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
         }
+        state.aliyaFixing = false;
         await renderStudents({ refresh: false, preserveWorking: true });
       });
 
@@ -1217,9 +1226,9 @@ export function setupPhase2Panels(article, docs, school, views) {
         <div class="sm-p2-actions" style="margin-top:8px">
           <button type="button" class="button alt" id="smWkImportBtn">${smIcon('upload', 14)}<span>${esc(txt('Воридот аз Word/Excel (.docx, .xlsx, .csv)', 'Импорт списка учителей (.docx, .xlsx, .csv)'))}</span></button>
           <input id="smWkImportFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt" hidden>
-          ${state.rows.length ? `<button type="button" class="button alt" id="smWkAliyaFixBtn">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
+          ${state.rows.length ? `<button type="button" class="button alt" id="smWkAliyaFixBtn" ${state.aliyaFixing ? 'disabled' : ''}>${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
         </div>
-        <p id="smWkStatus" class="small" role="status">${esc(state.statusMsg)}</p>
+        <p id="smWkStatus" class="small sm-aliya-list-status" role="status" aria-live="polite" aria-busy="${state.aliyaFixing ? 'true' : 'false'}">${aliyaListStatus(state)}</p>
         <div class="table-scroll">
           <table>
             <thead><tr><th>${esc(txt('Омӯзгор', 'Учитель'))}</th><th>${esc(txt('Дараҷа', 'Категория'))}</th><th>${esc(txt('Фан ва синфҳо', 'Предмет и классы'))}</th><th>${esc(txt('Соат / Ставка', 'Часы / Ставка'))}</th><th>${esc(txt('Иловапулӣ', 'Доплаты'))}</th><th></th></tr></thead>
@@ -1300,8 +1309,9 @@ export function setupPhase2Panels(article, docs, school, views) {
       });
       panel.querySelector('#smWkAliyaFixBtn')?.addEventListener('click', async ev => {
         const btn = ev.currentTarget;
-        if (!ensureAliyaAccessForListFix(btn) || !state.rows.length) return;
+        if (state.aliyaFixing || !ensureAliyaAccessForListFix(btn) || !state.rows.length) return;
         btn.disabled = true;
+        state.aliyaFixing = true;
         state.statusMsg = txt('Алия рӯйхати омӯзгоронро таҳлил карда истодааст…', 'Алия проверяет список учителей…');
         await renderWorkload({ refresh: false });
         try {
@@ -1316,6 +1326,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             })),
             kind: 'teachers',
           });
+          if (!Array.isArray(cleaned) || !cleaned.length) throw new Error(txt('Алия натиҷа надод. Рӯйхат тағйир наёфт.', 'Алия не вернула результат. Список не изменён.'));
           if (Array.isArray(cleaned) && cleaned.length) {
             ++wkSeq;
             for (const t of cleaned) {
@@ -1335,6 +1346,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         } catch (err) {
           state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
         }
+        state.aliyaFixing = false;
         await renderWorkload({ refresh: false });
         if (canPayroll) renderPayroll({ refresh: true });
       });
@@ -1750,9 +1762,9 @@ export function setupPhase2Panels(article, docs, school, views) {
           <button type="button" class="button alt" id="smGrAddStudent">${esc(txt('+ Сатри хонанда', '+ Добавить строку'))}</button>
           <button type="button" class="button alt" id="smGrImportBtn">${smIcon('upload', 14)}<span>${esc(txt('Рӯйхат (.docx/.xlsx)', 'Список (.docx/.xlsx)'))}</span></button>
           <input id="smGrImportFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt" hidden>
-          ${state.rows.length ? `<button type="button" class="button alt" id="smGrAliyaFixBtn">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
+          ${state.rows.length ? `<button type="button" class="button alt" id="smGrAliyaFixBtn" ${state.aliyaFixing ? 'disabled' : ''}>${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
           <button type="button" class="button alt" id="smGrPrintBtn">${smIcon('printer', 15)}<span>${esc(txt('Чоп кардан', 'Печать'))}</span></button>
-          <span id="smGrStatus" class="small" role="status">${esc(state.statusMsg)}</span>
+          <span id="smGrStatus" class="small sm-aliya-list-status" role="status" aria-live="polite" aria-busy="${state.aliyaFixing ? 'true' : 'false'}">${aliyaListStatus(state)}</span>
         </div>
         <div class="table-scroll">
           <table>
@@ -1896,7 +1908,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             <button type="button" class="button alt" id="smRohAddStudentBtn">${smIcon('userPlus', 14)}<span>${esc(txt('Иловаи хонанда', 'Добавить ученика'))}</span></button>
             <button type="button" class="button alt" id="smRohImportBtn">${smIcon('upload', 14)}<span>${esc(txt('Рӯйхат аз ПК (.docx/.xlsx/.csv)', 'Список с ПК (.docx/.xlsx/.csv)'))}</span></button>
             <input id="smRohImportFile" type="file" accept=".docx,.xlsx,.csv,.tsv,.txt" hidden>
-            ${rohSummaryRows.length ? `<button type="button" class="button alt" id="smRohAliyaFixBtn">${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
+            ${rohSummaryRows.length ? `<button type="button" class="button alt" id="smRohAliyaFixBtn" ${state.aliyaFixing ? 'disabled' : ''}>${smIcon('sparkles', 14)}<span>${esc(txt('✦ Алия: ислоҳи рӯйхат', '✦ Алия: исправить список'))}</span></button>` : ''}
           </div>
         </div>
         <div>
@@ -1930,7 +1942,7 @@ export function setupPhase2Panels(article, docs, school, views) {
           <div class="sm-p2-actions">
             <button type="button" class="button" id="smRohSaveMatrixBtn">${smIcon('save', 15)}<span>${esc(txt('Сабти ҳамаи баҳоҳои синф', 'Сохранить все оценки класса'))}</span></button>
             <button type="button" class="button alt" id="smRohPrintBtn">${smIcon('printer', 15)}<span>${esc(txt('Чопи ҷадвали умумӣ', 'Печать сводной таблицы'))}</span></button>
-            <span id="smGrStatus" class="small" role="status">${esc(state.statusMsg)}</span>
+            <span id="smGrStatus" class="small sm-aliya-list-status" role="status" aria-live="polite" aria-busy="${state.aliyaFixing ? 'true' : 'false'}">${aliyaListStatus(state)}</span>
           </div>
           <div class="table-scroll">
             <table>
@@ -2138,10 +2150,11 @@ export function setupPhase2Panels(article, docs, school, views) {
       });
       panel.querySelector('#smGrAliyaFixBtn')?.addEventListener('click', async ev => {
         const btn = ev.currentTarget;
-        if (!ensureAliyaAccessForListFix(btn)) return;
+        if (state.aliyaFixing || !ensureAliyaAccessForListFix(btn)) return;
         const current = readRowsFromDom().filter(r => r.student_name);
         if (!current.length) return;
         btn.disabled = true;
+        state.aliyaFixing = true;
         state.statusMsg = txt('Алия ному насаби хонандагонро таҳлил карда истодааст…', 'Алия проверяет список учеников…');
         renderGrades({ refresh: false });
         try {
@@ -2150,6 +2163,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             kind: 'students',
             defaultClassCode: state.classCode,
           });
+          if (!Array.isArray(cleaned) || !cleaned.length) throw new Error(txt('Алия натиҷа надод. Рӯйхат тағйир наёфт.', 'Алия не вернула результат. Список не изменён.'));
           if (Array.isArray(cleaned) && cleaned.length) {
             state.rows = cleaned.map((cRow, idx) => ({
               ...(current[idx] || { current_grades: [], control_grades: [], grade: '', absent_hours: 0 }),
@@ -2161,6 +2175,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         } catch (err) {
           state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
         }
+        state.aliyaFixing = false;
         renderGrades({ refresh: false });
       });
       panel.querySelector('#smGrSaveBtn')?.addEventListener('click', async () => {
@@ -2261,8 +2276,9 @@ export function setupPhase2Panels(article, docs, school, views) {
       });
       panel.querySelector('#smRohAliyaFixBtn')?.addEventListener('click', async ev => {
         const btn = ev.currentTarget;
-        if (!ensureAliyaAccessForListFix(btn) || !rohSummaryRows.length) return;
+        if (state.aliyaFixing || !ensureAliyaAccessForListFix(btn) || !rohSummaryRows.length) return;
         btn.disabled = true;
+        state.aliyaFixing = true;
         state.statusMsg = txt('Алия рӯйхати синфро таҳлил карда истодааст…', 'Алия проверяет список класса…');
         renderGrades({ refresh: false });
         try {
@@ -2271,6 +2287,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             kind: 'students',
             defaultClassCode: state.classCode,
           });
+          if (!Array.isArray(cleaned) || !cleaned.length) throw new Error(txt('Алия натиҷа надод. Рӯйхат тағйир наёфт.', 'Алия не вернула результат. Список не изменён.'));
           if (Array.isArray(cleaned) && cleaned.length) {
             await persistClassStudents(
               cleaned.map(r => ({
@@ -2287,6 +2304,7 @@ export function setupPhase2Panels(article, docs, school, views) {
         } catch (err) {
           state.statusMsg = `${txt('Хатои Алия:', 'Ошибка Алии:')} ${err?.message || err}`;
         }
+        state.aliyaFixing = false;
         await renderGrades({ refresh: true });
       });
       panel.querySelectorAll('[data-roh-del-stu]').forEach(btn => {
