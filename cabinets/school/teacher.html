@@ -1015,13 +1015,13 @@ html.sm-reading-book header.top{display:none!important}
 
 /* A docked Aliya panel shares space with the cabinet; never cover its buttons. */
 @media(min-width:961px){
- .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-split-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(175px,.72fr);gap:8px}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-split-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(175px,.72fr)!important;gap:8px}
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-right-seg-tabs .sm-doc-tab{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 }
 @media(min-width:961px) and (max-width:1250px){
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .frame:has(>article[data-sm-screen=""]){display:block;overflow-y:auto}
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""]{display:block;overflow:visible}
- .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""] .sm-home-split-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""] .sm-home-split-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:start}
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-left-col{grid-column:1;grid-row:1 / span 2}
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-center-col{grid-column:2;grid-row:1}
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-right-col{grid-column:2;grid-row:2}
