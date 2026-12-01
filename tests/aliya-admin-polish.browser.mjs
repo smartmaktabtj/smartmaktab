@@ -305,14 +305,14 @@ test('Aliya AI fail-closed gate, PDF overpayment warning, Kitobkhona reader ifra
         const dock = document.querySelector('.sm-aliya-iframe-dialog.is-split').getBoundingClientRect();
         const center = document.querySelector('.sm-workspace-center').getBoundingClientRect();
         const grid = document.querySelector('#smHomeSplitGrid').getBoundingClientRect();
-        const buttons = [...document.querySelectorAll('#smHomeRightCol .sm-module-card, #smHomeRightCol .sm-shortcut')].map(e => {
+        const buttons = [...document.querySelectorAll('#smHomeRightCol .sm-module-card, #smHomeRightCol .sm-shortcut')].filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none').map(e => {
           const r = e.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width};
         });
         return {dockLeft:dock.left, centerRight:center.right, gridRight:grid.right, buttons};
       });
       assert.ok(boxes.centerRight <= boxes.dockLeft + 1, `workspace must end before Aliya at ${width}`);
       assert.ok(boxes.gridRight <= boxes.centerRight + 1, `home grid must not overflow workspace at ${width}`);
-      assert.ok(boxes.buttons.length && boxes.buttons.every(b => b.width > 100 && b.right <= boxes.dockLeft + 1), `module buttons must remain outside Aliya at ${width}`);
+      assert.ok(boxes.buttons.length && boxes.buttons.every(b => b.width > 100 && b.right <= boxes.dockLeft + 1), `module buttons must remain outside Aliya at ${width}: ${JSON.stringify(boxes)}`);
     }
     await paidPage.setViewportSize({ width: 1280, height: 800 });
     await paidPage.screenshot({ path: `${SHOT_DIR}/aliya-hub-modal.png` });
@@ -965,6 +965,7 @@ test('Stage 5: cabinet pre-boot splash, collapsed profile accordions + language 
     assert.ok(langCheckCount >= 4, 'profLangsGroup must render language checkboxes');
 
     await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('.sm-prof-lang-pill')[1]).backgroundColor === 'rgb(27, 48, 39)');
     const pillStyle = await page.locator('.sm-prof-lang-pill').nth(1).evaluate(el => {
       const st = getComputedStyle(el); return { color:st.color, background:st.backgroundColor };
     });
