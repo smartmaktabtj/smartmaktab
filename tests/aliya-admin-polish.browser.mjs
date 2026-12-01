@@ -588,7 +588,7 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     assert.equal(deviceResetCalls.length, 1);
     await page.locator('#roleModalResetDevBtn').click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
-    await page.waitForFunction(() => /сохранено|захира/i.test(document.getElementById('roleFormStatus')?.textContent || ''));
+    await page.waitForFunction(() => /сохранен|сабт/i.test(document.getElementById('roleFormStatus')?.textContent || ''));
     assert.equal(deviceResetCalls.length, 2);
     assert.equal(deviceResetCalls[1].p_user_id, paidId);
     assert.equal(deviceResetCalls[1].p_org_id, orgId);
