@@ -184,6 +184,7 @@ const copy = {
     docCatalogTreeTitle: 'Дарахти қолабҳои мавҷуда (Категория → Зеркатегория → Файлҳо)',
     orgsHint: 'Муассисаҳоро ҷустуҷӯ кунед ё сохтори онҳоро бинед.',
     orgEditorTitle: 'Илова ё таҳрири муассиса',
+    removeMembership: 'Ҷудо аз муассиса',
     subscriptionControlTitle: 'Санҷиш ва муҳлати обуна',
     subscriptionExpiryLabel: 'Сана ва вақти воқеии анҷом',
     subscriptionExpiryHint: 'Вақти Тоҷикистон (UTC+5). Ин муҳлати воқеии обунаро тағйир медиҳад.',
@@ -470,6 +471,7 @@ const copy = {
     docCatalogTreeTitle: 'Дерево каталога (Категория → Подкатегория → Файлы)',
     orgsHint: 'Найдите учреждение или просмотрите его структуру.',
     orgEditorTitle: 'Добавить или изменить учреждение',
+    removeMembership: 'Открепить от учреждения',
     subscriptionControlTitle: 'Тест и срок подписки',
     subscriptionExpiryLabel: 'Реальные дата и время окончания',
     subscriptionExpiryHint: 'Время Таджикистана (UTC+5). Это меняет реальный срок подписки.',
@@ -1173,7 +1175,7 @@ async function refreshAll() {
         ? client.adminListBlacklist().catch(() => [])
         : Promise.resolve([]),
       canRoles
-        ? client.select('user_device_sessions', 'select=id,user_id,organization_id,device_id,device_kind,device_label,is_active,first_seen_at,last_seen_at&order=last_seen_at.desc').catch(() => [])
+        ? client.select('user_device_sessions', 'select=id,user_id,organization_id,device_id,device_kind,device_label,is_active,first_seen_at,last_seen_at&order=last_seen_at.desc')
         : Promise.resolve([]),
       canVerif ? client.getPendingAccountVerifications(null).catch(() => []) : Promise.resolve([]),
       client.getTajikistanLocations().catch(() => []),
@@ -1218,7 +1220,7 @@ async function refreshAll() {
     renderTables();
     if (canDocs) await docsPanel?.refresh?.();
   } catch (err) {
-    setStatus(err.message, 'error');
+    setStatus(formatActionError(err), 'error');
   }
 }
 
@@ -1469,6 +1471,7 @@ function syncRoleEditorModeUi() {
   const modalTitle = $('roleModalTitle');
   const resetPassBtn = $('roleModalResetPassBtn');
   const resetDevBtn = $('roleModalResetDevBtn');
+  const removeMembershipBtn = $('roleModalRemoveMembershipBtn');
   const deleteUserBtn = $('roleDeleteUserBtn');
 
   if (selectedRoleUser) {
@@ -1487,6 +1490,7 @@ function syncRoleEditorModeUi() {
     const isSelfAdmin = Boolean(currentAdminUserId && selectedRoleUser.userId === currentAdminUserId);
     if (resetPassBtn) resetPassBtn.hidden = false;
     if (resetDevBtn) resetDevBtn.hidden = !selectedRoleUser.orgId;
+    if (removeMembershipBtn) removeMembershipBtn.hidden = !selectedRoleUser.membershipId;
     if (deleteUserBtn) deleteUserBtn.hidden = isSelfAdmin;
 
     const mem = selectedRoleUser.membershipId
@@ -1545,6 +1549,7 @@ function syncRoleEditorModeUi() {
     if (modalTitle) modalTitle.textContent = t('modalCreateTitle');
     if (resetPassBtn) resetPassBtn.hidden = true;
     if (resetDevBtn) resetDevBtn.hidden = true;
+    if (removeMembershipBtn) removeMembershipBtn.hidden = true;
     if (deleteUserBtn) deleteUserBtn.hidden = true;
     if (subHint) subHint.textContent = t('selectUserHint');
   }
@@ -2251,77 +2256,6 @@ function renderTables() {
     editUserBtn.addEventListener('click', () => selectUserForPermissions(u, m, { openModal: true }));
     wrap.append(editUserBtn);
 
-    if (m) {
-      const resetDevBtn = document.createElement('button');
-      resetDevBtn.type = 'button';
-      resetDevBtn.className = 'btn alt sm';
-      resetDevBtn.textContent = t('resetDevices');
-      resetDevBtn.addEventListener('click', async () => {
-        resetDevBtn.disabled = true;
-        try {
-          await client.adminResetUserDevices({ p_user_id: m.user_id, p_org_id: m.organization_id, p_device_id: null });
-          setStatus(t('saved'));
-          await refreshAll();
-        } catch (err) {
-          setStatus(err.message, 'error');
-          resetDevBtn.disabled = false;
-        }
-      });
-
-      const resetBtn = document.createElement('button');
-      resetBtn.type = 'button';
-      resetBtn.className = 'btn alt sm';
-      resetBtn.textContent = t('resetPassword');
-      resetBtn.addEventListener('click', async () => {
-        resetBtn.disabled = true;
-        try {
-          const res = await client.adminUsers({ action: 'reset_password', user_id: m.user_id });
-          showIssuedCredentials({
-            ...res,
-            organization_id: m.organization_id,
-            primary_position: m.primary_position,
-            extra_positions: m.extra_positions,
-            max_devices: m.max_devices,
-          });
-          setStatus(t('saved'));
-        } catch (err) {
-          setStatus(err.message, 'error');
-        } finally {
-          resetBtn.disabled = false;
-        }
-      });
-
-      const rm = document.createElement('button');
-      rm.type = 'button';
-      rm.className = 'btn alt sm';
-      rm.textContent = t('remove');
-      rm.addEventListener('click', async () => {
-        rm.disabled = true;
-        try {
-          await client.adminRemoveMembership(m.id);
-          if (selectedRoleUser?.membershipId === m.id) {
-            selectedRoleUser.membershipId = null;
-          }
-          setStatus(t('saved'));
-          await refreshAll();
-        } catch (err) {
-          setStatus(err.message, 'error');
-          rm.disabled = false;
-        }
-      });
-      wrap.append(resetDevBtn, resetBtn, rm);
-    }
-
-    if (!currentAdminUserId || u.id !== currentAdminUserId) {
-      const delUserBtn = document.createElement('button');
-      delUserBtn.type = 'button';
-      delUserBtn.className = 'btn danger sm';
-      delUserBtn.textContent = t('deleteUserShort');
-      delUserBtn.title = t('deleteUserAccount');
-      delUserBtn.addEventListener('click', () => confirmAndDeleteUser(u));
-      wrap.append(delUserBtn);
-    }
-
     td4.append(wrap);
     tr.append(td1, td2, td3, td4);
     return tr;
@@ -2350,13 +2284,17 @@ function renderTables() {
     unlinkBtn.className = 'btn alt sm';
     unlinkBtn.textContent = t('unlinkDevice');
     unlinkBtn.addEventListener('click', async () => {
+      const ok = await smConfirm({ title: t('unlinkDevice'),
+        message: lang === 'ru' ? 'Отключить это устройство?' : 'Ин дастгоҳ ҷудо карда шавад?',
+        confirmLabel: t('unlinkDevice'), cancelLabel: t('cancelBtn') });
+      if (!ok) return;
       setBtnLoading(unlinkBtn, true);
       try {
         await client.adminResetUserDevices({ p_user_id: d.user_id, p_org_id: d.organization_id, p_device_id: d.device_id });
         setStatus(t('saved'));
         await refreshAll();
       } catch (err) {
-        setStatus(err.message, 'error');
+        setStatus(formatDeviceActionError(err), 'error');
         setBtnLoading(unlinkBtn, false);
       }
     });
@@ -3421,6 +3359,12 @@ $('roleModalResetPassBtn')?.addEventListener('click', async () => {
 });
 $('roleModalResetDevBtn')?.addEventListener('click', async () => {
   if (!selectedRoleUser?.userId || !selectedRoleUser?.orgId) return;
+  const ok = await smConfirm({
+    title: t('resetDevices'),
+    message: lang === 'ru' ? 'Отключить все устройства этого пользователя в выбранном учреждении?' : 'Ҳамаи дастгоҳҳои ин корбар дар муассисаи интихобшуда ҷудо карда шаванд?',
+    confirmLabel: t('resetDevices'), cancelLabel: t('cancelBtn'),
+  });
+  if (!ok) return;
   const btn = $('roleModalResetDevBtn');
   if (btn) btn.disabled = true;
   setRoleFormStatus('');
@@ -3434,13 +3378,40 @@ $('roleModalResetDevBtn')?.addEventListener('click', async () => {
     setRoleFormStatus(t('saved'));
     await refreshAll();
   } catch (err) {
-    const msg = err?.message || 'Reset devices failed';
+    const msg = formatDeviceActionError(err);
     setRoleFormStatus(msg, 'error');
     setStatus(msg, 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
 });
+function formatDeviceActionError(err) {
+  if (/failed to fetch|networkerror|load failed/i.test(String(err?.message || ''))) {
+    return lang === 'ru'
+      ? 'Нет ответа от сервера. Операция могла выполниться: обновите список устройств перед повторной попыткой.'
+      : 'Аз сервер ҷавоб наомад. Амалиёт шояд иҷро шуд: пеш аз кӯшиши такрорӣ рӯйхати дастгоҳҳоро нав кунед.';
+  }
+  return formatActionError(err);
+}
+
+$('roleModalRemoveMembershipBtn')?.addEventListener('click', async () => {
+  const mem = selectedSubscriptionMembership();
+  if (!mem) return;
+  const ok = await smConfirm({
+    title: t('removeMembership'),
+    message: lang === 'ru' ? 'Открепить пользователя от этого учреждения? Его доступ и подписка в нём будут удалены.' : 'Корбар аз ин муассиса ҷудо карда шавад? Дастрасӣ ва обунаи ӯ дар ин муассиса нест мешаванд.',
+    confirmLabel: t('removeMembership'), cancelLabel: t('cancelBtn'), danger: true,
+  });
+  if (!ok) return;
+  const btn = $('roleModalRemoveMembershipBtn'); btn.disabled = true;
+  try {
+    await client.adminRemoveMembership(mem.id);
+    selectedRoleUser.membershipId = null; selectedRoleUser.orgId = null;
+    await refreshAll(); setRoleFormStatus(t('saved'));
+  } catch (err) { setRoleFormStatus(formatDeviceActionError(err), 'error'); }
+  finally { btn.disabled = false; }
+});
+
 $('roleDeleteUserBtn')?.addEventListener('click', () => {
   if (!selectedRoleUser?.userId) return;
   const u = userById(selectedRoleUser.userId) || {

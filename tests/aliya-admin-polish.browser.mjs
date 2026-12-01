@@ -402,6 +402,7 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     const capturedAssignCalls = [];
     const capturedDeleteCalls = [];
     const subscriptionCalls = [];
+    const deviceResetCalls = [];
 
     await page.route('https://*.supabase.co/**', async route => {
       const url = route.request().url();
@@ -415,6 +416,11 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
           headers,
           body: JSON.stringify({ is_super_admin: true, is_admin_manager: false, user_id: paidId, login_name: 'super_admin' }),
         });
+      }
+      if (url.includes('/rpc/admin_reset_user_devices')) {
+        deviceResetCalls.push(JSON.parse(route.request().postData() || '{}'));
+        if (deviceResetCalls.length === 1) return route.abort('failed');
+        return route.fulfill({ status: 200, headers, body: JSON.stringify(1) });
       }
       if (url.includes('/rpc/admin_control_personal_subscription')) {
         const body = JSON.parse(route.request().postData() || '{}');
@@ -574,6 +580,19 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#roleDeleteUserBtn').isHidden(), true);
     assert.match(await page.locator('#rolesTbody tr', { hasText: 'paid_director' }).innerText(), /МТМУ/);
+    assert.equal(await page.locator('#rolesTbody tr', { hasText: 'paid_director' }).locator('button').count(), 2);
+    assert.equal(await page.locator('#roleModalRemoveMembershipBtn').isVisible(), true);
+    await page.locator('#roleModalResetDevBtn').click();
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
+    await page.waitForFunction(() => /Операция могла выполниться/.test(document.getElementById('roleFormStatus')?.textContent || ''));
+    assert.equal(deviceResetCalls.length, 1);
+    await page.locator('#roleModalResetDevBtn').click();
+    await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
+    await page.waitForFunction(() => /сохранено|захира/i.test(document.getElementById('roleFormStatus')?.textContent || ''));
+    assert.equal(deviceResetCalls.length, 2);
+    assert.equal(deviceResetCalls[1].p_user_id, paidId);
+    assert.equal(deviceResetCalls[1].p_org_id, orgId);
+    assert.equal(deviceResetCalls[1].p_device_id, null);
     const oldExpiry = membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at;
     await page.locator('#roleTestSubscriptionBtn').click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
