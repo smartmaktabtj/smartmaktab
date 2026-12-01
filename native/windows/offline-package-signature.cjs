@@ -44,7 +44,7 @@ async function signPackage(file, privateKeyPem) {
   };
 }
 
-async function verifyPackage(file, signatureBytes, trustedPublicKeyPem) {
+function verifyDigest(digest, signatureBytes, trustedPublicKeyPem) {
   const input = Buffer.isBuffer(signatureBytes) ? signatureBytes : Buffer.from(signatureBytes);
   if (input.length < 1 || input.length > MAX_SIGNATURE_BYTES) throw new Error('Invalid signature size');
   let envelope;
@@ -58,7 +58,6 @@ async function verifyPackage(file, signatureBytes, trustedPublicKeyPem) {
   }
   const key = crypto.createPublicKey(trustedPublicKeyPem);
   if (key.asymmetricKeyType !== 'ed25519' || keyId(key) !== envelope.keyId) throw new Error('Untrusted signing key');
-  const digest = await packageDigest(file);
   if (!crypto.timingSafeEqual(digest, Buffer.from(envelope.sha256, 'hex'))) throw new Error('Package digest mismatch');
   const signature = Buffer.from(envelope.signature, 'base64');
   if (signature.length !== 64 || signature.toString('base64') !== envelope.signature || !crypto.verify(null, signatureInput(digest), key, signature)) {
@@ -67,4 +66,13 @@ async function verifyPackage(file, signatureBytes, trustedPublicKeyPem) {
   return { sha256: envelope.sha256, keyId: envelope.keyId };
 }
 
-module.exports = { signPackage, verifyPackage, MAX_PACKAGE_BYTES, MAX_SIGNATURE_BYTES };
+async function verifyPackage(file, signatureBytes, trustedPublicKeyPem) {
+  return verifyDigest(await packageDigest(file), signatureBytes, trustedPublicKeyPem);
+}
+
+function verifyPackageBytes(bytes, signatureBytes, trustedPublicKeyPem) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_PACKAGE_BYTES) throw new Error('Invalid package size');
+  return verifyDigest(crypto.createHash('sha256').update(bytes).digest(), signatureBytes, trustedPublicKeyPem);
+}
+
+module.exports = { signPackage, verifyPackage, verifyPackageBytes, MAX_PACKAGE_BYTES, MAX_SIGNATURE_BYTES };
