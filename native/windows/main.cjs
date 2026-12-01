@@ -108,6 +108,9 @@ function fetchGithubReleasesJson() {
 }
 
 let mainWindow = null;
+let offlineImport = null;
+const offlineStoreRoot = () => path.join(app.getPath('userData'), 'offline-web-packages');
+const launchOfflinePreview = digest => openOfflinePreview({ BrowserWindow, session, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey, digest });
 
 function create() {
   const win = new BrowserWindow({
@@ -149,17 +152,46 @@ function create() {
   win.webContents.on('did-fail-load', (_event, errorCode, errorDesc, validatedURL, isMainFrame) => {
     logStartupError('did-fail-load', `${errorCode} ${errorDesc} (${validatedURL})`);
     if (!isMainFrame || errorCode === -3 || win.isDestroyed()) return;
+    const showLoadError = () => {
+    if (win.isDestroyed()) return;
+    const available = offlineImport?.status().available === true;
     void dialog.showMessageBox(win, {
-      type: 'error',
-      title: 'SmartMaktab',
-      buttons: ['Боз кӯшиш кардан', 'Пӯшидан'],
-      defaultId: 0,
-      cancelId: 1,
+      type: 'error', title: 'SmartMaktab',
+      buttons: available
+        ? ['Боз кӯшиш кардан', 'Қабули бастаи офлайн', 'Озмоиши бастаи захирашуда', 'Пӯшидан']
+        : ['Боз кӯшиш кардан', 'Пӯшидан'],
+      defaultId: 0, cancelId: available ? 3 : 1,
       message: 'Пайвасти интернет нест ё саҳифа кушода нашуд.',
-    }).then(r => {
-      if (r.response === 0 && !win.isDestroyed()) void win.loadURL(LIVE_HOME);
-      else if (r.response === 1 && !win.isDestroyed()) win.close();
-    }).catch(() => {});
+      detail: available ? 'Ҳолати офлайн ҳоло танҳо озмоиш аст: воридшавӣ ва маълумоти шахсӣ дастрас нестанд.' : '',
+    }).then(async r => {
+      if (win.isDestroyed()) return;
+      if (r.response === 0) { void win.loadURL(LIVE_HOME); return; }
+      if (available && r.response === 1) {
+        const result = await offlineImport.run(win);
+        if (result.status === 'preview') { win.close(); return; }
+        if (result.status !== 'cancelled') {
+          await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Баста захира шуд. Барои озмоиш боз кӯшиш кунед.' : 'Баста ё озмоиш дастрас нест.' });
+        }
+        showLoadError();
+        return;
+      }
+      if (available && r.response === 2) {
+        const confirm = await dialog.showMessageBox(win, {
+          type: 'question', message: 'Озмоиши бастаи захирашуда кушода шавад?',
+          detail: 'Воридшавӣ ва маълумоти шахсӣ ҳоло дастрас нестанд; маълумоти озмоиш пас аз пӯшидан нигоҳ дошта намешавад.',
+          buttons: ['Не', 'Кушодан'], defaultId: 0, cancelId: 0,
+        });
+        if (confirm.response === 1) {
+          try { await launchOfflinePreview(); win.close(); return; }
+          catch { await dialog.showMessageBox(win, { type: 'error', message: 'Бастаи тасдиқшуда ёфт нашуд ё кушода нашуд. Аввал онро қабул кунед.' }); }
+        }
+        showLoadError();
+        return;
+      }
+      win.close();
+    }).catch(err => logStartupError('offline-load-dialog', err));
+    };
+    showLoadError();
   });
   win.webContents.on('render-process-gone', (_event, details) => {
     logStartupError('render-process-gone', JSON.stringify(details));
@@ -227,9 +259,9 @@ function startDesktopApp() {
       });
 
       // No import is enabled until a public key is pinned in the release build.
-      const offlineImport = createOfflineImportController({
-        dialog, storeRoot: path.join(app.getPath('userData'), 'offline-web-packages'), trustedPublicKey: offlinePublicKey,
-        preview: digest => openOfflinePreview({ BrowserWindow, session, storeRoot: path.join(app.getPath('userData'), 'offline-web-packages'), trustedPublicKey: offlinePublicKey, digest }),
+      offlineImport = createOfflineImportController({
+        dialog, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey,
+        preview: launchOfflinePreview,
       });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());

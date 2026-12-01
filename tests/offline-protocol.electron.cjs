@@ -79,6 +79,9 @@ with zipfile.ZipFile(sys.argv[1],'w') as z: z.writestr('manifest.json',json.dump
       assert.equal(await preview.win.webContents.executeJavaScript(`fetch('http://127.0.0.1:${port}/').then(() => false, () => true)`), true);
       assert.equal(httpRequests, 1, 'preview leaked HTTP request');
     } finally { preview.win.destroy(); }
+    const reopened = await openOfflinePreview({ BrowserWindow, session, storeRoot: actualRoot, trustedPublicKey: keys.publicKey });
+    try { assert.equal(await reopened.win.webContents.executeJavaScript('!!document.querySelector("#loginForm")'), true); }
+    finally { reopened.win.destroy(); }
     await selectPackage(actualRoot, actualStaged.sha256, keys.publicKey);
     runtime = await attachOfflineHttps({ session: ses, storeRoot: actualRoot, trustedPublicKey: keys.publicKey });
     await win.loadURL('https://smartmaktabtj.github.io/smartmaktab/?lang=tg');

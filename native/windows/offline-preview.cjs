@@ -9,7 +9,7 @@ const HOME = 'https://smartmaktabtj.github.io/smartmaktab/';
 async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPublicKey, digest }) {
   // Selection and attachment both re-authenticate stored bytes. Never load a
   // renderer or touch the ordinary online session if either step fails.
-  await selectPackage(storeRoot, digest, trustedPublicKey);
+  if (digest) await selectPackage(storeRoot, digest, trustedPublicKey);
   const ses = session.fromPartition(`sm-offline-preview-${crypto.randomBytes(16).toString('hex')}`, { cache: false });
   ses.setPermissionCheckHandler(() => false);
   ses.setPermissionRequestHandler((_wc, _permission, respond) => respond(false));
