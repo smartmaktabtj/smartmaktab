@@ -332,3 +332,23 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
     await browser.close();
   }
 });
+
+// A cloud cabinet URL must not open the profile just because browser session
+// or profile data has not yet been restored. This does not grant cloud access.
+test('cloud school URL stays on Home across reloads without cached session or profile', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ serviceWorkers: 'block' });
+    await page.goto(`${host}/cabinets/school/director.html?school=f36681e9-693f-4d9d-9dff-44ad8eb6676e&lang=tg`);
+    for (let i = 0; i < 3; i++) {
+      await page.locator('#smHomeSplitGrid').waitFor();
+      assert.equal(await page.locator('article[data-sm-screen]').getAttribute('data-sm-screen'), '');
+      assert.equal(await page.locator('#workspaceSettings').isHidden(), true);
+      if (i < 2) await page.reload();
+    }
+    await page.locator('#workspaceSettingsToggle').click();
+    assert.equal(await page.locator('#workspaceSettings').isVisible(), true);
+  } finally {
+    await browser.close();
+  }
+});

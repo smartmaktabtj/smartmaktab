@@ -21,8 +21,8 @@ test('Stage 10: Director refresh splash guard, empty-by-default Китобҳои
   assert.match(directorHtml, /window\.addEventListener\("load",done,\{once:true\}\)/);
 
   // 2. Cloud UUID refresh stays configured on Home (never drops to Анкета директора)
-  assert.match(cabinetsJs, /hasCloudSchoolSession/);
-  assert.match(cabinetsJs, /configured:\(!!workspace\|\|hasCloudSchoolSession\)&&!!selectedDemoSchool/);
+  assert.match(cabinetsJs, /hasSelectedCloudSchool/);
+  assert.match(cabinetsJs, /configured:\(!!workspace\|\|hasSelectedCloudSchool\)&&!!selectedDemoSchool/);
 
   // 3. Non-teacher Китобҳои дарсии ман reads only user-selected kk_my_books_v1, never allSchoolBooks()
   assert.doesNotMatch(workspacePageJs, /allSchoolBooks/);

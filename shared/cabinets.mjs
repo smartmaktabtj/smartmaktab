@@ -255,6 +255,9 @@ if(offlineViewer){
   event.preventDefault();openCabinetView(url);
  });
 }
-const hasCloudSchoolSession=Boolean(selectedDemoSchool&&isUuid(selectedDemoSchool.id)&&(persistentStore.getItem('smartmaktab.cloud.session.v1')||savedProf?.organizationId===selectedDemoSchool.id));
-setupWorkspace({configured:(!!workspace||hasCloudSchoolSession)&&!!selectedDemoSchool,school:()=>selectedDemoSchool});
+// A selected cloud school in the cabinet URL is enough to open Home. Session and
+// profile hydration can happen later (or be unavailable on a reload); this is
+// only a navigation decision, not an authorization check.
+const hasSelectedCloudSchool=Boolean(selectedDemoSchool&&isUuid(selectedDemoSchool.id));
+setupWorkspace({configured:(!!workspace||hasSelectedCloudSchool)&&!!selectedDemoSchool,school:()=>selectedDemoSchool});
 applyLanguage(); readHash();
