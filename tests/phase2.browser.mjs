@@ -738,3 +738,36 @@ test('Phase 2 browser: Роҳбари синф (class-teacher) adds/imports stud
   }
 });
 
+
+test('student imports use document classes instead of the selected class and keep them through Aliya', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: {width:1280,height:800}, serviceWorkers:'block' });
+    await page.route('https://*.supabase.co/**', route => route.abort());
+    await page.goto(`${base}/cabinets/school/director.html?school=demo-a&lang=tg`);
+    await homeView(page);
+    await page.locator('[data-open-phase2="smStudentsPanel"]').click();
+    await page.locator('#smStuFile').setInputFiles({name:'first.csv',mimeType:'text/csv',buffer:Buffer.from('Ному насаб,Синф\nНазаров Али,5А\n')});
+    await page.locator('[data-cls-pick="5А"]').click();
+    // Although 5А is selected, each class comes from the uploaded file.
+    await page.locator('#smStuFile').setInputFiles({name:'mixed.csv',mimeType:'text/csv',buffer:Buffer.from('Ному насаб,Синф\nАлиев Беҳрӯз,7Б\nСаидова Мадина,9А\n')});
+    await page.waitForFunction(() => document.querySelectorAll('[data-stu-field="class_code"]').length === 3);
+    let classes=await page.locator('[data-stu-field="class_code"]').evaluateAll(nodes=>nodes.map(n=>n.value).sort());
+    assert.deepEqual(classes,['5А','7Б','9А']);
+    await page.evaluate(() => {const p=JSON.parse(localStorage.getItem('smartmaktab.profile.v1')||'{}');p.isSuperAdmin=true;localStorage.setItem('smartmaktab.profile.v1',JSON.stringify(p));});
+    await page.route('https://sharipovip-aliya-gateway.hf.space/v1/chat', async route => {
+      const req=route.request().postDataJSON();
+      const rows=JSON.parse(req.messages[1].content);
+      const reply=rows.map(r=>({...r,class_code:'5А'})).reverse();
+      await route.fulfill({contentType:'application/json',body:JSON.stringify({reply:JSON.stringify(reply)})});
+    });
+    await page.locator('#smStuAliyaFixBtn').click();
+    await page.waitForFunction(() => /сатрро ислоҳ кард/.test(document.querySelector('#smStuStatus')?.textContent||''));
+    classes=await page.locator('[data-stu-field="class_code"]').evaluateAll(nodes=>nodes.map(n=>n.value).sort());
+    assert.deepEqual(classes,['5А','7Б','9А']);
+    await page.locator('#smStuSaveBtn').click();
+    await page.waitForFunction(() => /захира шуд/i.test(document.querySelector('#smStuStatus')?.textContent||''));
+    const stored=await page.evaluate(()=>JSON.parse(localStorage.getItem('smartmaktab.phase2.students.demo-a')||'[]'));
+    assert.deepEqual(stored.map(x=>x.class_code).sort(),['5А','7Б','9А']);
+  } finally { await browser.close(); }
+});
