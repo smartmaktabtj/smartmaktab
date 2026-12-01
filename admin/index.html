@@ -38,7 +38,6 @@
           <span>SmartMaktab Control Center</span>
         </span>
         <h2 data-t="loginTitle"></h2>
-        <p class="adm-meta"><strong data-t="projectInfo"></strong>: <code id="projectEndpoint"></code></p>
       </div>
       <form id="admLoginForm" class="adm-login-form" autocomplete="off">
         <label class="adm-field">
@@ -97,6 +96,8 @@
           <section class="adm-card" data-pane="orgs">
             <h2 data-t="tabOrgs"></h2>
             <p class="adm-hint" data-t="orgsHint"></p>
+            <details id="orgEditorBox" class="adm-tree-box adm-org-editor">
+              <summary data-t="orgEditorTitle"></summary>
             <div id="orgEditBanner" class="adm-edit-banner" hidden>
               <span id="orgEditLabel"></span>
               <button id="orgCancelEdit" type="button" class="btn alt sm" data-t="cancelEdit"></button>
@@ -155,6 +156,7 @@
                 <button type="submit" class="btn" data-t="save"></button>
               </div>
             </form>
+            </details>
 
             <div class="adm-filters">
               <label class="adm-field"><span data-t="filterRegion"></span><select id="filterRegion"></select></label>
@@ -169,7 +171,7 @@
               </label>
               <label class="adm-field"><span data-t="filterSearch"></span><input id="filterSearch" type="search" maxlength="80"></label>
             </div>
-            <details id="orgHierarchyBox" class="adm-tree-box" open>
+            <details id="orgHierarchyBox" class="adm-tree-box">
               <summary data-t="hierarchyTitle"></summary>
               <div id="orgHierarchyTree" class="adm-tree"></div>
             </details>

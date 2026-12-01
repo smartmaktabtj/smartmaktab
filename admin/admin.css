@@ -1225,3 +1225,19 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
 }
 
 [hidden] { display: none !important; }
+
+/* Keep the institution list calm; secondary actions expand in the row. */
+.adm-org-editor > form, .adm-org-editor > .adm-edit-banner { margin-top: 12px; }
+.adm-org-actions { min-width: 115px; }
+.adm-org-actions > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 650;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-alt);
+}
+.adm-org-actions-list { display: grid; gap: 5px; margin-top: 6px; }
+.adm-org-actions-list .btn { justify-content: flex-start; text-align: left; }
+.adm-org-actions > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
