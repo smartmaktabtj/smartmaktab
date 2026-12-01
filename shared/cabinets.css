@@ -1018,3 +1018,12 @@ html.sm-reading-book header.top{display:none!important}
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""] .sm-home-right-col{height:auto;overflow:visible}
  .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-left-col>section{min-height:480px!important}
 }
+
+/* Bulk corrections stay in the draft until the user saves the registry. */
+.sm-stu-bulk{padding:12px 14px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface-alt,#f6faf7)}
+.sm-stu-bulk p{margin:5px 0;color:var(--muted)}
+.sm-stu-bulk-controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.sm-stu-bulk-controls label{display:grid;gap:4px;font-size:.82rem;font-weight:650;min-width:120px}
+.sm-stu-bulk-controls input,.sm-stu-bulk-controls select{min-height:38px;max-width:220px;border:1px solid var(--line);border-radius:8px;background:var(--paper,#fff);color:var(--ink);padding:6px 9px;font:inherit}
+[data-theme="dark"] .sm-stu-bulk{background:#192822;border-color:#355245}
+[data-theme="dark"] .sm-stu-bulk-controls input,[data-theme="dark"] .sm-stu-bulk-controls select{background:#14221c;color:#ebf6ef}
