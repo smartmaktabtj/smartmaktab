@@ -161,7 +161,9 @@ function normalizeHeaderField(raw) {
 }
 
 export function normalizeClassCode(raw, fallback = '') {
-  const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  const s = String(raw || '').trim().toUpperCase()
+    .replace(/^(?:СИНФИ?|КЛАСС[АЕ]?|CLASS|GRADE)\s*[:№-]?\s*/u, '')
+    .replace(/\s*(?:-?СИНФ|КЛАСС)\s*$/u, '').replace(/\s+/g, '');
   const m = s.match(/^(1[01]|[1-9])[-–"«]?([А-ЯЁA-ZҲҚҒҶӮӢ])?["»]?$/u);
   if (!m) return fallback;
   const grade = m[1];
@@ -252,22 +254,29 @@ export function parseDocxMatrix(buffer) {
   if (!docXmlBytes) throw new Error('docx document.xml not found');
   const xml = strFromU8(docXmlBytes);
 
-  const tables = xml.match(/<w:tbl\b[\s\S]*?<\/w:tbl>/g) || [];
-  if (tables.length > 0) {
+  // Preserve class headings outside Word tables, in document order. Dropping
+  // those paragraphs made every table fall back to the selected UI class.
+  const blocks = xml.match(/<w:tbl\b[\s\S]*?<\/w:tbl>|<w:p\b[\s\S]*?<\/w:p>/g) || [];
+  const hasTables = blocks.some(block => /^<w:tbl\b/.test(block));
+  if (hasTables) {
     const rows = [];
-    for (const tbl of tables) {
-      const trMatches = tbl.match(/<w:tr\b[\s\S]*?<\/w:tr>/g) || [];
+    for (const block of blocks) {
+      if (!/^<w:tbl\b/.test(block)) {
+        const title = (block.match(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g) || [])
+          .map(t => decodeXmlEntities(t.replace(/^<w:t[^>]*>/, '').replace(/<\/w:t>$/, ''))).join('').trim();
+        if (title && detectClassFromTitleRow([title])) rows.push([title]);
+        continue;
+      }
+      const trMatches = block.match(/<w:tr\b[\s\S]*?<\/w:tr>/g) || [];
       for (const tr of trMatches) {
         const tcMatches = tr.match(/<w:tc\b[\s\S]*?<\/w:tc>/g) || [];
         const cells = tcMatches.map(tc => {
           const texts = [];
-          const pMatches = tc.match(/<w:p\b[\s\S]*?<\/w:p>/g) || [tc];
-          for (const p of pMatches) {
-            const tMatches = p.match(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g) || [];
-            const line = tMatches
-              .map(t => decodeXmlEntities(t.replace(/^<w:t[^>]*>/, '').replace(/<\/w:t>$/, '')))
-              .join('');
-            if (line.trim()) texts.push(line.trim());
+          const paragraphs = tc.match(/<w:p\b[\s\S]*?<\/w:p>/g) || [tc];
+          for (const p of paragraphs) {
+            const text = (p.match(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g) || [])
+              .map(t => decodeXmlEntities(t.replace(/^<w:t[^>]*>/, '').replace(/<\/w:t>$/, ''))).join('');
+            if (text.trim()) texts.push(text.trim());
           }
           return texts.join(' ').trim();
         });
@@ -405,7 +414,7 @@ function parseSingleLineFallback(rawText, defaultClassCode) {
   }
 
   let cls = '';
-  const clsMatch = line.match(/\b(1[01]|[1-9])\s*[-–]?\s*([А-ЯЁA-ZҲҚҒҶӮӢ])\b/u);
+  const clsMatch = line.match(/(?:^|\s)(1[01]|[1-9])\s*[-–]?\s*([А-ЯЁA-ZҲҚҒҶӮӢ])(?=\s|$|[,;.)])/u);
   if (clsMatch) {
     cls = normalizeClassCode(`${clsMatch[1]}${clsMatch[2]}`);
     line = line.replace(clsMatch[0], ' ').trim();
@@ -491,11 +500,11 @@ export function matrixToStudentRows(matrix, defaultClassCode = '5А') {
     // Check if an inline section divider specifies a new class (e.g. "Синфи 8Б")
     if (nonEmptyCount === 1) {
       const maybeCls = detectClassFromTitleRow(cells);
-      if (maybeCls && cells[0].trim().split(/\s+/).length <= 4) {
+      if (maybeCls) {
         inferredClass = maybeCls;
         continue;
       }
-      const parsed = parseSingleLineFallback(cells[0], inferredClass || effectiveDefaultClass);
+      const parsed = parseSingleLineFallback(cells.find(c => String(c || '').trim()), inferredClass || effectiveDefaultClass);
       if (parsed) out.push(parsed);
       continue;
     }
@@ -787,11 +796,18 @@ export async function refineListWithAliya({
   fetchImpl = globalThis.fetch,
 } = {}) {
   if (!Array.isArray(rows) || !rows.length) return rows;
-  const sample = rows.slice(0, 120);
+  if (kind === 'students' && rows.length > 120) {
+    const result = [];
+    for (let i = 0; i < rows.length; i += 120) {
+      result.push(...await refineListWithAliya({ rows: rows.slice(i, i + 120), kind, defaultClassCode, gatewayUrl, fetchImpl }));
+    }
+    return result;
+  }
+  const sample = kind === 'students' ? rows.map((r, i) => ({ ...r, row_index: i })) : rows.slice(0, 120);
   const sys =
     kind === 'teachers'
       ? 'You clean Tajik/Russian school teacher tables into strict JSON array: [{"teacher_name":"Насаб Ном Номи падар","category":"higher|first|second|none","weekly_hours":18,"subject_name":"Фан","class_codes":["5А"]}]. Remove passport serials, document numbers, headers, or garbage. Output ONLY valid JSON array.'
-      : `You clean Tajik/Russian school student lists into strict JSON array: [{"full_name":"Насаб Ном Номи падар","class_code":"${defaultClassCode}","birth_date":"YYYY-MM-DD or null","birth_year":2012,"gender":"male|female"}]. NEVER put passport serials (like A05282378) in full_name; infer gender (male/female) from Tajik/Russian patronymics, surnames, or given names when missing. Output ONLY valid JSON array.`;
+      : `You clean Tajik/Russian school student lists into strict JSON array: [{"row_index":0,"full_name":"Насаб Ном Номи падар","class_code":"class from this student row","birth_date":"YYYY-MM-DD or null","birth_year":2012,"gender":"male|female"}]. Copy row_index unchanged for each student. Preserve each input row and its order, never merge, omit or reorder students. Preserve each student’s class_code; use ${defaultClassCode} only when the row has no class. NEVER put passport serials (like A05282378) in full_name; infer gender (male/female) from Tajik/Russian patronymics, surnames, or given names when missing. Output ONLY valid JSON array.`;
 
   const res = await fetchImpl(`${String(gatewayUrl || DEFAULT_ALIYA_GATEWAY).replace(/\/+$/, '')}/v1/chat`, {
     method: 'POST',
@@ -827,14 +843,29 @@ export async function refineListWithAliya({
       .filter(r => isLikelyHumanName(r.teacher_name));
   }
 
-  return parsed
-    .map(r => {
+  if (parsed.length !== rows.length) throw new Error('Алия шумораи сатрҳоро тағйир дод. Рӯйхат нигоҳ дошта шуд; бори дигар санҷед.');
+  const indicesPresent = parsed.some(r => r?.row_index !== undefined);
+  let ordered = parsed;
+  if (indicesPresent) {
+    const indices = parsed.map(r => Number(r?.row_index));
+    if (indices.some(i => !Number.isInteger(i) || i < 0 || i >= rows.length) || new Set(indices).size !== rows.length)
+      throw new Error('Алия тартиби сатрҳоро муайян карда натавонист. Рӯйхат тағйир наёфт.');
+    ordered = [...parsed].sort((a, b) => Number(a.row_index) - Number(b.row_index));
+  } else {
+    // Without row IDs only accept unchanged names in their original order;
+    // otherwise class/identity could be assigned to the wrong student.
+    const sameName = (a, b) => String(a || '').trim().toLocaleLowerCase().replace(/\s+/g, ' ') === String(b || '').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+    if (parsed.some((r, i) => !sameName(r?.full_name, rows[i]?.full_name)))
+      throw new Error('Алия тартиби сатрҳоро тасдиқ накард. Рӯйхат тағйир наёфт; бори дигар кӯшиш кунед.');
+  }
+  const cleanedStudents = ordered
+    .map((r, index) => {
       const fullName = String(r?.full_name || '').trim();
       const bd = normalizeBirthDateAndYear(r?.birth_date || r?.birth_year || '');
       const g = normalizeGender(r?.gender || '') || inferGenderFromName(fullName);
       return {
         full_name: fullName,
-        class_code: normalizeClassCode(r?.class_code || defaultClassCode) || defaultClassCode,
+        class_code: normalizeClassCode(rows[index]?.class_code) || normalizeClassCode(r?.class_code) || normalizeClassCode(defaultClassCode) || defaultClassCode,
         birth_date: bd.birth_date,
         birth_year: bd.birth_year || (Number(r?.birth_year) > 1990 ? Number(r.birth_year) : null),
         gender: g,
@@ -844,6 +875,8 @@ export async function refineListWithAliya({
       };
     })
     .filter(r => isLikelyHumanName(r.full_name));
+  if (cleanedStudents.length !== rows.length) throw new Error('Алия рӯйхати нопурра баргардонд. Рӯйхат тағйир наёфт.');
+  return cleanedStudents;
 }
 
 export function buildStudentsCsv(rows) {

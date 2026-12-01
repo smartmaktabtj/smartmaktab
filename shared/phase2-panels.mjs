@@ -524,7 +524,7 @@ export function setupPhase2Panels(article, docs, school, views) {
           </div>
         </div>
         <div class="sm-p2-grid">
-          <label class="field"><span>${esc(txt('Синфи интихобшуда барои воридот', 'Класс по умолчанию для импорта'))}</span>
+          <label class="field"><span>${esc(txt('Синф агар дар файл набошад', 'Класс, если не указан в файле'))}</span>
             <input id="smStuImportClass" type="text" maxlength="12" value="${esc(state.defaultClass)}" placeholder="5А">
           </label>
           <label class="field"><span>${esc(txt('Воридот аз Word (.docx) / Excel (.xlsx, .csv, .txt)', 'Импорт из Word (.docx) / Excel (.xlsx, .csv, .txt)'))}</span>
@@ -765,12 +765,17 @@ export function setupPhase2Panels(article, docs, school, views) {
             _dirty: true,
           }));
           const importedClasses = [...new Set(importedRows.map(r => r.class_code).filter(Boolean))];
-          const targetCls = importedClasses.length === 1 ? importedClasses[0] : fallbackCls;
-          state.defaultClass = targetCls;
+          if (replaceChecked && importedClasses.length !== 1) {
+            state.statusMsg = txt('Барои иваз кардан файли танҳо як синфро ворид кунед. Ҳеҷ маълумот иваз нашуд.', 'Для замены загрузите файл только одного класса. Данные не изменены.');
+            await renderStudents({ refresh: false, preserveWorking: true });
+            return;
+          }
+          const targetCls = importedClasses.length === 1 ? importedClasses[0] : '';
+          if (targetCls) state.defaultClass = targetCls;
 
-          const existingPending = state.requests.find(
-            r => r.status === 'pending' && r.action_type === 'import' && (!targetCls || r.class_code === targetCls),
-          );
+          const existingPending = targetCls ? state.requests.find(
+            r => r.status === 'pending' && r.action_type === 'import' && r.class_code === targetCls,
+          ) : null;
           state.draftTargetReqId = existingPending?.id || '';
           state.draftImportFormat = parsed.format.toUpperCase();
 
@@ -792,9 +797,7 @@ export function setupPhase2Panels(article, docs, school, views) {
           }
           state.hasUnsavedChanges = true;
           studentsTabMode = 'list';
-          if (state.classFilter && !importedClasses.includes(state.classFilter)) {
-            state.classFilter = importedClasses.length === 1 ? importedClasses[0] : '';
-          }
+          if (state.classFilter) state.classFilter = targetCls; // Show every imported class, not the previous filter.
           state.statusMsg = l === 'ru'
             ? `Загружено из ${parsed.format.toUpperCase()}: ${parsed.rows.length} уч. Проверьте список и нажмите «Сохранить».`
             : `Аз ${parsed.format.toUpperCase()} бор шуд: ${parsed.rows.length} хонанда. Рӯйхатро санҷед ва «Захира кардан»-ро пахш кунед.`;
@@ -826,7 +829,7 @@ export function setupPhase2Panels(article, docs, school, views) {
           if (!Array.isArray(cleaned) || !cleaned.length) throw new Error(txt('Алия натиҷа надод. Рӯйхат тағйир наёфт.', 'Алия не вернула результат. Список не изменён.'));
           if (Array.isArray(cleaned) && cleaned.length) {
             const normalizedCleaned = cleaned.map((r, idx) =>
-              normalizeWorkingRow(r, {
+              normalizeWorkingRow({ ...r, id: targetScope[idx]?.id || '' }, {
                 _uid: targetScope[idx]?._uid || nextStuUid(),
                 id: targetScope[idx]?.id || '',
                 _source: targetScope[idx]?._source === 'approved' ? 'approved' : 'draft',
@@ -905,7 +908,7 @@ export function setupPhase2Panels(article, docs, school, views) {
               }
               const payload = batchRows.map(toCleanRowPayload);
               const classesInPayload = [...new Set(payload.map(x => x.class_code).filter(Boolean))];
-              const clsCode = classesInPayload.length === 1 ? classesInPayload[0] : (targetReq?.class_code || state.defaultClass || '5А');
+              const clsCode = classesInPayload.length === 1 ? classesInPayload[0] : ''; // Mixed-class requests must not be labelled as the selected class.
               const fmtTag = state.draftImportFormat ? ` (${state.draftImportFormat})` : '';
               await submitStudentUpdateRequest(ctx(), {
                 requestId: targetReq ? targetReq.id : '',
@@ -920,7 +923,7 @@ export function setupPhase2Panels(article, docs, school, views) {
             if (dirtyApprovedRows.length) {
               const payload = dirtyApprovedRows.map(toCleanRowPayload);
               const classesInPayload = [...new Set(payload.map(x => x.class_code).filter(Boolean))];
-              const clsCode = classesInPayload.length === 1 ? classesInPayload[0] : (state.defaultClass || '5А');
+              const clsCode = classesInPayload.length === 1 ? classesInPayload[0] : '';
               await submitStudentUpdateRequest(ctx(), {
                 classCode: clsCode,
                 actionType: 'update',
