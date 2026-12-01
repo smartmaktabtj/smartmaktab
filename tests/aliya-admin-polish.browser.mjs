@@ -298,6 +298,23 @@ test('Aliya AI fail-closed gate, PDF overpayment warning, Kitobkhona reader ifra
     await paidPage.locator('#smAliyaHeaderBtn').click();
     const hubIframe = paidPage.frameLocator('dialog.sm-aliya-iframe-dialog[open] iframe');
     await hubIframe.locator('textarea, input, button').first().waitFor({ timeout: 15000 });
+    // Docking Aliya must resize/reflow the workspace instead of covering its buttons.
+    for (const width of [1568, 1280, 1100]) {
+      await paidPage.setViewportSize({ width, height: 800 });
+      const boxes = await paidPage.evaluate(() => {
+        const dock = document.querySelector('.sm-aliya-iframe-dialog.is-split').getBoundingClientRect();
+        const center = document.querySelector('.sm-workspace-center').getBoundingClientRect();
+        const grid = document.querySelector('#smHomeSplitGrid').getBoundingClientRect();
+        const buttons = [...document.querySelectorAll('#smHomeRightCol .sm-module-card, #smHomeRightCol .sm-shortcut')].filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none').map(e => {
+          const r = e.getBoundingClientRect(); return {left:r.left,right:r.right,width:r.width};
+        });
+        return {dockLeft:dock.left, centerRight:center.right, gridRight:grid.right, buttons};
+      });
+      assert.ok(boxes.centerRight <= boxes.dockLeft + 1, `workspace must end before Aliya at ${width}`);
+      assert.ok(boxes.gridRight <= boxes.centerRight + 1, `home grid must not overflow workspace at ${width}`);
+      assert.ok(boxes.buttons.length && boxes.buttons.every(b => b.width > 100 && b.right <= boxes.dockLeft + 1), `module buttons must remain outside Aliya at ${width}: ${JSON.stringify(boxes)}`);
+    }
+    await paidPage.setViewportSize({ width: 1280, height: 800 });
     await paidPage.screenshot({ path: `${SHOT_DIR}/aliya-hub-modal.png` });
     await paidPage.locator('[data-close-iframe]').click();
 
@@ -946,6 +963,15 @@ test('Stage 5: cabinet pre-boot splash, collapsed profile accordions + language 
     await page.locator('#smUnifiedProfileCard').waitFor({ state: 'visible' });
     const langCheckCount = await page.locator('#profLangsGroup input[type="checkbox"]').count();
     assert.ok(langCheckCount >= 4, 'profLangsGroup must render language checkboxes');
+
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await page.waitForFunction(() => getComputedStyle(document.querySelectorAll('.sm-prof-lang-pill')[1]).backgroundColor === 'rgb(27, 48, 39)');
+    const pillStyle = await page.locator('.sm-prof-lang-pill').nth(1).evaluate(el => {
+      const st = getComputedStyle(el); return { color:st.color, background:st.backgroundColor };
+    });
+    assert.equal(pillStyle.color, 'rgb(238, 248, 242)');
+    assert.equal(pillStyle.background, 'rgb(27, 48, 39)');
+    assert.equal(await page.locator('details[data-acc-target="directorInstitution"]').count(), 0);
 
     // 3. Admin Console: login portal, Raesat/Maorif filter, OCR search, SVG charts, receipt preview & Blacklist
     const admPage = await context.newPage();

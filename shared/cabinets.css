@@ -994,3 +994,27 @@ html.sm-reading-book header.top{display:none!important}
 .sm-aliya-list-dots i:nth-child(2){animation-delay:.14s}.sm-aliya-list-dots i:nth-child(3){animation-delay:.28s}
 @keyframes sm-aliya-list-bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-5px);opacity:1}}
 @media(prefers-reduced-motion:reduce){.sm-aliya-list-dots i{animation:none;opacity:.8}}
+
+/* Readable language choices in both themes, including unchecked choices. */
+.sm-prof-lang-pill{background:#f5faf7;color:#193d30;border-color:#bfd4c7}
+.sm-prof-lang-pill input{accent-color:#0f7754}
+[data-theme="dark"] .sm-prof-lang-pill{background:#1b3027;color:#eef8f2;border-color:#49695a}
+[data-theme="dark"] .sm-prof-lang-pill:has(input:checked){background:#164c39;color:#b5f6d0;border-color:#55b98a}
+
+/* A docked Aliya panel shares space with the cabinet; never cover its buttons. */
+@media(min-width:961px){
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-split-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(175px,.72fr)!important;gap:8px}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-right-seg-tabs .sm-doc-tab{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+}
+@media(min-width:961px) and (max-width:1250px){
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .frame:has(>article[data-sm-screen=""]){display:block;overflow-y:auto}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""]{display:block;overflow:visible}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""] .sm-home-split-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:start}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-left-col{grid-column:1;grid-row:1 / span 2}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-center-col{grid-column:2;grid-row:1}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-right-col{grid-column:2;grid-row:2}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""] .sm-home-left-col,
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""] .sm-home-center-col,
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""] .sm-home-right-col{height:auto;overflow:visible}
+ .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-home-left-col>section{min-height:480px!important}
+}
