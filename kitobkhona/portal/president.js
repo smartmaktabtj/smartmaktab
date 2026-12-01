@@ -47,6 +47,71 @@
       .finally(function () { if (timer) clearTimeout(timer); });
   }
 
+  // The upstream robot updates this feed independently of SmartMaktab releases.
+  // GitHub is a static source, not a Kitobkhona application server. Keep the
+  // checked-in snapshot as an offline fallback, and retry after five minutes.
+  var NEWS_URLS = [
+    'https://raw.githubusercontent.com/sharipovip/kitobkhona/main/news.json',
+    'https://cdn.jsdelivr.net/gh/sharipovip/kitobkhona@main/news.json',
+    'news.json'
+  ];
+  var newsPromise = null, newsFetchedAt = 0;
+  function loadNewsJson() {
+    if (newsPromise && Date.now() - newsFetchedAt < 5 * 60 * 1000) return newsPromise;
+    newsFetchedAt = Date.now();
+    var i = 0;
+    function next() {
+      if (i >= NEWS_URLS.length) return Promise.reject(new Error('news feed unavailable'));
+      return fetch(NEWS_URLS[i++], { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (d) {
+        if (!d || !Array.isArray(d.items) || !presNewsFromJson(d.items).length) throw new Error('empty president feed');
+        return d.items;
+      }).catch(next);
+    }
+    newsPromise = next().catch(function (err) { newsPromise = null; throw err; });
+    return newsPromise;
+  }
+  function presHashId(str) {
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+    return String(h);
+  }
+  function dushanbeStamp(iso) {
+    var t = Date.parse(iso);
+    return isNaN(t) ? '' : new Date(t + 5 * 3600000).toISOString().slice(0, 19).replace('T', ' ');
+  }
+  function presNewsFromJson(items) {
+    return items.filter(function (it) {
+      return it && (/president\.tj\/event\/news\/\d+/.test(it.url || '') || it.source === 'Президенти Тоҷикистон');
+    }).map(function (it) {
+      var url = String(it.url || '');
+      var m = url.match(/\/event\/news\/(\d+)/);
+      return { id: m ? m[1] : presHashId(url), title: it.title || '', publish: dushanbeStamp(it.published),
+        thumb: it.image || '', desc: it.desc || '', site_path: url };
+    }).filter(function (it) { return it.id && it.title && it.site_path; });
+  }
+  function fetchNewsFallback() {
+    return loadNewsJson().then(function (items) {
+      return presNewsFromJson(items).map(function (it) {
+        return { id: it.id, title: it.title, publish: it.publish, thumb: it.thumb,
+          has_photos: !!it.thumb, photos_count: it.thumb ? 1 : 0, site_path: it.site_path };
+      }).sort(function (a, b) { return b.publish.localeCompare(a.publish); });
+    });
+  }
+  function fetchNewsArticle(id) {
+    return loadNewsJson().then(function (items) {
+      var hit = presNewsFromJson(items).find(function (it) { return String(it.id) === String(id); });
+      if (!hit) throw new Error('news item unavailable');
+      var text = hit.desc ? '<p>' + escapePlainHtml(hit.desc) + '</p>' : '';
+      text += '<p>Матни пурраи хабар дар сомонаи манбаъ дастрас аст.</p>';
+      var ph = hit.thumb ? { thumbs: [hit.thumb], big: [hit.thumb] } : { thumbs: [], big: [] };
+      return { a: { id: hit.id, cat: 'news', title: hit.title, publish: hit.publish,
+        text: text, site_path: hit.site_path, _fallback: true }, ph: ph };
+    });
+  }
+
   // ---------- список новостей категории (12 последних) ----------
   function fetchCat(catKey) {
     return apiGet('/api/home-event', { event_type: catKey, lang_id: LANG_ID })
@@ -62,6 +127,12 @@
             site_path: it.remote_url || ''
           };
         }).filter(function (it) { return it.id && it.title; });
+      }).then(function (items) {
+        if (catKey === 'news' && !items.length) return fetchNewsFallback();
+        return items;
+      }).catch(function (err) {
+        if (catKey !== 'news') throw err;
+        return fetchNewsFallback().catch(function () { throw err; });
       });
   }
 
@@ -245,6 +316,7 @@
         });
       })
       .catch(function () {
+        if (!catKey || catKey === 'news') return fetchNewsArticle(id).catch(function () { return fetchArchivedArticle(id, catKey); });
         return fetchArchivedArticle(id, catKey);
       });
   }
@@ -422,6 +494,16 @@
         if (cached) CATS.forEach(function (c) {
           if ((!Array.isArray(byCat[c.key]) || !byCat[c.key].length) && Array.isArray(cached[c.key]) && cached[c.key].length) byCat[c.key] = cached[c.key];
         });
+        // A successful news-feed fallback must not erase other categories when
+        // the API is down and this browser has no previous category cache.
+        var missing = CATS.some(function (c) { return !Array.isArray(byCat[c.key]); });
+        if (missing) return fetchArchive().then(function (archive) {
+          CATS.forEach(function (c) {
+            if (!Array.isArray(byCat[c.key]) && Array.isArray(archive[c.key])) byCat[c.key] = archive[c.key];
+          });
+          writeCache(byCat);
+          return { byCat: byCat, from: 'live' };
+        }).catch(function () { writeCache(byCat); return { byCat: byCat, from: 'live' }; });
         writeCache(byCat);
         return { byCat: byCat, from: 'live' };
       }
