@@ -111,9 +111,15 @@ function fetchGithubReleasesJson() {
 let mainWindow = null;
 let offlineImport = null;
 let offlinePairing = null;
+const offlinePreviewContents = new Set();
 const offlineStoreRoot = () => path.join(app.getPath('userData'), 'offline-web-packages');
 const offlinePairingRoot = () => path.join(app.getPath('userData'), 'offline-private');
-const launchOfflinePreview = digest => openOfflinePreview({ BrowserWindow, session, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey, digest });
+const launchOfflinePreview = async digest => {
+  const offlineContext = await offlinePairing?.context().catch(() => null);
+  return openOfflinePreview({ BrowserWindow, session, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey, digest,
+    offlineContext, preloadPath: path.join(__dirname, 'offline-preload.cjs'),
+    onWebContents: contents => { offlinePreviewContents.add(contents); contents.once('destroyed', () => offlinePreviewContents.delete(contents)); } });
+};
 
 function create() {
   const win = new BrowserWindow({
@@ -155,44 +161,56 @@ function create() {
   win.webContents.on('did-fail-load', (_event, errorCode, errorDesc, validatedURL, isMainFrame) => {
     logStartupError('did-fail-load', `${errorCode} ${errorDesc} (${validatedURL})`);
     if (!isMainFrame || errorCode === -3 || win.isDestroyed()) return;
-    const showLoadError = () => {
-    if (win.isDestroyed()) return;
-    const available = offlineImport?.status().available === true;
-    void dialog.showMessageBox(win, {
-      type: 'error', title: 'SmartMaktab',
-      buttons: available
-        ? ['Боз кӯшиш кардан', 'Қабули бастаи офлайн', 'Озмоиши бастаи захирашуда', 'Пӯшидан']
-        : ['Боз кӯшиш кардан', 'Пӯшидан'],
-      defaultId: 0, cancelId: available ? 3 : 1,
-      message: 'Пайвасти интернет нест ё саҳифа кушода нашуд.',
-      detail: available ? 'Ҳолати офлайн ҳоло танҳо озмоиш аст: воридшавӣ ва маълумоти шахсӣ дастрас нестанд.' : '',
-    }).then(async r => {
+    const showLoadError = async () => {
       if (win.isDestroyed()) return;
-      if (r.response === 0) { void win.loadURL(LIVE_HOME); return; }
-      if (available && r.response === 1) {
+      const importAvailable = offlineImport?.status().available === true;
+      const pairingState = await offlinePairing?.status().catch(() => ({ configured: false, selectedPackage: false }));
+      const actions = [{ id: 'retry', title: 'Боз кӯшиш кардан' }];
+      if (importAvailable) actions.push({ id: 'stage', title: 'Қабули бастаи ZIP ва имзо' });
+      if (pairingState?.configured) actions.push({ id: 'pair', title: 'Ворид кардани grant ва маълумот' });
+      if (pairingState?.selectedPackage) actions.push({ id: 'open', title: 'Кушодани бастаи захирашуда' });
+      actions.push({ id: 'close', title: 'Пӯшидан' });
+      const pick = await dialog.showMessageBox(win, {
+        type: 'error', title: 'SmartMaktab', buttons: actions.map(x => x.title),
+        defaultId: 0, cancelId: actions.length - 1,
+        message: 'Пайвасти интернет нест ё саҳифа кушода нашуд.',
+        detail: pairingState?.authorized
+          ? `Иҷозати шахсӣ то ${pairingState.expiresAt} фаъол аст; он танҳо ба ҳамин ҳисоб, мактаб ва вазифа тааллуқ дорад.`
+          : 'Бастаи имзошударо ва иҷозати шахсии аз телефон гирифташударо метавон ҷудогона ворид кард. Бе иҷозат танҳо пешнамоиши санҷишӣ дастрас аст.',
+      });
+      if (win.isDestroyed()) return;
+      const action = actions[pick.response]?.id;
+      if (action === 'retry') { void win.loadURL(LIVE_HOME); return; }
+      if (action === 'stage') {
         const result = await offlineImport.run(win);
         if (result.status === 'preview') { win.close(); return; }
-        if (result.status !== 'cancelled') {
-          await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Баста захира шуд. Барои озмоиш боз кӯшиш кунед.' : 'Баста ё озмоиш дастрас нест.' });
-        }
-        showLoadError();
-        return;
+        if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Бастаи имзошуда захира шуд. Ҳоло иҷозати шахсии офлайнро ворид кунед ё баъдтар кушоед.' : 'Баста дастрас ё дуруст нест.' });
+        return showLoadError();
       }
-      if (available && r.response === 2) {
+      if (action === 'pair') {
+        const result = await offlinePairing.importGrant(win);
+        if (result.status === 'authorized') {
+          const state = await offlinePairing.status();
+          if (state.selectedPackage) {
+            try { await launchOfflinePreview(); win.close(); return; }
+            catch { await dialog.showMessageBox(win, { type: 'error', message: 'Иҷозат сабт шуд, аммо бастаи барномаи тасдиқшуда кушода нашуд. ZIP ва имзоро санҷед.' }); }
+          } else await dialog.showMessageBox(win, { type: 'info', message: `Иҷозати шахсӣ то ${result.expiresAt} сабт шуд. Барои оғози кабинет бастаи ZIP ва имзои алоҳидаи Windows низ лозим аст.` });
+        } else if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'error', message: 'Grant ё бастаи маълумот нодуруст, барои компютери дигар ё гузаштааст.' });
+        return showLoadError();
+      }
+      if (action === 'open') {
         const confirm = await dialog.showMessageBox(win, {
-          type: 'question', message: 'Озмоиши бастаи захирашуда кушода шавад?',
-          detail: 'Воридшавӣ ва маълумоти шахсӣ ҳоло дастрас нестанд; маълумоти озмоиш пас аз пӯшидан нигоҳ дошта намешавад.',
+          type: 'question', message: 'Бастаи санҷидашудаи SmartMaktab кушода шавад?',
+          detail: 'Иҷозати шахсии амалкунанда кабинети офлайнро мекушояд; агар иҷозат набошад, танҳо пешнамоиши санҷишӣ кушода мешавад.',
           buttons: ['Не', 'Кушодан'], defaultId: 0, cancelId: 0,
         });
         if (confirm.response === 1) {
           try { await launchOfflinePreview(); win.close(); return; }
           catch { await dialog.showMessageBox(win, { type: 'error', message: 'Бастаи тасдиқшуда ёфт нашуд ё кушода нашуд. Аввал онро қабул кунед.' }); }
         }
-        showLoadError();
-        return;
+        return showLoadError();
       }
       win.close();
-    }).catch(err => logStartupError('offline-load-dialog', err));
     };
     showLoadError();
   });
@@ -265,8 +283,9 @@ function startDesktopApp() {
       offlineImport = createOfflineImportController({
         dialog, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey,
         preview: launchOfflinePreview,
+        isAuthorized: async () => Boolean(await offlinePairing?.context()),
       });
-      offlinePairing = createOfflinePairingController({ dialog, safeStorage, storeRoot: offlinePairingRoot(),
+      offlinePairing = createOfflinePairingController({ dialog, safeStorage, storeRoot: offlinePairingRoot(), packageStoreRoot: offlineStoreRoot(),
         packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());
@@ -280,6 +299,11 @@ function startDesktopApp() {
         ? offlinePairing.createRequest(BrowserWindow.fromWebContents(event.sender)) : { status: 'denied' });
       ipcMain.handle('sm:offline:importGrant', async event => isOwnMainFrame(event)
         ? offlinePairing.importGrant(BrowserWindow.fromWebContents(event.sender)) : { status: 'denied' });
+      const isOfflineMainFrame = event => offlinePreviewContents.has(event.sender) && !!event.senderFrame && event.senderFrame === event.sender.mainFrame;
+      ipcMain.handle('sm:offline:context', async event => isOfflineMainFrame(event) ? offlinePairing.context() : null);
+      ipcMain.handle('sm:offline:getItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 ? offlinePairing.getItem(key) : null);
+      ipcMain.handle('sm:offline:setItem', async (event, key, value) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 && typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= 2 * 1024 * 1024 ? offlinePairing.setItem(key, value) : false);
+      ipcMain.handle('sm:offline:removeItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 ? offlinePairing.removeItem(key) : false);
 
       ipcMain.handle('sm:app:checkRelease', async event => {
         if (!own(event.senderFrame?.url) || !own(event.sender.getURL())) return { status: 'denied' };

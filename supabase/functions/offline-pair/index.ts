@@ -103,8 +103,12 @@ Deno.serve(async req => {
     const { data: claim, error: claimError } = await client.rpc('claim_device_session', { p_org_id: orgId, p_device_id: pair.deviceId,
       p_device_label: pair.deviceLabel, p_cabinet_id: cabinetId, p_device_kind: 'desktop' });
     if (claimError || !claim || claim.allowed !== true || claim.verification_status && claim.verification_status !== 'verified') return json(403, { error: claim?.reason || 'device_claim_denied' });
-    const expiresAt = new Date(Date.parse(license.expires_at)).toISOString();
-    if (expiresAt !== license.expires_at || Date.parse(expiresAt) <= Date.now()) return json(403, { error: 'personal_subscription_expired' });
+    // Normalize the database timestamp to the nearest representable millisecond.
+    // Date parsing truncates sub-millisecond precision, so this can never extend
+    // access beyond the exact PostgreSQL subscription end.
+    const expiresAtMs = Date.parse(license.expires_at);
+    if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) return json(403, { error: 'personal_subscription_expired' });
+    const expiresAt = new Date(expiresAtMs).toISOString();
     const payload = {
       format: GRANT_FORMAT, grantId: crypto.randomUUID(), requestId: pair.requestId, challengeNonce: pair.challengeNonce,
       userId, organizationId: orgId, membershipId: membership.membership_id, cabinetId,

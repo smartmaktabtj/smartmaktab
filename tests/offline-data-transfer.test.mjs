@@ -12,13 +12,15 @@ test('USB data bundle is encrypted to this PC and excludes cloud credentials and
     'smartmaktab.profile.v1': JSON.stringify({ fullName: 'Teacher' }),
     [`smartmaktab.demo.teacher.v1.${ids.organizationId}`]: JSON.stringify({ classes: ['5A'] }),
     [`smartmaktab.demo.director.v1.${ids.organizationId}`]: JSON.stringify({ private: true }),
+    'smartmaktab.demo.role-setup.v3.school-teacher': JSON.stringify({ school: ids.organizationId, fields: { class: '5A' } }),
+    'smartmaktab.demo.saved-setup.v3.school-teacher': JSON.stringify({ school: '30000000-0000-4000-8000-000000000001', fields: { class: '8B' } }),
     'smartmaktab.cloud.session.v1': JSON.stringify({ access_token: 'MUST NOT EXPORT' }),
     [`smartmaktab.license.v1.${ids.organizationId}`]: JSON.stringify({ expires_at: 'MUST NOT EXPORT' }),
     'smartmaktab.demo.teacher-workplaces.v1': JSON.stringify(['other school']),
     'smartmaktab.demo.workspace.v1': JSON.stringify({ primary: 'school-teacher' }),
   };
   const bundle = makeDataBundle(source, scope, new Date(now).toISOString());
-  assert.deepEqual(bundle.items.map(x => x.key), ['smartmaktab.demo.teacher.v1.' + ids.organizationId, 'smartmaktab.profile.v1']);
+  assert.deepEqual(bundle.items.map(x => x.key), ['smartmaktab.demo.role-setup.v3.school-teacher', 'smartmaktab.demo.teacher.v1.' + ids.organizationId, 'smartmaktab.profile.v1']);
   const encrypted = encryptDataBundle(bundle, pair.request, { now });
   assert.doesNotMatch(JSON.stringify(encrypted), /MUST NOT EXPORT|\"fullName\":\"Teacher\"|\"classes\":\[\"5A\"\]/);
   const grant = { ...scope, requestId: pair.request.requestId, devicePublicKey: pair.request.devicePublicKey,

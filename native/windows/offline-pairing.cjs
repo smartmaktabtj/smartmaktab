@@ -3,12 +3,19 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { createPairingRequest, validatePairingRequest, verifyGrant, validateLocalTime } = require('./offline-authorization.cjs');
-const { decryptDataBundle, planMerge, resolveConflicts, MAX_DATA_BYTES } = require('./offline-data-transfer.cjs');
+const { decryptDataBundle, planMerge, resolveConflicts, collectScopedItems, MAX_DATA_BYTES } = require('./offline-data-transfer.cjs');
 const { readSelection } = require('./offline-package-selection.cjs');
-const MAX_FILE = MAX_DATA_BYTES + 256 * 1024;
+const MAX_FILE = MAX_DATA_BYTES * 2 + 1024 * 1024;
 
-function createOfflinePairingController({ dialog, safeStorage, storeRoot, packagePublicKey, grantPublicKey }) {
+function cabinetPath(cabinetId) {
+  const match = /^(school|office|raesat)-([a-z0-9-]+)$/.exec(cabinetId || '');
+  if (!match) return null;
+  const folder = match[1] === 'school' ? 'school' : match[1] === 'office' ? 'maorif' : 'raesat';
+  return `cabinets/${folder}/${match[2]}.html`;
+}
+function createOfflinePairingController({ dialog, safeStorage, storeRoot, packageStoreRoot = storeRoot, packagePublicKey, grantPublicKey }) {
   const configured = Boolean(packagePublicKey && grantPublicKey && safeStorage?.isEncryptionAvailable?.());
+  let dataWriteQueue = Promise.resolve();
   const secureFile = name => path.join(storeRoot, name);
   function encryptRecord(value) {
     if (!safeStorage?.isEncryptionAvailable?.()) throw new Error('Windows secure storage unavailable');
@@ -45,7 +52,7 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
     return value;
   }
   async function identity() { return readSecure('device-identity.v1.enc'); }
-  async function selectedPackage() { return readSelection(storeRoot, packagePublicKey); }
+  async function selectedPackage() { return readSelection(packageStoreRoot, packagePublicKey); }
   async function authorization({ now = Date.now(), persistClock = true } = {}) {
     const state = await readSecure('offline-authorization.v1.enc');
     const id = await identity();
@@ -56,10 +63,40 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
     if (persistClock && safeNow > lastSeen) await saveSecure('offline-authorization.v1.enc', { ...state, lastSeenMs: safeNow });
     return Object.freeze({ grant, request: id.request, devicePrivateKey: id.devicePrivateKey, dataEncryptionPrivateKey: id.dataEncryptionPrivateKey });
   }
+  async function readBoundData(grant) {
+    const data = await readSecure('offline-user-data.v1.enc');
+    if (!data || data.format !== 'smartmaktab-offline-local-data-v1' || data.userId !== grant.userId || data.organizationId !== grant.organizationId || data.cabinetId !== grant.cabinetId || !Array.isArray(data.items)) throw new Error('No data for this offline account');
+    return data;
+  }
+  function scopedKey(key, value, grant) {
+    return collectScopedItems({ [key]: value }, { userId: grant.userId, organizationId: grant.organizationId, cabinetId: grant.cabinetId,
+      deviceId: grant.deviceId, grantId: grant.grantId }).length === 1;
+  }
+  async function getItem(key) {
+    const access = await authorization(); if (!access) return null;
+    const data = await readBoundData(access.grant), item = data.items.find(entry => entry.key === key);
+    return item && scopedKey(key, item.value, access.grant) ? item.value : null;
+  }
+  async function mutateItem(key, value, remove = false) {
+    const operation = dataWriteQueue.then(async () => {
+      const access = await authorization(); if (!access) throw new Error('Offline grant unavailable');
+      const data = await readBoundData(access.grant), values = new Map(data.items.map(item => [item.key, item.value]));
+      const priorValue = values.get(key), candidate = remove ? priorValue : value;
+      if (remove && priorValue === undefined) return true;
+      if (typeof candidate !== 'string' || !scopedKey(key, candidate, access.grant)) throw new Error('Offline data key is not authorized');
+      if (remove) values.delete(key); else values.set(key, value);
+      const nextItems = collectScopedItems(values, { userId: access.grant.userId, organizationId: access.grant.organizationId,
+        cabinetId: access.grant.cabinetId, deviceId: access.grant.deviceId, grantId: access.grant.grantId });
+      await saveSecure('offline-user-data.v1.enc', { ...data, items: nextItems });
+      return true;
+    });
+    dataWriteQueue = operation.catch(() => {});
+    return operation;
+  }
   async function status() {
     if (!configured) return { configured: false, authorized: false, selectedPackage: false };
     try {
-      const [selection, access] = await Promise.all([selectedPackage(), authorization()]);
+      const [selection, access] = await Promise.all([selectedPackage().catch(() => null), authorization()]);
       return { configured: true, authorized: Boolean(access), selectedPackage: Boolean(selection), expiresAt: access?.grant.expiresAt || null,
         cabinetId: access?.grant.cabinetId || null, organizationId: access?.grant.organizationId || null };
     } catch { return { configured: true, authorized: false, selectedPackage: false, needsOnlineCheck: true }; }
@@ -96,7 +133,9 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       const privatePublic = crypto.createPublicKey(crypto.createPrivateKey(id.devicePrivateKey)).export({ type: 'spki', format: 'der' });
       if (privatePublic.toString('base64') !== grant.devicePublicKey) throw new Error('PC identity key mismatch');
       const bundle = decryptDataBundle(dataEnvelope, id.request, grant, id.dataEncryptionPrivateKey, { now });
-      const existing = await readSecure('offline-user-data.v1.enc');
+      const prior = await readSecure('offline-user-data.v1.enc');
+      const sameScope = prior?.format === 'smartmaktab-offline-local-data-v1' && prior.userId === grant.userId && prior.organizationId === grant.organizationId && prior.cabinetId === grant.cabinetId;
+      const existing = sameScope ? prior : null;
       const current = new Map(Array.isArray(existing?.items) ? existing.items.map(x => [x.key, x.value]) : []);
       const merge = planMerge(current, bundle);
       const choices = Object.create(null);
@@ -121,10 +160,14 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
     if (!access) return null;
       const data = await readSecure('offline-user-data.v1.enc');
       if (!data || data.userId !== access.grant.userId || data.organizationId !== access.grant.organizationId || data.cabinetId !== access.grant.cabinetId) return null;
+      const pathName = cabinetPath(access.grant.cabinetId);
+      if (!pathName) return null;
+      const store = Object.fromEntries(data.items.map(item => [item.key, item.value]));
+      store['smartmaktab.demo.workspace.v1'] = JSON.stringify({ primary: access.grant.cabinetId, roles: [{ id: access.grant.cabinetId, title: access.grant.cabinetId, path: pathName }], schools: { [access.grant.cabinetId]: access.grant.organizationId } });
       return { userId: access.grant.userId, organizationId: access.grant.organizationId, membershipId: access.grant.membershipId,
-      cabinetId: access.grant.cabinetId, primaryPosition: access.grant.primaryPosition, expiresAt: access.grant.expiresAt,
-      personal: true, data: data.items, conflictArchive: data.conflictArchive || [] };
+      cabinetId: access.grant.cabinetId, primaryPosition: access.grant.primaryPosition, expiresAt: access.grant.expiresAt, path: pathName, school: access.grant.organizationId,
+      personal: true, store, conflictArchive: data.conflictArchive || [] };
   }
-  return Object.freeze({ status, createRequest, importGrant, context, authorization });
+  return Object.freeze({ status, createRequest, importGrant, context, authorization, getItem, setItem: (key, value) => mutateItem(key, String(value)), removeItem: key => mutateItem(key, '', true) });
 }
 module.exports = { createOfflinePairingController };

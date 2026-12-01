@@ -1,0 +1,42 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { createPairingRequest, signGrant, verifyGrant } from '../native/windows/offline-authorization.cjs';
+import { decryptDataBundle } from '../native/windows/offline-data-transfer.cjs';
+import { issueOfflineGrantAndBundle, readOfflinePairRequest } from '../shared/offline-pairing.mjs';
+
+const ids={userId:'10000000-0000-4000-8000-000000000001',organizationId:'20000000-0000-4000-8000-000000000001',membershipId:'90000000-0000-4000-8000-000000000001'};
+const keyPair=()=>generateKeyPairSync('ed25519',{privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
+
+test('Android/browser validates a PC request, confirms its code, authenticates, and creates USB grant plus encrypted scoped data',async()=>{
+ const now=Date.now(),pair=createPairingRequest({now}),signer=keyPair(),requestFile=new Blob([JSON.stringify(pair.request)]);
+ const parsed=await readOfflinePairRequest(requestFile);assert.equal(parsed.confirmationCode,pair.request.confirmationCode);assert.equal(parsed.deviceId,pair.request.deviceId);
+ const grantPayload={format:'smartmaktab-offline-grant-v1',grantId:'70000000-0000-4000-8000-000000000001',requestId:pair.request.requestId,
+  challengeNonce:pair.request.challengeNonce,...ids,cabinetId:'school-teacher',primaryPosition:'school-teacher',deviceId:pair.request.deviceId,
+  devicePublicKey:pair.request.devicePublicKey,dataEncryptionPublicKey:pair.request.dataEncryptionPublicKey,
+  issuedAt:new Date(now).toISOString(),expiresAt:new Date(now+5*60_000).toISOString(),subscriptionStatus:'active'};
+ const serverGrant=signGrant(grantPayload,signer.privateKey);let requests=0;
+ const result=await issueOfflineGrantAndBundle({pairRequest:parsed.request,confirmationCode:parsed.confirmationCode,accessToken:'test-access-token',organizationId:ids.organizationId,cabinetId:'school-teacher',
+  grantPublicKey:signer.publicKey,config:{url:'https://example.supabase.co',publishableKey:'public'},entries:{
+   'smartmaktab.profile.v1':JSON.stringify({fullName:'Teacher'}),
+   [`smartmaktab.demo.teacher.v1.${ids.organizationId}`]:JSON.stringify({classes:['5A']}),
+   [`smartmaktab.demo.director.v1.${ids.organizationId}`]:JSON.stringify({mustNotTransfer:true}),
+   'smartmaktab.cloud.session.v1':JSON.stringify({access_token:'must-not-transfer'}),
+  },fetchImpl:async(url,options)=>{
+   requests++;assert.equal(url,'https://example.supabase.co/functions/v1/offline-pair');assert.equal(options.headers.authorization,'Bearer test-access-token');
+   const body=JSON.parse(options.body);assert.equal(body.confirmationCode,pair.request.confirmationCode);assert.equal(body.pairRequest.deviceId,pair.request.deviceId);
+   return {ok:true,status:200,json:async()=>({grant:serverGrant})};
+  }});
+ assert.equal(requests,1);assert.equal(result.itemCount,2);assert.equal(result.expiresAt,grantPayload.expiresAt);
+ const verified=verifyGrant(result.grant,signer.publicKey,{now,expectedDeviceId:pair.request.deviceId,expectedRequestId:pair.request.requestId,expectedNonce:pair.request.challengeNonce});
+ const restored=decryptDataBundle(result.data,pair.request,verified,pair.dataEncryptionPrivateKey,{now});
+ assert.deepEqual(restored.items.map(x=>x.key),['smartmaktab.demo.teacher.v1.'+ids.organizationId,'smartmaktab.profile.v1']);
+ assert.doesNotMatch(JSON.stringify(result.data),/must-not-transfer|\"classes\":\[\"5A\"\]/);
+});
+
+test('pairing stops before contacting Supabase when the PC code is not manually confirmed',async()=>{
+ const pair=createPairingRequest(),signer=keyPair();let called=false;
+ await assert.rejects(issueOfflineGrantAndBundle({pairRequest:pair.request,confirmationCode:'00000000',accessToken:'test',organizationId:ids.organizationId,cabinetId:'school-teacher',
+  entries:{},grantPublicKey:signer.publicKey,config:{url:'https://example.supabase.co',publishableKey:'public'},fetchImpl:async()=>{called=true;}}),/Рамзи тасдиқ/);
+ assert.equal(called,false);
+});

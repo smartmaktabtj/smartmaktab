@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { stagePackage, readBounded } = require('./offline-package-store.cjs');
 const { MAX_PACKAGE_BYTES, MAX_SIGNATURE_BYTES } = require('./offline-package-signature.cjs');
 
-function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, preview = null }) {
+function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, preview = null, isAuthorized = async () => false }) {
   let busy = false;
   let key = null;
   try {
@@ -33,11 +33,12 @@ function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, pr
       await fs.mkdir(storeRoot, { recursive: true, mode: 0o700 });
       const info = await stagePackage(storeRoot, archive, signature, key);
       if (preview) {
+        const authorized = await isAuthorized().catch(() => false);
         const choice = await dialog.showMessageBox(win, {
-          type: 'question', title: 'SmartMaktab — озмоиши офлайн',
-          message: 'Баста санҷида шуд. Равзанаи озмоишии бе интернет кушода шавад?',
-          detail: 'Ин ҳоло барномаи офлайнии пурра нест: воридшавӣ, обуна ва маълумоти шахсӣ дастрас нестанд. Маълумоти ин равзана пас аз пӯшидан нигоҳ дошта намешавад.',
-          buttons: ['Не', 'Кушодани озмоиш'], defaultId: 0, cancelId: 0,
+          type: 'question', title: authorized ? 'SmartMaktab — режими офлайн' : 'SmartMaktab — озмоиши офлайн',
+          message: authorized ? 'Баста санҷида шуд. Иҷозати шахсии офлайн амал мекунад; барномаи маҳаллӣ кушода шавад?' : 'Баста санҷида шуд. Равзанаи озмоишии бе интернет кушода шавад?',
+          detail: authorized ? 'Дастрасӣ танҳо то вақти анҷоми обунаи шахсӣ ва танҳо барои ҳисоб, мактаб ва вазифаи тасдиқшуда амал мекунад.' : 'Иҷозати офлайн фаъол нест: воридшавӣ ва маълумоти шахсӣ дастрас нестанд. Ин танҳо пешнамоиши санҷишӣ мебошад.',
+          buttons: ['Не', authorized ? 'Кушодани офлайн' : 'Кушодани озмоиш'], defaultId: 0, cancelId: 0,
         });
         if (choice.response === 1) {
           try { await preview(info.sha256); return { status: 'preview', version: info.version, activated: false }; }

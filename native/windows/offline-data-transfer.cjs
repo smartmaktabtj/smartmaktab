@@ -9,9 +9,9 @@ const MAX_ITEMS = 5000;
 const BLOCKED_KEY = /(?:session|token|password|secret|credential|license|active-cabinet|device\.id|cloud\.)/i;
 const GLOBAL_ALLOWED = new Set(['smartmaktab.profile.v1']);
 const CABINET_KEY_FAMILIES = Object.freeze({
-  'school-teacher': ['teacher.v1.', 'role-setup.v3.school-teacher', 'saved-setup.v3.school-teacher', 'role-name.v2.school-teacher', 'saved-name.v2.school-teacher'],
-  'school-director': ['director.v1.', 'director-plan.v1.', 'director-personnel.v1.', 'director-courses.v1.', 'role-setup.v3.school-director', 'saved-setup.v3.school-director'],
-  'school-library-head': ['library.v1.', 'library-plan.v1.', 'paper-loans.v1.', 'role-setup.v3.school-library-head', 'saved-setup.v3.school-library-head'],
+  'school-teacher': ['teacher.v1.'],
+  'school-director': ['director.v1.', 'director-plan.v1.', 'director-personnel.v1.', 'director-courses.v1.'],
+  'school-library-head': ['library.v1.', 'library-plan.v1.', 'paper-loans.v1.'],
 });
 const ROLE_PREFIXES = Object.freeze({
   'school-academic-deputy': ['ops-draft.v1.', 'form-draft.v1.'],
@@ -19,7 +19,13 @@ const ROLE_PREFIXES = Object.freeze({
   'school-records-clerk': ['ops-draft.v1.', 'form-draft.v1.'],
 });
 function sha256(text) { return crypto.createHash('sha256').update(text, 'utf8').digest('hex'); }
-function scopeMatches(key, scope) {
+function roleSetupMatches(key, scope, value) {
+  const base = 'smartmaktab.demo.';
+  const matches = key === `${base}role-setup.v3.${scope.cabinetId}` || key === `${base}saved-setup.v3.${scope.cabinetId}`;
+  if (!matches || typeof value !== 'string') return false;
+  try { return JSON.parse(value)?.school === scope.organizationId; } catch { return false; }
+}
+function scopeMatches(key, scope, value) {
   if (BLOCKED_KEY.test(key)) return false;
   if (GLOBAL_ALLOWED.has(key)) return true;
   const prefix = 'smartmaktab.demo.';
@@ -29,11 +35,11 @@ function scopeMatches(key, scope) {
   const rolePrefixes = ROLE_PREFIXES[scope.cabinetId] || [];
   const schoolRoleData = roleFamilies.some(token => local.startsWith(token) &&
     (local.includes(`.${scope.organizationId}.`) || local.endsWith(`.${scope.organizationId}`)));
-  const selectedPositionData = local.startsWith(`role-setup.v3.${scope.cabinetId}`) || local.startsWith(`saved-setup.v3.${scope.cabinetId}`) ||
-    local.startsWith(`role-name.v2.${scope.cabinetId}`) || local.startsWith(`saved-name.v2.${scope.cabinetId}`);
+  const selectedPositionData = local === `role-name.v2.${scope.cabinetId}` || local === `saved-name.v2.${scope.cabinetId}`;
   const schoolDraft = ['ops-draft.v1.', 'form-draft.v1.'].some(token => local.startsWith(token) && local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
   const roleDraft = rolePrefixes.some(token => local.startsWith(token) && local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
-  return schoolRoleData || selectedPositionData || schoolDraft || roleDraft;
+  const workload = key === `smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`;
+  return schoolRoleData || selectedPositionData || roleSetupMatches(key, scope, value) || schoolDraft || roleDraft || workload;
 }
 function validateScope(scope) {
   if (!scope || typeof scope.userId !== 'string' || !/^[0-9a-f-]{36}$/i.test(scope.userId) ||
@@ -47,7 +53,7 @@ function collectScopedItems(storageEntries, scope) {
   if (entries.length > MAX_ITEMS * 4) throw new Error('Too many source storage entries');
   const items = [];
   for (const [key, value] of entries) {
-    if (typeof key !== 'string' || typeof value !== 'string' || !scopeMatches(key, scope)) continue;
+    if (typeof key !== 'string' || typeof value !== 'string' || !scopeMatches(key, scope, value)) continue;
     if (Buffer.byteLength(value, 'utf8') > 2 * 1024 * 1024) throw new Error('A stored data item is too large');
     items.push({ key, value, sha256: sha256(value) });
   }
@@ -67,7 +73,7 @@ function validateBundle(bundle, grant) {
       bundle.deviceId !== grant.deviceId || bundle.grantId !== grant.grantId || !Number.isFinite(Date.parse(bundle.createdAt)) || !Array.isArray(bundle.items) || bundle.items.length > MAX_ITEMS) throw new Error('Data belongs to another account, school, role or device');
   const seen = new Set();
   for (const item of bundle.items) {
-    if (!item || typeof item !== 'object' || Object.keys(item).sort().join(',') !== 'key,sha256,value' || typeof item.key !== 'string' || !scopeMatches(item.key, grant) || seen.has(item.key) ||
+    if (!item || typeof item !== 'object' || Object.keys(item).sort().join(',') !== 'key,sha256,value' || typeof item.key !== 'string' || !scopeMatches(item.key, grant, item.value) || seen.has(item.key) ||
         typeof item.value !== 'string' || Buffer.byteLength(item.value, 'utf8') > 2 * 1024 * 1024 || typeof item.sha256 !== 'string' || sha256(item.value) !== item.sha256) throw new Error('Invalid or out-of-scope user data item');
     seen.add(item.key);
   }
