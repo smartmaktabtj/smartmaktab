@@ -1,9 +1,10 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
-let contextPromise=null;
-function ready(){if(!contextPromise)contextPromise=ipcRenderer.invoke('sm:offline:context').then(value=>value&&typeof value==='object'?value:null).catch(()=>null);return contextPromise;}
+let initialContext=null;
+try{initialContext=ipcRenderer.sendSync('sm:offline:contextSync');}catch{}
+if(!initialContext||typeof initialContext!=='object')initialContext=null;
 contextBridge.exposeInMainWorld('SmartMaktabOffline',Object.freeze({
- ready,
+ context:()=>initialContext,
  getItem:key=>ipcRenderer.invoke('sm:offline:getItem',String(key)),
  setItem:(key,value)=>ipcRenderer.invoke('sm:offline:setItem',String(key),String(value)),
  removeItem:key=>ipcRenderer.invoke('sm:offline:removeItem',String(key)),

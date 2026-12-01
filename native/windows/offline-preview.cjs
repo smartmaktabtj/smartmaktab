@@ -33,7 +33,7 @@ async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPu
     };
     win.webContents.on('will-navigate', (event, url) => { if (!own(url)) event.preventDefault(); });
     win.webContents.on('will-redirect', (event, url) => { if (!own(url)) event.preventDefault(); });
-    onWebContents?.(win.webContents);
+    onWebContents?.(win.webContents, authorizedContext);
     let monotonicExpiry = authorizedContext ? performance.now() + Math.max(0, expiresAt - Date.now()) : null;
     const enforceExpiry = () => {
       if (monotonicExpiry === null || !win || win.isDestroyed()) return;

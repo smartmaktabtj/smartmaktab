@@ -112,13 +112,14 @@ let mainWindow = null;
 let offlineImport = null;
 let offlinePairing = null;
 const offlinePreviewContents = new Set();
+const offlinePreviewContexts = new WeakMap();
 const offlineStoreRoot = () => path.join(app.getPath('userData'), 'offline-web-packages');
 const offlinePairingRoot = () => path.join(app.getPath('userData'), 'offline-private');
 const launchOfflinePreview = async digest => {
   const offlineContext = await offlinePairing?.context().catch(() => null);
   return openOfflinePreview({ BrowserWindow, session, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey, digest,
     offlineContext, preloadPath: path.join(__dirname, 'offline-preload.cjs'),
-    onWebContents: contents => { offlinePreviewContents.add(contents); contents.once('destroyed', () => offlinePreviewContents.delete(contents)); } });
+    onWebContents: (contents, context) => { offlinePreviewContents.add(contents); if (context) offlinePreviewContexts.set(contents, context); contents.once('destroyed', () => offlinePreviewContents.delete(contents)); } });
 };
 
 function create() {
@@ -300,6 +301,7 @@ function startDesktopApp() {
       ipcMain.handle('sm:offline:importGrant', async event => isOwnMainFrame(event)
         ? offlinePairing.importGrant(BrowserWindow.fromWebContents(event.sender)) : { status: 'denied' });
       const isOfflineMainFrame = event => offlinePreviewContents.has(event.sender) && !!event.senderFrame && event.senderFrame === event.sender.mainFrame;
+      ipcMain.on('sm:offline:contextSync', event => { event.returnValue = isOfflineMainFrame(event) ? offlinePreviewContexts.get(event.sender) || null : null; });
       ipcMain.handle('sm:offline:context', async event => isOfflineMainFrame(event) ? offlinePairing.context() : null);
       ipcMain.handle('sm:offline:getItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 ? offlinePairing.getItem(key) : null);
       ipcMain.handle('sm:offline:setItem', async (event, key, value) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 && typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= 2 * 1024 * 1024 ? offlinePairing.setItem(key, value) : false);

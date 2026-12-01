@@ -1,7 +1,7 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
 const ctxNode=document.getElementById('sm-viewer-context');
 const offlineNative=globalThis.SmartMaktabOffline||null;
-const offlineNativeContext=offlineNative?await offlineNative.ready():null;
+const offlineNativeContext=offlineNative?offlineNative.context():null;
 export const viewerContext=ctxNode?JSON.parse(ctxNode.textContent):(offlineNativeContext||null);
 const embeddedViewer=!!ctxNode;
 export const offlineViewer=!!viewerContext||!!offlineNative||window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
