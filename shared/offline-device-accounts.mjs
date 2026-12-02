@@ -25,6 +25,7 @@ export const OFFLINE_ADOPTED_KEY = 'smartmaktab.offline.adopted.v1';
 export const OFFLINE_PENDING_OWNER_KEY = 'smartmaktab.offline.pending-owner.v1';
 // Taking data off this computer and importing it elsewhere is switched off until the
 // release decision that enables it: nothing in the app may build such a file.
+export const OFFLINE_RECOVERED_KEY = 'smartmaktab.offline.recovered.v1';
 export const OFFLINE_TRANSFER_ENABLED = false;
 // Names are unique on purpose: the start screen inlines shared modules into one scope.
 const ACCOUNT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -284,6 +285,108 @@ export function workedHereAtUpdate({ pendingOwner = '', userId = '' } = {}) {
   return ACCOUNT_UUID.test(pendingOwner || '') && pendingOwner === userId;
 }
 
+// The recovery process for records that have no owner evidence, one computer at a time.
+//
+// Nothing here is automatic and nothing is a download. The person works through four
+// steps on the machine where the records already are, and each step has a check that can
+// fail safely:
+//   1. keep   — the bytes are still here, untouched and readable by nobody but this
+//               browser profile (that is the honest limit, not a promise);
+//   2. look   — the person can see *what* the records contain, in the cabinet, on this
+//               computer, without the data leaving it;
+//   3. re-enter — the person writes the data again under their own account (or the
+//               colleague does it under theirs); the new record is stamped normally and
+//               becomes a fully protected record;
+//   4. retire — once the copy exists, the old record can be marked as handled so the
+//               banner stops asking. It is NOT deleted: if step 3 did not work, the old
+//               bytes are still the only copy.
+// What the process deliberately does not do: export the bytes, claim them for an account,
+// or decide on the person's behalf that they are "theirs".
+export const OFFLINE_RECOVERY_STEPS = [
+  {
+    id: 'keep',
+    title: { ru: 'Данные сохранены на этом компьютере', tg: 'Маълумот дар ҳамин компютер нигоҳ дошта шудааст' },
+    detail: {
+      ru: 'Записи не удалены и не перемещены. Они остаются в профиле этого браузера, доступны только на этом компьютере и никуда не отправляются.',
+      tg: 'Сабтҳо нест ва кӯчонида нашудаанд. Онҳо дар профили ҳамин браузер мемонанд, танҳо дар ҳамин компютер дастрасанд ва ба ҳеҷ ҷо фиристода намешаванд.',
+    },
+    risk: {
+      ru: 'Кто имеет доступ к профилю Windows и этого браузера, тот может прочитать файлы хранилища: приложение их не шифрует.',
+      tg: 'Ҳар кас ба профили Windows ва ин браузер дастрасӣ дошта бошад, метавонад файлҳои анборро хонад: барнома онҳоро рамзгузорӣ намекунад.',
+    },
+  },
+  {
+    id: 'look',
+    title: { ru: 'Посмотрите, что в них, прямо в кабинете', tg: 'Бубинед, ки чӣ дар онҳост, дар ҳамин кабинет' },
+    detail: {
+      ru: 'Откройте кабинет на этом компьютере и посмотрите данные на экране. Для переноса ничего скачивать не нужно: перепишите или сфотографируйте нужное.',
+      tg: 'Кабинетро дар ҳамин компютер кушоед ва маълумотро дар экран бинед. Барои кӯчонидан чизе зеркашӣ кардан лозим нест: лозимро нависед ё сурат гиред.',
+    },
+    risk: {
+      ru: 'На общем компьютере экран видит любой, кто стоит рядом. Это осознанный риск шага.',
+      tg: 'Дар компютери умумӣ экранро ҳар касе, ки дар наздик аст, мебинад. Ин хатари огоҳонаи ин қадам аст.',
+    },
+  },
+  {
+    id: 're-enter',
+    title: { ru: 'Внесите данные заново под своим аккаунтом', tg: 'Маълумотро бо ҳисоби худ аз нав ворид кунед' },
+    detail: {
+      ru: 'Новая запись получает отметку владельца, школы и должности и дальше защищается как все новые записи. Если данные коллеги — пусть он войдёт на этом компьютере и сделает это под своим аккаунтом.',
+      tg: 'Сабти нав нишонаи соҳиб, мактаб ва вазифаро мегирад ва минбаъд мисли ҳамаи сабтҳои нав ҳифз мешавад. Агар маълумот моли ҳамкор бошад, бигзор ӯ дар ҳамин компютер ворид шавад ва онро бо ҳисоби худ ворид кунад.',
+    },
+    risk: {
+      ru: 'Это ручная работа, и её можно сделать не полностью. Поэтому старая запись до шага 4 остаётся нетронутой.',
+      tg: 'Ин кори дастӣ аст ва метавонад пурра иҷро нашавад. Бинобар ин сабти кӯҳна то қадами 4 дастнохӯрда мемонад.',
+    },
+  },
+  {
+    id: 'retire',
+    title: { ru: 'Отметьте старую запись как обработанную', tg: 'Сабти кӯҳнаро ҳамчун коркардшуда қайд кунед' },
+    detail: {
+      ru: 'Только после того как вы убедились, что данные на месте под своим аккаунтом, отметьте старую запись как обработанную — баннер перестанет о ней напоминать.',
+      tg: 'Танҳо пас аз он ки боварӣ ҳосил кардед, ки маълумот бо ҳисоби шумо дар ҷояш аст, сабти кӯҳнаро ҳамчун коркардшуда қайд кунед — баннер дигар ёдоварӣ намекунад.',
+    },
+    risk: {
+      ru: 'Отметка ничего не удаляет, но и не восстанавливает. Если вы отметили запись случайно, данные всё равно останутся на компьютере.',
+      tg: 'Қайд чизеро нест намекунад, аммо барқарор ҳам намекунад. Агар сабтро тасодуфан қайд кардед, маълумот дар компютер мемонад.',
+    },
+  },
+];
+
+// Marking a record as handled: a list of keys, nothing more. It cannot unlock a download
+// and it cannot turn a record into somebody's own.
+export function parseRecoveredStore(raw) {
+  if (raw === null || raw === undefined || raw === '') return { version: 1, records: Object.create(null) };
+  if (typeof raw !== 'string' || raw.length > 1024 * 1024) return null;
+  let value;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1 ||
+      !value.records || typeof value.records !== 'object' || Array.isArray(value.records)) return null;
+  const records = Object.create(null);
+  for (const [key, entry] of Object.entries(value.records)) {
+    if (typeof key !== 'string' || !isPersonalLocalKey(key)) return null;
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry) || typeof entry.handledAt !== 'string' || Number.isNaN(Date.parse(entry.handledAt))) return null;
+    if (typeof entry.by !== 'string' || !ACCOUNT_UUID.test(entry.by)) return null;
+    records[key] = { handledAt: entry.handledAt, by: entry.by };
+  }
+  return { version: 1, records };
+}
+
+export function markRecovered(raw, { keys = [], userId = '', now = new Date() } = {}) {
+  if (!ACCOUNT_UUID.test(userId || '')) return null;
+  const parsed = parseRecoveredStore(raw);
+  if (!parsed) return null;
+  const records = { ...parsed.records };
+  let changed = false;
+  for (const key of Array.isArray(keys) ? keys : []) {
+    if (typeof key !== 'string' || !isPersonalLocalKey(key) || records[key]) continue;
+    records[key] = { handledAt: new Date(now).toISOString(), by: userId };
+    changed = true;
+  }
+  if (!changed) return null;
+  return JSON.stringify({ version: 1, records });
+}
+
 export function parkedSummary({ unproven = 0, foreign = 0, mine = 0, mineTotal = 0, invalidIndex = false, storageFailure = false } = {}) {
   const held = Math.max(0, Number(unproven) || 0);
   const other = Math.max(0, Number(foreign) || 0);
@@ -306,11 +409,15 @@ export function parkedSummary({ unproven = 0, foreign = 0, mine = 0, mineTotal =
 // stored with, and that stamp names the account asking. Anything else (an unstamped
 // record, or a record of a colleague) is left out of the file and stays on the device.
 // The copy of the proven records is still exported without being imported automatically.
-export function buildParkedCopy(rawForeign, { userId = '', now = new Date(), enableTransfer = OFFLINE_TRANSFER_ENABLED } = {}) {
+export async function buildParkedCopy(rawForeign, { userId = '', organizationId = '', cabinetId = '', now = new Date(), enableTransfer = OFFLINE_TRANSFER_ENABLED } = {}) {
   if (!enableTransfer) return null;
   const parsed = parseForeignStore(rawForeign);
   if (!parsed || !ACCOUNT_UUID.test(userId || '')) return null;
-  const own = parsed.items.filter(item => item.stamp && item.stamp.userId === userId);
+  const own = [];
+  for (const item of parsed.items) {
+    const stamp = await provenOwnRecord(item, { userId, organizationId, cabinetId });
+    if (stamp) own.push({ ...item, stamp });
+  }
   if (!own.length) return null;
   const payload = {
     format: 'smartmaktab-offline-evidence-v1',
@@ -329,33 +436,52 @@ export function buildParkedCopy(rawForeign, { userId = '', now = new Date(), ena
   return JSON.stringify(payload, null, 2);
 }
 
+async function sha256Hex(value) {
+  const bytes = new TextEncoder().encode(value);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// A record may only leave the computer if it is proven to belong to the asking account:
+// the stamp names the account, the school and the position, AND the bytes still hash to
+// the value that was stamped. Without the hash check a colleague who copied different
+// bytes into the key would be exported as "proven", which is exactly the leak this
+// feature must not open.
+async function provenOwnRecord(item, { userId, organizationId, cabinetId }) {
+  if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') return null;
+  const stamp = item.stamp;
+  if (!stamp || !ACCOUNT_UUID.test(stamp.userId || '') || !ACCOUNT_SHA256.test(stamp.valueSha256 || '')) return null;
+  if (stamp.userId !== userId) return null;
+  if (organizationId && stamp.organizationId !== organizationId) return null;
+  if (cabinetId && stamp.cabinetId !== cabinetId) return null;
+  const keyOrganization = /\.([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(item.key)?.[1] || '';
+  if (keyOrganization && keyOrganization !== stamp.organizationId) return null;
+  if (await sha256Hex(item.value) !== stamp.valueSha256) return null;
+  return { ...stamp };
+}
+
 // A backup of the records this account can prove are its own. It deliberately excludes
 // every record without owner evidence and every record of a colleague: anybody at this
 // computer can press the button, so a file that carried unattributable bytes would be a
 // one-click way to read someone else's work. Those records stay untouched on the device
 // and are listed only as a count in the interface.
-export function buildLocalDataCopy({ records = [], parked = [], userId = '', now = new Date(), enableTransfer = OFFLINE_TRANSFER_ENABLED } = {}) {
+export async function buildLocalDataCopy({ records = [], parked = [], userId = '', organizationId = '', cabinetId = '', now = new Date(), enableTransfer = OFFLINE_TRANSFER_ENABLED } = {}) {
   if (!enableTransfer) return null;
   if (!ACCOUNT_UUID.test(userId || '')) return null;
   const seen = new Set();
   const own = [];
-  const add = (key, value, stamp, extra = {}) => {
-    if (typeof key !== 'string' || typeof value !== 'string' || !stamp || stamp.userId !== userId) return false;
-    if (seen.has(`${key}\u0000${value}`)) return true;
-    seen.add(`${key}\u0000${value}`);
-    own.push({ key, value, movedAt: extra.movedAt || '', stamp: { ...stamp }, parked: Boolean(extra.parked) });
+  const add = async (item, parkedItem) => {
+    const stamp = await provenOwnRecord(item, { userId, organizationId, cabinetId });
+    if (!stamp) return false;
+    if (seen.has(`${item.key}\u0000${item.value}`)) return true;
+    seen.add(`${item.key}\u0000${item.value}`);
+    own.push({ key: item.key, value: item.value, movedAt: item.movedAt || '', stamp, parked: parkedItem });
     return true;
   };
-  for (const item of Array.isArray(records) ? records : []) {
-    if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') continue;
-    add(item.key, item.value, item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? item.stamp : null, { movedAt: item.movedAt });
-  }
+  for (const item of Array.isArray(records) ? records : []) await add(item, false);
   // Parked copies of this account are included too: they are the bytes the cabinet no
   // longer shows, and the person must be able to keep them.
-  for (const item of Array.isArray(parked) ? parked : []) {
-    if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') continue;
-    add(item.key, item.value, item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? item.stamp : null, { movedAt: item.movedAt, parked: true });
-  }
+  for (const item of Array.isArray(parked) ? parked : []) await add(item, true);
   if (!own.length) return null;
   return JSON.stringify({
     format: 'smartmaktab-local-data-backup-v1',

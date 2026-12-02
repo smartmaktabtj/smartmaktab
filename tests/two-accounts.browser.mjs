@@ -481,6 +481,133 @@ test('the copy of proven records contains only the records of the account that a
   }
 });
 
+// Task 2 of the revised plan: old records without an owner are not claimed and not
+// exported, but the person is given a real process on this computer, with risks, and the
+// cabinet never goes empty while that process runs.
+test('old records without an owner can be recovered on this computer with a listed process, and nothing is deleted', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    await page.route('https://*.supabase.co/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    const value = JSON.stringify({ teaching: [{ classCode: '9А', subject: 'algebra' }], language: 'tg' });
+    await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+    await page.evaluate(({ school, user, key, value }) => {
+      localStorage.clear();
+      localStorage.setItem(key, value);
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: user, organizationId: school, primaryPosition: 'school-teacher' }));
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'tok', user: { id: user } }));
+      localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': school }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
+    }, { school: SCHOOL, user: OWNER, key: teacherKey, value });
+    await page.reload();
+    await page.waitForTimeout(1400);
+
+    // The cabinet still works with the record and the person is offered the process.
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.match(await page.locator('#profileClasses').innerText(), /9А/, 'the cabinet is not empty');
+
+    await page.locator('#smParkedRecoveryBtn').click();
+    const steps = page.locator('#smRecoverySteps li');
+    assert.equal(await steps.count(), 4, 'four steps, not a download button');
+    const text = await page.locator('#smRecoverySteps').innerText();
+    assert.match(text, /Хатар|Риск/, 'every step names its risk');
+    assert.match(text, /пурра|полностью|аз нав|заново/, 'and the manual re-entry is explained');
+
+    // No export path exists while the offline transfer is switched off.
+    assert.equal(await page.evaluate(() => document.getElementById('smParkedCopyBtn').hidden), true);
+
+    // Marking them handled keeps every byte and the cabinet exactly as it was.
+    await page.locator('#smRecoveryDone').click();
+    await page.waitForTimeout(400);
+    assert.match(await page.locator('#smRecoveryStatus').innerText(), /нест нашудаанд|не удалены/i, 'the app says nothing was deleted');
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), value, 'the record is still here');
+    assert.match(await page.locator('#profileClasses').innerText(), /9А/, 'and the cabinet still works');
+    assert.equal(await page.locator('#smRecoveryDone').isHidden(), true, 'the step does not ask again');
+    const owned = await page.evaluate(key => JSON.parse(localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}').records[key], teacherKey);
+    assert.equal(owned, undefined, 'and no owner was invented for it');
+  } finally {
+    await browser.close();
+  }
+});
+
+// Task 1 of the revised plan: a record is bound to the account, the school AND the
+// position, and the binding is checked when the record is read — not only when written.
+// The check has to work through the whole cabinet, including the tab copy in
+// sessionStorage and the Kitobkhona (library) screen, without breaking either.
+test('a record is readable only by the same account, school and position — in sessionStorage and Kitobkhona too', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    await page.route('https://*.supabase.co/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    const otherSchool = '11111111-1111-4111-8111-111111111002';
+    const value = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
+    const stamp = await updateOfflineOwnershipIndex({ raw: null, key: teacherKey, previousValue: null, nextValue: value,
+      scope: { userId: OWNER, organizationId: SCHOOL, cabinetId: 'school-teacher' } });
+    const open = async (school, user) => {
+      await page.goto(`${base}/cabinets/school/teacher.html?school=${school}&lang=tg`);
+      await page.evaluate(({ school, user }) => {
+        localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: user, organizationId: school, primaryPosition: 'school-teacher' }));
+        localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: `tok-${user}`, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user } }));
+        localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': school }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
+      }, { school, user });
+      await page.reload();
+      await page.waitForTimeout(1300);
+    };
+    const classes = async () => {
+      await page.locator('#workspaceSettingsToggle').click();
+      await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+      await page.waitForTimeout(300);
+      return (await page.locator('#profileClasses').innerText().catch(() => '')).trim();
+    };
+
+    await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+    await page.evaluate(({ key, value, stamp, owner, school }) => {
+      localStorage.clear();
+      sessionStorage.clear();
+      localStorage.setItem(key, value);
+      localStorage.setItem('smartmaktab.offline.ownership.v1', stamp);
+      localStorage.setItem('smartmaktab.offline.device-account.v1', owner);
+      // The tab keeps its own copy of the same record, as a real run does.
+      sessionStorage.setItem(key, value);
+      localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': school }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
+    }, { key: teacherKey, value, stamp, owner: OWNER, school: SCHOOL });
+
+    // 1. The owner, in the same school and position, still sees the record.
+    await open(SCHOOL, OWNER);
+    assert.equal(await classes(), '5Б · Технологияи иттилоотӣ', 'the owner keeps working');
+
+    // 2. The same account in ANOTHER school of the same position does not.
+    await open(otherSchool, OWNER);
+    assert.equal(await classes(), '', 'another school of the same account reads nothing');
+
+    // 3. Another account in the same school does not, and the record is set aside for its owner.
+    await open(SCHOOL, SECOND);
+    assert.equal(await classes(), '', 'a colleague reads nothing');
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null, 'and cannot read the raw bytes through the app');
+    assert.equal(await page.evaluate(key => sessionStorage.getItem(key), teacherKey), null, 'neither from the tab copy in sessionStorage');
+    const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
+    assert.ok(parked.items.some(item => item.value === value && item.stamp?.userId === OWNER), 'the bytes are kept for the owner, not deleted');
+
+    // 4. Kitobkhona still works for the person who is signed in: the protection must not
+    //    break the library screen, which reads through the same store.
+    await page.evaluate(() => [...document.querySelectorAll('.sm-view-bar button')].forEach(button => { if (button.offsetParent) button.click(); }));
+    await page.locator('[data-teacher-library]').click();
+    await page.waitForTimeout(900);
+    assert.equal(await page.evaluate(() => document.getElementById('teacherBooks') !== null), true, 'the library screen opens as before');
+
+    // 5. The owner returns and reads the same record again, from its parked copy.
+    await open(SCHOOL, OWNER);
+    assert.equal(await classes(), '5Б · Технологияи иттилоотӣ', 'and gets it back unchanged');
+  } finally {
+    await browser.close();
+  }
+});
+
 // A cloud copy is readable by every member of the school, and the client writes its
 // payload, so nothing inside the payload can prove who saved it. The author comes from the
 // server column `updated_by`, exposed only to that account as `snapshot_saved_by`.

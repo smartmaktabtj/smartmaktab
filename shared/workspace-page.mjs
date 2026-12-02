@@ -11,7 +11,7 @@ import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
 import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
-import {OFFLINE_FOREIGN_KEY,buildLocalDataCopy,buildParkedCopy,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
+import {OFFLINE_FOREIGN_KEY,OFFLINE_RECOVERED_KEY,OFFLINE_RECOVERY_STEPS,buildLocalDataCopy,buildParkedCopy,markRecovered,parseRecoveredStore,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -797,7 +797,13 @@ export function setupWorkspace({configured,school}){
  parkedCopyBtn.type='button';
  parkedCopyBtn.className='button alt';
  parkedCopyBtn.id='smParkedCopyBtn';
- parkedActions.append(parkedCopyBtn);
+ // The recovery process for records without an owner: a listed procedure with its risks,
+ // not a download and not an automatic claim.
+ const parkedRecoveryBtn=document.createElement('button');
+ parkedRecoveryBtn.type='button';
+ parkedRecoveryBtn.className='button';
+ parkedRecoveryBtn.id='smParkedRecoveryBtn';
+ parkedActions.append(parkedRecoveryBtn,parkedCopyBtn);
  const parkedStatus=document.createElement('p');
  parkedStatus.className='notice';
  parkedStatus.id='smParkedStatus';
@@ -868,6 +874,56 @@ export function setupWorkspace({configured,school}){
   }catch{return 0;}
   return count;
  }
+ // The four-step recovery, rendered from the same list the tests use.
+ const recoveryPanel=document.createElement('div');
+ recoveryPanel.id='smRecoveryPanel';
+ recoveryPanel.hidden=true;
+ const recoveryList=document.createElement('ol');
+ recoveryList.className='small';
+ recoveryList.id='smRecoverySteps';
+ const recoveryStatus=document.createElement('p');
+ recoveryStatus.className='notice';
+ recoveryStatus.id='smRecoveryStatus';
+ recoveryStatus.setAttribute('role','status');
+ const recoveryDone=document.createElement('button');
+ recoveryDone.type='button';
+ recoveryDone.className='button alt';
+ recoveryDone.id='smRecoveryDone';
+ recoveryPanel.append(recoveryList,recoveryDone,recoveryStatus);
+ parkedHost.append(recoveryPanel);
+ function recoveredKeys(){
+  try{return parseRecoveredStore(persistentStore.getItem(OFFLINE_RECOVERED_KEY))?.records||{};}catch{return {};}
+ }
+ function renderRecovery(){
+  const done=recoveredKeys();
+  recoveryList.replaceChildren(...OFFLINE_RECOVERY_STEPS.map(step=>{
+   const item=document.createElement('li');
+   const title=document.createElement('strong');
+   title.textContent=label(step.title.ru,step.title.tg);
+   const detail=document.createElement('span');
+   detail.textContent=' '+label(step.detail.ru,step.detail.tg);
+   const risk=document.createElement('em');
+   risk.textContent=' '+label('Риск: '+step.risk.ru,'Хатар: '+step.risk.tg);
+   item.append(title,detail,risk);
+   return item;
+  }));
+  recoveryDone.textContent=label('Отметить старые записи как обработанные','Сабтҳои кӯҳнаро ҳамчун коркардшуда қайд кардан');
+  recoveryDone.hidden=Object.keys(done).length>0&&unprovenKeptKeys().every(key=>done[key]);
+  recoveryStatus.textContent='';
+ }
+ function unprovenKeptKeys(){
+  const keys=[];
+  try{
+   const index=JSON.parse(localStorage.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};
+   for(let i=0;i<localStorage.length;i+=1){
+    const key=localStorage.key(i);
+    if(!key||!/^smartmaktab\.(?:demo|rw)\./.test(key))continue;
+    if(key==='smartmaktab.demo.workspace.v1'||key==='smartmaktab.demo.teacher-workplaces.v1'||key==='smartmaktab.demo.teacher-school-names.v1')continue;
+    if(!index[key]&&typeof localStorage.getItem(key)==='string')keys.push(key);
+   }
+  }catch{return [];}
+  return keys;
+ }
  function refreshParkedRecords(){
   const items=parkedItems();
   const account=currentAccountId();
@@ -894,6 +950,10 @@ export function setupWorkspace({configured,school}){
   parkedCopyBtn.textContent=label('Скачать копию моих отложенных записей','Нусхаи сабтҳои бартарафшудаи худро зеркашӣ кардан');
   // Moving data off this computer is switched off until the release decision that enables it.
   parkedCopyBtn.hidden=true;
+  // A person sees the process only when there is something to recover, and only on a page
+  // that can name its account.
+  parkedRecoveryBtn.hidden=unproven===0;
+  parkedRecoveryBtn.textContent=label('Как восстановить старые записи','Чӣ тавр сабтҳои кӯҳнаро барқарор кардан');
   parkedCopyBtn.disabled=!summary.canExportCopy;
   // The same facts, stated at the top of the page without jargon.
   parkedBanner.hidden=unproven+other+mine===0;
@@ -914,12 +974,27 @@ export function setupWorkspace({configured,school}){
    parkedBannerBackup.hidden=true;
   }
  }
+ parkedRecoveryBtn.addEventListener('click',()=>{
+  recoveryPanel.hidden=!recoveryPanel.hidden;
+  if(!recoveryPanel.hidden)renderRecovery();
+ });
+ recoveryDone.addEventListener('click',async()=>{
+  await flushOwnershipWrites();
+  const account=currentAccountId();
+  if(!account){recoveryStatus.textContent=label('Сначала войдите под своим аккаунтом: отметка делается от имени аккаунта.','Аввал бо ҳисоби худ ворид шавед: қайд аз номи ҳисоб гузошта мешавад.');return;}
+  const next=markRecovered(persistentStore.getItem(OFFLINE_RECOVERED_KEY),{keys:unprovenKeptKeys(),userId:account});
+  if(!next){recoveryStatus.textContent=label('Отмечать нечего или хранилище недоступно.','Қайд кардан чизе нест ё анбор дастрас нест.');return;}
+  try{persistentStore.setItem(OFFLINE_RECOVERED_KEY,next);}catch{}
+  renderRecovery();
+  refreshParkedRecords();
+  recoveryStatus.textContent=label('Отмечено. Записи не удалены: они остаются на этом компьютере.','Қайд шуд. Сабтҳо нест нашудаанд: онҳо дар ҳамин компютер мемонанд.');
+ });
  parkedCopyBtn.addEventListener('click',async()=>{
   try{
    await flushOwnershipWrites();
    // Only records whose own stamp names this account go into the file; everything else
    // stays on the device, so the button cannot become a way to read a colleague's data.
-   const copy=buildParkedCopy(persistentStore.getItem(OFFLINE_FOREIGN_KEY),{userId:currentAccountId()});
+   const copy=await buildParkedCopy(persistentStore.getItem(OFFLINE_FOREIGN_KEY),{userId:currentAccountId()});
    if(!copy){parkedStatus.textContent=label('Копия не создана: на этом компьютере нет отложенных записей, которые доказуемо принадлежат вашему аккаунту. Записи без отметки владельца не выдаются никому.','Нусха сохта нашуд: дар ҳамин компютер сабтҳои бартарафшудае нест, ки ба ҳисоби шумо исботшуда тааллуқ дошта бошанд. Сабтҳои бе нишони соҳиб ба ягон кас дода намешаванд.');return;}
    const blob=new Blob([copy],{type:'application/json'});
    const url=URL.createObjectURL(blob),a=document.createElement('a');
@@ -946,7 +1021,7 @@ export function setupWorkspace({configured,school}){
    records.push({key,value,stamp:stampIndex[key]||null});
   }
   // Only proven records of this account go into the file.
-  const copy=buildLocalDataCopy({records,parked:parkedItems(),userId:account});
+  const copy=await buildLocalDataCopy({records,parked:parkedItems(),userId:account});
   if(!copy){parkedStatus.textContent=label('Копия не создана: на этом компьютере нет записей, доказуемо принадлежащих вашему аккаунту. Записи без отметки владельца не скачиваются никому.','Нусха сохта нашуд: дар ҳамин компютер сабтҳое нест, ки ба ҳисоби шумо исботшуда тааллуқ дошта бошанд. Сабтҳои бе нишонаи соҳиб ба ягон кас зеркашӣ карда намешаванд.');return;}
   const blob=new Blob([copy],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
