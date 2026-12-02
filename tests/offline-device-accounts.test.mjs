@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
-import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, buildLocalDataCopy, buildParkedCopy, isPersonalLocalKey, offlineRecordState, parkedSummary, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
+import { OFFLINE_ADOPTED_KEY, OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, OFFLINE_PENDING_OWNER_KEY, buildLocalDataCopy, buildParkedCopy, isPersonalLocalKey, mayReadUnowned, offlineRecordState, parkedSummary, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
 
 const ORG = '11111111-1111-4111-8111-111111111001';
 const USER_A = '33333333-3333-4333-8333-33333333300a';
@@ -71,21 +71,30 @@ test('records written by different accounts of the same cabinet stay separated p
   assert.equal(store.read(directorKey), valueB);
 });
 
-test('legacy records without ownership evidence are set aside and never adopted by whoever signs in', () => {
+test('records without ownership evidence are kept in place and never adopted by anybody', () => {
   const legacy = JSON.stringify({ teaching: [{ classCode: '9А', subject: 'algebra' }], language: 'ru' });
   const store = memoryStore({ [teacherKey]: legacy, [OFFLINE_DEVICE_ACCOUNT_KEY]: USER_A });
-  const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
-  assert.deepEqual(result.moved, [teacherKey]);
-  assert.equal(store.read(teacherKey), null, 'unproven data is not inherited');
-  const parked = parseForeignStore(store.read(OFFLINE_FOREIGN_KEY));
-  assert.equal(parked.items[0].stamp, null, 'it stays unowned; the app does not invent an owner');
-  assert.equal(parked.items[0].value, legacy);
-  const againForB = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
-  assert.deepEqual(againForB.restored, [], 'an unowned record is never restored as if it belonged to an account');
-  assert.equal(store.read(teacherKey), null);
+  // The same account that upgrades keeps its working record: the update hides nothing.
+  const kept = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
+  assert.deepEqual(kept.moved, []);
+  assert.deepEqual(kept.unprovenKept, [teacherKey]);
+  assert.equal(store.read(teacherKey), legacy, 'the record stays exactly where it was');
+  assert.equal(store.read(OFFLINE_FOREIGN_KEY), null, 'and nothing is parked on an ordinary update');
+  assert.equal(JSON.parse(store.read(OFFLINE_ADOPTED_KEY)).items[0].key, teacherKey);
+  assert.equal(store.read(OFFLINE_PENDING_OWNER_KEY), USER_A, 'the person working here keeps seeing it');
+  // It has no owner evidence, so no stamp is invented and nobody may export it.
+  assert.deepEqual(JSON.parse(store.read(OFFLINE_OWNERSHIP_KEY)).records, {});
+  assert.equal(offlineRecordState({ raw: store.read(OFFLINE_OWNERSHIP_KEY), key: teacherKey, userId: USER_A }), 'unstamped');
+  // A colleague on the same computer does not see it, and nothing was moved to achieve that.
+  const forB = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
+  assert.deepEqual(forB.moved, []);
+  assert.equal(store.read(teacherKey), legacy, 'the bytes are still there for the owner');
+  assert.equal(mayReadUnowned({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_B }), false);
+  assert.equal(mayReadUnowned({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_A }), true);
+  // Coming back does not adopt it either.
   const forA = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
-  assert.deepEqual(forA.restored, [], 'not even the previous account gets unowned data back');
-  assert.equal(store.read(teacherKey), null);
+  assert.deepEqual(forA.restored, []);
+  assert.deepEqual(JSON.parse(store.read(OFFLINE_OWNERSHIP_KEY)).records, {}, 'no stamp is ever invented');
 });
 
 test('a corrupt ownership index never widens access', () => {
@@ -98,27 +107,27 @@ test('a corrupt ownership index never widens access', () => {
   assert.equal(store.read(OFFLINE_OWNERSHIP_KEY), '{"version":1,"records":{"broken":1}}', 'the corrupt index is not rewritten');
 });
 
-test('the first run after an upgrade parks unproven records instead of showing them, and device labels are never moved', () => {
-  const legacy = '{"teaching":[{"classCode":"5Б","subject":"informatics"}]}';
-  const store = memoryStore({ [teacherKey]: legacy, 'smartmaktab.demo.workspace.v1': '{"primary":"school-teacher"}', 'smartmaktab.demo.teacher-school-names.v1': '{"demo-a":"МТМУ № 1"}' });
+test('the first run after an upgrade changes nothing but remembers who was working here', () => {
+  const value = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
+  const store = memoryStore({
+    [teacherKey]: value,
+    'smartmaktab.demo.workspace.v1': '{"primary":"school-teacher"}',
+    'smartmaktab.demo.teacher-school-names.v1': '{"org":"МТМУ № 1"}',
+  });
   const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
-  assert.equal(result.previousUserId, '');
   assert.equal(result.firstRun, true);
-  assert.deepEqual(result.moved, [teacherKey], 'an unproven record is not displayed to the first account');
-  assert.deepEqual(result.unproven, [teacherKey]);
-  assert.equal(store.read(teacherKey), null);
-  const parked = parseForeignStore(store.read(OFFLINE_FOREIGN_KEY));
-  assert.equal(parked.items[0].value, legacy, 'the bytes survive the upgrade');
-  assert.equal(parked.items[0].stamp, null, 'and stay unowned, so nobody inherits them');
-  assert.equal(store.read('smartmaktab.demo.workspace.v1'), '{"primary":"school-teacher"}', 'device routing is not personality data');
-  assert.equal(store.read('smartmaktab.demo.teacher-school-names.v1'), '{"demo-a":"МТМУ № 1"}');
+  assert.deepEqual(result.moved, [], 'an upgrade moves nothing');
+  assert.equal(store.read(teacherKey), value);
+  assert.equal(store.read('smartmaktab.demo.workspace.v1'), '{"primary":"school-teacher"}');
+  assert.equal(store.read('smartmaktab.demo.teacher-school-names.v1'), '{"org":"МТМУ № 1"}');
+  assert.deepEqual(result.adopted, [teacherKey], 'the update only records that the record was already here');
+  assert.equal(store.read(OFFLINE_PENDING_OWNER_KEY), USER_A);
   assert.equal(store.read(OFFLINE_DEVICE_ACCOUNT_KEY), USER_A);
-  assert.equal(isPersonalLocalKey('smartmaktab.demo.workspace.v1'), false);
-  assert.equal(isPersonalLocalKey('smartmaktab.demo.teacher-school-names.v1'), false);
-  assert.equal(isPersonalLocalKey('smartmaktab.demo.teacher.v1.' + ORG), true);
-  assert.equal(isPersonalLocalKey('smartmaktab.rw.v1.school-teacher.' + ORG), true);
-  assert.equal(isPersonalLocalKey('smartmaktab.cloud.session.v1'), false);
-  assert.equal(isPersonalLocalKey('smartmaktab.profile.v1'), false);
+  // A second run is a no-op: no new adoption, no movement.
+  const again = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
+  assert.deepEqual(again.moved, []);
+  assert.deepEqual(again.adopted, []);
+  assert.equal(store.read(teacherKey), value);
 });
 
 test('a record parked for another account is not overwritten when the key is used by a third account', async () => {
@@ -161,19 +170,20 @@ test('a late write from a previous account cannot become readable by the account
   assert.equal(store.read(teacherKey), valueA);
 });
 
-test('an unstamped record is never offered for download, because anybody at this PC could take it', () => {
+test('an unstamped record is never offered for download, because anybody at this PC could take it (checked with the transfer switch on, which this build ships off)', () => {
   const legacy = '{"teaching":[{"classCode":"5Б","subject":"informatics"}]}';
   const store = memoryStore({ [teacherKey]: legacy });
   const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
   const summary = parkedSummary({ unproven: result.unproven.length, foreign: 0, mine: 0, invalidIndex: result.invalidIndex, storageFailure: result.storageFailure });
   assert.deepEqual(summary, { legacyCount: 1, otherAccountCount: 0, ownCount: 0, canExportCopy: false, invalidIndex: false, storageFailure: false });
-  // The bytes stay on the device but are not handed to the person who happens to be signed in.
-  assert.equal(parseForeignStore(store.read(OFFLINE_FOREIGN_KEY)).items[0].value, legacy);
-  assert.equal(buildParkedCopy(store.read(OFFLINE_FOREIGN_KEY), { userId: USER_A }), null);
+  // The bytes stay in place and are not handed to the person who happens to be signed in.
+  assert.equal(store.read(teacherKey), legacy, 'an unproven record is kept, not moved');
+  assert.equal(store.read(OFFLINE_FOREIGN_KEY), null, 'and it is not parked on an ordinary run');
+  assert.equal(buildParkedCopy(store.read(OFFLINE_FOREIGN_KEY), { userId: USER_A, enableTransfer: true }), null, 'nothing to copy, and unproven bytes never become a file');
   // A copy of a proven record of this very account is still possible and never claims more.
   const own = '{"plan":"мой"}';
   const foreignRaw = JSON.stringify({ version: 1, items: [{ key: teacherKey, value: own, movedAt: '2026-12-02T09:00:00.000Z', stamp: { userId: USER_A, organizationId: ORG, cabinetId: 'school-teacher', valueSha256: 'a'.repeat(64) } }] });
-  const copy = JSON.parse(buildParkedCopy(foreignRaw, { userId: USER_A, now: Date.parse('2026-12-02T10:00:00Z') }));
+  const copy = JSON.parse(buildParkedCopy(foreignRaw, { userId: USER_A, enableTransfer: true, now: Date.parse('2026-12-02T10:00:00Z') }));
   assert.equal(copy.format, 'smartmaktab-offline-evidence-v1');
   assert.equal(copy.ownerVerified, true);
   assert.equal(copy.records.length, 1);
@@ -181,10 +191,10 @@ test('an unstamped record is never offered for download, because anybody at this
   assert.equal(copy.records[0].ownerProven, true);
   assert.equal(copy.records[0].cabinetId, 'school-teacher');
   // Another account asking for the same file gets nothing.
-  assert.equal(buildParkedCopy(foreignRaw, { userId: USER_B }), null);
+  assert.equal(buildParkedCopy(foreignRaw, { userId: USER_B, enableTransfer: true }), null);
   // A corrupt, missing or anonymous request yields no copy instead of an empty promise.
-  assert.equal(buildParkedCopy('{"version":1,"items":[{"key":"bad"}]}', { userId: USER_A }), null);
-  assert.equal(buildParkedCopy(null, { userId: USER_A }), null);
+  assert.equal(buildParkedCopy('{"version":1,"items":[{"key":"bad"}]}', { userId: USER_A, enableTransfer: true }), null);
+  assert.equal(buildParkedCopy(null, { userId: USER_A, enableTransfer: true }), null);
   assert.equal(buildParkedCopy(foreignRaw, {}), null);
   assert.equal(parkedSummary({ unproven: 0 }).canExportCopy, false);
   assert.equal(parkedSummary({ unproven: 3 }).canExportCopy, false);
@@ -192,7 +202,7 @@ test('an unstamped record is never offered for download, because anybody at this
   assert.equal(parkedSummary({ mine: 1 }).canExportCopy, true);
 });
 
-test('the copy of proven records never contains a colleague record and never mixes stamps', () => {
+test('the copy of proven records never contains a colleague record and never mixes stamps (checked with the transfer switch on, which this build ships off)', () => {
   const mine = '{"plan":"мой"}';
   const theirs = '{"plan":"чужой"}';
   const stampOf = userId => ({ userId, organizationId: ORG, cabinetId: 'school-teacher', valueSha256: 'b'.repeat(64) });
@@ -201,7 +211,7 @@ test('the copy of proven records never contains a colleague record and never mix
     { key: directorKey, value: mine, movedAt: '2026-12-02T09:00:00.000Z', stamp: stampOf(USER_A) },
     { key: `${teacherKey}.legacy`, value: 'нет штампа', movedAt: '2026-12-02T09:00:00.000Z', stamp: null },
   ] });
-  const copy = JSON.parse(buildParkedCopy(raw, { userId: USER_A }));
+  const copy = JSON.parse(buildParkedCopy(raw, { userId: USER_A, enableTransfer: true }));
   assert.deepEqual(copy.records.map(record => record.value), [mine], 'only the proven own record is exported');
   assert.ok(!JSON.stringify(copy).includes('чужой'));
   assert.ok(!JSON.stringify(copy).includes('нет штампа'));
@@ -226,9 +236,10 @@ test('a hand-off record of a freshly created workspace is owned by the person wh
   assert.equal(parseForeignStore(store.read(OFFLINE_FOREIGN_KEY)).items[0].stamp.userId, USER_A);
 });
 
-test('a local backup lists this account records as proven and everything else as unproven', () => {
+test('a local backup lists this account records as proven and everything else as unproven (checked with the transfer switch on, which this build ships off)', () => {
   const stampOf = userId => ({ userId, organizationId: ORG, cabinetId: 'school-teacher', valueSha256: 'c'.repeat(64) });
-  const copy = JSON.parse(buildLocalDataCopy({
+  assert.equal(buildLocalDataCopy({ enableTransfer: true, userId: USER_A }), null, 'moving data off the computer is switched off');
+  const copy = JSON.parse(buildLocalDataCopy({ enableTransfer: true,
     userId: USER_A,
     now: Date.parse('2026-12-02T10:00:00Z'),
     records: [
@@ -250,50 +261,7 @@ test('a local backup lists this account records as proven and everything else as
   assert.equal(copy.records[0].owner, 'thisAccount');
   assert.match(copy.note, /not included/);
   // No account, no file.
-  assert.equal(buildLocalDataCopy({ records: [], parked: [], userId: '' }), null);
-  assert.equal(buildLocalDataCopy({ userId: USER_A }), null);
+  assert.equal(buildLocalDataCopy({ enableTransfer: true, records: [], parked: [], userId: '' }), null);
+  assert.equal(buildLocalDataCopy({ enableTransfer: true, userId: USER_A }), null);
 });
 
-// An update that would hide several records at once is a mass change: it must be refused
-// before anything is touched, unless this computer is enrolled in the pilot.
-test('reconcileLocalAccounts refuses a mass hide until the computer is enrolled', () => {
-  const store = new Map();
-  const read = key => (store.has(key) ? store.get(key) : null);
-  const write = (key, value) => { store.set(key, value); };
-  const remove = key => { store.delete(key); };
-  const keys = [];
-  for (let index = 0; index < 5; index += 1) {
-    const key = `smartmaktab.demo.library-plan.v1.11111111-1111-4111-8111-11111111100${index}`;
-    store.set(key, JSON.stringify({ index }));
-    keys.push(key);
-  }
-  // Same device, an old build: no account marker and no ownership stamps.
-  const refused = reconcileLocalAccounts({ read, write, remove, keys, userId: USER_A, requirePilot: true, pilot: false });
-  assert.equal(refused.gated, true);
-  assert.equal(refused.wouldMove, 5);
-  assert.equal(refused.moved.length, 0, 'nothing is moved when the update is refused');
-  assert.equal(refused.unproven.length, 0);
-  assert.equal(read(keys[0]), JSON.stringify({ index: 0 }), 'the first record is still in place');
-  assert.equal(read('smartmaktab.offline.foreign.v1'), null, 'and no parked copy was written');
-
-  // The person agreed for this computer: the same run now parks the records.
-  const allowed = reconcileLocalAccounts({ read, write, remove, keys, userId: USER_A, requirePilot: true, pilot: true });
-  assert.equal(allowed.gated, false);
-  assert.equal(allowed.moved.length, 5);
-  assert.equal(read(keys[0]), null);
-  assert.equal(JSON.parse(read('smartmaktab.offline.foreign.v1')).items.length, 5, 'and nothing is lost');
-
-  // A single foreign record is an everyday account switch, not a mass change.
-  const small = new Map([['smartmaktab.demo.library-plan.v1.11111111-1111-4111-8111-111111111002', '{"a":1}'], ['smartmaktab.offline.device-account.v1', OWNER]]);
-  const quiet = reconcileLocalAccounts({
-    read: key => (small.has(key) ? small.get(key) : null),
-    write: (key, value) => { small.set(key, value); },
-    remove: key => { small.delete(key); },
-    keys: [...small.keys()],
-    userId: USER_A,
-    requirePilot: true,
-    pilot: false,
-  });
-  assert.equal(quiet.gated, false, 'one record is not a mass update');
-  assert.equal(quiet.moved.length, 1);
-});

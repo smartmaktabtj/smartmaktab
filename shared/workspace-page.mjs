@@ -11,7 +11,7 @@ import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
 import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
-import {OFFLINE_FOREIGN_KEY,buildLocalDataCopy,buildParkedCopy,enableBrowserPilot,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
+import {OFFLINE_FOREIGN_KEY,buildLocalDataCopy,buildParkedCopy,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -807,28 +807,6 @@ export function setupWorkspace({configured,school}){
  // Records that this device is holding back are also announced at the top of the page,
  // not only inside the settings: an update can hide a person's own work, and they must
  // see that immediately instead of discovering an empty cabinet.
- // An update that would hide several records at once stops here, before anything moves.
- // The counts come from the refused reconciliation, so the warning is about real records.
- const updateGate=document.createElement('section');
- updateGate.id='smUpdateGate';
- updateGate.className='section no-print';
- updateGate.hidden=true;
- const updateGateTitle=document.createElement('h3');
- const updateGateText=document.createElement('p');
- updateGateText.className='small';
- updateGateText.id='smUpdateGateText';
- const updateGateActions=document.createElement('div');
- updateGateActions.className='control';
- const updateGateContinue=document.createElement('button');
- updateGateContinue.type='button';
- updateGateContinue.className='button';
- updateGateContinue.id='smUpdateGateContinue';
- updateGateActions.append(updateGateContinue);
- const updateGateStatus=document.createElement('p');
- updateGateStatus.className='notice';
- updateGateStatus.id='smUpdateGateStatus';
- updateGateStatus.setAttribute('role','status');
- updateGate.append(updateGateTitle,updateGateText,updateGateActions,updateGateStatus);
  const parkedBanner=document.createElement('section');
  parkedBanner.id='smParkedBanner';
  parkedBanner.className='section no-print';
@@ -837,6 +815,7 @@ export function setupWorkspace({configured,school}){
  const parkedBannerTitle=document.createElement('h3');
  const parkedBannerText=document.createElement('p');
  parkedBannerText.className='small';
+ parkedBannerText.id='smParkedBannerText';
  const parkedBannerActions=document.createElement('div');
  parkedBannerActions.className='control';
  const parkedBannerOpen=document.createElement('button');
@@ -872,69 +851,67 @@ export function setupWorkspace({configured,school}){
   try{raw=persistentStore.getItem(OFFLINE_FOREIGN_KEY);}catch{}
   try{const parsed=raw?JSON.parse(raw):null;return Array.isArray(parsed?.items)?parsed.items:[];}catch{return [];}
  }
- function refreshUpdateGate(){
-  const result=globalThis.SmartMaktabLastReconcile;
-  if(!result?.gated){updateGate.hidden=true;return;}
-  updateGate.hidden=false;
-  updateGateTitle.textContent=label('Обновление приостановлено: оно скрыло бы ваши записи','Навсозӣ боздошта шуд: он сабтҳои шуморо пинҳон мекард');
-  updateGateContinue.textContent=label('Продолжить на этом компьютере','Дар ҳамин компютер идома додан');
-  updateGateText.textContent=[
-   label(`Сейчас на этом компьютере ${result.wouldMove} рабочих записей, и ни у одной нет доказанной отметки владельца. После обновления они перестанут показываться: программа не может доказать, чьи они, и не присвоит их ни одному аккаунту.`,
-    `Ҳозир дар ҳамин компютер ${result.wouldMove} сабти корӣ ҳаст ва яке аз онҳо нишонаи исботшудаи соҳиб надорад. Баъди навсозӣ онҳо нишон дода намешаванду халос: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд, ва онҳоро ба ягон ҳисоб нисбат намедиҳад.`),
-   label(`Записи не удаляются: они останутся на компьютере, но станут недоступны для показа, пока владелец не подтвердится. Откат на прежнюю версию их тоже не вернёт.`,
-    `Сабтҳо нест намешаванд: онҳо дар компютер мемонанд, аммо то исботи соҳиб нишон дода намешаванд. Баргашт ба версияи пешина низ онҳоро барнамегардонад.`),
-   label('Пока вы не продолжите, программа ничего не перемещает: записи остаются на этом компьютере в прежнем виде. Значит, безопасный порядок такой: сначала перенесите нужные данные в файл (например, откройте их в прежней версии и сохраните), затем продолжите здесь. Решение действует только для этого компьютера.',
-    'Агар ин маълумот моли шумо бошад ва бояд корро идома диҳед, аввал онро дастӣ бароварда гиред: чизи лозимиро ба файл гузаронед ё бо ҳисоби худ аз нав ворид кунед. Баъд навсозиро дар ҳамин компютер идома диҳед. Ин қарор ҳамин ҷо, барои як компютер қабул мешавад.'),
-  ].join(' ');
-  updateGateContinue.disabled=false;
+ function unprovenPresentCount(){
+  // How many records on this computer have no owner evidence. Counted from the raw store
+  // (not through the per-account filter), because a colleague must be told that such
+  // records exist here even though they are not shown to them.
+  let count=0;
+  try{
+   const index=JSON.parse(localStorage.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};
+   for(let i=0;i<localStorage.length;i+=1){
+    const key=localStorage.key(i);
+    if(!key||!/^smartmaktab\.(?:demo|rw)\./.test(key))continue;
+    if(key==='smartmaktab.demo.workspace.v1'||key==='smartmaktab.demo.teacher-workplaces.v1'||key==='smartmaktab.demo.teacher-school-names.v1')continue;
+    if(index[key])continue;
+    if(typeof localStorage.getItem(key)==='string')count+=1;
+   }
+  }catch{return 0;}
+  return count;
  }
- updateGateContinue.addEventListener('click',()=>{
-  if(!enableBrowserPilot()){updateGateStatus.textContent=label('Не удалось сохранить решение: хранилище этого браузера недоступно.','Қарор нигоҳ дошта нашуд: анбори ин браузер дастрас нест.');return;}
-  updateGateStatus.textContent=label('Решение сохранено для этого компьютера. Обновление будет продолжено при следующей загрузке.','Қарор барои ҳамин компютер нигоҳ дошта шуд. Навсозӣ ҳангоми боркунии навбатӣ идома меёбад.');
- });
  function refreshParkedRecords(){
   const items=parkedItems();
   const account=currentAccountId();
   const mine=account?items.filter(item=>item?.stamp?.userId===account).length:0;
   const other=items.filter(item=>item?.stamp&&item.stamp.userId!==account).length;
   const legacy=items.filter(item=>!item?.stamp).length;
-  // The backup also carries the records this account is working with right now, so the
-  // button must be offered when either group has proven records.
+  // The records this account is working with right now can be in the file too, so the
+  // button depends on proven records of both kinds.
   const mineTotal=account?myRecordCount(account):0;
-  const summary=parkedSummary({unproven:legacy,foreign:other,mine,mineTotal});
-  parkedHost.hidden=legacy+other+mine===0;
-  parkedTitle.textContent=label('Данные, которые ждут владельца','Маълумоте, ки соҳибашро интизор аст');
+  const unproven=unprovenPresentCount();
+  const summary=parkedSummary({unproven,foreign:other,mine,mineTotal});
+  parkedHost.hidden=unproven+other+mine===0;
+  parkedTitle.textContent=label('Данные без подтверждённого владельца','Маълумоти бе соҳиби исботшуда');
   parkedText.textContent=[
-   legacy?label(`${legacy} старых записей не показаны: в них нет отметки владельца, и эта программа не может доказать, чьи они. Они сохранены на этом компьютере без изменений и не выдаются ни одному аккаунту.`,
-    `${legacy} сабти кӯҳна нишон дода нашуданд: дар онҳо нишонаи соҳиб нест ва ин барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд. Онҳо дар ҳамин компютер бетағйир нигоҳ дошта шуданд ва ба ягон ҳисоб дода намешаванд.`):'',
-   other?label(`${other} записей другого аккаунта на этом компьютере отложены и вернутся только его владельцу.`,
-    `${other} сабти ҳисоби дигар дар ҳамин компютер бартараф нигоҳ дошта шуданд ва танҳо ба соҳиби он бармегарданд.`):'',
-   mine?label(`${mine} отложенных записей принадлежат вашему аккаунту — их можно скачать копией и продолжать работу с ними.`,
+   unproven?label(`${unproven} записей на этом компьютере не имеют отметки владельца. Они остаются в кабинете и продолжают работать, но их нельзя скачать и нельзя перенести на другой компьютер: программа не может доказать, чьи они.`,
+    `${unproven} сабт дар ҳамин компютер нишонаи соҳиб надоранд. Онҳо дар кабинет мемонанд ва кор мекунанд, аммо онҳоро зеркашӣ кардан ва ба компютери дигар кӯчонидан мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
+   other?label(`${other} записей другого аккаунта отложены и вернутся, когда их владелец войдёт на этом компьютере.`,
+    `${other} сабти ҳисоби дигар бартараф нигоҳ дошта шуданд ва вақте соҳиби онҳо дар ҳамин компютер ворид шавад, бармегарданд.`):'',
+   mine?label(`${mine} отложенных записей принадлежат вашему аккаунту — их можно скачать копией.`,
     `${mine} сабти бартарафшуда ба ҳисоби шумо тааллуқ доранд — онҳоро ҳамчун нусха зеркашӣ кардан мумкин аст.`):'',
-   label('Что можно сделать с записями без владельца: восстановить их отсюда нельзя — программа не может доказать, чьи они, поэтому не выдаёт их ни одному аккаунту и не присваивает автоматически. Если данные ваши, внесите их заново под своим аккаунтом. Если это данные коллеги, попросите его войти на этом компьютере и внести их под своим аккаунтом.',
-    'Бо сабтҳои бе соҳиб чӣ кардан мумкин аст: онҳоро аз ин ҷо барқарор кардан мумкин нест — барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд, бинобар ин онҳоро ба ягон ҳисоб намедиҳад ва худкор нисбат намедиҳад. Агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед. Агар моли ҳамкор бошад, аз ӯ хоҳиш кунед, ки дар ҳамин компютер ворид шавад ва маълумотро бо ҳисоби худ ворид кунад.'),
+   label('Ничего не удалено. Записи без отметки владельца не присваиваются ни одному аккаунту. Если данные ваши, внесите их заново под своим аккаунтом.',
+    'Ҳеҷ чиз нест нашудааст. Сабтҳои бе нишонаи соҳиб ба ягон ҳисоб нисбат дода намешаванд. Агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед.'),
   ].filter(Boolean).join(' ');
   parkedCopyBtn.textContent=label('Скачать копию моих отложенных записей','Нусхаи сабтҳои бартарафшудаи худро зеркашӣ кардан');
+  // Moving data off this computer is switched off until the release decision that enables it.
+  parkedCopyBtn.hidden=true;
   parkedCopyBtn.disabled=!summary.canExportCopy;
-  // The same three facts, stated at the top of the page without jargon.
-  parkedBanner.hidden=legacy+other+mine===0;
+  // The same facts, stated at the top of the page without jargon.
+  parkedBanner.hidden=unproven+other+mine===0;
   if(!parkedBanner.hidden){
-   parkedBannerTitle.textContent=label('Часть данных этого компьютера сейчас не показана','Як қисми маълумоти ин компютер ҳозир нишон дода намешавад');
+   parkedBannerTitle.textContent=label('На этом компьютере есть записи без подтверждённого владельца','Дар ҳамин компютер сабтҳои бе соҳиби исботшуда ҳастанд');
    parkedBannerText.textContent=[
-    legacy?label(`Записей без отметки владельца: ${legacy}. Их нельзя показать: программа не может доказать, чьи они, и не выдаёт их ни одному аккаунту.`,
-     `Сабтҳо бе нишонаи соҳиб: ${legacy}. Онҳоро нишон додан мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд, ва онҳоро ба ягон ҳисоб намедиҳад.`):'',
+    unproven?label(`Записей без отметки владельца: ${unproven}. Они остаются в кабинете, но скачать или перенести их нельзя: программа не может доказать, чьи они.`,
+     `Сабтҳо бе нишонаи соҳиб: ${unproven}. Онҳо дар кабинет мемонанд, аммо зеркашӣ ё кӯчонидани онҳо мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
     other?label(`Записей другого аккаунта: ${other}. Они вернутся только своему владельцу.`,
      `Сабтҳои ҳисоби дигар: ${other}. Онҳо танҳо ба соҳиби худ бармегарданд.`):'',
     mine?label(`Ваших отложенных записей: ${mine}. Их можно скачать копией.`,
      `Сабтҳои бартарафшудаи шумо: ${mine}. Онҳоро ҳамчун нусха зеркашӣ кардан мумкин аст.`):'',
-    label('Данные не удалены. Записи без отметки владельца скачать нельзя: программа не может доказать, чьи они. Если данные ваши, внесите их заново под своим аккаунтом.',
-     'Маълумот нест нашудааст. Сабтҳои бе нишонаи соҳибро зеркашӣ кардан мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд. Агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед.'),
+    label('Ничего не удалено и не перемещено.','Ҳеҷ чиз нест ё кӯчонида нашудааст.'),
    ].filter(Boolean).join(' ');
-   parkedBannerOpen.textContent=label('Подробнее и копия моих записей','Тафсилот ва нусхаи сабтҳои ман');
+   parkedBannerOpen.textContent=label('Подробнее','Тафсилот');
    parkedBannerBackup.textContent=label('Скачать резервную копию моих записей','Нусхаи эҳтиётии сабтҳои манро зеркашӣ кардан');
-   // The file only ever contains records proven to be this account's. When there are none,
-   // the button is not offered at all: unattributable records are never downloadable.
-   parkedBannerBackup.hidden=!(summary.canExportCopy&&(mine+mineTotal)>0);
+   // The file only ever contains records proven to be this account's.
+   parkedBannerBackup.hidden=true;
   }
  }
  parkedCopyBtn.addEventListener('click',async()=>{
@@ -988,7 +965,6 @@ export function setupWorkspace({configured,school}){
  document.addEventListener('cabinet:school',refreshParkedRecords);
  document.addEventListener('cabinet:language',refreshParkedRecords);
  refreshParkedRecords();
- refreshUpdateGate();
 
  function wrapAccordion(el,customTitle,defaultOpen=false,group='school'){
   if(!el)return null;
@@ -1176,7 +1152,7 @@ export function setupWorkspace({configured,school}){
  if(!mainFrame)homeLayout.prepend(docSidebarHost);
  article.prepend(drawer,homeLayout);
 
- homeLayout.before(updateGate,parkedBanner);
+ homeLayout.before(parkedBanner);
 
 
  if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,keepInitialIntakeOpen,'personal'));
