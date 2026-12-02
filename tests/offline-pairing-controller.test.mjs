@@ -8,6 +8,7 @@ import { createOfflinePairingController } from '../native/windows/offline-pairin
 import { makeDataBundle, encryptDataBundle } from '../native/windows/offline-data-transfer.cjs';
 import { signGrant } from '../native/windows/offline-authorization.cjs';
 import { issueOfflineGrantAndBundle, readOfflinePairRequest } from '../shared/offline-pairing.mjs';
+import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
 const id=(n)=>`${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`;
 const keys=()=>generateKeyPairSync('ed25519',{privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 const RSA=()=>generateKeyPairSync('rsa',{modulusLength:3072,publicExponent:0x10001,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
@@ -27,9 +28,12 @@ async function createTransfer(controller,requestFile,files,{userId=id(1),organiz
 
 async function createPhoneIssuedTransfer(requestFile,files,grantKeys,{userId=id(1),organizationId=id(2),incoming='phone-data'}={}){
  const parsed=await readOfflinePairRequest(new Blob([await readFile(requestFile,'utf8')]));
+ const teacherKey=`smartmaktab.demo.teacher.v1.${organizationId}`,teacherValue=JSON.stringify({value:incoming});
+ // Only records with device-side ownership evidence may leave the phone.
+ const ownershipRaw=await updateOfflineOwnershipIndex({raw:null,key:teacherKey,previousValue:null,nextValue:teacherValue,scope:{userId,organizationId,cabinetId:'school-teacher'}});
  const result=await issueOfflineGrantAndBundle({pairRequest:parsed.request,confirmationCode:parsed.confirmationCode,accessToken:'phone-session-only',organizationId,cabinetId:'school-teacher',
   grantPublicKey:grantKeys.publicKey,config:{url:'https://project.supabase.co',publishableKey:'publishable'},entries:{'smartmaktab.profile.v1':JSON.stringify({userId,organizationId,fullName:userId}),
-   [`smartmaktab.demo.teacher.v1.${organizationId}`]:JSON.stringify({value:incoming}),[`smartmaktab.demo.director.v1.${organizationId}`]:'must-not-transfer'},
+   [teacherKey]:teacherValue,[`smartmaktab.demo.director.v1.${organizationId}`]:'must-not-transfer',[OFFLINE_OWNERSHIP_KEY]:ownershipRaw},
   fetchImpl:async(_url,options)=>{const body=JSON.parse(options.body),request=body.pairRequest,now=Date.now();const payload={format:'smartmaktab-offline-grant-v1',grantId:crypto.randomUUID(),requestId:request.requestId,
    challengeNonce:request.challengeNonce,userId,organizationId,membershipId:id(9),cabinetId:'school-teacher',primaryPosition:'school-teacher',deviceId:request.deviceId,
    devicePublicKey:request.devicePublicKey,dataEncryptionPublicKey:request.dataEncryptionPublicKey,issuedAt:new Date(now).toISOString(),expiresAt:new Date(now+2*60*60_000).toISOString(),subscriptionStatus:'active'};

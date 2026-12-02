@@ -1,4 +1,4 @@
-import { appRoot, clearActiveResume, openCabinetView, persistentStore, viewerContext } from './cabinet-runtime.mjs';
+import { appRoot, clearActiveResume, openCabinetView, persistentStore, viewerContext, flushOfflineOwnershipWrites } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
 import { cacheVerifiedLicense, clearCachedLicense, detectDeviceKind, getOrCreateDeviceId, mountLicenseGate, readCachedLicenseForUser, evaluateLicenseState } from './license-guard.mjs';
@@ -643,8 +643,8 @@ export function setupCloudWorkspace(article, group, school) {
       const positions=[member?.primary_position,...(Array.isArray(member?.extra_positions)?member.extra_positions:[])].filter(Boolean);
       return {accessToken:client.session?.access_token||'',organizationId:selectedOrgId,cabinetId,
         memberAllowed:Boolean(member?.kind==='school'&&member.account_active===true&&member.verification_status==='verified'&&positions.includes(cabinetId)),
-        issue:({request,confirmationCode})=>issueOfflineGrantAndBundle({pairRequest:request,confirmationCode,accessToken:client.session?.access_token,
-          organizationId:selectedOrgId,cabinetId,entries:persistentStore.entries?.()||[],config:getCloudConfig(persistentStore),grantPublicKey:OFFLINE_GRANT_PUBLIC_KEY}),
+        issue:async({request,confirmationCode})=>{await flushOfflineOwnershipWrites();return issueOfflineGrantAndBundle({pairRequest:request,confirmationCode,accessToken:client.session?.access_token,
+          organizationId:selectedOrgId,cabinetId,entries:persistentStore.entries?.()||[],config:getCloudConfig(persistentStore),grantPublicKey:OFFLINE_GRANT_PUBLIC_KEY});},
         nativeSave,saveFile:saveOfflineFile};
     },
   });

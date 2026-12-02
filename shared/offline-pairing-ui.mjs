@@ -41,7 +41,8 @@ export function bindOfflinePairingActions({
       }else{
         context.saveFile(grantName,result.grant);context.saveFile(dataName,result.data);
       }
-      writeStatus(`Ду файли ҷудогона омода шуд (${result.itemCount} ҷузъи дода). Онҳоро ба ҳамин компютер интиқол диҳед. Иҷозат то ${result.expiresAt}. USB файлҳои воридшавӣ ё токен намегирад.`);
+      const legacyWarning=result.skippedUnownedCount?` ${result.skippedUnownedCount} сабти кӯҳна бе соҳиби тасдиқшуда интиқол дода нашуд ва дар ҳамин дастгоҳ бетағйир монд. Агар онҳо лозим бошанд, соҳиби маълумот бояд аввал ҳисоб ва манбаи аслиро муайян карда, нусхаи худро бо роҳи тасдиқшуда барқарор кунад; сабтҳои кӯҳна худкор ба ҳисобе нисбат дода намешаванд.`:'';
+      writeStatus(`Ду файли ҷудогона омода шуд (${result.itemCount} ҷузъи дода). Онҳоро ба ҳамин компютер интиқол диҳед. Иҷозат то ${result.expiresAt}. USB файлҳои воридшавӣ ё токен намегирад.${legacyWarning}`);
     }catch(error){writeStatus(error.message||'Офлайн иҷозат дода нашуд.',true);}finally{issueButton.disabled=false;}
   });
   return {isAndroid:Boolean(android),isWindows:Boolean(windows),hasNativeSave:Boolean(android&&globalThis.SmartMaktabAndroid)};

@@ -1,4 +1,5 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
+import { OFFLINE_OWNERSHIP_KEY, clearOfflineOwnershipStamp, updateOfflineOwnershipIndex } from './offline-data-ownership.mjs';
 const ctxNode=document.getElementById('sm-viewer-context');
 const offlineNative=globalThis.SmartMaktabOffline||null;
 const offlineNativeContext=offlineNative?offlineNative.context():null;
@@ -6,7 +7,7 @@ export const viewerContext=ctxNode?JSON.parse(ctxNode.textContent):(offlineNativ
 const embeddedViewer=!!ctxNode;
 export const offlineViewer=!!viewerContext||!!offlineNative||window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
 const memory=new Map(Object.entries(viewerContext?.store??{}));
-const canPostKey=key=>/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key);
+const canPostKey=key=>key===OFFLINE_OWNERSHIP_KEY||/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key);
 const activeKey='smartmaktab.active-cabinet.v1';
 const routePattern=/^cabinets\/(?:[a-z-]+\/)*[a-z-]+\.html\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)$/;
 const sqlite=()=>typeof globalThis.SmartMaktabSqlite?.getItem==='function'?globalThis.SmartMaktabSqlite:null;
@@ -21,6 +22,45 @@ function durableEntries(){
  try{const raw=sqlite()?.getAllJson?.();const parsed=typeof raw==='string'?JSON.parse(raw):raw;if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))for(const [key,value] of Object.entries(parsed))if(canPostKey(key)&&typeof value==='string')found.set(key,value);}catch{}
  return [...found];
 }
+let ownershipWriteQueue=Promise.resolve();
+function currentOwnerScope(){
+ try{
+  const profile=JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null');
+  const cabinetId=document.querySelector('[data-cabinet-id]')?.dataset.cabinetId||'';
+  const organizationId=profile?.organizationId||'';
+  const routeOrganization=cabinetPageURL.searchParams.get('school')||'';
+  if(profile?.userId&&organizationId&&(!routeOrganization||routeOrganization===organizationId)&&cabinetId)return {userId:profile.userId,organizationId,cabinetId};
+ }catch{}
+ return null;
+}
+function persistOwnershipIndex(raw){
+ try{localStorage.setItem(OFFLINE_OWNERSHIP_KEY,raw);}catch{}
+ try{sqlite()?.setItem?.(OFFLINE_OWNERSHIP_KEY,raw);}catch{}
+ memory.set(OFFLINE_OWNERSHIP_KEY,raw);
+}
+export async function flushOfflineOwnershipWrites(){await ownershipWriteQueue;}
+function enqueueOwnershipWork(work){
+ ownershipWriteQueue=ownershipWriteQueue.then(work).catch(()=>{});
+}
+function recordOfflineOwnership(key,previousValue,nextValue){
+ if(offlineViewer||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.')))return;
+ const scope=currentOwnerScope();if(!scope)return;
+ enqueueOwnershipWork(async()=>{
+  const raw=persistentStore.getItem(OFFLINE_OWNERSHIP_KEY);
+  const updated=await updateOfflineOwnershipIndex({raw,key,previousValue,nextValue,scope});
+  if(typeof updated==='string'&&updated!==raw)persistOwnershipIndex(updated);
+ });
+}
+function forgetOfflineOwnership(key,previousValue){
+ if(offlineViewer||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.')))return;
+ if(typeof previousValue!=='string')return;
+ const scope=currentOwnerScope();if(!scope)return;
+ enqueueOwnershipWork(async()=>{
+  const raw=persistentStore.getItem(OFFLINE_OWNERSHIP_KEY);
+  const updated=await clearOfflineOwnershipStamp({raw,key,previousValue,scope});
+  if(typeof updated==='string'&&updated!==raw)persistOwnershipIndex(updated);
+ });
+}
 export const persistentStore={
  getItem(key){
   if(offlineViewer)return memory.get(key)??null;
@@ -31,16 +71,20 @@ export const persistentStore={
  setItem(key,value){
   const text=String(value);
   if(offlineViewer){memory.set(key,text);if(offlineNative&&canPostKey(key))void offlineNative.setItem(key,text).catch(()=>{});if(viewerContext)tell({type:'store',key,value:text});return;}
+  const previous=persistentStore.getItem(key);
   try{localStorage.setItem(key,text);}catch{}
   try{sqlite()?.setItem?.(key,text);}catch{}
   memory.set(key,text);
+  recordOfflineOwnership(key,previous,text);
  },
  entries(){return durableEntries();},
  removeItem(key){
   if(offlineViewer){memory.delete(key);if(offlineNative&&canPostKey(key))void offlineNative.removeItem(key).catch(()=>{});if(viewerContext)tell({type:'remove',key});return;}
+  const previous=persistentStore.getItem(key);
   try{localStorage.removeItem(key);}catch{}
   try{sqlite()?.removeItem?.(key);}catch{}
   memory.delete(key);
+  forgetOfflineOwnership(key,previous);
  }
 };
 export const tabStorage={
@@ -55,18 +99,22 @@ export const tabStorage={
  setItem(key,value){
   const text=String(value);
   if(!offlineViewer){
+   const previous=tabStorage.getItem(key);
    try{sessionStorage.setItem(key,text);}catch{}
    try{localStorage.setItem(key,text);}catch{}
    try{sqlite()?.setItem?.(key,text);}catch{}
+   recordOfflineOwnership(key,previous,text);
    return;
   }
   memory.set(key,text);if(offlineNative&&canPostKey(key))void offlineNative.setItem(key,text).catch(()=>{});if(viewerContext)tell({type:'store',key,value:text});
  },
  removeItem(key){
   if(!offlineViewer){
+   const previous=tabStorage.getItem(key);
    try{sessionStorage.removeItem(key);}catch{}
    try{localStorage.removeItem(key);}catch{}
    try{sqlite()?.removeItem?.(key);}catch{}
+   forgetOfflineOwnership(key,previous);
    return;
   }
   memory.delete(key);if(offlineNative&&canPostKey(key))void offlineNative.removeItem(key).catch(()=>{});if(viewerContext)tell({type:'remove',key});

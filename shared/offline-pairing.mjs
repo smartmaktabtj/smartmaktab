@@ -1,4 +1,5 @@
 import { validateOfflinePairRequest } from './offline-pair-request.mjs';
+import { offlineOwnerMatches, OFFLINE_OWNERSHIP_KEY } from './offline-data-ownership.mjs';
 const GRANT_FORMAT='smartmaktab-offline-grant-v1';
 const DATA_FORMAT='smartmaktab-offline-data-v1';
 const DOMAIN=new TextEncoder().encode('SmartMaktab offline authorization v1\0');
@@ -80,10 +81,16 @@ async function collectItems(entries,scope){
  if(pairs.length>20000)throw Error('Маълумоти зиёдатӣ барои интиқол.');
  const profileEntry=pairs.find(([key])=>key==='smartmaktab.profile.v1');
  if(!profileEntry||safeProfile(profileEntry[1],scope)===null)throw Error('Профили корбар ва мактаб мувофиқат намекунад; маълумот барои интиқол баста шуд.');
- const items=[];
- for(const [key,value] of pairs){if(typeof value!=='string'||!scopedKey(key,scope,value))continue;const safeValue=key==='smartmaktab.profile.v1'?safeProfile(value,scope):(hasSensitiveContent(value)?null:value);if(typeof safeValue!=='string')continue;const bytes=encoder.encode(safeValue);if(bytes.length>2*1024*1024)throw Error(`Маълумоти калон барои интиқол: ${key}`);items.push({key,value:safeValue,sha256:hex(await sha(bytes))});}
+ const ownershipRaw=pairs.find(([key])=>key===OFFLINE_OWNERSHIP_KEY)?.[1]??null;
+ const items=[];let skippedUnownedCount=0;
+ for(const [key,value] of pairs){
+  if(typeof value!=='string'||!scopedKey(key,scope,value))continue;
+  if(key!=='smartmaktab.profile.v1'&&!await offlineOwnerMatches({raw:ownershipRaw,key,value,scope})){skippedUnownedCount++;continue;}
+  const safeValue=key==='smartmaktab.profile.v1'?safeProfile(value,scope):(hasSensitiveContent(value)?null:value);if(typeof safeValue!=='string')continue;
+  const bytes=encoder.encode(safeValue);if(bytes.length>2*1024*1024)throw Error(`Маълумоти калон барои интиқол: ${key}`);items.push({key,value:safeValue,sha256:hex(await sha(bytes))});
+ }
  items.sort((a,b)=>a.key.localeCompare(b.key));if(items.length>MAX_ITEMS)throw Error('Шумораи маълумоти интиқол аз ҳад зиёд аст.');
- const size=encoder.encode(JSON.stringify(items)).length;if(size>MAX_DATA_BYTES)throw Error('Ҳаҷми маълумоти интиқол аз ҳад зиёд аст.');return items;
+ const size=encoder.encode(JSON.stringify(items)).length;if(size>MAX_DATA_BYTES)throw Error('Ҳаҷми бастаи маълумот аз ҳад зиёд аст.');return {items,skippedUnownedCount};
 }
 async function makeEncryptedData(request,grant,items){
  const payload={format:DATA_FORMAT,version:1,userId:grant.userId,organizationId:grant.organizationId,cabinetId:grant.cabinetId,deviceId:grant.deviceId,grantId:grant.grantId,createdAt:new Date().toISOString(),items};
@@ -106,8 +113,8 @@ export async function issueOfflineGrantAndBundle({pairRequest,confirmationCode,a
  const grant=await verifyGrant(body.grant,grantPublicKey,request);
  if(grant.organizationId!==organizationId||grant.cabinetId!==cabinetId)throw Error('Grant ба мактаб ё вазифаи интихобшуда мувофиқ нест.');
  const scope={userId:grant.userId,organizationId:grant.organizationId,cabinetId:grant.cabinetId,deviceId:grant.deviceId,grantId:grant.grantId};
- const items=await collectItems(entries,scope),data=await makeEncryptedData(request,grant,items);
- return {request,grant:body.grant,data,expiresAt:grant.expiresAt,itemCount:items.length};
+ const collected=await collectItems(entries,scope),data=await makeEncryptedData(request,grant,collected.items);
+ return {request,grant:body.grant,data,expiresAt:grant.expiresAt,itemCount:collected.items.length,skippedUnownedCount:collected.skippedUnownedCount};
 }
 export async function readOfflinePairRequest(file){
  if(!file||file.size<1||file.size>24000)throw Error('Файли дархост нодуруст ё калон аст.');
