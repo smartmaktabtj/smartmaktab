@@ -255,3 +255,39 @@ export function buildParkedCopy(rawForeign, { userId = '', now = new Date() } = 
   };
   return JSON.stringify(payload, null, 2);
 }
+
+// A backup of everything this device holds, written by the person who is signed in right
+// now. It claims nothing about the owner: each record is labelled with the stamp it was
+// stored with (or null when there is none), so a colleague's records can be recognised by
+// anybody holding the file and nothing is silently attributed. Nothing is deleted and
+// nothing is imported back automatically: the file is for safekeeping and for a person to
+// read their own data when a cabinet no longer shows it.
+export function buildLocalDataCopy({ records = [], parked = [], userId = '', now = new Date() } = {}) {
+  if (!ACCOUNT_UUID.test(userId || '')) return null;
+  const own = [], other = [];
+  for (const item of Array.isArray(records) ? records : []) {
+    if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') continue;
+    const stamp = item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? { ...item.stamp } : null;
+    if (stamp && stamp.userId === userId) own.push({ key: item.key, value: item.value, stamp, parked: false });
+    else if (stamp) other.push({ key: item.key, value: item.value, stamp, parked: Boolean(item.parked) });
+  }
+  for (const item of Array.isArray(parked) ? parked : []) {
+    if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') continue;
+    const stamp = item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? { ...item.stamp } : null;
+    // Only unstamped parked records are added here: stamped ones are already listed above.
+    if (!stamp) other.push({ key: item.key, value: item.value, stamp: null, parked: true, movedAt: item.movedAt || '' });
+  }
+  if (!own.length && !other.length) return null;
+  return JSON.stringify({
+    format: 'smartmaktab-local-data-backup-v1',
+    exportedAt: new Date(now).toISOString(),
+    exportedBy: userId,
+    note: 'A backup of the local records of this device. Records marked ownerProven are proven to belong to the account that made this backup; the others carry no owner evidence, are not attributed to anybody and are not imported automatically. Nothing was deleted.',
+    ownRecords: own.length,
+    otherRecords: other.length,
+    records: [
+      ...own.map(item => ({ ...item, ownerProven: true, owner: 'thisAccount' })),
+      ...other.map(item => ({ ...item, ownerProven: false, owner: item.stamp ? 'anotherAccount' : 'unknown' })),
+    ],
+  }, null, 2);
+}

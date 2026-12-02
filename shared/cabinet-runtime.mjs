@@ -1,6 +1,6 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
 import { OFFLINE_OWNERSHIP_KEY, clearOfflineOwnershipStamp, updateOfflineOwnershipIndex } from './offline-data-ownership.mjs';
-import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, isPersonalLocalKey, offlineRecordState, reconcileBrowserAccounts } from './offline-device-accounts.mjs';
+import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, isPersonalLocalKey, offlineRecordState, parseForeignStore, reconcileBrowserAccounts } from './offline-device-accounts.mjs';
 const ctxNode=document.getElementById('sm-viewer-context');
 const offlineNative=globalThis.SmartMaktabOffline||null;
 const offlineNativeContext=offlineNative?offlineNative.context():null;
@@ -90,6 +90,51 @@ function forgetOfflineOwnership(key,previousValue){
   const updated=await clearOfflineOwnershipStamp({raw,key,previousValue,scope});
   if(typeof updated==='string'&&updated!==raw)persistOwnershipIndex(updated);
  });
+}
+// A cloud copy can be restored on a device, but it is not proof of ownership: the
+// snapshot may have been saved by a colleague of the same school, and a school record can
+// be read by every member of that school. Two cases therefore:
+//  - the snapshot names the same account that is restoring it (`saved_by`, written by this
+//    build on "save to cloud") -> the account is bringing back its own work; it is written
+//    and stamped like any record this account writes itself;
+//  - anything else (older snapshot without `saved_by`, or a snapshot of another account)
+//    -> the bytes are put into the parked store as unproven, exactly like legacy records
+//    of a previous version. They are never stamped for the account that clicked restore,
+//    never shown in the cabinet and never claimed as that account's data.
+export async function storeRestoredSnapshot(entries, { savedBy = '' } = {}) {
+  if (!entries || typeof entries !== 'object') return { written: 0, parked: 0, proven: false };
+  const scope = currentOwnerScope();
+  const candidates = Object.entries(entries).filter(([key, value]) => typeof key === 'string' && typeof value === 'string' &&
+    (key.startsWith('smartmaktab.demo.') || key.startsWith('smartmaktab.rw.v1.')));
+  if (!candidates.length) return { written: 0, parked: 0, proven: false };
+  const proven = Boolean(scope && savedBy && savedBy === scope.userId);
+  if (proven) {
+    for (const [key, value] of candidates) {
+      const previousValue = persistentStore.getItem(key);
+      try { localStorage.setItem(key, value); } catch {}
+      try { sqlite()?.setItem?.(key, value); } catch {}
+      memory.set(key, value);
+      // The index is updated exactly as a normal write would: the stamp matches these bytes.
+      const updated = await updateOfflineOwnershipIndex({ raw: persistentStore.getItem(OFFLINE_OWNERSHIP_KEY), key, previousValue, nextValue: value, scope });
+      if (typeof updated === 'string' && updated !== persistentStore.getItem(OFFLINE_OWNERSHIP_KEY)) {
+        try { localStorage.setItem(OFFLINE_OWNERSHIP_KEY, updated); } catch {}
+        try { sqlite()?.setItem?.(OFFLINE_OWNERSHIP_KEY, updated); } catch {}
+      }
+    }
+    return { written: candidates.length, parked: 0, proven: true };
+  }
+  const rawForeign = persistentStore.getItem(OFFLINE_FOREIGN_KEY);
+  const parsed = rawForeign === null || rawForeign === '' ? { version: 1, items: [] } : parseForeignStore(rawForeign);
+  const items = parsed ? parsed.items : [];
+  let parked = 0;
+  for (const [key, value] of candidates) {
+    if (items.some(item => item.key === key && item.value === value)) continue;
+    items.push({ key, value, movedAt: new Date().toISOString(), stamp: null });
+    parked += 1;
+  }
+  try { localStorage.setItem(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items })); } catch {}
+  try { sqlite()?.setItem?.(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items })); } catch {}
+  return { written: 0, parked, proven: false };
 }
 export const persistentStore={
  getItem(key){

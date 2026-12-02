@@ -1,4 +1,4 @@
-import { appRoot, clearActiveResume, openCabinetView, persistentStore, viewerContext, flushOfflineOwnershipWrites } from './cabinet-runtime.mjs';
+import { appRoot, clearActiveResume, openCabinetView, persistentStore, storeRestoredSnapshot, viewerContext, flushOfflineOwnershipWrites } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
 import { cacheVerifiedLicense, clearCachedLicense, detectDeviceKind, getOrCreateDeviceId, mountLicenseGate, readCachedLicenseForUser, evaluateLicenseState } from './license-guard.mjs';
@@ -83,6 +83,8 @@ const copy = {
   syncDown: ['Навсозӣ аз система', 'Загрузить записи из системы'],
   restoreLocal: ['Барқарор дар ин дастгоҳ', 'Восстановить на устройство'],
   restoredLocal: ['Маълумот аз система барқарор шуд.', 'Данные из системы восстановлены локально.'],
+  restoredParked: ['Ин нусха аз ҳисоби дигар аст ё соҳибаш номаълум: маълумот ба ҳисоби шумо нисбат дода нашуд ва дар бахши «маълумоти бе соҳиб» нигоҳ дошта шуд.', 'Эта копия сделана другим аккаунтом или владелец неизвестен: данные не присвоены вашему аккаунту и сохранены в разделе «данные без владельца».'],
+  restoreEmpty: ['Дар нусха маълумоти кабинет нест.', 'В копии нет данных кабинета.'],
   verifHeading: ['Верификатсияи ҳисоб (барои дастрасӣ ба пойгоҳи додаҳо)', 'Верификация аккаунта (для доступа к базе данных)'],
   verifExplainDirector: [
     'Маълумоти худро фиристед. Дархости шуморо шуъбаи маориф ё раёсат тасдиқ мекунад. То тасдиқ танҳо бо файлҳои маҳаллӣ кор кардан мумкин аст.',
@@ -1515,11 +1517,15 @@ export function setupCloudWorkspace(article, group, school) {
           const restoreBtn = make('button', 'button alt');
           restoreBtn.type = 'button';
           restoreBtn.textContent = t('restoreLocal');
-          restoreBtn.addEventListener('click', () => {
-            for (const [k, v] of Object.entries(r.payload.local_snapshot)) {
-              if (k.startsWith('smartmaktab.demo.') && typeof v === 'string') persistentStore.setItem(k, v);
-            }
-            statusMessage = t('restoredLocal');
+          restoreBtn.addEventListener('click', async () => {
+            // A snapshot of another account (or of an older build that did not record who
+            // saved it) is not written into this account's records: its bytes are parked
+            // as unproven, so the person cannot be handed a colleague's data with one
+            // click and nothing is attributed to anybody silently.
+            const result = await storeRestoredSnapshot(r.payload.local_snapshot, { savedBy: r.payload.saved_by });
+            statusMessage = result.proven
+              ? t('restoredLocal')
+              : (result.parked ? t('restoredParked') : t('restoreEmpty'));
             renderLabels();
           });
           li.append(restoreBtn);
@@ -1855,7 +1861,10 @@ export function setupCloudWorkspace(article, group, school) {
         p_org_id: selectedOrgId,
         p_record_type: 'plan',
         p_title: `${activeSchool.name} · ${article.dataset.cabinetId}`,
-        p_payload: { school: activeSchool, cabinet_id: article.dataset.cabinetId, local_snapshot: localSnapshot, synced_at: new Date().toISOString() },
+        // `saved_by` is what lets a restore on this device tell "my own snapshot" from a
+        // colleague's: a school record is readable by the whole school, so its payload is
+        // not proof that the records inside belong to the person who opens it.
+        p_payload: { school: activeSchool, cabinet_id: article.dataset.cabinetId, saved_by: client.session?.user?.id || '', local_snapshot: localSnapshot, synced_at: new Date().toISOString() },
       });
       statusMessage = t('savedCloud');
       renderLabels();

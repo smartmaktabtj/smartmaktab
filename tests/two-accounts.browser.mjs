@@ -577,3 +577,130 @@ test('the copy of proven records contains only the records of the account that a
     await browser.close();
   }
 });
+
+// A cloud copy is readable by every member of the school, so its payload is not proof that
+// the records inside belong to the person who opens it. Restoring it must never hand one
+// account's cabinet records to another.
+async function openCloudPanelWithSnapshot(page, { savedBy, snapshot }) {
+  await page.route('https://*.supabase.co/**', async route => {
+    const url = new URL(route.request().url());
+    const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (url.pathname.endsWith('/rpc/get_my_workspace_context')) {
+      return json({ user_id: SECOND, is_super_admin: false, profile: { full_name: 'Д Д', preferred_lang: 'tg', profile_details: {} }, memberships: [{ membership_id: '44444444-4444-4444-8444-444444444001', organization_id: SCHOOL, organization_name: 'МТМУ № 1', kind: 'school', role: 'staff', primary_position: 'school-teacher', extra_positions: [], account_active: true, verification_status: 'verified', subscription_status: 'trial', subscription_days_left: 30, max_devices: 2, position_profiles: {} }] });
+    }
+    if (url.pathname.endsWith('/rpc/get_license_status')) return json({ configured: true, organization_id: SCHOOL, status: 'trial', effective_status: 'trial', access_allowed: true, days_left: 30, verification_status: 'verified' });
+    if (url.pathname.endsWith('/rpc/claim_device_session')) return json({ allowed: true, reason: 'registered', verification_status: 'verified', primary_position: 'school-teacher' });
+    if (url.pathname.endsWith('/rpc/get_school_records_detail')) {
+      return json([{ id: '55555555-5555-4555-8555-555555555001', record_type: 'plan', title: 'МТМУ № 1 · school-teacher', payload: { school: { id: SCHOOL }, cabinet_id: 'school-teacher', ...(savedBy ? { saved_by: savedBy } : {}), local_snapshot: snapshot } }]);
+    }
+    return json([]);
+  });
+  await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+  await page.evaluate(({ school, user }) => {
+    localStorage.clear();
+    localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: user, organizationId: school, primaryPosition: 'school-teacher' }));
+    localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: `tok-${user}`, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user } }));
+    localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': school }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
+  }, { school: SCHOOL, user: SECOND });
+  await page.reload();
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    [...document.querySelectorAll('button')].filter(button => /Восстановить|Барқарор/.test(button.textContent))[0]?.click();
+  });
+  await page.waitForTimeout(700);
+}
+
+test('a cloud copy saved by another account is never restored into this account records', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    const ownerBytes = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
+    // An older build did not record who saved the snapshot, and a school record can be
+    // read by the whole school: the records inside may be someone else's.
+    await openCloudPanelWithSnapshot(page, { savedBy: '', snapshot: { [teacherKey]: ownerBytes } });
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null, 'the records are not written into this account');
+    const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
+    assert.ok(parked.items.some(item => item.value === ownerBytes && item.stamp === null), 'the bytes are kept as unproven, not attributed');
+    await page.reload();
+    await page.waitForTimeout(1200);
+    assert.doesNotMatch(await page.locator('body').innerText(), /5Б/, 'and they are never painted for this account');
+    const stamps = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}'));
+    assert.equal(stamps.records[teacherKey], undefined, 'no ownership stamp is invented for the account that clicked restore');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a person can still bring back a cloud copy that this account saved itself', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    const ownBytes = JSON.stringify({ teaching: [{ classCode: '7В', subject: 'algebra' }], language: 'tg' });
+    await openCloudPanelWithSnapshot(page, { savedBy: SECOND, snapshot: { [teacherKey]: ownBytes } });
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), ownBytes, 'the own snapshot is restored');
+    const stamps = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.ownership.v1')));
+    assert.equal(stamps.records[teacherKey].userId, SECOND, 'and it is stamped for the account that saved and restored it');
+    await page.reload();
+    await page.waitForTimeout(1200);
+    // The licence gate needs the network; what is under test is that the own bytes and
+    // their stamp are back, not the gate itself.
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), ownBytes, 'the restored bytes survive the restart');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('after an update the person is told at once which records are hidden and can make a backup', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    await page.route('https://*.supabase.co/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    const teacherBytes = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
+    const libraryBytes = JSON.stringify({ school: SCHOOL, plan: 'план китобхона' });
+    // The device exactly as an old build leaves it: records, no owner index, no marker.
+    await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+    await page.evaluate(({ school, user, teacherBytes, libraryBytes }) => {
+      localStorage.clear();
+      localStorage.setItem(`smartmaktab.demo.teacher.v1.${school}`, teacherBytes);
+      localStorage.setItem(`smartmaktab.demo.library-plan.v1.${school}`, libraryBytes);
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: user, organizationId: school, primaryPosition: 'school-teacher' }));
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'tok', user: { id: user } }));
+      localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': school }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
+    }, { school: SCHOOL, user: OWNER, teacherBytes, libraryBytes });
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').waitFor();
+    await page.waitForTimeout(900);
+
+    // 1. The records are no longer shown, and the bytes are still on the device.
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null);
+    const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
+    assert.equal(parked.items.length, 2, 'both records are kept on the device');
+    assert.ok(parked.items.every(item => item.stamp === null), 'and are not attributed to anybody');
+
+    // 2. The person sees it immediately, without opening the settings.
+    const banner = page.locator('#smParkedBanner');
+    await banner.waitFor({ state: 'visible' });
+    const text = await banner.innerText();
+    assert.match(text, /2/, 'the number of hidden records is stated');
+    assert.match(text, /нест нашудааст|не удалены/i, 'and that nothing was deleted');
+
+    // 3. A backup of everything on the device can be downloaded, with honest labels.
+    const download = page.waitForEvent('download');
+    await page.locator('#smParkedBannerBackup').click();
+    const copy = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+    assert.equal(copy.format, 'smartmaktab-local-data-backup-v1');
+    assert.equal(copy.records.length, 2, 'the backup contains the hidden records');
+    assert.ok(copy.records.every(record => record.ownerProven === false), 'and claims no owner for them');
+    assert.ok(copy.records.some(record => record.value === teacherBytes));
+    assert.ok(copy.records.some(record => record.value === libraryBytes));
+    assert.match(copy.note, /Nothing was deleted/);
+  } finally {
+    await browser.close();
+  }
+});

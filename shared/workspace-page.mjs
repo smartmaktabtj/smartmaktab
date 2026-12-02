@@ -11,7 +11,7 @@ import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
 import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
-import {OFFLINE_FOREIGN_KEY,buildParkedCopy,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
+import {OFFLINE_FOREIGN_KEY,buildLocalDataCopy,buildParkedCopy,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -804,6 +804,29 @@ export function setupWorkspace({configured,school}){
  parkedStatus.setAttribute('role','status');
  parkedHost.append(parkedTitle,parkedText,parkedActions,parkedStatus);
  profCard.cloudHost.append(parkedHost);
+ // Records that this device is holding back are also announced at the top of the page,
+ // not only inside the settings: an update can hide a person's own work, and they must
+ // see that immediately instead of discovering an empty cabinet.
+ const parkedBanner=document.createElement('section');
+ parkedBanner.id='smParkedBanner';
+ parkedBanner.className='section no-print';
+ parkedBanner.setAttribute('role','status');
+ parkedBanner.hidden=true;
+ const parkedBannerTitle=document.createElement('h3');
+ const parkedBannerText=document.createElement('p');
+ parkedBannerText.className='small';
+ const parkedBannerActions=document.createElement('div');
+ parkedBannerActions.className='control';
+ const parkedBannerOpen=document.createElement('button');
+ parkedBannerOpen.type='button';
+ parkedBannerOpen.className='button';
+ parkedBannerOpen.id='smParkedBannerOpen';
+ const parkedBannerBackup=document.createElement('button');
+ parkedBannerBackup.type='button';
+ parkedBannerBackup.className='button alt';
+ parkedBannerBackup.id='smParkedBannerBackup';
+ parkedBannerActions.append(parkedBannerOpen,parkedBannerBackup);
+ parkedBanner.append(parkedBannerTitle,parkedBannerText,parkedBannerActions);
 
  function currentAccountId(){
   const readId=key=>{try{const value=JSON.parse(persistentStore.getItem(key)||'null');return typeof value?.userId==='string'?value.userId:(typeof value?.user?.id==='string'?value.user.id:'');}catch{return '';}};
@@ -839,6 +862,23 @@ export function setupWorkspace({configured,school}){
   ].filter(Boolean).join(' ');
   parkedCopyBtn.textContent=label('Скачать копию моих отложенных записей','Нусхаи сабтҳои бартарафшудаи худро зеркашӣ кардан');
   parkedCopyBtn.disabled=!summary.canExportCopy;
+  // The same three facts, stated at the top of the page without jargon.
+  parkedBanner.hidden=legacy+other+mine===0;
+  if(!parkedBanner.hidden){
+   parkedBannerTitle.textContent=label('Часть данных этого компьютера сейчас не показана','Як қисми маълумоти ин компютер ҳозир нишон дода намешавад');
+   parkedBannerText.textContent=[
+    legacy?label(`Записей без отметки владельца: ${legacy}. Их нельзя показать: программа не может доказать, чьи они, и не выдаёт их ни одному аккаунту.`,
+     `Сабтҳо бе нишонаи соҳиб: ${legacy}. Онҳоро нишон додан мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд, ва онҳоро ба ягон ҳисоб намедиҳад.`):'',
+    other?label(`Записей другого аккаунта: ${other}. Они вернутся только своему владельцу.`,
+     `Сабтҳои ҳисоби дигар: ${other}. Онҳо танҳо ба соҳиби худ бармегарданд.`):'',
+    mine?label(`Ваших отложенных записей: ${mine}. Их можно скачать копией.`,
+     `Сабтҳои бартарафшудаи шумо: ${mine}. Онҳоро ҳамчун нусха зеркашӣ кардан мумкин аст.`):'',
+    label('Данные не удалены. Сделайте резервную копию и, если данные ваши, внесите их заново под своим аккаунтом.',
+     'Маълумот нест нашудааст. Нусхаи эҳтиётӣ гиред ва агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед.'),
+   ].filter(Boolean).join(' ');
+   parkedBannerOpen.textContent=label('Подробнее и копия моих записей','Тафсилот ва нусхаи сабтҳои ман');
+   parkedBannerBackup.textContent=label('Скачать резервную копию всех данных','Нусхаи эҳтиётии ҳамаи маълумотро зеркашӣ кардан');
+  }
  }
  parkedCopyBtn.addEventListener('click',async()=>{
   try{
@@ -854,6 +894,39 @@ export function setupWorkspace({configured,school}){
    parkedStatus.textContent=label('Копия сохранена. В ней только записи, которые на этом компьютере доказанно принадлежат вашему аккаунту.','Нусха захира шуд. Дар он танҳо сабтҳое ҳастанд, ки дар ҳамин компютер ба ҳисоби шумо исботшуда тааллуқ доранд.');
   }catch{parkedStatus.textContent=label('Копию создать не удалось.','Нусха сохта нашуд.');}
  });
+ // A backup of this device's records: a person who is about to lose sight of their work
+ // must be able to save it first. Every record is labelled with the stamp it already has,
+ // so the file never claims an owner that the device cannot prove.
+ async function downloadLocalBackup(){
+  await flushOwnershipWrites();
+  const account=currentAccountId();
+  const records=[];
+  let keys=[];
+  try{for(let i=0;i<localStorage.length;i+=1){const key=localStorage.key(i);if(key)keys.push(key);}}catch{}
+  const stampIndex=(()=>{try{return JSON.parse(persistentStore.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};}catch{return {};}})();
+  for(const key of keys){
+   if(!/^smartmaktab\.(?:demo|rw)\./.test(key))continue;
+   let value=null;
+   try{value=persistentStore.getItem(key);}catch{}
+   if(typeof value!=='string')continue;
+   records.push({key,value,stamp:stampIndex[key]||null});
+  }
+  const copy=buildLocalDataCopy({records,parked:parkedItems(),userId:account});
+  if(!copy){parkedStatus.textContent=label('Копия не создана: нет данных для сохранения или аккаунт не определён.','Нусха сохта нашуд: маълумот барои нигоҳдорӣ нест ё ҳисоб муайян нашудааст.');return;}
+  const blob=new Blob([copy],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='SmartMaktab-local-data-backup.json';a.hidden=true;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  parkedStatus.textContent=label('Резервная копия сохранена. В ней отмечено, какие записи доказуемо ваши, а какие — нет.','Нусхаи эҳтиётӣ захира шуд. Дар он нишон дода шудааст, кадом сабтҳо исботшуда моли шумоянд ва кадомҳо не.'); 
+ }
+ // The inline block is the reliable way to show the detailed text: it lives inside the
+ // settings screen, and this button must never promise a screen it cannot open.
+ parkedBannerOpen.addEventListener('click',()=>{
+  if(parkedHost.hidden){parkedBannerText.textContent=label('Подробностей нет: записей, скрытых от показа, на этом компьютере сейчас не осталось.','Тафсилот нест: сабтҳое, ки аз нишон додан пинҳон шудаанд, дар ҳамин компютер намондаанд.');return;}
+  parkedHost.scrollIntoView({block:'center'});
+ });
+ parkedBannerBackup.addEventListener('click',()=>{void downloadLocalBackup();});
+
  document.addEventListener('cabinet:school',refreshParkedRecords);
  document.addEventListener('cabinet:language',refreshParkedRecords);
  refreshParkedRecords();
@@ -1043,6 +1116,9 @@ export function setupWorkspace({configured,school}){
  homeLayout.append(homeMain);
  if(!mainFrame)homeLayout.prepend(docSidebarHost);
  article.prepend(drawer,homeLayout);
+
+ homeLayout.before(parkedBanner);
+
 
  if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,keepInitialIntakeOpen,'personal'));
 

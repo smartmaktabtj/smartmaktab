@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
-import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, buildParkedCopy, isPersonalLocalKey, offlineRecordState, parkedSummary, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
+import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, buildLocalDataCopy, buildParkedCopy, isPersonalLocalKey, offlineRecordState, parkedSummary, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
 
 const ORG = '11111111-1111-4111-8111-111111111001';
 const USER_A = '33333333-3333-4333-8333-33333333300a';
@@ -223,4 +223,34 @@ test('a hand-off record of a freshly created workspace is owned by the person wh
   assert.deepEqual(other.moved, [key]);
   assert.deepEqual(other.unproven, [], 'the record is proven, so it is not reported as unowned');
   assert.equal(parseForeignStore(store.read(OFFLINE_FOREIGN_KEY)).items[0].stamp.userId, USER_A);
+});
+
+test('a local backup lists this account records as proven and everything else as unproven', () => {
+  const stampOf = userId => ({ userId, organizationId: ORG, cabinetId: 'school-teacher', valueSha256: 'c'.repeat(64) });
+  const copy = JSON.parse(buildLocalDataCopy({
+    userId: USER_A,
+    now: Date.parse('2026-12-02T10:00:00Z'),
+    records: [
+      { key: teacherKey, value: '{"plan":"мой"}', stamp: stampOf(USER_A) },
+      { key: directorKey, value: '{"plan":"чужой"}', stamp: stampOf(USER_B) },
+      // Keys outside the personal families are not backup material and are skipped.
+      { key: 'smartmaktab.demo.workspace.v1', value: 'маршрутизация', stamp: null },
+    ],
+    parked: [{ key: `${teacherKey}.parked`, value: 'отложено без штампа', movedAt: '2026-12-02T09:00:00.000Z', stamp: null }],
+  }));
+  assert.equal(copy.format, 'smartmaktab-local-data-backup-v1');
+  assert.equal(copy.exportedBy, USER_A);
+  assert.equal(copy.ownRecords, 1);
+  assert.equal(copy.otherRecords, 2);
+  const byValue = Object.fromEntries(copy.records.map(record => [record.value, record]));
+  assert.equal(byValue['{"plan":"мой"}'].ownerProven, true);
+  assert.equal(byValue['{"plan":"мой"}'].owner, 'thisAccount');
+  assert.equal(byValue['{"plan":"чужой"}'].ownerProven, false, 'a colleague record is never labelled as mine');
+  assert.equal(byValue['{"plan":"чужой"}'].owner, 'anotherAccount');
+  assert.equal(byValue['маршрутизация'], undefined, 'device routing is not a personal record');
+  assert.ok(byValue['отложено без штампа'], 'parked unproven records are included for safekeeping');
+  assert.match(copy.note, /Nothing was deleted/);
+  // No account, no file.
+  assert.equal(buildLocalDataCopy({ records: [], parked: [], userId: '' }), null);
+  assert.equal(buildLocalDataCopy({ userId: USER_A }), null);
 });
