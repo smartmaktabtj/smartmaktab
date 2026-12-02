@@ -2,7 +2,7 @@ import {TEST_SCHOOL_UUID_1,TEST_SCHOOL_UUID_88,fillStartupProfile,installMockSup
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 
 test('startup: auth screen, 20 school roles, compatibility matrix, Aliya add-on, unified profile and clean module grid',async()=>{

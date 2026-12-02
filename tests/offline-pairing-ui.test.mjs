@@ -40,8 +40,10 @@ test('a skipped legacy record produces a warning while the grant files are still
   await nodes.issueButton.fire('click');
   assert.equal(saved.length, 2, 'both files are still produced');
   assert.equal(nodes.statusNode.dataset.state, 'ok');
-  assert.match(nodes.statusNode.textContent, /2 сабти кӯҳна/, 'the skipped legacy count is visible');
+  assert.match(nodes.statusNode.textContent, /2 сабт ба ин файл дохил нашуданд/, 'the skipped count is visible and says they are not in the file');
   assert.match(nodes.statusNode.textContent, /бетағйир монд/, 'the user is told the old data stays untouched');
+  assert.match(nodes.statusNode.textContent, /исбот карда наметавонад/, 'the warning does not pretend the app knows the owner');
+  assert.doesNotMatch(nodes.statusNode.textContent, /соҳиби маълумот бояд/, 'it does not promise an owner-confirmation flow that does not exist');
 });
 
 test('a successful export without skipped records shows no legacy warning', async () => {

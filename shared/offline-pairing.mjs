@@ -65,6 +65,10 @@ async function verifyGrant(envelope,publicPem,request,now=Date.now()){
 function scopedKey(key,scope,value){
  if(typeof key!=='string'||BLOCKED.test(key))return false;
  if(key==='smartmaktab.profile.v1')return safeProfile(value,scope)!==null;
+ // The role workload store is the only non-demo family that belongs to a position and
+ // a school. It is checked before the demo prefix below, or it could never be exported.
+ const workload=key===`smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`;
+ if(workload)return true;
  const prefix='smartmaktab.demo.';if(!key.startsWith(prefix)||['workspace.v1','teacher-workplaces.v1','teacher-school-names.v1'].some(x=>key===prefix+x))return false;
  const local=key.slice(prefix.length),family=ROLE_FAMILIES[scope.cabinetId]||[],drafts=ROLE_DRAFTS[scope.cabinetId]||[];
  const schoolData=family.some(token=>local.startsWith(token)&&(local.includes(`.${scope.organizationId}.`)||local.endsWith(`.${scope.organizationId}`)));
@@ -73,10 +77,9 @@ function scopedKey(key,scope,value){
  let roleSetup=false;if(setupKey&&typeof value==='string'){try{roleSetup=JSON.parse(value)?.school===scope.organizationId;}catch{}}
  const orgDraft=['ops-draft.v1.','form-draft.v1.'].some(token=>local.startsWith(token)&&local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
  const roleDraft=drafts.some(token=>local.startsWith(token)&&local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
- const workload=key===`smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`;
- return schoolData||roleName||roleSetup||orgDraft||roleDraft||workload;
+ return schoolData||roleName||roleSetup||orgDraft||roleDraft;
 }
-async function collectItems(entries,scope){
+export async function collectItems(entries,scope){
  const pairs=entries instanceof Map?[...entries]:Array.isArray(entries)?entries:Object.entries(entries||{});
  if(pairs.length>20000)throw Error('Маълумоти зиёдатӣ барои интиқол.');
  const profileEntry=pairs.find(([key])=>key==='smartmaktab.profile.v1');

@@ -1,7 +1,7 @@
 import {openView,homeView,fillRoleFields} from './onboarding-fixtures.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 import {readFile} from 'node:fs/promises';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 function textPdf(){

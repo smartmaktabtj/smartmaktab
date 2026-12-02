@@ -1,0 +1,201 @@
+// One Windows/browser profile can be used by several accounts of the same school
+// and even the same position. Local records are therefore never inherited: when a
+// different account signs in on a device, records proven to belong to someone else
+// are moved aside byte-for-byte and restored only when their owner signs in again.
+// Records without ownership evidence are set aside too, but stay unowned: nobody is
+// allowed to claim them automatically and they are never exported.
+// Re-declared locally instead of imported: the start screen inlines shared modules
+// into one script scope together with offline-data-ownership.mjs, where a second
+// `import` would be a redeclaration error.
+const ACCOUNT_OWNERSHIP_KEY = 'smartmaktab.offline.ownership.v1';
+const ACCOUNT_INDEX_VERSION = 1;
+
+
+export const OFFLINE_DEVICE_ACCOUNT_KEY = 'smartmaktab.offline.device-account.v1';
+export const OFFLINE_FOREIGN_KEY = 'smartmaktab.offline.foreign.v1';
+// Names are unique on purpose: the start screen inlines shared modules into one scope.
+const ACCOUNT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ACCOUNT_SHA256 = /^[a-f0-9]{64}$/;
+const MAX_ITEMS = 500;
+const MAX_BYTES = 8 * 1024 * 1024;
+// Device routing and school labels are not personal work data; they belong to the
+// device and both accounts may keep using them.
+const DEVICE_KEYS = new Set([
+  'smartmaktab.demo.workspace.v1',
+  'smartmaktab.demo.teacher-workplaces.v1',
+  'smartmaktab.demo.teacher-school-names.v1',
+]);
+const PERSONAL = /^smartmaktab\.rw\.v1\.|^smartmaktab\.demo\.(?:teacher|library|director|director-plan|director-personnel|director-courses|library-plan|paper-loans|ops-draft|form-draft|role-setup|saved-setup|role-name|saved-name)\./;
+
+export function isPersonalLocalKey(key) {
+  return typeof key === 'string' && key.length <= 256 && PERSONAL.test(key) && !DEVICE_KEYS.has(key);
+}
+
+// Strict, fail-closed copy of the ownership index parser: anything unexpected means
+// "cannot prove ownership", never "treat it as mine".
+export function parseAccountOwnershipIndex(raw) {
+  if (typeof raw !== 'string' || raw.length > 4 * 1024 * 1024) return null;
+  let value;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== ACCOUNT_INDEX_VERSION ||
+      !value.records || typeof value.records !== 'object' || Array.isArray(value.records) || Object.keys(value.records).length > 20000) return null;
+  const records = Object.create(null);
+  for (const [key, stamp] of Object.entries(value.records)) {
+    if (typeof key !== 'string' || key.length > 256 || !validStamp(stamp)) return null;
+    records[key] = { userId: stamp.userId, organizationId: stamp.organizationId, cabinetId: stamp.cabinetId, valueSha256: stamp.valueSha256 };
+  }
+  return { version: ACCOUNT_INDEX_VERSION, records };
+}
+
+function validStamp(stamp) {
+  return stamp !== null && typeof stamp === 'object' && !Array.isArray(stamp) &&
+    Object.keys(stamp).sort().join(',') === 'cabinetId,organizationId,userId,valueSha256' &&
+    ACCOUNT_UUID.test(stamp.userId || '') && ACCOUNT_UUID.test(stamp.organizationId || '') && ACCOUNT_SHA256.test(stamp.valueSha256 || '');
+}
+
+export function parseForeignStore(raw) {
+  if (typeof raw !== 'string' || raw.length > MAX_BYTES) return null;
+  let value;
+  try { value = JSON.parse(raw); } catch { return null; }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== 1 || !Array.isArray(value.items) || value.items.length > MAX_ITEMS) return null;
+  const items = [];
+  for (const item of value.items) {
+    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.key !== 'string' || !isPersonalLocalKey(item.key) ||
+        typeof item.value !== 'string' || typeof item.movedAt !== 'string' || Number.isNaN(Date.parse(item.movedAt))) return null;
+    if (item.stamp !== null && !validStamp(item.stamp)) return null;
+    items.push({ key: item.key, value: item.value, movedAt: item.movedAt, stamp: item.stamp === null ? null : { ...item.stamp } });
+  }
+  return { version: 1, items };
+}
+
+// Who may read a record right now. 'unknown' means the page has no account context
+// (the offline file viewer), where the previous behaviour is preserved.
+export function offlineRecordState({ raw, key, userId }) {
+  if (typeof key !== 'string' || !isPersonalLocalKey(key) || !ACCOUNT_UUID.test(userId || '')) return 'unknown';
+  if (raw === null || raw === undefined || raw === '') return 'unstamped';
+  const parsed = parseAccountOwnershipIndex(raw);
+  if (!parsed) return 'foreign'; // A corrupt provenance index must never widen access.
+  const stamp = parsed.records[key];
+  if (!stamp) return 'unstamped';
+  return stamp.userId === userId ? 'own' : 'foreign';
+}
+
+const sameParkedRecord = (item, key, value, stamp) => item.key === key && item.value === value &&
+  ((stamp === null && item.stamp === null) ||
+   (stamp !== null && item.stamp !== null && item.stamp.userId === stamp.userId &&
+    item.stamp.organizationId === stamp.organizationId && item.stamp.cabinetId === stamp.cabinetId));
+
+// Moves foreign (and unowned legacy) records aside and restores the records of the
+// account that is signing in. It never deletes or rewrites someone else's bytes and
+// never invents a stamp: a restored record brings back the stamp it was stored with.
+export function reconcileLocalAccounts({ read, write, remove, keys, userId, now = Date.now() }) {
+  if (typeof read !== 'function' || typeof write !== 'function' || typeof remove !== 'function') throw new Error('A store is required');
+  const unchanged = { changed: false, previousUserId: '', moved: [], restored: [], deferred: [], invalidIndex: false, storageFailure: false, firstRun: false };
+  if (!ACCOUNT_UUID.test(userId || '')) return unchanged;
+  const rawAccount = read(OFFLINE_DEVICE_ACCOUNT_KEY);
+  const previousUserId = ACCOUNT_UUID.test(rawAccount || '') ? rawAccount : '';
+  const rawOwnership = read(ACCOUNT_OWNERSHIP_KEY);
+  const parsed = rawOwnership === null || rawOwnership === undefined || rawOwnership === '' ? { version: 1, records: Object.create(null) } : parseAccountOwnershipIndex(rawOwnership);
+  if (!parsed) return { ...unchanged, previousUserId, invalidIndex: true };
+  // Without a previous account this is the first run on the device (including an
+  // upgrade): unstamped legacy work stays visible so a current install does not lose
+  // sight of its own records, but a record proven to belong to another account is
+  // already set aside — otherwise the upgrade itself would leak it to whoever logs in.
+  const firstRun = !previousUserId;
+  const rawForeign = read(OFFLINE_FOREIGN_KEY);
+  const foreign = rawForeign === null || rawForeign === undefined || rawForeign === '' ? { version: 1, items: [] } : parseForeignStore(rawForeign);
+  const records = { ...parsed.records };
+  const parked = foreign ? foreign.items.map(item => ({ ...item })) : [];
+  const candidateKeys = [...new Set([
+    ...(Array.isArray(keys) ? keys : []),
+    ...Object.keys(records),
+    ...parked.map(item => item.key),
+  ])].filter(key => typeof key === 'string' && isPersonalLocalKey(key)).sort();
+
+  const moved = [], restorable = [], deferred = [];
+  let bytes = parked.reduce((total, item) => total + item.value.length, 0);
+  for (const key of candidateKeys) {
+    const stamp = records[key];
+    const value = read(key);
+    const mine = stamp && stamp.userId === userId;
+    if (typeof value === 'string' && !mine && (!firstRun || stamp)) {
+      // Exactly one parked copy per (key, value, owner): repeated switches never grow the file.
+      if (!parked.some(item => sameParkedRecord(item, key, value, stamp || null))) {
+        if (parked.length >= MAX_ITEMS || bytes + value.length > MAX_BYTES) { deferred.push(key); continue; }
+        parked.push({ key, value, movedAt: new Date(now).toISOString(), stamp: stamp ? { ...stamp } : null });
+        bytes += value.length;
+      }
+      moved.push(key);
+      delete records[key];
+    } else if (typeof value === 'string' && mine) {
+      continue;
+    } else if (!stamp && !firstRun) {
+      delete records[key];
+    }
+    // The key may be emptied by the removals below; the own copy is checked then.
+    if (parked.some(item => item.key === key && item.stamp && item.stamp.userId === userId)) restorable.push(key);
+  }
+
+  // Write the parked copy before removing anything: a failed or full storage leaves
+  // every original record untouched instead of losing it.
+  const nextForeign = JSON.stringify({ version: 1, items: parked });
+  if (moved.length || restorable.length || rawForeign) {
+    write(OFFLINE_FOREIGN_KEY, nextForeign);
+    if (read(OFFLINE_FOREIGN_KEY) !== nextForeign) return { ...unchanged, previousUserId, moved: [], restored: [], deferred: moved, storageFailure: true };
+  }
+  for (const key of moved) remove(key);
+  const restored = [];
+  for (const key of restorable) {
+    const index = parked.findIndex(item => item.key === key && item.stamp && item.stamp.userId === userId);
+    if (index < 0 || read(key) !== null) continue;
+    const item = parked[index];
+    write(key, item.value);
+    if (read(key) !== item.value) { deferred.push(key); continue; }
+    records[key] = { ...item.stamp };
+    parked.splice(index, 1);
+    restored.push(key);
+  }
+  write(ACCOUNT_OWNERSHIP_KEY, JSON.stringify({ version: 1, records }));
+  if (restored.length) write(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items: parked }));
+  write(OFFLINE_DEVICE_ACCOUNT_KEY, userId);
+  return { changed: true, previousUserId, moved, restored, deferred, invalidIndex: false, storageFailure: false, firstRun };
+}
+
+// Device-facing entry point. It reads and writes the same places as the cabinet
+// store (localStorage plus the Windows SQLite mirror) and never touches a sandboxed
+// offline viewer, which keeps its own in-memory store.
+export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null, transient = null, skip = false } = {}) {
+  if (skip) return null;
+  // A demo/wizard run without an account keeps no account evidence: writing the new
+  // id on the first run would hide legacy records from the next real sign-in.
+  if (!ACCOUNT_UUID.test(userId || '')) return null;
+  const local = storage || (typeof localStorage === 'undefined' ? null : localStorage);
+  if (!local || typeof local.getItem !== 'function') return null;
+  const durable = sqlite || globalThis.SmartMaktabSqlite || null;
+  const read = key => {
+    try { const value = local.getItem(key); if (value !== null && value !== undefined) return value; } catch {}
+    try { const value = durable?.getItem?.(key); if (value !== null && value !== undefined) return value; } catch {}
+    return null;
+  };
+  const write = (key, value) => {
+    try { local.setItem(key, value); } catch {}
+    try { durable?.setItem?.(key, value); } catch {}
+  };
+  const remove = key => {
+    try { local.removeItem(key); } catch {}
+    try { durable?.removeItem?.(key); } catch {}
+  };
+  // The open tab also keeps a copy of the same records; a copy of a record that was
+  // just set aside must not stay readable in this tab either.
+  const tab = transient || (skip ? null : (typeof sessionStorage === 'undefined' ? null : sessionStorage));
+  let keys = [];
+  try { for (let i = 0; i < local.length; i += 1) { const key = local.key(i); if (key) keys.push(key); } } catch {}
+  try {
+    const raw = durable?.getAllJson?.();
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) keys.push(...Object.keys(parsed));
+  } catch {}
+  const result = reconcileLocalAccounts({ read, write, remove, keys, userId });
+  if (tab && result?.moved?.length) for (const key of result.moved) { try { tab.removeItem(key); } catch {} }
+  return result;
+}

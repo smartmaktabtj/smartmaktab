@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 import {TEST_SCHOOL_UUID_88,fillStartupProfile,installMockSupabase} from './onboarding-fixtures.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 async function toSchool(page,expectedId=TEST_SCHOOL_UUID_88){

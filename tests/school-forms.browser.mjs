@@ -2,7 +2,7 @@ import {homeView} from './onboarding-fixtures.mjs';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 const route=(name,query='?school=demo-88&lang=tg')=>`${base}/cabinets/school/${name}.html${query}`;

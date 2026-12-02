@@ -915,6 +915,9 @@ $('loginForm')?.addEventListener('submit',async ev=>{
    const teacherKey=`smartmaktab.demo.teacher.v1.${primaryMem.organization_id}`;
    // Ownership is stamped from the bytes already on this device, before this
    // account overwrites them, so legacy or foreign records stay unproven.
+   // A different account may have used this device: set its records aside, bring back
+   // this account's own ones, and only then write anything for the new account.
+   reconcileBrowserAccounts(authJson.user?.id,{skip:useFileViewer});
    await stampOwnedRecords({[profileStorageKey]:JSON.stringify(savedProf),
     ...(uniquePos.includes('school-teacher')&&cloudTeacherTeaching.length?{[teacherKey]:JSON.stringify({language:cloudTeacherLang,teaching:cloudTeacherTeaching,classes:cloudTeacherClasses})}:{})},authJson.user?.id);
    writeStoreItem(profileStorageKey,JSON.stringify(savedProf));
@@ -1432,6 +1435,9 @@ $('begin').addEventListener('click',async()=>{
    Object.assign(payload,buildRolePayload(role,schools[role.id],dataForRole(role.id),allowName?pForRole:{first:'',last:''}));
   }
 
+  // The wizard writes the same position keys as a cabinet: a different account that
+  // was the last one on this device must not have its records overwritten or inherited.
+  if(!useFileViewer)reconcileBrowserAccounts(setupOwnerId);
   if(!useFileViewer)await stampOwnedRecords(payload,setupOwnerId);
   const activeSchoolName=resolveSchoolTitle(schools[row.id]);
   const intro=brandSplash.play('school',{school:activeSchoolName,role:roles[0].title,lang});

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chromium,devices} from 'playwright';
+import {chromium,devices} from './helpers/launch.mjs';
 import {TEST_SCHOOL_UUID_88,fillStartupProfile,installMockSupabase,openView,backView} from './onboarding-fixtures.mjs';
 const site=process.env.SM_BASE_URL??'http://localhost:4180';
 async function ready(page,expectedSchoolId='demo-88'){

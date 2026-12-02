@@ -1,5 +1,6 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
 import { OFFLINE_OWNERSHIP_KEY, clearOfflineOwnershipStamp, updateOfflineOwnershipIndex } from './offline-data-ownership.mjs';
+import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, isPersonalLocalKey, offlineRecordState, reconcileBrowserAccounts } from './offline-device-accounts.mjs';
 const ctxNode=document.getElementById('sm-viewer-context');
 const offlineNative=globalThis.SmartMaktabOffline||null;
 const offlineNativeContext=offlineNative?offlineNative.context():null;
@@ -7,7 +8,7 @@ export const viewerContext=ctxNode?JSON.parse(ctxNode.textContent):(offlineNativ
 const embeddedViewer=!!ctxNode;
 export const offlineViewer=!!viewerContext||!!offlineNative||window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
 const memory=new Map(Object.entries(viewerContext?.store??{}));
-const canPostKey=key=>key===OFFLINE_OWNERSHIP_KEY||/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key);
+const canPostKey=key=>key===OFFLINE_OWNERSHIP_KEY||key===OFFLINE_DEVICE_ACCOUNT_KEY||key===OFFLINE_FOREIGN_KEY||/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key);
 const activeKey='smartmaktab.active-cabinet.v1';
 const routePattern=/^cabinets\/(?:[a-z-]+\/)*[a-z-]+\.html\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)$/;
 const sqlite=()=>typeof globalThis.SmartMaktabSqlite?.getItem==='function'?globalThis.SmartMaktabSqlite:null;
@@ -15,6 +16,15 @@ function tell(payload){if(viewerContext)parent.postMessage({channel:viewerContex
 export function publishLanguage(value){tell({type:'language',value});}
 export function publishReaderMode(value){tell({type:'reader-mode',value});}
 export function publishTheme(value){tell({type:'theme',value});}
+// Cabinet pages ask the same question before they read a key, and the store answers
+// it as well: another account's records on a shared device are never returned.
+export function viewerUserId(){
+ try{return JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null')?.userId||'';}catch{return '';}
+}
+export function personalRecordState(key){
+ return offlineRecordState({raw:persistentStore.getItem(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId()});
+}
+function blockedForViewer(key){return isPersonalLocalKey(key)&&viewerUserId()!==''&&personalRecordState(key)==='foreign';}
 function durableEntries(){
  const found=new Map();
  if(offlineViewer){for(const [key,value] of memory)if(canPostKey(key))found.set(key,value);return [...found];}
@@ -64,6 +74,7 @@ function forgetOfflineOwnership(key,previousValue){
 export const persistentStore={
  getItem(key){
   if(offlineViewer)return memory.get(key)??null;
+  if(blockedForViewer(key))return null;
   try{const v=localStorage.getItem(key);if(v!==null)return v;}catch{}
   try{const v=sqlite()?.getItem?.(key);if(v!==null&&v!==undefined){try{localStorage.setItem(key,v);}catch{}return v;}}catch{}
   return memory.get(key)??null;
@@ -90,6 +101,7 @@ export const persistentStore={
 export const tabStorage={
  getItem(key){
   if(!offlineViewer){
+   if(blockedForViewer(key))return null;
    try{const v=sessionStorage.getItem(key);if(v!==null)return v;}catch{}
    try{const v=sqlite()?.getItem?.(key);if(v!==null&&v!==undefined){try{localStorage.setItem(key,v);}catch{}return v;}}catch{}
    try{const v=localStorage.getItem(key);if(v!==null)return v;}catch{}
@@ -112,7 +124,9 @@ export const tabStorage={
   if(!offlineViewer){
    const previous=tabStorage.getItem(key);
    try{sessionStorage.removeItem(key);}catch{}
-   try{localStorage.removeItem(key);}catch{}
+   // tabStorage also mirrors into durable storage, so a delete of the account's own
+   // record must remove the durable copy as well (never another account's one).
+   if(!blockedForViewer(key))try{localStorage.removeItem(key);}catch{}
    try{sqlite()?.removeItem?.(key);}catch{}
    forgetOfflineOwnership(key,previous);
    return;
@@ -120,6 +134,11 @@ export const tabStorage={
   memory.delete(key);if(offlineNative&&canPostKey(key))void offlineNative.removeItem(key).catch(()=>{});if(viewerContext)tell({type:'remove',key});
  }
 };
+// Direct cabinet opens (resume, bookmark, another tab) must not see a previous
+// account's records either: a cabinet reconciles first, then reads its own data.
+if(!offlineViewer){
+ try{const current=viewerUserId();if(current)reconcileBrowserAccounts(current);}catch{}
+}
 export function saveActiveResume({role='',school='',lang='tg',route=''}){
  if(offlineViewer||!routePattern.test(route))return;
  const safeLang='tg';

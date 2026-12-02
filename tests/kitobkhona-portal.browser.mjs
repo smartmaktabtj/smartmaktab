@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { chromium } from './helpers/launch.mjs';
 import { homeView, pickClass } from './onboarding-fixtures.mjs';
 
 const host = process.env.SM_BASE_URL ?? 'http://localhost:4180';

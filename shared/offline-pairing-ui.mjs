@@ -42,7 +42,10 @@ export function bindOfflinePairingActions({
       }else{
         context.saveFile(grantName,result.grant);context.saveFile(dataName,result.data);
       }
-      const legacyWarning=result.skippedUnownedCount?` ${result.skippedUnownedCount} сабти кӯҳна бе соҳиби тасдиқшуда интиқол дода нашуд ва дар ҳамин дастгоҳ бетағйир монд. Агар онҳо лозим бошанд, соҳиби маълумот бояд аввал ҳисоб ва манбаи аслиро муайян карда, нусхаи худро бо роҳи тасдиқшуда барқарор кунад; сабтҳои кӯҳна худкор ба ҳисобе нисбат дода намешаванд.`:'';
+      // The warning must describe exactly what happened: these records were left on the
+      // device untouched and are not in the file. It must not imply that the app can tell
+      // who owns them, because it cannot.
+      const legacyWarning=result.skippedUnownedCount?` ${result.skippedUnownedCount} сабт ба ин файл дохил нашуданд: онҳо моли ин ҳисоб ҳастанд ё не, дастгоҳ исбот карда наметавонад. Онҳо дар ҳамин дастгоҳ бетағйир монданд ва худкор ба ягон ҳисоб нисбат дода намешаванд.`:'';
       writeStatus(`Ду файли ҷудогона омода шуд (${result.itemCount} ҷузъи дода). Онҳоро ба ҳамин компютер интиқол диҳед. Иҷозат то ${result.expiresAt}. USB файлҳои воридшавӣ ё токен намегирад.${legacyWarning}`);
     }catch(error){writeStatus(error.message||'Офлайн иҷозат дода нашуд.',true);}finally{issueButton.disabled=false;}
   });

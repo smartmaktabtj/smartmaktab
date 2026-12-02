@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium } from './helpers/launch.mjs';
 import { TEST_SCHOOL_UUID_88, fillStartupProfile, installMockSupabase } from './onboarding-fixtures.mjs';
 import { buildSimpleDocxBytes } from '../shared/spreadsheet-import.mjs';
 

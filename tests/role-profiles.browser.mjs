@@ -3,7 +3,7 @@ import {pickClass} from './onboarding-fixtures.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 async function fillDirector(page){
  for(const [key,value] of Object.entries({directorFirst:'Демо',directorLast:'Озмоиш',directorBirth:'1980',directorEduYears:'20',directorLeadYears:'10',directorUniversity:'Донишгоҳи шартӣ',directorSpecialty:'Ихтисоси шартӣ'})) await page.locator(`#${key}`).fill(value);

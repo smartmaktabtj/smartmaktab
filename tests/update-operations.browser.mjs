@@ -2,7 +2,7 @@ import {openView,backView,homeView} from './onboarding-fixtures.mjs';
 import {pickClass} from './onboarding-fixtures.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 const uri=(role,school='demo-a')=>`${base}/cabinets/school/${role}.html?school=${school}&lang=tg`;
 const cfg={reducedMotion:'reduce',serviceWorkers:'block'};
