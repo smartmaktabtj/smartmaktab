@@ -240,6 +240,35 @@ export const persistentStore={
   forgetOfflineOwnership(key,previous);
  }
 };
+// A narrow diagnostics handle for support and for the browser tests: it goes through the
+// same store the cabinets use, so a write here is a write of the real app.
+if(!offlineViewer){
+ try{
+  globalThis.SmartMaktabStore=Object.freeze({
+   scope:()=>currentOwnerScope(),
+   read:key=>persistentStore.getItem(key),
+   write:(key,value)=>persistentStore.setItem(key,value),
+   remove:key=>persistentStore.removeItem(key),
+   scopedKeys:()=>{const out=[];try{for(let i=0;i<localStorage.length;i+=1){const key=localStorage.key(i);if(key&&key.startsWith('smartmaktab.v2.'))out.push(key);}}catch{}return out.sort();},
+   status:()=>globalThis.SmartMaktabScopeStatus||null,
+   // The revisions this page has read, so a save can refuse to overwrite a tab that
+   // wrote in between. `expected` is what the caller read; null when it read nothing.
+   record:key=>{try{const scope=currentOwnerScope();if(!scope)return null;const k=scopedKeyFor(scope,key);const raw=k?localStorage.getItem(k):null;const parsed=raw?JSON.parse(raw):null;return parsed&&parsed.format==='smartmaktab.scoped-record.v1'?{revision:parsed.revision,data:parsed.data,sha256:parsed.sha256}:null;}catch{return null;}},
+   // A write that was started for the account on screen and still runs after another
+   // account replaced it: the captured scope goes in, the current scope goes in as the
+   // writer, and the write must be refused rather than filed under whoever is here now.
+   writeLate:async(key,value,scope,otherUserId)=>{try{const storage={getItem:k=>{try{const v=localStorage.getItem(k);if(v!==null)return v;}catch{}return sqlite()?.getItem?.(k)??null;},setItem:(k,v)=>{localStorage.setItem(k,v);sqlite()?.setItem?.(k,v);},removeItem:k=>{try{localStorage.removeItem(k);}catch{}sqlite()?.removeItem?.(k);},get length(){try{return localStorage.length;}catch{return 0;}},key:i=>{try{return localStorage.key(i);}catch{return null;}}};
+    // The other account signs in between the start and the commit of this write.
+    const current=JSON.parse(localStorage.getItem('smartmaktab.profile.v1')||'{}');
+    localStorage.setItem('smartmaktab.profile.v1',JSON.stringify({...current,userId:typeof otherUserId==='string'&&otherUserId?otherUserId:current.userId}));
+    const writer=currentOwnerScope();
+    localStorage.setItem('smartmaktab.profile.v1',JSON.stringify(current));
+    return commitScopedWrite({storage,scope,legacyKey:key,value,writer:writer||{...scope,userId:'00000000-0000-4000-8000-000000000000'}});
+   }catch{return {ok:false,reason:'write_failed'};}},
+   writeExpected:(key,value,expectedRevision)=>{try{const scope=currentOwnerScope();if(!scope)return Promise.resolve({ok:false,reason:'no_scope'});const storage={getItem:k=>{try{const v=localStorage.getItem(k);if(v!==null)return v;}catch{}return sqlite()?.getItem?.(k)??null;},setItem:(k,v)=>{localStorage.setItem(k,v);sqlite()?.setItem?.(k,v);},removeItem:k=>{try{localStorage.removeItem(k);}catch{}sqlite()?.removeItem?.(k);},get length(){try{return localStorage.length;}catch{return 0;}},key:i=>{try{return localStorage.key(i);}catch{return null;}}};return commitScopedWrite({storage,scope,legacyKey:key,value,writer:scope,expectedRevision:expectedRevision||null});}catch{return Promise.resolve({ok:false,reason:'write_failed'});}},
+  });
+ }catch{}
+}
 export const tabStorage={
  getItem(key){
   if(!offlineViewer){

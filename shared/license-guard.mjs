@@ -149,11 +149,15 @@ export function evaluateLicenseState(record, nowMs = Date.now(), cabinetId = '')
     return { status: 'locked', allowed: false, reason: 'invalid_license', daysLeft: 0, graceDaysLeft: 0, clockTampered: false };
   }
   const graceEndMs = expiresMs + graceDays * MS_PER_DAY;
-  if ((record.strict_personal ? nowMs < expiresMs : nowMs <= expiresMs) && (record.status === 'active' || record.status === 'trial')) {
+  // The licence ends at `expires_at` itself, for every kind of account: at the exact
+  // moment of expiry the subscription is over, not still running. `strict_personal`
+  // accounts have no grace at all; ordinary ones keep the configured grace, which is
+  // counted from the same instant and therefore never extends the paid period itself.
+  if (nowMs < expiresMs && (record.status === 'active' || record.status === 'trial')) {
     const daysLeft = Math.max(0, Math.ceil((expiresMs - nowMs) / MS_PER_DAY));
     return { status: record.status, allowed: true, reason: 'valid', daysLeft, graceDaysLeft: graceDays, clockTampered: false };
   }
-  if (graceDays > 0 && nowMs <= graceEndMs && record.status !== 'expired') {
+  if (graceDays > 0 && nowMs < graceEndMs && record.status !== 'expired') {
     const graceDaysLeft = Math.max(0, Math.ceil((graceEndMs - nowMs) / MS_PER_DAY));
     return { status: 'grace', allowed: true, reason: 'offline_grace', daysLeft: 0, graceDaysLeft, clockTampered: false };
   }

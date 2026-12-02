@@ -77,3 +77,24 @@ test('merge records both conflicting values and requires an explicit per-item ch
  assert.equal(resolved.conflictArchive[0].local,JSON.stringify({onPC:true}));
  assert.equal(resolved.conflictArchive[0].incoming,JSON.stringify({onPhone:true}));
 });
+
+test('merge decides by content, not by which file is newer, and keeps both bytes in the archive',()=>{
+ const older=Date.parse('2026-12-01T12:00:00Z'),newer=older+3600_000,pair=createPairingRequest({now:newer});
+ const key=`smartmaktab.demo.teacher.v1.${ids.organizationId}`;
+ const scope={...ids,cabinetId:'school-teacher',deviceId:pair.request.deviceId,grantId:'30000000-0000-4000-8000-000000000002'};
+ // The bundle is the newer file, but it carries the same bytes as the PC: no conflict.
+ const same=makeDataBundle({'smartmaktab.profile.v1':matchingProfile(),[key]:JSON.stringify({classes:['5Б']})},scope,new Date(newer).toISOString());
+ const exported=same.items.some(item=>item.key===key);
+ assert.equal(exported,true,'the cabinet record of this scope is exported');
+ const samePlan=planMerge(new Map([['smartmaktab.profile.v1',matchingProfile()],[key,JSON.stringify({classes:['5Б']})]]),same);
+ assert.equal(samePlan.conflicts.length,0,'identical content is not a conflict even when the file is newer');
+ assert.equal(samePlan.updates.length,0);
+ // Two different bodies are a conflict even when the bundle is *older* than the PC record.
+ const olderBundle=makeDataBundle({'smartmaktab.profile.v1':matchingProfile(),[key]:JSON.stringify({classes:['7А']})},scope,new Date(older).toISOString());
+ const conflictPlan=planMerge(new Map([['smartmaktab.profile.v1',matchingProfile()],[key,JSON.stringify({classes:['9В']})]]),olderBundle);
+ assert.equal(conflictPlan.conflicts.length,1,'a content difference is a conflict regardless of time');
+ const archive=resolveConflicts(conflictPlan,{[key]:'local'}).conflictArchive[0];
+ assert.notEqual(archive.localSha256,archive.incomingSha256,'both versions are kept by hash for a person to settle');
+ assert.equal(archive.selectedSha256,archive.localSha256);
+ assert.equal(archive.incoming,JSON.stringify({classes:['7А']}));
+});

@@ -119,7 +119,11 @@ function storageOf(storage) {
 // `writer` is the scope the page saw when the person started typing. If the store now
 // names a different account, school or position, nothing is written and `reason` says so:
 // a delayed write must never be stamped with the identity that happens to be current.
-export async function commitScopedWrite({ storage = null, scope, legacyKey, value, writer = null, now = new Date(), allowLegacy = true } = {}) {
+// `expectedRevision` is the revision the caller last read. When another tab wrote in the
+// meantime the stored revision is different and the write is refused as a conflict: two
+// tabs must not silently overwrite each other's bytes. It is a check performed *inside*
+// the lock and followed by a read-back, not a timestamp compared before writing.
+export async function commitScopedWrite({ storage = null, scope, legacyKey, value, writer = null, now = new Date(), allowLegacy = true, expectedRevision = null } = {}) {
   const store = storageOf(storage);
   if (!store) return { ok: false, reason: 'no_storage' };
   if (!validScopedScope(scope)) return { ok: false, reason: 'invalid_scope' };
@@ -134,12 +138,24 @@ export async function commitScopedWrite({ storage = null, scope, legacyKey, valu
       // An unreadable scoped record is not overwritten: it may be the only copy.
       return { ok: false, reason: 'unreadable_existing' };
     }
+    if (previous && await sha256Hex(previous.data) !== previous.sha256) {
+      // The record parses but its bytes no longer match the hash it carries: the stored
+      // copy was changed behind the app's back. Overwriting would destroy the evidence,
+      // so the write is refused and the caller has to settle it with a person.
+      return { ok: false, reason: 'corrupt_existing' };
+    }
     if (previous && !sameScope(previous.scope, scope)) {
       // The key names one scope and the record names another: refuse rather than relabel.
       return { ok: false, reason: 'scope_mismatch' };
     }
     const dataSha = await sha256Hex(value);
-    const revision = await nextRevision(previous?.revision, dataSha);
+    if (expectedRevision && previous && previous.revision !== expectedRevision) {
+      return { ok: false, reason: 'revision_conflict', key, revision: previous.revision, existing: previous.data };
+    }
+    // The same bytes written again are the same revision: a repeat save (a retry after a
+    // failed write, or two tabs that typed the same thing) must not look like progress.
+    const unchanged = Boolean(previous) && previous.sha256 === dataSha && previous.data === value;
+    const revision = unchanged ? previous.revision : await nextRevision(previous?.revision, dataSha);
     const record = {
       format: SCOPED_FORMAT,
       scope: { userId: scope.userId, organizationId: scope.organizationId, cabinetId: scope.cabinetId },
@@ -151,7 +167,9 @@ export async function commitScopedWrite({ storage = null, scope, legacyKey, valu
     const encoded = JSON.stringify(record);
     // The scoped copy goes first: if the legacy write fails, the scoped record is still
     // the authoritative one and the cabinet keeps working from it.
-    try { store.setItem(key, encoded); } catch { return { ok: false, reason: 'scoped_write_failed' }; }
+    if (!unchanged) {
+      try { store.setItem(key, encoded); } catch { return { ok: false, reason: 'scoped_write_failed' }; }
+    }
     if (allowLegacy) {
       // The legacy copy is what an older build reads after a rollback. It is best effort:
       // a failure is reported and the divergence is repaired on the next write.
@@ -165,7 +183,7 @@ export async function commitScopedWrite({ storage = null, scope, legacyKey, valu
     const legacyOk = !allowLegacy || legacyBack === value;
     if (scopedOk && legacyOk) return { ok: true, key, revision, sha256: dataSha, repaired: false };
     // One repair attempt, in the same order as the original write.
-    try { store.setItem(key, encoded); if (allowLegacy) store.setItem(legacyKey, value); } catch { /* reported below */ }
+    try { if (!unchanged) store.setItem(key, encoded); if (allowLegacy) store.setItem(legacyKey, value); } catch { /* reported below */ }
     const repairedScoped = parseScopedRecord(store.getItem(key));
     const repairedLegacy = store.getItem(legacyKey);
     const repaired = Boolean(repairedScoped) && repairedScoped.sha256 === dataSha && (!allowLegacy || repairedLegacy === value);
@@ -178,7 +196,10 @@ export async function commitScopedWrite({ storage = null, scope, legacyKey, valu
 }
 
 // Read one record for one scope. The scoped record wins over the legacy copy; the legacy
-// copy is only a fallback for a record this build has not written yet.
+// copy is only a fallback for a record this build has not written yet. When the device has
+// a scoped record filed under a *different* account or school for the same key, the legacy
+// fallback is reported as `foreignLegacy`: the bytes were written by somebody else, and a
+// cabinet must not show them to the person who is signed in now.
 export async function readScopedRecord({ storage = null, scope, legacyKey } = {}) {
   const store = storageOf(storage);
   if (!store || !validScopedScope(scope)) return { value: null, source: 'none', divergence: false };
@@ -195,8 +216,30 @@ export async function readScopedRecord({ storage = null, scope, legacyKey } = {}
     return { value: parsed.data, revision: parsed.revision, source: 'scoped', divergence: typeof legacy === 'string' && legacy !== parsed.data };
   }
   const legacy = store.getItem(legacyKey);
-  if (typeof legacy === 'string') return { value: legacy, source: 'legacy', divergence: false };
+  if (typeof legacy === 'string') {
+    const foreignLegacy = scopedOwnerElsewhere(store, scope, legacyKey);
+    return { value: legacy, source: 'legacy', divergence: false, foreignLegacy };
+  }
   return { value: null, source: 'none', divergence: false };
+}
+
+// True when the same legacy key is filed in the scoped store under another account or
+// school. The legacy copy itself carries no name, so this is the only local evidence that
+// the bytes in it are not this scope's own.
+function scopedOwnerElsewhere(store, scope, legacyKey) {
+  const suffix = `.${legacyKey}`;
+  let length = 0;
+  try { length = Number(store.length) || 0; } catch { return false; }
+  for (let index = 0; index < length; index += 1) {
+    let key = null;
+    try { key = store.key(index); } catch { key = null; }
+    if (typeof key !== 'string' || !key.startsWith(SCOPED_PREFIX) || !key.endsWith(suffix)) continue;
+    const parsed = parseScopedKey(key);
+    if (!parsed || parsed.legacyKey !== legacyKey) continue;
+    if (parsed.userId === scope.userId && parsed.organizationId === scope.organizationId) continue;
+    return true;
+  }
+  return false;
 }
 
 // What a second tab has to notice. Two tabs writing different bytes for one scope produce

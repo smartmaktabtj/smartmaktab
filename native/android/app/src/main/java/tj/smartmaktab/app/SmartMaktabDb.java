@@ -12,6 +12,10 @@ final class SmartMaktabDb extends SQLiteOpenHelper {
  private static final String DB_NAME = "smartmaktab.db";
  private static final int DB_VERSION = 1;
  private static final String KEY_PATTERN = "[A-Za-z0-9._:-]{1,128}";
+ // Scope-bound keys carry the position, the school and the account in their name, so they
+ // are longer than a legacy key. They are still one flat row: the schema is unchanged and
+ // an older build keeps reading the legacy key it already knows.
+ private static final String SCOPED_KEY_PATTERN = "smartmaktab\\.v2\\.[A-Za-z0-9._:-]{1,512}";
  private static final String ROUTE_PATTERN = "cabinets/(?:[a-z-]+/)*[a-z-]+\\.html\\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)";
 
  SmartMaktabDb(Context context) {
@@ -45,7 +49,9 @@ final class SmartMaktabDb extends SQLiteOpenHelper {
  }
 
  private static boolean validKey(String key) {
-  return key != null && key.matches(KEY_PATTERN);
+  if (key == null) return false;
+  if (key.startsWith("smartmaktab.v2.")) return key.matches(SCOPED_KEY_PATTERN);
+  return key.matches(KEY_PATTERN);
  }
 
  private static boolean validRoute(String route) {
