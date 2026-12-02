@@ -133,3 +133,21 @@ test('a store call without a real account id changes nothing', () => {
   assert.equal(store.read(teacherKey), legacy);
   assert.equal(store.read(OFFLINE_DEVICE_ACCOUNT_KEY), USER_A);
 });
+
+test('a late write from a previous account cannot become readable by the account that switched in', async () => {
+  // A save that was queued while the owner was still signed in completes after the
+  // switch: the bytes and their stamp are the owner's, so the new account must not see them.
+  const valueA = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
+  const store = memoryStore({ [OFFLINE_DEVICE_ACCOUNT_KEY]: USER_B });
+  store.write(teacherKey, valueA);
+  store.write(OFFLINE_OWNERSHIP_KEY, await updateOfflineOwnershipIndex({ raw: null, key: teacherKey, previousValue: null, nextValue: valueA,
+    scope: { userId: USER_A, organizationId: ORG, cabinetId: 'school-teacher' } }));
+  assert.equal(offlineRecordState({ raw: store.read(OFFLINE_OWNERSHIP_KEY), key: teacherKey, userId: USER_B }), 'foreign',
+    'the new account is refused even though the bytes are physically present');
+  const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
+  assert.deepEqual(result.moved, [teacherKey]);
+  assert.equal(store.read(teacherKey), null);
+  const back = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
+  assert.deepEqual(back.restored, [teacherKey], 'the owner still receives the value that was saved for them');
+  assert.equal(store.read(teacherKey), valueA);
+});

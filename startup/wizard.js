@@ -853,6 +853,10 @@ $('loginForm')?.addEventListener('submit',async ev=>{
     return;
    }
   }
+  // The session is written only after the records of another account on this device
+  // have been set aside; otherwise a queued save could still read them under the new
+  // session. Nothing has been written for this account yet, so a failure is harmless.
+  reconcileBrowserAccounts(authJson.user?.id,{skip:useFileViewer});
   writeStoreItem(cloudSessionKey,JSON.stringify(authJson));
   if(primaryMem){
    const posList=[primaryMem.primary_position||'school-director',...(Array.isArray(primaryMem.extra_positions)?primaryMem.extra_positions:[])];
@@ -915,9 +919,6 @@ $('loginForm')?.addEventListener('submit',async ev=>{
    const teacherKey=`smartmaktab.demo.teacher.v1.${primaryMem.organization_id}`;
    // Ownership is stamped from the bytes already on this device, before this
    // account overwrites them, so legacy or foreign records stay unproven.
-   // A different account may have used this device: set its records aside, bring back
-   // this account's own ones, and only then write anything for the new account.
-   reconcileBrowserAccounts(authJson.user?.id,{skip:useFileViewer});
    await stampOwnedRecords({[profileStorageKey]:JSON.stringify(savedProf),
     ...(uniquePos.includes('school-teacher')&&cloudTeacherTeaching.length?{[teacherKey]:JSON.stringify({language:cloudTeacherLang,teaching:cloudTeacherTeaching,classes:cloudTeacherClasses})}:{})},authJson.user?.id);
    writeStoreItem(profileStorageKey,JSON.stringify(savedProf));
