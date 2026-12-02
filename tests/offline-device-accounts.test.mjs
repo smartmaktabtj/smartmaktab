@@ -6,6 +6,7 @@ import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, buildLocalDataCopy, bu
 const ORG = '11111111-1111-4111-8111-111111111001';
 const USER_A = '33333333-3333-4333-8333-33333333300a';
 const USER_B = '33333333-3333-4333-8333-33333333300b';
+const OWNER = USER_B;
 const teacherKey = `smartmaktab.demo.teacher.v1.${ORG}`;
 const directorKey = `smartmaktab.demo.director.v1.${ORG}`;
 
@@ -240,17 +241,59 @@ test('a local backup lists this account records as proven and everything else as
   }));
   assert.equal(copy.format, 'smartmaktab-local-data-backup-v1');
   assert.equal(copy.exportedBy, USER_A);
+  // The file only carries records the signed-in account can prove are its own.
   assert.equal(copy.ownRecords, 1);
-  assert.equal(copy.otherRecords, 2);
-  const byValue = Object.fromEntries(copy.records.map(record => [record.value, record]));
-  assert.equal(byValue['{"plan":"мой"}'].ownerProven, true);
-  assert.equal(byValue['{"plan":"мой"}'].owner, 'thisAccount');
-  assert.equal(byValue['{"plan":"чужой"}'].ownerProven, false, 'a colleague record is never labelled as mine');
-  assert.equal(byValue['{"plan":"чужой"}'].owner, 'anotherAccount');
-  assert.equal(byValue['маршрутизация'], undefined, 'device routing is not a personal record');
-  assert.ok(byValue['отложено без штампа'], 'parked unproven records are included for safekeeping');
-  assert.match(copy.note, /Nothing was deleted/);
+  assert.deepEqual(copy.records.map(record => record.value), ['{"plan":"мой"}']);
+  assert.ok(!JSON.stringify(copy).includes('чужой'), 'a colleague record is not exported');
+  assert.ok(!JSON.stringify(copy).includes('отложено без штампа'), 'and neither is an unattributed one');
+  assert.equal(copy.records[0].ownerProven, true);
+  assert.equal(copy.records[0].owner, 'thisAccount');
+  assert.match(copy.note, /not included/);
   // No account, no file.
   assert.equal(buildLocalDataCopy({ records: [], parked: [], userId: '' }), null);
   assert.equal(buildLocalDataCopy({ userId: USER_A }), null);
+});
+
+// An update that would hide several records at once is a mass change: it must be refused
+// before anything is touched, unless this computer is enrolled in the pilot.
+test('reconcileLocalAccounts refuses a mass hide until the computer is enrolled', () => {
+  const store = new Map();
+  const read = key => (store.has(key) ? store.get(key) : null);
+  const write = (key, value) => { store.set(key, value); };
+  const remove = key => { store.delete(key); };
+  const keys = [];
+  for (let index = 0; index < 5; index += 1) {
+    const key = `smartmaktab.demo.library-plan.v1.11111111-1111-4111-8111-11111111100${index}`;
+    store.set(key, JSON.stringify({ index }));
+    keys.push(key);
+  }
+  // Same device, an old build: no account marker and no ownership stamps.
+  const refused = reconcileLocalAccounts({ read, write, remove, keys, userId: USER_A, requirePilot: true, pilot: false });
+  assert.equal(refused.gated, true);
+  assert.equal(refused.wouldMove, 5);
+  assert.equal(refused.moved.length, 0, 'nothing is moved when the update is refused');
+  assert.equal(refused.unproven.length, 0);
+  assert.equal(read(keys[0]), JSON.stringify({ index: 0 }), 'the first record is still in place');
+  assert.equal(read('smartmaktab.offline.foreign.v1'), null, 'and no parked copy was written');
+
+  // The person agreed for this computer: the same run now parks the records.
+  const allowed = reconcileLocalAccounts({ read, write, remove, keys, userId: USER_A, requirePilot: true, pilot: true });
+  assert.equal(allowed.gated, false);
+  assert.equal(allowed.moved.length, 5);
+  assert.equal(read(keys[0]), null);
+  assert.equal(JSON.parse(read('smartmaktab.offline.foreign.v1')).items.length, 5, 'and nothing is lost');
+
+  // A single foreign record is an everyday account switch, not a mass change.
+  const small = new Map([['smartmaktab.demo.library-plan.v1.11111111-1111-4111-8111-111111111002', '{"a":1}'], ['smartmaktab.offline.device-account.v1', OWNER]]);
+  const quiet = reconcileLocalAccounts({
+    read: key => (small.has(key) ? small.get(key) : null),
+    write: (key, value) => { small.set(key, value); },
+    remove: key => { small.delete(key); },
+    keys: [...small.keys()],
+    userId: USER_A,
+    requirePilot: true,
+    pilot: false,
+  });
+  assert.equal(quiet.gated, false, 'one record is not a mass update');
+  assert.equal(quiet.moved.length, 1);
 });

@@ -11,7 +11,7 @@ import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
 import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
-import {OFFLINE_FOREIGN_KEY,buildLocalDataCopy,buildParkedCopy,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
+import {OFFLINE_FOREIGN_KEY,buildLocalDataCopy,buildParkedCopy,enableBrowserPilot,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -807,6 +807,28 @@ export function setupWorkspace({configured,school}){
  // Records that this device is holding back are also announced at the top of the page,
  // not only inside the settings: an update can hide a person's own work, and they must
  // see that immediately instead of discovering an empty cabinet.
+ // An update that would hide several records at once stops here, before anything moves.
+ // The counts come from the refused reconciliation, so the warning is about real records.
+ const updateGate=document.createElement('section');
+ updateGate.id='smUpdateGate';
+ updateGate.className='section no-print';
+ updateGate.hidden=true;
+ const updateGateTitle=document.createElement('h3');
+ const updateGateText=document.createElement('p');
+ updateGateText.className='small';
+ updateGateText.id='smUpdateGateText';
+ const updateGateActions=document.createElement('div');
+ updateGateActions.className='control';
+ const updateGateContinue=document.createElement('button');
+ updateGateContinue.type='button';
+ updateGateContinue.className='button';
+ updateGateContinue.id='smUpdateGateContinue';
+ updateGateActions.append(updateGateContinue);
+ const updateGateStatus=document.createElement('p');
+ updateGateStatus.className='notice';
+ updateGateStatus.id='smUpdateGateStatus';
+ updateGateStatus.setAttribute('role','status');
+ updateGate.append(updateGateTitle,updateGateText,updateGateActions,updateGateStatus);
  const parkedBanner=document.createElement('section');
  parkedBanner.id='smParkedBanner';
  parkedBanner.className='section no-print';
@@ -828,6 +850,15 @@ export function setupWorkspace({configured,school}){
  parkedBannerActions.append(parkedBannerOpen,parkedBannerBackup);
  parkedBanner.append(parkedBannerTitle,parkedBannerText,parkedBannerActions);
 
+  function myRecordCount(account){
+  if(!account)return 0;
+  let count=0;
+  try{
+   const index=JSON.parse(persistentStore.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};
+   for(const stamp of Object.values(index))if(stamp?.userId===account)count+=1;
+  }catch{}
+  return count;
+ }
  function currentAccountId(){
   const readId=key=>{try{const value=JSON.parse(persistentStore.getItem(key)||'null');return typeof value?.userId==='string'?value.userId:(typeof value?.user?.id==='string'?value.user.id:'');}catch{return '';}};
   const fromProfile=readId('smartmaktab.profile.v1'),fromSession=readId('smartmaktab.cloud.session.v1');
@@ -841,13 +872,36 @@ export function setupWorkspace({configured,school}){
   try{raw=persistentStore.getItem(OFFLINE_FOREIGN_KEY);}catch{}
   try{const parsed=raw?JSON.parse(raw):null;return Array.isArray(parsed?.items)?parsed.items:[];}catch{return [];}
  }
+ function refreshUpdateGate(){
+  const result=globalThis.SmartMaktabLastReconcile;
+  if(!result?.gated){updateGate.hidden=true;return;}
+  updateGate.hidden=false;
+  updateGateTitle.textContent=label('Обновление приостановлено: оно скрыло бы ваши записи','Навсозӣ боздошта шуд: он сабтҳои шуморо пинҳон мекард');
+  updateGateContinue.textContent=label('Продолжить на этом компьютере','Дар ҳамин компютер идома додан');
+  updateGateText.textContent=[
+   label(`Сейчас на этом компьютере ${result.wouldMove} рабочих записей, и ни у одной нет доказанной отметки владельца. После обновления они перестанут показываться: программа не может доказать, чьи они, и не присвоит их ни одному аккаунту.`,
+    `Ҳозир дар ҳамин компютер ${result.wouldMove} сабти корӣ ҳаст ва яке аз онҳо нишонаи исботшудаи соҳиб надорад. Баъди навсозӣ онҳо нишон дода намешаванду халос: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд, ва онҳоро ба ягон ҳисоб нисбат намедиҳад.`),
+   label(`Записи не удаляются: они останутся на компьютере, но станут недоступны для показа, пока владелец не подтвердится. Откат на прежнюю версию их тоже не вернёт.`,
+    `Сабтҳо нест намешаванд: онҳо дар компютер мемонанд, аммо то исботи соҳиб нишон дода намешаванд. Баргашт ба версияи пешина низ онҳоро барнамегардонад.`),
+   label('Пока вы не продолжите, программа ничего не перемещает: записи остаются на этом компьютере в прежнем виде. Значит, безопасный порядок такой: сначала перенесите нужные данные в файл (например, откройте их в прежней версии и сохраните), затем продолжите здесь. Решение действует только для этого компьютера.',
+    'Агар ин маълумот моли шумо бошад ва бояд корро идома диҳед, аввал онро дастӣ бароварда гиред: чизи лозимиро ба файл гузаронед ё бо ҳисоби худ аз нав ворид кунед. Баъд навсозиро дар ҳамин компютер идома диҳед. Ин қарор ҳамин ҷо, барои як компютер қабул мешавад.'),
+  ].join(' ');
+  updateGateContinue.disabled=false;
+ }
+ updateGateContinue.addEventListener('click',()=>{
+  if(!enableBrowserPilot()){updateGateStatus.textContent=label('Не удалось сохранить решение: хранилище этого браузера недоступно.','Қарор нигоҳ дошта нашуд: анбори ин браузер дастрас нест.');return;}
+  updateGateStatus.textContent=label('Решение сохранено для этого компьютера. Обновление будет продолжено при следующей загрузке.','Қарор барои ҳамин компютер нигоҳ дошта шуд. Навсозӣ ҳангоми боркунии навбатӣ идома меёбад.');
+ });
  function refreshParkedRecords(){
   const items=parkedItems();
   const account=currentAccountId();
   const mine=account?items.filter(item=>item?.stamp?.userId===account).length:0;
   const other=items.filter(item=>item?.stamp&&item.stamp.userId!==account).length;
   const legacy=items.filter(item=>!item?.stamp).length;
-  const summary=parkedSummary({unproven:legacy,foreign:other,mine});
+  // The backup also carries the records this account is working with right now, so the
+  // button must be offered when either group has proven records.
+  const mineTotal=account?myRecordCount(account):0;
+  const summary=parkedSummary({unproven:legacy,foreign:other,mine,mineTotal});
   parkedHost.hidden=legacy+other+mine===0;
   parkedTitle.textContent=label('Данные, которые ждут владельца','Маълумоте, ки соҳибашро интизор аст');
   parkedText.textContent=[
@@ -873,11 +927,14 @@ export function setupWorkspace({configured,school}){
      `Сабтҳои ҳисоби дигар: ${other}. Онҳо танҳо ба соҳиби худ бармегарданд.`):'',
     mine?label(`Ваших отложенных записей: ${mine}. Их можно скачать копией.`,
      `Сабтҳои бартарафшудаи шумо: ${mine}. Онҳоро ҳамчун нусха зеркашӣ кардан мумкин аст.`):'',
-    label('Данные не удалены. Сделайте резервную копию и, если данные ваши, внесите их заново под своим аккаунтом.',
-     'Маълумот нест нашудааст. Нусхаи эҳтиётӣ гиред ва агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед.'),
+    label('Данные не удалены. Записи без отметки владельца скачать нельзя: программа не может доказать, чьи они. Если данные ваши, внесите их заново под своим аккаунтом.',
+     'Маълумот нест нашудааст. Сабтҳои бе нишонаи соҳибро зеркашӣ кардан мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд. Агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед.'),
    ].filter(Boolean).join(' ');
    parkedBannerOpen.textContent=label('Подробнее и копия моих записей','Тафсилот ва нусхаи сабтҳои ман');
-   parkedBannerBackup.textContent=label('Скачать резервную копию всех данных','Нусхаи эҳтиётии ҳамаи маълумотро зеркашӣ кардан');
+   parkedBannerBackup.textContent=label('Скачать резервную копию моих записей','Нусхаи эҳтиётии сабтҳои манро зеркашӣ кардан');
+   // The file only ever contains records proven to be this account's. When there are none,
+   // the button is not offered at all: unattributable records are never downloadable.
+   parkedBannerBackup.hidden=!(summary.canExportCopy&&(mine+mineTotal)>0);
   }
  }
  parkedCopyBtn.addEventListener('click',async()=>{
@@ -911,13 +968,14 @@ export function setupWorkspace({configured,school}){
    if(typeof value!=='string')continue;
    records.push({key,value,stamp:stampIndex[key]||null});
   }
+  // Only proven records of this account go into the file.
   const copy=buildLocalDataCopy({records,parked:parkedItems(),userId:account});
-  if(!copy){parkedStatus.textContent=label('Копия не создана: нет данных для сохранения или аккаунт не определён.','Нусха сохта нашуд: маълумот барои нигоҳдорӣ нест ё ҳисоб муайян нашудааст.');return;}
+  if(!copy){parkedStatus.textContent=label('Копия не создана: на этом компьютере нет записей, доказуемо принадлежащих вашему аккаунту. Записи без отметки владельца не скачиваются никому.','Нусха сохта нашуд: дар ҳамин компютер сабтҳое нест, ки ба ҳисоби шумо исботшуда тааллуқ дошта бошанд. Сабтҳои бе нишонаи соҳиб ба ягон кас зеркашӣ карда намешаванд.');return;}
   const blob=new Blob([copy],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='SmartMaktab-local-data-backup.json';a.hidden=true;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  parkedStatus.textContent=label('Резервная копия сохранена. В ней отмечено, какие записи доказуемо ваши, а какие — нет.','Нусхаи эҳтиётӣ захира шуд. Дар он нишон дода шудааст, кадом сабтҳо исботшуда моли шумоянд ва кадомҳо не.'); 
+  parkedStatus.textContent=label('Резервная копия сохранена. В ней только записи, доказуемо принадлежащие вашему аккаунту.','Нусхаи эҳтиётӣ захира шуд. Дар он танҳо сабтҳое ҳастанд, ки ба ҳисоби шумо исботшуда тааллуқ доранд.');
  }
  // The inline block is the reliable way to show the detailed text: it lives inside the
  // settings screen, and this button must never promise a screen it cannot open.
@@ -930,6 +988,7 @@ export function setupWorkspace({configured,school}){
  document.addEventListener('cabinet:school',refreshParkedRecords);
  document.addEventListener('cabinet:language',refreshParkedRecords);
  refreshParkedRecords();
+ refreshUpdateGate();
 
  function wrapAccordion(el,customTitle,defaultOpen=false,group='school'){
   if(!el)return null;
@@ -1117,7 +1176,7 @@ export function setupWorkspace({configured,school}){
  if(!mainFrame)homeLayout.prepend(docSidebarHost);
  article.prepend(drawer,homeLayout);
 
- homeLayout.before(parkedBanner);
+ homeLayout.before(updateGate,parkedBanner);
 
 
  if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,keepInitialIntakeOpen,'personal'));

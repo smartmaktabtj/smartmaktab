@@ -202,7 +202,7 @@ export const tabStorage={
 // Direct cabinet opens (resume, bookmark, another tab) must not see a previous
 // account's records either: a cabinet reconciles first, then reads its own data.
 if(!offlineViewer){
- try{const current=viewerUserId();if(current)reconcileBrowserAccounts(current);}catch{}
+ try{const current=viewerUserId();if(current)globalThis.SmartMaktabLastReconcile=reconcileBrowserAccounts(current);}catch{}
 }
 export function saveActiveResume({role='',school='',lang='tg',route=''}){
  if(offlineViewer||!routePattern.test(route))return;

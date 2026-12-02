@@ -1507,7 +1507,10 @@ export function setupCloudWorkspace(article, group, school) {
       return;
     }
     try {
-      const rows = await client.listRecordsDetail({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false });
+      // Falls back to the plain listing when the server-side author column is not deployed
+      // yet; in that case `snapshot_saved_by` is absent and no snapshot is restored as own.
+      const rows = await client.listRecordsDetailOwned({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false })
+        .catch(() => client.listRecordsDetail({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false }));
       cloudList.replaceChildren(...(rows?.length ? rows.slice(0, 20).map(r => {
         const li = make('li');
         const label = make('span');
@@ -1522,7 +1525,11 @@ export function setupCloudWorkspace(article, group, school) {
             // saved it) is not written into this account's records: its bytes are parked
             // as unproven, so the person cannot be handed a colleague's data with one
             // click and nothing is attributed to anybody silently.
-            const result = await storeRestoredSnapshot(r.payload.local_snapshot, { savedBy: r.payload.saved_by });
+            // The author of a snapshot is decided by the server (`updated_by`, set from
+            // auth.uid() inside save_school_record); `saved_by` in the payload is written by
+            // the client and is worthless as proof. Without a server answer the snapshot is
+            // treated as not proven.
+            const result = await storeRestoredSnapshot(r.payload.local_snapshot, { savedBy: r.payload.snapshot_saved_by || '' });
             statusMessage = result.proven
               ? t('restoredLocal')
               : (result.parked ? t('restoredParked') : t('restoreEmpty'));
@@ -1861,10 +1868,9 @@ export function setupCloudWorkspace(article, group, school) {
         p_org_id: selectedOrgId,
         p_record_type: 'plan',
         p_title: `${activeSchool.name} · ${article.dataset.cabinetId}`,
-        // `saved_by` is what lets a restore on this device tell "my own snapshot" from a
-        // colleague's: a school record is readable by the whole school, so its payload is
-        // not proof that the records inside belong to the person who opens it.
-        p_payload: { school: activeSchool, cabinet_id: article.dataset.cabinetId, saved_by: client.session?.user?.id || '', local_snapshot: localSnapshot, synced_at: new Date().toISOString() },
+        // The author of this snapshot is recorded by the server from the session
+        // (`updated_by`), not by this payload: a payload field can be forged by any client.
+        p_payload: { school: activeSchool, cabinet_id: article.dataset.cabinetId, local_snapshot: localSnapshot, synced_at: new Date().toISOString() },
       });
       statusMessage = t('savedCloud');
       renderLabels();

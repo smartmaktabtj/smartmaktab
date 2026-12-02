@@ -12,6 +12,11 @@ const ACCOUNT_INDEX_VERSION = 1;
 
 
 export const OFFLINE_DEVICE_ACCOUNT_KEY = 'smartmaktab.offline.device-account.v1';
+// An update that cannot show the records already on the device must stop before it
+// touches anything: the person decides, per computer, whether to let it proceed.
+export const OFFLINE_UPDATE_PILOT_KEY = 'smartmaktab.offline.update-pilot.v1';
+// The browser mirror of the setting, read by the page that draws the gate.
+export const OFFLINE_UPDATE_PILOT_BROWSER_KEY = 'smartmaktab.offline.update-pilot.browser.v1';
 export const OFFLINE_FOREIGN_KEY = 'smartmaktab.offline.foreign.v1';
 // Names are unique on purpose: the start screen inlines shared modules into one scope.
 const ACCOUNT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -92,9 +97,9 @@ const sameParkedRecord = (item, key, value, stamp) => item.key === key && item.v
 // profile and the cloud session on every sign-in, so a device that had two accounts
 // looks exactly like a device with one. Nothing unproven is therefore shown, and the
 // bytes are parked (never deleted) so the owner can still take a copy.
-export function reconcileLocalAccounts({ read, write, remove, keys, userId, now = Date.now() }) {
+export function reconcileLocalAccounts({ read, write, remove, keys, userId, now = Date.now(), pilot = false, requirePilot = true }) {
   if (typeof read !== 'function' || typeof write !== 'function' || typeof remove !== 'function') throw new Error('A store is required');
-  const unchanged = { changed: false, previousUserId: '', moved: [], restored: [], deferred: [], unproven: [], invalidIndex: false, storageFailure: false, firstRun: false };
+  const unchanged = { changed: false, previousUserId: '', moved: [], restored: [], deferred: [], unproven: [], invalidIndex: false, storageFailure: false, firstRun: false, gated: false };
   if (!ACCOUNT_UUID.test(userId || '')) return unchanged;
   const rawAccount = read(OFFLINE_DEVICE_ACCOUNT_KEY);
   const previousUserId = ACCOUNT_UUID.test(rawAccount || '') ? rawAccount : '';
@@ -141,6 +146,12 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
     if (parked.some(item => item.key === key && item.stamp && item.stamp.userId === userId)) restorable.push(key);
   }
 
+  // A mass move is refused before a single byte is touched: this is what stops an update
+  // from hiding all of somebody's work without them agreeing to it first.
+  if (requirePilot && !pilot && moved.length > maxMovedPerRun) {
+    return { ...unchanged, previousUserId, firstRun, gated: true, wouldMove: moved.length, unprovenCount: unproven.length };
+  }
+
   // Write the parked copy before removing anything: a failed or full storage leaves
   // every original record untouched instead of losing it.
   const nextForeign = JSON.stringify({ version: 1, items: parked });
@@ -150,7 +161,7 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
     // unproven records stay where they are and the caller must not render them; the
     // caller sees storageFailure and keeps the cabinet closed for those keys.
     if (read(OFFLINE_FOREIGN_KEY) !== nextForeign) {
-      return { ...unchanged, previousUserId, moved: [], restored: [], deferred: moved, unproven: moved.filter(key => !records[key]), storageFailure: true, firstRun };
+      return { ...unchanged, previousUserId, moved: [], restored: [], deferred: moved, unproven: moved.filter(key => !records[key]), storageFailure: true, firstRun, gated: false };
     }
   }
   for (const key of moved) remove(key);
@@ -168,13 +179,30 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
   write(ACCOUNT_OWNERSHIP_KEY, JSON.stringify({ version: 1, records }));
   if (restored.length) write(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items: parked }));
   write(OFFLINE_DEVICE_ACCOUNT_KEY, userId);
-  return { changed: true, previousUserId, moved, restored, deferred, unproven, invalidIndex: false, storageFailure: false, firstRun };
+  return { changed: true, previousUserId, moved, restored, deferred, unproven, invalidIndex: false, storageFailure: false, firstRun, gated: false };
 }
 
 // Device-facing entry point. It reads and writes the same places as the cabinet
 // store (localStorage plus the Windows SQLite mirror) and never touches a sandboxed
 // offline viewer, which keeps its own in-memory store.
-export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null, transient = null, skip = false } = {}) {
+// An update that hides records which were visible a minute ago is a mass change, not a
+// per-record accident, so it is refused unless this computer is explicitly enrolled in the
+// pilot. The refusal is decided BEFORE the first record is touched: the caller shows the
+// warning with the counts, the person presses the button, and only a second run (with the
+// pilot on) parks anything. Unproven records are never hidden silently.
+const maxMovedPerRun = 3;
+
+export function browserPilotEnabled({ storage = null } = {}) {
+  const local = storage || (typeof localStorage === 'undefined' ? null : localStorage);
+  try { return local?.getItem(OFFLINE_UPDATE_PILOT_BROWSER_KEY) === 'on'; } catch { return false; }
+}
+
+export function enableBrowserPilot({ storage = null } = {}) {
+  const local = storage || (typeof localStorage === 'undefined' ? null : localStorage);
+  try { local?.setItem(OFFLINE_UPDATE_PILOT_BROWSER_KEY, 'on'); return true; } catch { return false; }
+}
+
+export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null, transient = null, skip = false, pilot = null, requirePilot = true } = {}) {
   if (skip) return null;
   // A demo/wizard run without an account keeps no account evidence: writing the new
   // id on the first run would hide legacy records from the next real sign-in.
@@ -205,7 +233,8 @@ export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) keys.push(...Object.keys(parsed));
   } catch {}
-  const result = reconcileLocalAccounts({ read, write, remove, keys, userId });
+  const held = pilot === null ? browserPilotEnabled({ storage: local }) : Boolean(pilot);
+  const result = reconcileLocalAccounts({ read, write, remove, keys, userId, pilot: held, requirePilot });
   if (tab && result?.moved?.length) for (const key of result.moved) { try { tab.removeItem(key); } catch {} }
   return result;
 }
@@ -215,16 +244,19 @@ export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null
 // records are held, how many of them this account can prove are its own, and whether a
 // copy of those proven records can be produced at all. Bytes that belong to nobody
 // proven are never offered for download: anybody at this computer could click the button.
-export function parkedSummary({ unproven = 0, foreign = 0, mine = 0, invalidIndex = false, storageFailure = false } = {}) {
+export function parkedSummary({ unproven = 0, foreign = 0, mine = 0, mineTotal = 0, invalidIndex = false, storageFailure = false } = {}) {
   const held = Math.max(0, Number(unproven) || 0);
   const other = Math.max(0, Number(foreign) || 0);
   const own = Math.max(0, Number(mine) || 0);
+  // `mine` counts every record this account can prove: the parked ones and the ones it is
+  // working with right now, so holding no parked copy does not block a backup.
+  const total = Math.max(Number(mineTotal) || 0, own);
   return {
     legacyCount: held,
     otherAccountCount: other,
-    ownCount: own,
+    ownCount: total,
     // A copy may only contain records the signed-in account can prove are its own.
-    canExportCopy: own > 0 && !invalidIndex && !storageFailure,
+    canExportCopy: total > 0 && !invalidIndex && !storageFailure,
     invalidIndex: Boolean(invalidIndex),
     storageFailure: Boolean(storageFailure),
   };
@@ -256,38 +288,39 @@ export function buildParkedCopy(rawForeign, { userId = '', now = new Date() } = 
   return JSON.stringify(payload, null, 2);
 }
 
-// A backup of everything this device holds, written by the person who is signed in right
-// now. It claims nothing about the owner: each record is labelled with the stamp it was
-// stored with (or null when there is none), so a colleague's records can be recognised by
-// anybody holding the file and nothing is silently attributed. Nothing is deleted and
-// nothing is imported back automatically: the file is for safekeeping and for a person to
-// read their own data when a cabinet no longer shows it.
+// A backup of the records this account can prove are its own. It deliberately excludes
+// every record without owner evidence and every record of a colleague: anybody at this
+// computer can press the button, so a file that carried unattributable bytes would be a
+// one-click way to read someone else's work. Those records stay untouched on the device
+// and are listed only as a count in the interface.
 export function buildLocalDataCopy({ records = [], parked = [], userId = '', now = new Date() } = {}) {
   if (!ACCOUNT_UUID.test(userId || '')) return null;
-  const own = [], other = [];
+  const seen = new Set();
+  const own = [];
+  const add = (key, value, stamp, extra = {}) => {
+    if (typeof key !== 'string' || typeof value !== 'string' || !stamp || stamp.userId !== userId) return false;
+    if (seen.has(`${key}\u0000${value}`)) return true;
+    seen.add(`${key}\u0000${value}`);
+    own.push({ key, value, movedAt: extra.movedAt || '', stamp: { ...stamp }, parked: Boolean(extra.parked) });
+    return true;
+  };
   for (const item of Array.isArray(records) ? records : []) {
     if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') continue;
-    const stamp = item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? { ...item.stamp } : null;
-    if (stamp && stamp.userId === userId) own.push({ key: item.key, value: item.value, stamp, parked: false });
-    else if (stamp) other.push({ key: item.key, value: item.value, stamp, parked: Boolean(item.parked) });
+    add(item.key, item.value, item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? item.stamp : null, { movedAt: item.movedAt });
   }
+  // Parked copies of this account are included too: they are the bytes the cabinet no
+  // longer shows, and the person must be able to keep them.
   for (const item of Array.isArray(parked) ? parked : []) {
     if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') continue;
-    const stamp = item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? { ...item.stamp } : null;
-    // Only unstamped parked records are added here: stamped ones are already listed above.
-    if (!stamp) other.push({ key: item.key, value: item.value, stamp: null, parked: true, movedAt: item.movedAt || '' });
+    add(item.key, item.value, item.stamp && ACCOUNT_UUID.test(item.stamp.userId || '') ? item.stamp : null, { movedAt: item.movedAt, parked: true });
   }
-  if (!own.length && !other.length) return null;
+  if (!own.length) return null;
   return JSON.stringify({
     format: 'smartmaktab-local-data-backup-v1',
     exportedAt: new Date(now).toISOString(),
     exportedBy: userId,
-    note: 'A backup of the local records of this device. Records marked ownerProven are proven to belong to the account that made this backup; the others carry no owner evidence, are not attributed to anybody and are not imported automatically. Nothing was deleted.',
+    note: 'A backup of the records that are proven to belong to the account that made it. Records without owner evidence and records of other accounts are not included; they stay untouched on this device and are shown there only as a count.',
     ownRecords: own.length,
-    otherRecords: other.length,
-    records: [
-      ...own.map(item => ({ ...item, ownerProven: true, owner: 'thisAccount' })),
-      ...other.map(item => ({ ...item, ownerProven: false, owner: item.stamp ? 'anotherAccount' : 'unknown' })),
-    ],
+    records: own.map(item => ({ ...item, ownerProven: true, owner: 'thisAccount' })),
   }, null, 2);
 }

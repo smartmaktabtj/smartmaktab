@@ -247,6 +247,8 @@ export function createCloudClient({
     saveRecord: args => rpc('save_school_record', args),
     setRecordDeleted: args => rpc('set_school_record_deleted', args),
     listRecordsDetail: args => rpc('get_school_records_detail', args),
+    // Same listing, plus `snapshot_saved_by` filled only for the author of the snapshot.
+    listRecordsDetailOwned: args => rpc('get_school_records_detail_owned', args),
     submitSummary: args => rpc('submit_summary', args),
     reviewSummary: args => rpc('review_summary', args),
     territorySummary: args => rpc('territory_summary', args),
