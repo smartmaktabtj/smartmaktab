@@ -309,3 +309,41 @@ test('a second account on the same Windows profile is told the rule and never ge
     await browser.close();
   }
 });
+
+test('a cabinet written by the previous build still opens after the update and is not claimed by anybody', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+
+    // Exactly what an older build leaves behind: a record with no ownership stamp, no
+    // scoped copies, and a signed-in account.
+    const legacy = JSON.stringify({ teaching: [{ classCode: '7В', subject: 'informatics' }], language: 'tg' });
+    await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+    await evaluateStable(page, ({ SCHOOL, OWNER, key, legacy }) => {
+      localStorage.clear();
+      localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': SCHOOL }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
+      localStorage.setItem(key, legacy);
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: OWNER, organizationId: SCHOOL, primaryPosition: 'school-teacher' }));
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 't', user: { id: OWNER } }));
+    }, { SCHOOL, OWNER, key: teacherKey, legacy });
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').waitFor();
+
+    // The update does not take the cabinet away.
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('#profileClasses').textContent(), '7В · Технологияи иттилоотӣ', 'the old cabinet still opens');
+
+    // Nothing was rewritten, claimed or copied into a scope.
+    assert.equal(await evaluateStable(page, key => localStorage.getItem(key), teacherKey), legacy, 'the bytes are untouched');
+    assert.deepEqual(await scopedKeys(page), [], 'no scoped record was invented for old bytes');
+    const index = JSON.parse(await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.ownership.v1')));
+    assert.deepEqual(index.records, {}, 'the old record was not assigned to the account that happens to be signed in');
+  } finally {
+    await browser.close();
+  }
+});
