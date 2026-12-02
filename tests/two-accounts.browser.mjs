@@ -646,7 +646,7 @@ test('a person can still bring back a cloud snapshot that the server attributes 
   }
 });
 
-test('after an update the person is told at once which records are hidden and can make a backup', async () => {
+test('after an update the person is told at once which records are hidden and what can no longer be downloaded', async () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
@@ -665,6 +665,8 @@ test('after an update the person is told at once which records are hidden and ca
       localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'tok', user: { id: user } }));
       localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': school }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
     }, { school: SCHOOL, user: OWNER, teacherBytes, libraryBytes });
+    // Two records is an ordinary update; the mass gate is covered by its own test.
+    await page.evaluate(() => localStorage.setItem('smartmaktab.offline.update-pilot.browser.v1', 'on'));
     await page.reload();
     await page.locator('#workspaceSettingsToggle').waitFor();
     await page.waitForTimeout(900);
@@ -682,16 +684,12 @@ test('after an update the person is told at once which records are hidden and ca
     assert.match(text, /2/, 'the number of hidden records is stated');
     assert.match(text, /нест нашудааст|не удалены/i, 'and that nothing was deleted');
 
-    // 3. A backup of everything on the device can be downloaded, with honest labels.
-    const download = page.waitForEvent('download');
-    await page.locator('#smParkedBannerBackup').click();
-    const copy = JSON.parse(await readFile(await (await download).path(), 'utf8'));
-    assert.equal(copy.format, 'smartmaktab-local-data-backup-v1');
-    assert.equal(copy.records.length, 2, 'the backup contains the hidden records');
-    assert.ok(copy.records.every(record => record.ownerProven === false), 'and claims no owner for them');
-    assert.ok(copy.records.some(record => record.value === teacherBytes));
-    assert.ok(copy.records.some(record => record.value === libraryBytes));
-    assert.match(copy.note, /Nothing was deleted/);
+    // 3. No file can be downloaded for these records: nobody can prove whose they are, and
+    //    anybody at this computer could press the button.
+    assert.equal(await page.locator('#smParkedBannerBackup').isVisible(), false, 'no backup is offered');
+    assert.equal(await page.evaluate(() => document.getElementById('smParkedCopyBtn').disabled), true, 'and the copy in the settings is disabled');
+    const status = await page.evaluate(() => document.getElementById('smParkedStatus').textContent);
+    assert.equal(status, '', 'no download was attempted');
   } finally {
     await browser.close();
   }
