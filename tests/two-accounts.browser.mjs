@@ -228,7 +228,7 @@ test('a write that was queued for the previous account cannot appear for the acc
     const lateValue = JSON.stringify({ teaching: [{ classCode: '7В', subject: 'algebra' }], language: 'tg' });
     const lateIndex = await updateOfflineOwnershipIndex({ raw: null, key: teacherKey, previousValue: null, nextValue: lateValue,
       scope: { userId: OWNER, organizationId: SCHOOL, cabinetId: 'school-teacher' } });
-    await page.evaluate(({ key, value, index }) => {
+    await evaluateStable(page, ({ key, value, index }) => {
       localStorage.setItem(key, value);
       localStorage.setItem('smartmaktab.offline.ownership.v1', index);
     }, { key: teacherKey, value: lateValue, index: lateIndex });
@@ -322,25 +322,20 @@ test('after upgrading a device that had two accounts of one position, the second
     const parkedTeacher = parked.items.find(item => item.key === teacherKey);
     assert.equal(parkedTeacher.value, OLD_BUILD_DEVICE[teacherKey], 'byte-for-byte, nothing deleted');
 
-    // 3. The interface states the limit honestly and offers an owner-free copy.
+    // 3. The interface states the limit honestly and offers NO copy at all: an unstamped
+    // record cannot be proven to belong to the person sitting at this computer.
     const notice = page.locator('#smParkedRecords');
     await notice.waitFor({ state: 'visible' });
     assert.match(await notice.textContent(), /нет отметки владельца|нишонаи соҳиб нест/);
     assert.match(await notice.textContent(), /не может доказать|исбот карда наметавонад/);
-    assert.match(await notice.textContent(), /не присваиваются|нисбат дода намешаванд/);
-    const download = page.waitForEvent('download');
-    await page.locator('#smParkedCopyBtn').click();
-    const file = await download;
-    const copyPath = await file.path();
-    const copy = JSON.parse(await readFile(copyPath, 'utf8'));
-    assert.equal(copy.format, 'smartmaktab-offline-evidence-v1');
-    assert.ok(copy.records.length >= 1);
-    assert.ok(copy.records.every(record => record.ownerProven === false), 'the copy never claims an owner');
-    const copyTeacher = copy.records.find(record => record.key === teacherKey);
-    assert.equal(copyTeacher.value, OLD_BUILD_DEVICE[teacherKey], 'the owner can still recover the old text');
-    assert.match(await page.locator('#smParkedStatus').textContent(), /Копия сохранена|Нусха захира шуд/);
+    assert.match(await notice.textContent(), /не присваивается автоматически|худкор нисбат намедиҳад/);
+    assert.match(await notice.textContent(), /восстановить их отсюда нельзя|барқарор кардан мумкин нест/);
+    assert.equal(await page.locator('#smParkedCopyBtn').isEnabled(), false, 'an unproven record is not offered for download');
+    await page.locator('#smParkedCopyBtn').click({ force: true });
+    assert.equal(await page.locator('#smParkedCopyBtn').isEnabled(), false, 'and it stays unavailable');
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /5Б/, 'no content of the parked records is shown');
 
-    // 4. Restart: the second account still sees nothing and the copy is still offered.
+    // 4. Restart: the second account still sees nothing, and still cannot download.
     await page.reload();
     await page.locator('#workspaceSettingsToggle').click();
     await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
@@ -358,8 +353,8 @@ test('after upgrading a device that had two accounts of one position, the second
     await page.waitForTimeout(300);
     assert.equal(await page.locator('#profileClasses').textContent(), '', 'an unproven record is never adopted, not even by its likely author');
     const stillParked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
-    assert.ok(stillParked.items.some(item => item.key === teacherKey && item.value === OLD_BUILD_DEVICE[teacherKey]), 'the copy is still there for the owner to recover');
-    assert.ok(stillParked.items.every(item => item.stamp === null), 'and still belongs to nobody');
+    assert.ok(stillParked.items.some(item => item.key === teacherKey && item.value === OLD_BUILD_DEVICE[teacherKey]), 'the bytes are still kept on this device');
+    assert.ok(stillParked.items.every(item => item.stamp === null), 'and still belong to nobody, so they are handed to nobody');
   } finally {
     await browser.close();
   }
@@ -463,6 +458,121 @@ test('while one account replaces another in the same window, the previous record
     assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null, 'the record of the previous account is no longer visible');
     const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
     assert.ok(parked.items.some(item => item.key === teacherKey && item.stamp?.userId === OWNER), 'it is parked with its real owner, ready to be restored');
+  } finally {
+    await browser.close();
+  }
+});
+
+// The download button is a real UI path to the bytes of the previous account, so it is
+// tested like one: the second person on a shared PC clicks it and the file is inspected.
+test('the parked records button cannot hand the previous account data to the second person', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 420, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+
+    // 1. The owner works on this PC and also leaves one old build record without a stamp.
+    await signIn(page, 'ownera');
+    await saveTeacherClasses(page, '5', 'Б');
+    const ownerRecord = await page.evaluate(key => localStorage.getItem(key), teacherKey);
+    const legacyKey = `smartmaktab.demo.library-plan.v1.${SCHOOL}`;
+    await page.evaluate(({ key, school }) => {
+      localStorage.setItem(key, JSON.stringify({ school, plan: '5Б — кӯҳна' }));
+    }, { key: legacyKey, school: SCHOOL });
+
+    // 2. A colleague signs in on the same PC.
+    await signedOut(page);
+    await signIn(page, 'secondb');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.waitForTimeout(300);
+    await page.locator('#smParkedRecords').waitFor({ state: 'visible' });
+
+    // 3. The colleague uses the button the interface offers.
+    const button = page.locator('#smParkedCopyBtn');
+    const enabled = await button.isEnabled();
+    let downloaded = null;
+    if (enabled) {
+      const download = page.waitForEvent('download').catch(() => null);
+      await button.click();
+      const file = await download;
+      downloaded = file ? await readFile(await file.path(), 'utf8') : null;
+    }
+
+    // 4. Nothing of the first person may be in that file, and nothing may be offered.
+    assert.equal(downloaded, null, 'the second person is never offered a file with records of someone else');
+    assert.equal(enabled, false, 'the button is disabled for records the app cannot attribute');
+    assert.ok(!downloaded || !downloaded.includes(ownerRecord), 'the previous account bytes are not in the copy');
+    assert.ok(!downloaded || !downloaded.includes('5Б'), 'and no content of the previous account is in the copy');
+  } finally {
+    await browser.close();
+  }
+});
+
+// The copy is not forbidden altogether: a person may download the records this device can
+// prove are theirs. What it must never contain is a colleague's bytes — checked on the
+// file itself, not only on the button state.
+test('the copy of proven records contains only the records of the account that asked', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 420, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+    const libraryKey = `smartmaktab.demo.library-plan.v1.${SCHOOL}`;
+    const ownerLibrary = JSON.stringify({ school: SCHOOL, plan: 'чужой план' });
+    const ownLibrary = JSON.stringify({ school: SCHOOL, plan: 'мой старый план' });
+    const newerLibrary = JSON.stringify({ school: SCHOOL, plan: 'мой новый план' });
+    await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+    await page.evaluate(async ({ school, owner, me, teacherKey, libraryKey, ownerLibrary, ownLibrary, newerLibrary }) => {
+      const sha = async value => {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+        return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+      };
+      localStorage.clear();
+      const teacher = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
+      localStorage.setItem(teacherKey, teacher);
+      localStorage.setItem(libraryKey, newerLibrary);
+      localStorage.setItem('smartmaktab.offline.ownership.v1', JSON.stringify({
+        version: 1,
+        records: {
+          [teacherKey]: { userId: owner, organizationId: school, cabinetId: 'school-teacher', valueSha256: await sha(teacher) },
+          [libraryKey]: { userId: me, organizationId: school, cabinetId: 'school-teacher', valueSha256: await sha(newerLibrary) },
+        },
+      }));
+      localStorage.setItem('smartmaktab.offline.device-account.v1', me);
+      localStorage.setItem('smartmaktab.offline.foreign.v1', JSON.stringify({
+        version: 1,
+        items: [
+          { key: teacherKey, value: teacher, movedAt: new Date().toISOString(), stamp: { userId: owner, organizationId: school, cabinetId: 'school-teacher', valueSha256: await sha(teacher) } },
+          { key: libraryKey, value: ownerLibrary, movedAt: new Date().toISOString(), stamp: { userId: owner, organizationId: school, cabinetId: 'school-teacher', valueSha256: await sha(ownerLibrary) } },
+          { key: libraryKey, value: ownLibrary, movedAt: new Date().toISOString(), stamp: { userId: me, organizationId: school, cabinetId: 'school-teacher', valueSha256: await sha(ownLibrary) } },
+          { key: `${libraryKey}.legacy`, value: 'no stamp at all', movedAt: new Date().toISOString(), stamp: null },
+        ],
+      }));
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: me, organizationId: school, primaryPosition: 'school-teacher' }));
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: `tok-${me}`, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: me } }));
+    }, { school: SCHOOL, owner: OWNER, me: SECOND, teacherKey, libraryKey, ownerLibrary, ownLibrary, newerLibrary });
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').waitFor();
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('#smParkedRecords').waitFor({ state: 'visible' });
+    await page.waitForTimeout(300);
+
+    const button = page.locator('#smParkedCopyBtn');
+    assert.equal(await button.isEnabled(), true, 'a person may still download what is provably theirs');
+    const download = page.waitForEvent('download');
+    await button.click();
+    const copy = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+    assert.equal(copy.format, 'smartmaktab-offline-evidence-v1');
+    assert.equal(copy.ownerVerified, true);
+    assert.ok(copy.records.length >= 1, 'the own record is offered');
+    assert.ok(copy.records.some(record => record.value === ownLibrary), 'the own parked bytes are in the copy');
+    assert.ok(copy.records.every(record => record.ownerProven === true), 'every record in the copy is proven');
+    assert.ok(!copy.records.some(record => record.value === ownerLibrary), 'no record of the colleague is in the copy');
+    assert.ok(!copy.records.some(record => record.value.includes('5Б')), 'and nothing of the colleague teacher record either');
+    assert.ok(!copy.records.some(record => record.value === 'no stamp at all'), 'and nothing without owner evidence');
   } finally {
     await browser.close();
   }

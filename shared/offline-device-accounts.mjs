@@ -211,32 +211,47 @@ export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null
 }
 
 // What the interface may say about the records that are waiting for their owner.
-// The app can never name the owner, so it only reports how many records are held and
-// whether a copy can be produced at all.
-export function parkedSummary({ unproven = 0, foreign = 0, invalidIndex = false, storageFailure = false } = {}) {
+// The app can never name the owner of an unstamped record, so it only reports how many
+// records are held, how many of them this account can prove are its own, and whether a
+// copy of those proven records can be produced at all. Bytes that belong to nobody
+// proven are never offered for download: anybody at this computer could click the button.
+export function parkedSummary({ unproven = 0, foreign = 0, mine = 0, invalidIndex = false, storageFailure = false } = {}) {
   const held = Math.max(0, Number(unproven) || 0);
   const other = Math.max(0, Number(foreign) || 0);
+  const own = Math.max(0, Number(mine) || 0);
   return {
     legacyCount: held,
     otherAccountCount: other,
-    // Byte-for-byte copies can be exported because they are not attributed to anyone.
-    canExportCopy: held > 0 && !invalidIndex && !storageFailure,
+    ownCount: own,
+    // A copy may only contain records the signed-in account can prove are its own.
+    canExportCopy: own > 0 && !invalidIndex && !storageFailure,
     invalidIndex: Boolean(invalidIndex),
     storageFailure: Boolean(storageFailure),
   };
 }
 
-// A copy that contains no claim about the owner: it is the raw text of the records that
-// were moved aside, so the person can keep or inspect them. It must never be imported
-// back as "mine": the app does not stamp these values for the current account.
-export function buildParkedCopy(rawForeign, { now = new Date() } = {}) {
+// Records this account can prove are its own: the parked copy carries the stamp it was
+// stored with, and that stamp names the account asking. Anything else (an unstamped
+// record, or a record of a colleague) is left out of the file and stays on the device.
+// The copy of the proven records is still exported without being imported automatically.
+export function buildParkedCopy(rawForeign, { userId = '', now = new Date() } = {}) {
   const parsed = parseForeignStore(rawForeign);
-  if (!parsed) return null;
+  if (!parsed || !ACCOUNT_UUID.test(userId || '')) return null;
+  const own = parsed.items.filter(item => item.stamp && item.stamp.userId === userId);
+  if (!own.length) return null;
   const payload = {
     format: 'smartmaktab-offline-evidence-v1',
     exportedAt: new Date(now).toISOString(),
-    note: 'Records that were set aside because this device cannot prove who owns them. They are not attributed to any account and are not imported automatically.',
-    records: parsed.items.map(item => ({ key: item.key, value: item.value, movedAt: item.movedAt, ownerProven: item.stamp !== null })),
+    note: 'Records that were set aside on this device and are proven to belong to the account that created this copy. Records of other accounts, and records without owner evidence, are not included and stay on the device. Nothing here is imported automatically.',
+    ownerVerified: true,
+    records: own.map(item => ({
+      key: item.key,
+      value: item.value,
+      movedAt: item.movedAt,
+      ownerProven: true,
+      organizationId: item.stamp.organizationId,
+      cabinetId: item.stamp.cabinetId,
+    })),
   };
   return JSON.stringify(payload, null, 2);
 }

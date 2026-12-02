@@ -160,23 +160,50 @@ test('a late write from a previous account cannot become readable by the account
   assert.equal(store.read(teacherKey), valueA);
 });
 
-test('the interface can only report a count and offer an owner-free copy of parked records', () => {
+test('an unstamped record is never offered for download, because anybody at this PC could take it', () => {
   const legacy = '{"teaching":[{"classCode":"5Б","subject":"informatics"}]}';
   const store = memoryStore({ [teacherKey]: legacy });
   const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
-  const summary = parkedSummary({ unproven: result.unproven.length, foreign: 0, invalidIndex: result.invalidIndex, storageFailure: result.storageFailure });
-  assert.deepEqual(summary, { legacyCount: 1, otherAccountCount: 0, canExportCopy: true, invalidIndex: false, storageFailure: false });
-  const copy = JSON.parse(buildParkedCopy(store.read(OFFLINE_FOREIGN_KEY), { now: Date.parse('2026-12-02T10:00:00Z') }));
+  const summary = parkedSummary({ unproven: result.unproven.length, foreign: 0, mine: 0, invalidIndex: result.invalidIndex, storageFailure: result.storageFailure });
+  assert.deepEqual(summary, { legacyCount: 1, otherAccountCount: 0, ownCount: 0, canExportCopy: false, invalidIndex: false, storageFailure: false });
+  // The bytes stay on the device but are not handed to the person who happens to be signed in.
+  assert.equal(parseForeignStore(store.read(OFFLINE_FOREIGN_KEY)).items[0].value, legacy);
+  assert.equal(buildParkedCopy(store.read(OFFLINE_FOREIGN_KEY), { userId: USER_A }), null);
+  // A copy of a proven record of this very account is still possible and never claims more.
+  const own = '{"plan":"мой"}';
+  const foreignRaw = JSON.stringify({ version: 1, items: [{ key: teacherKey, value: own, movedAt: '2026-12-02T09:00:00.000Z', stamp: { userId: USER_A, organizationId: ORG, cabinetId: 'school-teacher', valueSha256: 'a'.repeat(64) } }] });
+  const copy = JSON.parse(buildParkedCopy(foreignRaw, { userId: USER_A, now: Date.parse('2026-12-02T10:00:00Z') }));
   assert.equal(copy.format, 'smartmaktab-offline-evidence-v1');
+  assert.equal(copy.ownerVerified, true);
   assert.equal(copy.records.length, 1);
-  assert.equal(copy.records[0].value, legacy);
-  assert.equal(copy.records[0].ownerProven, false, 'the copy never claims an owner');
-  assert.match(copy.note, /not attributed to any account/);
-  // A corrupt or missing file yields no copy instead of an empty promise.
-  assert.equal(buildParkedCopy('{"version":1,"items":[{"key":"bad"}]}'), null);
-  assert.equal(buildParkedCopy(null), null);
+  assert.equal(copy.records[0].value, own);
+  assert.equal(copy.records[0].ownerProven, true);
+  assert.equal(copy.records[0].cabinetId, 'school-teacher');
+  // Another account asking for the same file gets nothing.
+  assert.equal(buildParkedCopy(foreignRaw, { userId: USER_B }), null);
+  // A corrupt, missing or anonymous request yields no copy instead of an empty promise.
+  assert.equal(buildParkedCopy('{"version":1,"items":[{"key":"bad"}]}', { userId: USER_A }), null);
+  assert.equal(buildParkedCopy(null, { userId: USER_A }), null);
+  assert.equal(buildParkedCopy(foreignRaw, {}), null);
   assert.equal(parkedSummary({ unproven: 0 }).canExportCopy, false);
-  assert.equal(parkedSummary({ unproven: 3, storageFailure: true }).canExportCopy, false);
+  assert.equal(parkedSummary({ unproven: 3 }).canExportCopy, false);
+  assert.equal(parkedSummary({ mine: 1, storageFailure: true }).canExportCopy, false);
+  assert.equal(parkedSummary({ mine: 1 }).canExportCopy, true);
+});
+
+test('the copy of proven records never contains a colleague record and never mixes stamps', () => {
+  const mine = '{"plan":"мой"}';
+  const theirs = '{"plan":"чужой"}';
+  const stampOf = userId => ({ userId, organizationId: ORG, cabinetId: 'school-teacher', valueSha256: 'b'.repeat(64) });
+  const raw = JSON.stringify({ version: 1, items: [
+    { key: teacherKey, value: theirs, movedAt: '2026-12-02T09:00:00.000Z', stamp: stampOf(USER_B) },
+    { key: directorKey, value: mine, movedAt: '2026-12-02T09:00:00.000Z', stamp: stampOf(USER_A) },
+    { key: `${teacherKey}.legacy`, value: 'нет штампа', movedAt: '2026-12-02T09:00:00.000Z', stamp: null },
+  ] });
+  const copy = JSON.parse(buildParkedCopy(raw, { userId: USER_A }));
+  assert.deepEqual(copy.records.map(record => record.value), [mine], 'only the proven own record is exported');
+  assert.ok(!JSON.stringify(copy).includes('чужой'));
+  assert.ok(!JSON.stringify(copy).includes('нет штампа'));
 });
 
 test('a hand-off record of a freshly created workspace is owned by the person who made it', async () => {

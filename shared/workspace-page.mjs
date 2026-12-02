@@ -805,38 +805,53 @@ export function setupWorkspace({configured,school}){
  parkedHost.append(parkedTitle,parkedText,parkedActions,parkedStatus);
  profCard.cloudHost.append(parkedHost);
 
- function refreshParkedRecords(){
+ function currentAccountId(){
+  const readId=key=>{try{const value=JSON.parse(persistentStore.getItem(key)||'null');return typeof value?.userId==='string'?value.userId:(typeof value?.user?.id==='string'?value.user.id:'');}catch{return '';}};
+  const fromProfile=readId('smartmaktab.profile.v1'),fromSession=readId('smartmaktab.cloud.session.v1');
+  // While a switch is in progress (profile and session name different people) the page
+  // cannot tell whose copy it would build, so it offers no copy at all.
+  if(fromProfile&&fromSession&&fromProfile!==fromSession)return '';
+  return fromProfile||fromSession;
+ }
+ function parkedItems(){
   let raw=null;
   try{raw=persistentStore.getItem(OFFLINE_FOREIGN_KEY);}catch{}
-  let items=[];
-  try{const parsed=raw?JSON.parse(raw):null;items=Array.isArray(parsed?.items)?parsed.items:[];}catch{}
+  try{const parsed=raw?JSON.parse(raw):null;return Array.isArray(parsed?.items)?parsed.items:[];}catch{return [];}
+ }
+ function refreshParkedRecords(){
+  const items=parkedItems();
+  const account=currentAccountId();
+  const mine=account?items.filter(item=>item?.stamp?.userId===account).length:0;
+  const other=items.filter(item=>item?.stamp&&item.stamp.userId!==account).length;
   const legacy=items.filter(item=>!item?.stamp).length;
-  const other=items.length-legacy;
-  const summary=parkedSummary({unproven:legacy,foreign:other});
-  parkedHost.hidden=legacy+other===0;
+  const summary=parkedSummary({unproven:legacy,foreign:other,mine});
+  parkedHost.hidden=legacy+other+mine===0;
   parkedTitle.textContent=label('Данные, которые ждут владельца','Маълумоте, ки соҳибашро интизор аст');
   parkedText.textContent=[
-   legacy?label(`${legacy} старых записей не показаны: в них нет отметки владельца, и эта программа не может доказать, чьи они. Они сохранены на этом компьютере без изменений.`,
-    `${legacy} сабти кӯҳна нишон дода нашуданд: дар онҳо нишонаи соҳиб нест ва ин барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд. Онҳо дар ҳамин компютер бетағйир нигоҳ дошта шуданд.`):'',
+   legacy?label(`${legacy} старых записей не показаны: в них нет отметки владельца, и эта программа не может доказать, чьи они. Они сохранены на этом компьютере без изменений и не выдаются ни одному аккаунту.`,
+    `${legacy} сабти кӯҳна нишон дода нашуданд: дар онҳо нишонаи соҳиб нест ва ин барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд. Онҳо дар ҳамин компютер бетағйир нигоҳ дошта шуданд ва ба ягон ҳисоб дода намешаванд.`):'',
    other?label(`${other} записей другого аккаунта на этом компьютере отложены и вернутся только его владельцу.`,
     `${other} сабти ҳисоби дигар дар ҳамин компютер бартараф нигоҳ дошта шуданд ва танҳо ба соҳиби он бармегарданд.`):'',
-   label('Что можно сделать: скачать копию этих записей (без указания владельца) и, если они ваши, внести данные заново под своим аккаунтом. Автоматически они никому не присваиваются.',
-    'Чӣ кардан мумкин аст: нусхаи ин сабтҳоро (бе нишони соҳиб) зеркашӣ кунед ва агар онҳо моли шумо бошанд, маълумотро бо ҳисоби худ аз нав ворид кунед. Онҳо худкор ба ягон кас нисбат дода намешаванд.'),
+   mine?label(`${mine} отложенных записей принадлежат вашему аккаунту — их можно скачать копией и продолжать работу с ними.`,
+    `${mine} сабти бартарафшуда ба ҳисоби шумо тааллуқ доранд — онҳоро ҳамчун нусха зеркашӣ кардан мумкин аст.`):'',
+   label('Что можно сделать с записями без владельца: восстановить их отсюда нельзя — программа не может доказать, чьи они, поэтому не выдаёт их ни одному аккаунту и не присваивает автоматически. Если данные ваши, внесите их заново под своим аккаунтом. Если это данные коллеги, попросите его войти на этом компьютере и внести их под своим аккаунтом.',
+    'Бо сабтҳои бе соҳиб чӣ кардан мумкин аст: онҳоро аз ин ҷо барқарор кардан мумкин нест — барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд, бинобар ин онҳоро ба ягон ҳисоб намедиҳад ва худкор нисбат намедиҳад. Агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед. Агар моли ҳамкор бошад, аз ӯ хоҳиш кунед, ки дар ҳамин компютер ворид шавад ва маълумотро бо ҳисоби худ ворид кунад.'),
   ].filter(Boolean).join(' ');
-  parkedCopyBtn.textContent=label('Скачать копию старых записей','Нусхаи сабтҳои кӯҳнаро зеркашӣ кардан');
+  parkedCopyBtn.textContent=label('Скачать копию моих отложенных записей','Нусхаи сабтҳои бартарафшудаи худро зеркашӣ кардан');
   parkedCopyBtn.disabled=!summary.canExportCopy;
  }
-
  parkedCopyBtn.addEventListener('click',async()=>{
   try{
    await flushOwnershipWrites();
-   const copy=buildParkedCopy(persistentStore.getItem(OFFLINE_FOREIGN_KEY));
-   if(!copy){parkedStatus.textContent=label('Копию создать не удалось: файл отложенных записей повреждён или пуст.','Нусха сохта нашуд: файли сабтҳои бартарафшуда вайрон ё холӣ аст.');return;}
+   // Only records whose own stamp names this account go into the file; everything else
+   // stays on the device, so the button cannot become a way to read a colleague's data.
+   const copy=buildParkedCopy(persistentStore.getItem(OFFLINE_FOREIGN_KEY),{userId:currentAccountId()});
+   if(!copy){parkedStatus.textContent=label('Копия не создана: на этом компьютере нет отложенных записей, которые доказуемо принадлежат вашему аккаунту. Записи без отметки владельца не выдаются никому.','Нусха сохта нашуд: дар ҳамин компютер сабтҳои бартарафшудае нест, ки ба ҳисоби шумо исботшуда тааллуқ дошта бошанд. Сабтҳои бе нишони соҳиб ба ягон кас дода намешаванд.');return;}
    const blob=new Blob([copy],{type:'application/json'});
    const url=URL.createObjectURL(blob),a=document.createElement('a');
    a.href=url;a.download='SmartMaktab-old-records-no-owner.json';a.hidden=true;
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-   parkedStatus.textContent=label('Копия сохранена. В ней нет отметки владельца — это просто ваши старые записи как есть.','Нусха захира шуд. Дар он нишони соҳиб нест — ин танҳо сабтҳои кӯҳнаи шумо тавре, ки ҳастанд.');
+   parkedStatus.textContent=label('Копия сохранена. В ней только записи, которые на этом компьютере доказанно принадлежат вашему аккаунту.','Нусха захира шуд. Дар он танҳо сабтҳое ҳастанд, ки дар ҳамин компютер ба ҳисоби шумо исботшуда тааллуқ доранд.');
   }catch{parkedStatus.textContent=label('Копию создать не удалось.','Нусха сохта нашуд.');}
  });
  document.addEventListener('cabinet:school',refreshParkedRecords);
