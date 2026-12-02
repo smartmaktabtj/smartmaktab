@@ -15,7 +15,7 @@ test('unconfigured import fails closed without opening any dialog', async () => 
   let calls = 0;
   const dialog = { showOpenDialog: async () => { calls++; throw new Error('must not open'); } };
   const controller = createOfflineImportController({ dialog, storeRoot: 'unused', trustedPublicKey: null });
-  assert.deepEqual(controller.status(), { available: false, activated: false });
+  assert.deepEqual(await controller.status(), { available: false, activated: false });
   assert.deepEqual(await controller.run(null), { status: 'not_configured' });
   assert.equal(calls, 0);
 });
@@ -38,7 +38,9 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
     const picks = [zip, sig];
     const dialog = { showOpenDialog: async () => ({ canceled: false, filePaths: [picks.shift()] }) };
     const controller = createOfflineImportController({ dialog, storeRoot: root, trustedPublicKey: key.publicKey });
-    assert.deepEqual(controller.status(), { available: true, activated: false });
+    const state = await controller.status();
+    assert.equal(state.available, true);
+    assert.equal(state.activated, false);
     const result = await controller.run(null);
     assert.deepEqual(result, { status: 'staged', version: '1.2.3', alreadyPresent: false, activated: false });
     assert.doesNotMatch(JSON.stringify(result), /sm-import|package\.zip/);

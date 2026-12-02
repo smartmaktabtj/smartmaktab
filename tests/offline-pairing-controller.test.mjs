@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
@@ -42,7 +42,7 @@ async function createPhoneIssuedTransfer(requestFile,files,grantKeys,{userId=id(
  await writeFile(grantFile,JSON.stringify(result.grant));await writeFile(dataFile,JSON.stringify(result.data));return {grantFile,dataFile,result};
 }
 
-test('Windows securely imports pairing files, persists scoped edits, archives conflicts, and drops previous-account data',async()=>{
+test('Windows securely imports pairing files, persists scoped edits, archives conflicts, and keeps a previous account apart without deleting it',async()=>{
  const root=await mkdtemp(path.join(os.tmpdir(),'sm-offline-pairing-')),grantKeys=keys(),pkgKeys=keys(),savedRequests=[],openFiles=[],messages=[];let cancelNextOpen=false,switchAccountResponse=1;
  const dialog={showSaveDialog:async()=>{const file=path.join(root,`pair-${savedRequests.length}.json`);savedRequests.push(file);return {canceled:false,filePath:file};},
   showOpenDialog:async(_win,options)=>{if(cancelNextOpen){cancelNextOpen=false;return {canceled:true,filePaths:[]};}return {canceled:false,filePaths:[openFiles.shift()]};},
@@ -74,10 +74,31 @@ test('Windows securely imports pairing files, persists scoped edits, archives co
   assert.equal((await controller.context()).userId,id(1),'canceling account replacement preserves existing authorization');
   switchAccountResponse=1;openFiles.push(thirdFiles.grantFile,thirdFiles.dataFile);assert.equal((await controller.importGrant({})).status,'authorized');
   const newContext=await controller.context();assert.equal(newContext.userId,otherAccount);assert.equal(newContext.organizationId,otherSchool);
-  assert.equal(await controller.getItem(schoolKey),null,'old account/school data must not survive account replacement');
+  assert.equal(newContext.restoredOwnRecords,undefined);
+  // The previous account's records are not shown to the new account, but they are NOT deleted:
+  // they are put aside on this computer and come back for their own account.
+  const visible=await controller.getItem(schoolKey);
+  assert.ok(visible===null||!String(visible).includes('pc-edited'),'old account data is not shown to the new account');
+  const filesAfterSwitch=await readdir(root);
+  assert.ok(filesAfterSwitch.some(name=>/^offline-user-data\.[0-9a-f]{32}\.enc$/.test(name)),'the previous account data was archived, not dropped');
+  const archivedName=filesAfterSwitch.find(name=>/^offline-user-data\.[0-9a-f]{32}\.enc$/.test(name));
+  const archived=JSON.parse(Buffer.from(await readFile(path.join(root,archivedName),'utf8'),'base64').toString('utf8'));
+  assert.ok(JSON.stringify(archived.items).includes('pc-edited'),'the archived copy still holds the previous bytes');
+  assert.equal(archived.archivedFor,id(1));
   assert.equal(await controller.getItem(`smartmaktab.demo.teacher.v1.${otherSchool}`),JSON.stringify({value:'new-account'}));
   await assert.rejects(controller.setItem(`smartmaktab.demo.director.v1.${otherSchool}`,'x'),/not authorized/);
   const fourth=await controller.createRequest({}),mismatch=await createTransfer(controller,savedRequests[3],root,{grantKeys,userId:id(5),organizationId:id(6),dataUserId:id(7),dataOrganizationId:id(8)});
   openFiles.push(mismatch.grantFile,mismatch.dataFile);assert.equal((await controller.importGrant({})).status,'invalid_or_expired','grant/data user-school mismatch must fail closed');
+  // The first account returns on this computer: its own records come back, and the second
+  // account's records are put aside in the same way.
+  const fifth=await controller.createRequest({});
+  const backFiles=await createTransfer(controller,savedRequests[4],root,{grantKeys,incoming:'first-again'});
+  switchAccountResponse=1;openFiles.push(backFiles.grantFile,backFiles.dataFile);const back=await controller.importGrant({});
+  assert.equal(back.status,'authorized');
+  const restored=await controller.context();assert.equal(restored.userId,id(1));
+  assert.ok(String(await controller.getItem(schoolKey)).includes('pc-edited'),'the first account got its own record back');
+  const remainingArchives=[];
+  for(const name of await readdir(root))if(/^offline-user-data\.[0-9a-f]{32}\.enc$/.test(name))remainingArchives.push(JSON.parse(Buffer.from(await readFile(path.join(root,name),'utf8'),'base64').toString('utf8')).archivedFor);
+  assert.equal(remainingArchives.includes(id(1)),false,'the archive copy of the returning account was released');
  }finally{await rm(root,{recursive:true,force:true});}
 });

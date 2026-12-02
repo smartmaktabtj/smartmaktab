@@ -164,7 +164,8 @@ function create() {
     if (!isMainFrame || errorCode === -3 || win.isDestroyed()) return;
     const showLoadError = async () => {
       if (win.isDestroyed()) return;
-      const importAvailable = offlineImport?.status().available === true;
+      const importState = await offlineImport?.status().catch(() => ({ available: false }));
+      const importAvailable = importState?.available === true;
       const pairingState = await offlinePairing?.status().catch(() => ({ configured: false, selectedPackage: false }));
       const actions = [{ id: 'retry', title: 'Боз кӯшиш кардан' }];
       if (importAvailable) actions.push({ id: 'stage', title: 'Қабули бастаи ZIP ва имзо' });
@@ -290,7 +291,7 @@ function startDesktopApp() {
         packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());
-      ipcMain.handle('sm:offline:status', event => isOwnMainFrame(event) ? offlineImport.status() : { available: false });
+      ipcMain.handle('sm:offline:status', async event => isOwnMainFrame(event) ? offlineImport.status() : { available: false });
       ipcMain.handle('sm:offline:stage', async event => {
         if (!isOwnMainFrame(event)) return { status: 'denied' };
         return offlineImport.run(BrowserWindow.fromWebContents(event.sender));

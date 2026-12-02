@@ -97,6 +97,19 @@ async function saveTeacherClasses(page, grade, letter) {
   await page.locator('#teacherProfileSummary').waitFor();
 }
 
+// The store writes the scope-bound record asynchronously (the cabinet must not block on a
+// verification round-trip), so a check has to wait for the bytes instead of racing them.
+async function waitForScopedValue(page, key, { timeout = 6000 } = {}) {
+  const deadline = Date.now() + timeout;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await evaluateStable(page, name => localStorage.getItem(name), key);
+    if (typeof last === 'string' && last.length) return last;
+    await page.waitForTimeout(100);
+  }
+  return last;
+}
+
 const scopedKeys = page => evaluateStable(page, () => Object.keys(localStorage)
   .filter(key => key.startsWith('smartmaktab.v2.') && !key.includes('.lock.')));
 
@@ -119,10 +132,11 @@ test('a real save writes a verified scope-bound record beside the legacy key, an
 
     const legacy = await evaluateStable(page, key => localStorage.getItem(key), teacherKey);
     assert.ok(legacy.includes('5Б'), 'the legacy record is still written for an older build');
-    const keys = await scopedKeys(page);
-    assert.equal(keys.length, 1, 'exactly one scope-bound record was written');
     const expected = scopedKeyFor({ cabinetId: 'school-teacher', organizationId: SCHOOL, userId: OWNER }, teacherKey);
-    assert.equal(keys[0], expected, 'the key names the account, the school and the position');
+    const scopedRaw = await waitForScopedValue(page, expected);
+    assert.ok(scopedRaw, 'the scope-bound record was written');
+    const keys = await scopedKeys(page);
+    assert.deepEqual(keys, [expected], 'exactly one scope-bound record, named by account, school and position');
 
     const record = JSON.parse(await evaluateStable(page, key => localStorage.getItem(key), expected));
     assert.equal(record.format, 'smartmaktab.scoped-record.v1');
@@ -154,7 +168,7 @@ test('a second account of the same school and position reads none of the first a
     await signIn(page, 'ownera');
     await saveTeacherClasses(page, '5', 'Б');
     const ownerKey = scopedKeyFor({ cabinetId: 'school-teacher', organizationId: SCHOOL, userId: OWNER }, teacherKey);
-    const ownerRecord = await evaluateStable(page, key => localStorage.getItem(key), ownerKey);
+    const ownerRecord = await waitForScopedValue(page, ownerKey);
     assert.ok(ownerRecord, 'the owner has a scope-bound record');
 
     await signedOut(page);

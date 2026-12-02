@@ -23,7 +23,8 @@
     "test:aliya-admin:browser": "node --test tests/aliya-admin-polish.browser.mjs",
     "test:kitobkhona-portal:browser": "node --test tests/kitobkhona-portal.browser.mjs",
     "test:scoped-store:browser": "node --test tests/scoped-store.browser.mjs",
-    "test:rollback:browser": "node --test tests/rollback.browser.mjs"
+    "test:rollback:browser": "node --test tests/rollback.browser.mjs",
+    "test:offline-truth:browser": "node --test tests/offline-cabinet-truth.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.100.1",
