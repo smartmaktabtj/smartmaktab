@@ -56,14 +56,21 @@ test('30-day offline grace license guard evaluates active, grace window, expiry,
   assert.equal(active.allowed, true);
   assert.equal(active.daysLeft, 8);
 
+  // At expiry the cabinet is closed, for every kind of account. The grace window stays
+  // visible only as the time left to renew, and it never re-opens offline access.
+  const atExpiry = evaluateLicenseState({ configured: true, status: 'active', expires_at: expires, grace_days: 30 }, start + 10 * day);
+  assert.equal(atExpiry.allowed, false, 'now >= expires_at is a lock, not a grace pass');
+  assert.equal(atExpiry.status, 'locked');
+  assert.equal(atExpiry.renewWithinGrace, true);
+
   const graceDay1 = evaluateLicenseState({ configured: true, status: 'active', expires_at: expires, grace_days: 30 }, start + 11 * day);
-  assert.equal(graceDay1.status, 'grace');
-  assert.equal(graceDay1.allowed, true);
-  assert.equal(graceDay1.graceDaysLeft, 29);
+  assert.equal(graceDay1.allowed, false);
+  assert.equal(graceDay1.status, 'locked');
+  assert.equal(graceDay1.graceDaysLeft, 29, 'the time left to renew is still reported');
 
   const graceDay30 = evaluateLicenseState({ configured: true, status: 'active', expires_at: expires, grace_days: 30 }, start + 40 * day);
-  assert.equal(graceDay30.status, 'grace');
-  assert.equal(graceDay30.allowed, true);
+  assert.equal(graceDay30.status, 'locked');
+  assert.equal(graceDay30.allowed, false, 'the grace window does not keep the cabinet open');
 
   const lockedDay31 = evaluateLicenseState({ configured: true, status: 'active', expires_at: expires, grace_days: 30 }, start + 40 * day + 60_000);
   assert.equal(lockedDay31.status, 'locked');

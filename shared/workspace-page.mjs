@@ -834,7 +834,55 @@ export function setupWorkspace({configured,school}){
  parkedBannerBackup.id='smParkedBannerBackup';
  parkedBannerActions.append(parkedBannerOpen,parkedBannerBackup);
  parkedBanner.append(parkedBannerTitle,parkedBannerText,parkedBannerActions);
+ // The same rule, stated for the case that it exists for: a second account on one profile.
+ const profileRule=document.createElement('section');
+ profileRule.id='smProfileRule';
+ profileRule.className='section no-print';
+ profileRule.setAttribute('role','status');
+ profileRule.hidden=true;
+ const profileRuleTitle=document.createElement('h3');
+ const profileRuleText=document.createElement('p');
+ profileRuleText.className='small';
+ profileRuleText.id='smProfileRuleText';
+ const profileRuleCopy=document.createElement('button');
+ profileRuleCopy.type='button';
+ profileRuleCopy.className='button alt';
+ profileRuleCopy.id='smProfileRuleCopy';
+ profileRule.append(profileRuleTitle,profileRuleText,profileRuleCopy);
 
+ // One account per Windows profile: this is the release rule, so a second account on the
+ // same profile is told plainly what happened to its data and what to do, instead of being
+ // shown a mixed cabinet. Nothing is reassigned: the records of the account that was here
+ // before stay parked (see `OFFLINE_FOREIGN_KEY`) and return only to their own account.
+ function otherAccountOnProfile(){
+  try{
+   const current=currentAccountId();
+   if(!current)return null;
+   // Every account that has ever signed in on this Windows profile. The current one is the
+   // account of the page; any other entry means a second person used the same profile.
+   const parsed=JSON.parse(persistentStore.getItem('smartmaktab.offline.profile-accounts.v1')||'null');
+   const seen=Array.isArray(parsed?.accounts)?parsed.accounts.map(item=>item?.userId).filter(id=>typeof id==='string'):[];
+   const others=seen.filter(id=>id&&id!==current);
+   if(!others.length)return null;
+   const parked=parkedItems().filter(item=>item?.stamp&&item.stamp.userId!==current).length;
+   return {first:typeof parsed?.first==='string'?parsed.first:others[0],previous:others[0],count:others.length,parked};
+  }catch{return null;}
+ }
+ function renderProfileRule(){
+  const other=otherAccountOnProfile();
+  profileRule.hidden=!other;
+  if(!other)return;
+  profileRuleTitle.textContent=label('На этом профиле Windows уже работал другой аккаунт','Дар ин профили Windows аллакай ҳисоби дигар кор кардааст');
+  profileRuleText.textContent=[
+   label(`Сейчас вы вошли как другой аккаунт. Данные аккаунта, который работал здесь раньше, не показываются и не переносятся в ваш кабинет: программа не может отдать их второму человеку.${other.parked?` Записей прежнего аккаунта на этом компьютере: ${other.parked}; они вернутся только ему.`:''}`,
+    `Ҳоло шумо ҳамчун ҳисоби дигар ворид шудаед. Маълумоти ҳисобе, ки қаблан дар ин ҷо кор мекард, нишон дода намешавад ва ба кабинети шумо кӯчонида намешавад: барнома онро ба шахси дуюм дода наметавонад.${other.parked?` Сабтҳои ҳисоби пешина дар ин компютер: ${other.parked}; онҳо танҳо ба ӯ бармегарданд.`:''}`),
+   label('Один аккаунт SmartMaktab — один профиль Windows. Для другого аккаунта создайте отдельный профиль пользователя Windows: тогда у каждого будут свои данные и свой офлайн-доступ.',
+    'Як ҳисоби SmartMaktab — як профили Windows. Барои ҳисоби дигар профили алоҳидаи корбарӣ дар Windows созед: он гоҳ ҳар кас маълумоти худ ва дастрасии офлайни худро хоҳад дошт.'),
+   label('Если компьютер передают другому человеку, передайте его вместе с аккаунтом: прежний владелец выходит из системы и передаёт устройство через раздел устройств. Записи прежнего аккаунта остаются его и не переходят новому.',
+    'Агар компютер ба шахси дигар дода шавад, онро якҷоя бо ҳисоб супоред: соҳиби пешина аз система мебарояд ва дастгоҳро тавассути бахши дастгоҳҳо месупорад. Сабтҳои ҳисоби пешина моли ӯ мемонанд ва ба нав намегузаранд.'),
+  ].join(' ');
+  profileRuleCopy.hidden=true; // no copy button: parked records are not exportable
+ }
   function myRecordCount(account){
   if(!account)return 0;
   let count=0;
@@ -956,6 +1004,7 @@ export function setupWorkspace({configured,school}){
   parkedRecoveryBtn.textContent=label('Как восстановить старые записи','Чӣ тавр сабтҳои кӯҳнаро барқарор кардан');
   parkedCopyBtn.disabled=!summary.canExportCopy;
   // The same facts, stated at the top of the page without jargon.
+  renderProfileRule();
   parkedBanner.hidden=unproven+other+mine===0;
   if(!parkedBanner.hidden){
    parkedBannerTitle.textContent=label('На этом компьютере есть записи без подтверждённого владельца','Дар ҳамин компютер сабтҳои бе соҳиби исботшуда ҳастанд');
@@ -1228,6 +1277,9 @@ export function setupWorkspace({configured,school}){
  article.prepend(drawer,homeLayout);
 
  homeLayout.before(parkedBanner);
+ // The profile rule sits above the home layout, before the parked-record banner: it is the
+ // first thing a second account has to read.
+ article.insertBefore(profileRule,homeLayout);
 
 
  if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,keepInitialIntakeOpen,'personal'));

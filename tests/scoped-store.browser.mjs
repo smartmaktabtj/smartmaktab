@@ -266,3 +266,46 @@ test('two tabs that save different content at once leave one verified record and
     await browser.close();
   }
 });
+
+test('a second account on the same Windows profile is told the rule and never gets the first account data', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+
+    // The owner works on this profile first.
+    await signIn(page, 'ownera');
+    await saveTeacherClasses(page, '5', 'Б');
+    assert.equal(await page.locator('#smProfileRule').isHidden(), true, 'the only account on the profile sees no warning');
+
+    // A colleague signs in on the same Windows profile.
+    await signedOut(page);
+    await signIn(page, 'secondb');
+    await page.locator('#smProfileRule').waitFor({ state: 'visible' });
+    const text = await page.locator('#smProfileRuleText').textContent();
+    assert.match(text, /Один аккаунт SmartMaktab — один профиль Windows|Як ҳисоби SmartMaktab — як профили Windows/, 'the rule is stated in the page');
+    assert.match(text, /отдельный профиль|профили алоҳида/i, 'and it says what to do instead');
+    assert.equal(await page.locator('#smProfileRuleCopy').isHidden(), true, 'no copy of the other account records is offered');
+
+    // The colleague cabinet shows nothing of the owner, and the owner data is still there
+    // for the owner: nothing was deleted or reassigned.
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.ok(!String(await page.locator('#profileClasses').textContent().catch(() => '')).includes('5Б'));
+    const ownerKey = scopedKeyFor({ cabinetId: 'school-teacher', organizationId: SCHOOL, userId: OWNER }, teacherKey);
+    assert.ok(String(await evaluateStable(page, key => localStorage.getItem(key), ownerKey)).includes('5Б'), 'the owner record was not touched');
+
+    // The owner comes back: the warning goes away and the work is still there.
+    await signedOut(page);
+    await signIn(page, 'ownera');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#profileClasses').textContent(), '5Б · Технологияи иттилоотӣ', 'the owner gets the cabinet back');
+  } finally {
+    await browser.close();
+  }
+});

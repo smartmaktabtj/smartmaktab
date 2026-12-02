@@ -98,3 +98,36 @@ test('merge decides by content, not by which file is newer, and keeps both bytes
  assert.equal(archive.selectedSha256,archive.localSha256);
  assert.equal(archive.incoming,JSON.stringify({classes:['7А']}));
 });
+
+test('only new scope-stamped data can be transferred: old unproven records, other accounts and tokens never enter the file',()=>{
+ const now=Date.parse('2026-12-01T12:00:00Z'),pair=createPairingRequest({now});
+ const scope={...ids,cabinetId:'school-teacher',deviceId:pair.request.deviceId,grantId:'30000000-0000-4000-8000-000000000003'};
+ const teacherKey=`smartmaktab.demo.teacher.v1.${ids.organizationId}`;
+ // A device that also holds: a record of another account, an old record with no owner at
+ // all, the cloud session, and the scope-bound copies the new build writes.
+ const source={
+  'smartmaktab.profile.v1':matchingProfile(),
+  [teacherKey]:JSON.stringify({classes:['5Б']}),
+  'smartmaktab.demo.director.v1.20000000-0000-4000-8000-000000000001':JSON.stringify({plan:'not mine'}),
+  'smartmaktab.cloud.session.v1':JSON.stringify({access_token:'jwt',refresh_token:'r'}),
+  'smartmaktab.offline.foreign.v1':JSON.stringify({version:1,items:[{key:teacherKey,value:JSON.stringify({classes:['1А']}),stamp:{userId:'10000000-0000-4000-8000-000000000009',organizationId:ids.organizationId,cabinetId:'school-teacher'}}]}),
+  'smartmaktab.offline.ownership.v1':JSON.stringify({version:1,records:{[teacherKey]:{userId:ids.userId,organizationId:ids.organizationId,cabinetId:'school-teacher'}}}),
+  'smartmaktab.offline.profile-accounts.v1':JSON.stringify({version:1,first:ids.userId,accounts:[{userId:ids.userId}]}),
+ };
+ const bundle=makeDataBundle(source,scope,new Date(now).toISOString());
+ const keys=bundle.items.map(item=>item.key);
+ assert.deepEqual(keys,['smartmaktab.profile.v1',teacherKey].sort(),'only the profile and this cabinet record of this scope are in the file');
+ // Nothing about the other account, the parked copy of somebody else, or credentials.
+ const text=JSON.stringify(bundle);
+ assert.ok(!text.includes('not mine'),'another cabinet record is absent');
+ assert.ok(!text.includes('access_token')&&!text.includes('refresh_token'),'cloud tokens are absent');
+ assert.ok(!/jwt|Bearer/.test(text));
+ assert.ok(!keys.some(key=>key.includes('offline.')),'internal bookkeeping is absent');
+ // An unknown key with an old shape is refused, not silently exported.
+ assert.equal(collectScopedItems({'smartmaktab.profile.v1':matchingProfile(),'smartmaktab.demo.teacher.v0.unknown':JSON.stringify({classes:['3А']})},scope)
+  .some(item=>item.key.includes('v0')),false);
+ // And the merge keeps both versions when the same key differs.
+ const plan=planMerge(new Map([['smartmaktab.profile.v1',matchingProfile()],[teacherKey,JSON.stringify({classes:['9В']})]]),bundle);
+ assert.equal(plan.conflicts.length,1);
+ assert.notEqual(plan.conflicts[0].localSha256,plan.conflicts[0].incomingSha256);
+});

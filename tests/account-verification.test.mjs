@@ -163,8 +163,9 @@ test('Subscription package discounts (0/3/5/10/15%), trial expiry lock, and prim
   // The grace window itself ends at its own last instant.
   const graceEnd = expiry + 30 * 86_400_000;
   const withinGrace = evaluateLicenseState({ ...base, grace_days: 30, expires_at: new Date(expiry).toISOString() }, graceEnd - 1);
-  assert.equal(withinGrace.status, 'grace');
-  assert.equal(withinGrace.allowed, true);
+  assert.equal(withinGrace.status, 'locked', 'inside the renewal window the cabinet stays closed');
+  assert.equal(withinGrace.allowed, false);
+  assert.equal(withinGrace.renewWithinGrace, true, 'but the remaining time to renew is reported');
   const atGraceEnd = evaluateLicenseState({ ...base, grace_days: 30, expires_at: new Date(expiry).toISOString() }, graceEnd);
   assert.equal(atGraceEnd.allowed, false, 'the grace window ends at its boundary too');
 

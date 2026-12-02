@@ -25,6 +25,11 @@ export const OFFLINE_ADOPTED_KEY = 'smartmaktab.offline.adopted.v1';
 export const OFFLINE_PENDING_OWNER_KEY = 'smartmaktab.offline.pending-owner.v1';
 // Taking data off this computer and importing it elsewhere is switched off until the
 // release decision that enables it: nothing in the app may build such a file.
+// The first account this Windows profile was ever used with, and every other account that
+// signed in afterwards. The release rule is one SmartMaktab account per Windows profile, so
+// this is the evidence the page uses to *say* that a second person is on the same profile.
+// It is not ownership evidence and it never moves, merges or reassigns a record.
+export const OFFLINE_PROFILE_ACCOUNTS_KEY = 'smartmaktab.offline.profile-accounts.v1';
 export const OFFLINE_RECOVERED_KEY = 'smartmaktab.offline.recovered.v1';
 export const OFFLINE_TRANSFER_ENABLED = false;
 // Names are unique on purpose: the start screen inlines shared modules into one scope.
@@ -228,6 +233,17 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
     write(OFFLINE_ADOPTED_KEY, JSON.stringify(next));
   }
   write(OFFLINE_DEVICE_ACCOUNT_KEY, userId);
+  // Remember every account that has used this Windows profile, with the first one kept.
+  // A record of this list is a fact about a sign-in, not a claim about anybody's data.
+  try {
+    const rawProfile = read(OFFLINE_PROFILE_ACCOUNTS_KEY);
+    const parsedProfile = rawProfile ? JSON.parse(rawProfile) : null;
+    const seen = Array.isArray(parsedProfile?.accounts) ? parsedProfile.accounts.filter(item => ACCOUNT_UUID.test(item?.userId || '')) : [];
+    if (!seen.some(item => item.userId === userId)) {
+      seen.push({ userId, firstSeenAt: new Date(now).toISOString() });
+      write(OFFLINE_PROFILE_ACCOUNTS_KEY, JSON.stringify({ version: 1, first: parsedProfile?.first || userId, accounts: seen }));
+    }
+  } catch { /* the list is informative only: a failure must not stop the reconciliation */ }
   return {
     changed: true, previousUserId, moved, restored, deferred, unproven, unprovenKept, adopted: newlyAdopted,
     invalidIndex: false, storageFailure: false, firstRun,
