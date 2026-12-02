@@ -2,9 +2,11 @@
 // Nothing here is mocked beyond Supabase: the pages, the store, the ownership
 // stamps and the sign-in flow are the real ones.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { chromium } from './helpers/launch.mjs';
 import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
+import { fillStartupProfile, installMockSupabase } from './onboarding-fixtures.mjs';
 
 const base = process.env.SM_BASE_URL ?? 'http://localhost:4180';
 const SCHOOL = '11111111-1111-4111-8111-111111111001';
@@ -50,13 +52,31 @@ function mockSupabase(page) {
   });
 }
 
+// A page can still be finishing a redirect when a test reads it, which destroys the
+// evaluation context. Reads are retried on the settled page instead of failing.
+async function evaluateStable(page, fn, arg) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      await page.waitForLoadState('domcontentloaded').catch(() => {});
+      return await page.evaluate(fn, arg);
+    } catch (error) {
+      if (!/Execution context was destroyed|navigation/i.test(String(error?.message))) throw error;
+      await page.waitForTimeout(150);
+    }
+  }
+  return page.evaluate(fn, arg);
+}
+
 async function signIn(page, login) {
-  await page.goto(`${base}/?lang=tg`);
+  // `setup=1` disables the resume shortcut so the real login form is always shown; it is
+  // the same screen a user sees after an update or after signing out.
+  await page.goto(`${base}/?setup=1&lang=tg`);
   await page.locator('#loginIdentifier').fill(login);
   await page.locator('#loginPassword').fill('Password123');
   await page.locator('#loginSubmit').click();
   await page.waitForURL('**/teacher.html**');
   await page.locator('#workspaceSettingsToggle').waitFor();
+  await page.waitForLoadState('domcontentloaded').catch(() => {});
 }
 
 async function saveTeacherClasses(page, grade, letter) {
@@ -73,13 +93,17 @@ async function saveTeacherClasses(page, grade, letter) {
   await page.locator('#teacherProfileSummary').waitFor();
 }
 
-const signedOut = page => page.evaluate(async () => {
-  // The app's own sign-out, without depending on translated button text.
-  localStorage.removeItem('smartmaktab.cloud.session.v1');
-  localStorage.removeItem('smartmaktab.profile.v1');
-  localStorage.removeItem('smartmaktab.demo.workspace.v1');
-  sessionStorage.removeItem('smartmaktab.profile.v1');
-});
+// The app's own sign-out, without depending on translated button text. It first parks
+// the browser on the start screen so a redirect cannot destroy the evaluation context.
+async function signedOut(page) {
+  await page.goto(`${base}/?setup=1&lang=tg`).catch(() => {});
+  await page.waitForLoadState('domcontentloaded').catch(() => {});
+  await evaluateStable(page, () => {
+    for (const key of ['smartmaktab.cloud.session.v1', 'smartmaktab.profile.v1', 'smartmaktab.demo.workspace.v1', 'smartmaktab.active-cabinet.v1']) localStorage.removeItem(key);
+    sessionStorage.removeItem('smartmaktab.profile.v1');
+  });
+  await page.waitForLoadState('domcontentloaded').catch(() => {});
+}
 
 test('a second account of the same school and position never inherits the first account records', async () => {
   const browser = await chromium.launch();
@@ -226,6 +250,219 @@ test('a write that was queued for the previous account cannot appear for the acc
     await page.waitForTimeout(300);
     assert.equal(await page.locator('#profileClasses').textContent(), '7В · Алгебра');
     assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), lateValue);
+  } finally {
+    await browser.close();
+  }
+});
+
+// The device as an OLD build left it: no account marker, no ownership index, records
+// written by two colleagues of one school and one position, and the profile/session of
+// whoever signed in last. This is what an upgrade actually starts from.
+const OLD_BUILD_DEVICE = {
+  [`smartmaktab.demo.teacher.v1.${SCHOOL}`]: JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' }),
+  'smartmaktab.demo.role-setup.v3.school-teacher': JSON.stringify({ school: SCHOOL, fields: { teacherBirth: '01.01.1985' }, first: 'Якум', last: 'Омӯзгор', expires: Date.now() + 864e5 }),
+  'smartmaktab.demo.workspace.v1': JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': SCHOOL }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }),
+  'smartmaktab.demo.teacher-school-names.v1': JSON.stringify({ [SCHOOL]: 'МТМУ № 1' }),
+  'smartmaktab.profile.v1': JSON.stringify({ userId: OWNER, organizationId: SCHOOL, primaryPosition: 'school-teacher', fullName: 'Омӯгр Якум' }),
+  'smartmaktab.cloud.session.v1': JSON.stringify({ access_token: `tok-${OWNER}`, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: OWNER } }),
+  'smartmaktab.active-cabinet.v1': JSON.stringify({ role: 'school-teacher', school: SCHOOL, lang: 'tg', route: `cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`, savedAt: Date.now() }),
+};
+
+test('after upgrading a device that had two accounts of one position, the second account never sees the first one records — not even for a moment', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 420, height: 900 } });
+    // Record every value a page could have rendered before any interaction.
+    await context.addInitScript(() => {
+      // Two independent witnesses: the shared store, and what the page actually renders.
+      window.__seenRecords = [];
+      window.__seenText = [];
+      const snapshot = () => {
+        try {
+          const value = localStorage.getItem(window.__watchKey || '');
+          if (typeof value === 'string' && !window.__seenRecords.includes(value)) window.__seenRecords.push(value);
+        } catch {}
+        try {
+          const text = document.body ? document.body.innerText : '';
+          if (text && text.includes('5Б') && !window.__seenText.includes(text.slice(0, 400))) window.__seenText.push(text.slice(0, 400));
+        } catch {}
+      };
+      document.addEventListener('DOMContentLoaded', snapshot, { once: true });
+      setInterval(snapshot, 25);
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+
+    // Old build state, in place before the first app script runs: two accounts used this
+    // PC, nobody stamped anything.
+    await context.addInitScript(({ device, key }) => {
+      window.__watchKey = key;
+      if (sessionStorage.getItem('__oldBuildSeeded')) return;
+      sessionStorage.setItem('__oldBuildSeeded', '1');
+      localStorage.clear();
+      for (const [k, v] of Object.entries(device)) localStorage.setItem(k, v);
+    }, { device: OLD_BUILD_DEVICE, key: teacherKey });
+
+    // 1. The first sign-in after the upgrade belongs to the OTHER colleague.
+    await signIn(page, 'secondb');
+    const beforeOpening = await evaluateStable(page, key => ({ value: localStorage.getItem(key), seen: window.__seenRecords.slice(), text: window.__seenText.slice() }), teacherKey);
+    assert.equal(beforeOpening.value, null, 'the unproven record is not visible in the shared store');
+    assert.deepEqual(beforeOpening.seen.filter(value => value.includes('5Б')), [], 'the old record was never readable on any page');
+    assert.deepEqual(beforeOpening.text, [], 'and never rendered, not even for one frame');
+
+    // 2. The cabinet is opened and the profile panel inspected: still nothing.
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('#profileClasses').textContent(), '', 'the second account sees no classes of the first one');
+    const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
+    assert.ok(parked.items.length >= 1, 'the old records are held, not dropped');
+    assert.deepEqual(parked.items.map(item => item.stamp), parked.items.map(() => null), 'the old bytes are parked unowned, not attributed');
+    const parkedTeacher = parked.items.find(item => item.key === teacherKey);
+    assert.equal(parkedTeacher.value, OLD_BUILD_DEVICE[teacherKey], 'byte-for-byte, nothing deleted');
+
+    // 3. The interface states the limit honestly and offers an owner-free copy.
+    const notice = page.locator('#smParkedRecords');
+    await notice.waitFor({ state: 'visible' });
+    assert.match(await notice.textContent(), /нет отметки владельца|нишонаи соҳиб нест/);
+    assert.match(await notice.textContent(), /не может доказать|исбот карда наметавонад/);
+    assert.match(await notice.textContent(), /не присваиваются|нисбат дода намешаванд/);
+    const download = page.waitForEvent('download');
+    await page.locator('#smParkedCopyBtn').click();
+    const file = await download;
+    const copyPath = await file.path();
+    const copy = JSON.parse(await readFile(copyPath, 'utf8'));
+    assert.equal(copy.format, 'smartmaktab-offline-evidence-v1');
+    assert.ok(copy.records.length >= 1);
+    assert.ok(copy.records.every(record => record.ownerProven === false), 'the copy never claims an owner');
+    const copyTeacher = copy.records.find(record => record.key === teacherKey);
+    assert.equal(copyTeacher.value, OLD_BUILD_DEVICE[teacherKey], 'the owner can still recover the old text');
+    assert.match(await page.locator('#smParkedStatus').textContent(), /Копия сохранена|Нусха захира шуд/);
+
+    // 4. Restart: the second account still sees nothing and the copy is still offered.
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#profileClasses').textContent(), '');
+    assert.equal(await page.locator('#smParkedRecords').isVisible(), true);
+    assert.deepEqual(await page.evaluate(() => window.__seenRecords.filter(value => value.includes('5Б'))), [], 'the store copy was never readable');
+    assert.deepEqual(await page.evaluate(() => window.__seenText), [], 'and the classes were never painted');
+
+    // 5. The first account returns: the unproven record is not handed to it either.
+    await signedOut(page);
+    await signIn(page, 'ownera');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#profileClasses').textContent(), '', 'an unproven record is never adopted, not even by its likely author');
+    const stillParked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
+    assert.ok(stillParked.items.some(item => item.key === teacherKey && item.value === OLD_BUILD_DEVICE[teacherKey]), 'the copy is still there for the owner to recover');
+    assert.ok(stillParked.items.every(item => item.stamp === null), 'and still belongs to nobody');
+  } finally {
+    await browser.close();
+  }
+});
+
+// The other side of the isolation: a person who creates their own workspace must never
+// be told that their own fresh data "waits for an owner". This guards the fix where the
+// cabinet learned the signed-in account only from the profile, which is filled in after
+// the page has already written its own records.
+test('a person who sets up the workspace on this device keeps every record they just made', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 420, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    await installMockSupabase(page);
+    await page.goto(`${base}/?lang=tg`);
+    await page.locator('#goToRegister').click();
+    await page.locator('#primaryChoices input[value=school-teacher]').check();
+    await page.locator('#toExtras').click();
+    await page.locator('#toProfile').click();
+    await fillStartupProfile(page, { first: 'Демо', last: 'Омӯзгор', teacherClass: '5Б', login: 'selfsetup', password: 'Password123' });
+    await page.locator('#toSchoolStep').click();
+    await page.locator('#schoolChoice').selectOption(SCHOOL);
+    await page.locator('#begin').click();
+    await page.waitForURL('**/teacher.html**');
+    await page.locator('#workspaceSettingsToggle').waitFor();
+    await page.waitForTimeout(600);
+
+    assert.deepEqual(
+      JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1') || 'null')),
+      null,
+      'nothing of the person who is setting up was set aside'
+    );
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.match(await page.locator('#profileClasses').textContent(), /5Б/, 'their own class is visible right away');
+    assert.equal(await page.locator('#smParkedRecords').isVisible(), false, 'and no "waiting for an owner" notice is shown');
+  } finally {
+    await browser.close();
+  }
+});
+
+// An account switch inside one window: the session of the next account is already stored
+// while the profile still names the previous one. Nothing may be rendered in that window,
+// and the previous records are parked as soon as the profile catches up.
+test('while one account replaces another in the same window, the previous records are never rendered', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 420, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    // No cloud answers here: the cabinet paints whatever the device holds, which is the
+    // worst case for a device that switched accounts while it was offline.
+    await page.route('https://*.supabase.co/**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+    await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+    // The device as it looks between the two sign-ins: A owns the record, the session
+    // already belongs to B, the profile has not been refreshed yet.
+    await page.evaluate(async ({ school, owner, next }) => {
+      localStorage.clear();
+      const value = JSON.stringify({ teaching: [{ classCode: '9А', subject: 'physics' }], language: 'tg' });
+      localStorage.setItem(`smartmaktab.demo.teacher.v1.${school}`, value);
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+      const valueSha256 = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('smartmaktab.offline.ownership.v1', JSON.stringify({
+        version: 1,
+        records: { [`smartmaktab.demo.teacher.v1.${school}`]: { userId: owner, organizationId: school, cabinetId: 'school-teacher', valueSha256 } },
+      }));
+      localStorage.setItem('smartmaktab.offline.device-account.v1', owner);
+      // The old profile still holds the classes of the previous account, which is exactly
+      // what a cabinet would paint if it trusted the profile during the switch.
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({
+        userId: owner, organizationId: school, primaryPosition: 'school-teacher', fullName: 'Якум Омӯзгор',
+        teacherClasses: [{ classCode: '9А', subject: 'physics' }],
+      }));
+      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: `tok-${next}`, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: next } }));
+    }, { school: SCHOOL, owner: OWNER, next: SECOND });
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').waitFor();
+    await page.waitForTimeout(600);
+    assert.doesNotMatch(await page.locator('body').innerText(), /9А/, 'the previous account classes are not painted during the switch');
+    // The main panel of the cabinet paints the profile right after start-up.
+    const rendered = await evaluateStable(page, () => {
+      const panel = document.getElementById('teacherProfileSummary');
+      return panel && panel.hidden === false ? panel.innerText : '';
+    });
+    assert.doesNotMatch(rendered || '', /9А/, 'the profile panel of the cabinet shows nothing of the previous account');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('#profileClasses').textContent(), '', 'and the profile panel stays empty');
+
+    // The profile catches up with the session: now the record is parked for its owner.
+    await page.evaluate(next => {
+      const profile = JSON.parse(localStorage.getItem('smartmaktab.profile.v1'));
+      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ ...profile, userId: next }));
+    }, SECOND);
+    await page.reload();
+    await page.waitForTimeout(800);
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null, 'the record of the previous account is no longer visible');
+    const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
+    assert.ok(parked.items.some(item => item.key === teacherKey && item.stamp?.userId === OWNER), 'it is parked with its real owner, ready to be restored');
   } finally {
     await browser.close();
   }

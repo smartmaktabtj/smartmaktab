@@ -173,7 +173,16 @@ function updateLatinWarnings(){
 }
 
 // Only these key families can be exported for a role, so only they are stamped.
-const OWNED_FAMILIES=[['smartmaktab.demo.teacher.v1.','school-teacher'],['smartmaktab.demo.library.v1.','school-library-head'],['smartmaktab.demo.director.v1.','school-director']];
+// The setup hand-off keys are written by this very wizard from what the signed-in person
+// just typed, so they are proven as well: leaving them unstamped would park the fresh
+// data of the person who just created it.
+const OWNED_FAMILIES=[
+ ['smartmaktab.demo.teacher.v1.','school-teacher',false],
+ ['smartmaktab.demo.library.v1.','school-library-head',false],
+ ['smartmaktab.demo.director.v1.','school-director',false],
+ // [prefix, default cabinet, is the suffix a cabinet id instead of a school id]
+ ['smartmaktab.demo.role-setup.v3.','school-teacher',true],
+];
 // The start screen writes the same school-role keys as a cabinet, so it must
 // leave the same ownership evidence: shared/offline-data-ownership.mjs rejects
 // legacy bytes and other accounts instead of adopting them.
@@ -185,8 +194,17 @@ async function stampOwnedRecords(payload,userId){
  for(const [key,value] of Object.entries(payload)){
   if(typeof value!=='string')continue;
   const family=OWNED_FAMILIES.find(([prefix])=>key.startsWith(prefix));
-  if(!family||!key.endsWith(organizationId))continue;
-  const scope={userId,organizationId,cabinetId:family[1]};
+  if(!family)continue;
+  const [prefix,defaultCabinet,byCabinet]=family;
+  const suffix=key.slice(prefix.length);
+  if(byCabinet){
+   // Hand-off keys name a cabinet and keep the school inside the value, so that is the
+   // proof this record was produced for this school by this sign-in.
+   if(!roster.has(suffix))continue;
+   let school='';try{school=JSON.parse(value)?.school||'';}catch{}
+   if(school!==organizationId)continue;
+  }else if(suffix!==organizationId)continue;
+  const scope={userId,organizationId,cabinetId:byCabinet?suffix:defaultCabinet};
   if(!validOfflineOwnerScope(scope))continue;
   const raw=read(OFFLINE_OWNERSHIP_KEY);
   const updated=await updateOfflineOwnershipIndex({raw,key,previousValue:read(key),nextValue:value,scope});

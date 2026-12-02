@@ -18,13 +18,32 @@ export function publishReaderMode(value){tell({type:'reader-mode',value});}
 export function publishTheme(value){tell({type:'theme',value});}
 // Cabinet pages ask the same question before they read a key, and the store answers
 // it as well: another account's records on a shared device are never returned.
+function readStoredUserId(key){
+ try{const value=JSON.parse(persistentStore.getItem(key)||'null');return typeof value?.userId==='string'?value.userId:(typeof value?.user?.id==='string'?value.user.id:'');}catch{return '';}
+}
+// True while the profile still names the previous account and the session already names
+// the next one, i.e. the moment a device switches from one person to another.
+function ownerContextConflict(){
+ const fromProfile=readStoredUserId('smartmaktab.profile.v1'),fromSession=readStoredUserId('smartmaktab.cloud.session.v1');
+ return Boolean(fromProfile&&fromSession&&fromProfile!==fromSession);
+}
+// Who is using this page right now. The profile is filled in from the server a little
+// after the cabinet starts, but the session of the signed-in account is already stored
+// at that point, so both are read: a record written in between still carries the right
+// owner. If the two disagree the page cannot tell whose data it holds and names nobody.
 export function viewerUserId(){
- try{return JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null')?.userId||'';}catch{return '';}
+ if(ownerContextConflict())return '';
+ return readStoredUserId('smartmaktab.profile.v1')||readStoredUserId('smartmaktab.cloud.session.v1');
 }
 export function personalRecordState(key){
  return offlineRecordState({raw:persistentStore.getItem(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId()});
 }
-function blockedForViewer(key){return isPersonalLocalKey(key)&&viewerUserId()!==''&&personalRecordState(key)==='foreign';}
+function blockedForViewer(key){
+ if(!isPersonalLocalKey(key))return false;
+ // A page that cannot name its account (a switch in progress) shows no personal record.
+ if(ownerContextConflict())return true;
+ return viewerUserId()!==''&&personalRecordState(key)==='foreign';
+}
 function durableEntries(){
  const found=new Map();
  if(offlineViewer){for(const [key,value] of memory)if(canPostKey(key))found.set(key,value);return [...found];}
@@ -39,7 +58,8 @@ function currentOwnerScope(){
   const cabinetId=document.querySelector('[data-cabinet-id]')?.dataset.cabinetId||'';
   const organizationId=profile?.organizationId||'';
   const routeOrganization=cabinetPageURL.searchParams.get('school')||'';
-  if(profile?.userId&&organizationId&&(!routeOrganization||routeOrganization===organizationId)&&cabinetId)return {userId:profile.userId,organizationId,cabinetId};
+  const userId=viewerUserId();
+  if(userId&&organizationId&&(!routeOrganization||routeOrganization===organizationId)&&cabinetId)return {userId,organizationId,cabinetId};
  }catch{}
  return null;
 }

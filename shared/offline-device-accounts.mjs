@@ -88,19 +88,23 @@ const sameParkedRecord = (item, key, value, stamp) => item.key === key && item.v
 // Moves foreign (and unowned legacy) records aside and restores the records of the
 // account that is signing in. It never deletes or rewrites someone else's bytes and
 // never invents a stamp: a restored record brings back the stamp it was stored with.
+// The first run after an upgrade is treated the same way: older builds overwrote the
+// profile and the cloud session on every sign-in, so a device that had two accounts
+// looks exactly like a device with one. Nothing unproven is therefore shown, and the
+// bytes are parked (never deleted) so the owner can still take a copy.
 export function reconcileLocalAccounts({ read, write, remove, keys, userId, now = Date.now() }) {
   if (typeof read !== 'function' || typeof write !== 'function' || typeof remove !== 'function') throw new Error('A store is required');
-  const unchanged = { changed: false, previousUserId: '', moved: [], restored: [], deferred: [], invalidIndex: false, storageFailure: false, firstRun: false };
+  const unchanged = { changed: false, previousUserId: '', moved: [], restored: [], deferred: [], unproven: [], invalidIndex: false, storageFailure: false, firstRun: false };
   if (!ACCOUNT_UUID.test(userId || '')) return unchanged;
   const rawAccount = read(OFFLINE_DEVICE_ACCOUNT_KEY);
   const previousUserId = ACCOUNT_UUID.test(rawAccount || '') ? rawAccount : '';
   const rawOwnership = read(ACCOUNT_OWNERSHIP_KEY);
   const parsed = rawOwnership === null || rawOwnership === undefined || rawOwnership === '' ? { version: 1, records: Object.create(null) } : parseAccountOwnershipIndex(rawOwnership);
   if (!parsed) return { ...unchanged, previousUserId, invalidIndex: true };
-  // Without a previous account this is the first run on the device (including an
-  // upgrade): unstamped legacy work stays visible so a current install does not lose
-  // sight of its own records, but a record proven to belong to another account is
-  // already set aside — otherwise the upgrade itself would leak it to whoever logs in.
+  // No stored account means the first run of this build on the device, which is also
+  // every upgrade from a build that had no account marker. Those builds rewrote the
+  // profile and session per sign-in, so two accounts on one device cannot be told
+  // apart; records without a stamp are parked and never displayed to anybody.
   const firstRun = !previousUserId;
   const rawForeign = read(OFFLINE_FOREIGN_KEY);
   const foreign = rawForeign === null || rawForeign === undefined || rawForeign === '' ? { version: 1, items: [] } : parseForeignStore(rawForeign);
@@ -112,13 +116,13 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
     ...parked.map(item => item.key),
   ])].filter(key => typeof key === 'string' && isPersonalLocalKey(key)).sort();
 
-  const moved = [], restorable = [], deferred = [];
+  const moved = [], restorable = [], deferred = [], unproven = [];
   let bytes = parked.reduce((total, item) => total + item.value.length, 0);
   for (const key of candidateKeys) {
     const stamp = records[key];
     const value = read(key);
     const mine = stamp && stamp.userId === userId;
-    if (typeof value === 'string' && !mine && (!firstRun || stamp)) {
+    if (typeof value === 'string' && !mine) {
       // Exactly one parked copy per (key, value, owner): repeated switches never grow the file.
       if (!parked.some(item => sameParkedRecord(item, key, value, stamp || null))) {
         if (parked.length >= MAX_ITEMS || bytes + value.length > MAX_BYTES) { deferred.push(key); continue; }
@@ -126,10 +130,11 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
         bytes += value.length;
       }
       moved.push(key);
+      if (!stamp) unproven.push(key);
       delete records[key];
     } else if (typeof value === 'string' && mine) {
       continue;
-    } else if (!stamp && !firstRun) {
+    } else if (!stamp) {
       delete records[key];
     }
     // The key may be emptied by the removals below; the own copy is checked then.
@@ -141,7 +146,12 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
   const nextForeign = JSON.stringify({ version: 1, items: parked });
   if (moved.length || restorable.length || rawForeign) {
     write(OFFLINE_FOREIGN_KEY, nextForeign);
-    if (read(OFFLINE_FOREIGN_KEY) !== nextForeign) return { ...unchanged, previousUserId, moved: [], restored: [], deferred: moved, storageFailure: true };
+    // If the parked copy cannot be stored (quota, blocked storage, SQLite failure) the
+    // unproven records stay where they are and the caller must not render them; the
+    // caller sees storageFailure and keeps the cabinet closed for those keys.
+    if (read(OFFLINE_FOREIGN_KEY) !== nextForeign) {
+      return { ...unchanged, previousUserId, moved: [], restored: [], deferred: moved, unproven: moved.filter(key => !records[key]), storageFailure: true, firstRun };
+    }
   }
   for (const key of moved) remove(key);
   const restored = [];
@@ -158,7 +168,7 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
   write(ACCOUNT_OWNERSHIP_KEY, JSON.stringify({ version: 1, records }));
   if (restored.length) write(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items: parked }));
   write(OFFLINE_DEVICE_ACCOUNT_KEY, userId);
-  return { changed: true, previousUserId, moved, restored, deferred, invalidIndex: false, storageFailure: false, firstRun };
+  return { changed: true, previousUserId, moved, restored, deferred, unproven, invalidIndex: false, storageFailure: false, firstRun };
 }
 
 // Device-facing entry point. It reads and writes the same places as the cabinet
@@ -198,4 +208,35 @@ export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null
   const result = reconcileLocalAccounts({ read, write, remove, keys, userId });
   if (tab && result?.moved?.length) for (const key of result.moved) { try { tab.removeItem(key); } catch {} }
   return result;
+}
+
+// What the interface may say about the records that are waiting for their owner.
+// The app can never name the owner, so it only reports how many records are held and
+// whether a copy can be produced at all.
+export function parkedSummary({ unproven = 0, foreign = 0, invalidIndex = false, storageFailure = false } = {}) {
+  const held = Math.max(0, Number(unproven) || 0);
+  const other = Math.max(0, Number(foreign) || 0);
+  return {
+    legacyCount: held,
+    otherAccountCount: other,
+    // Byte-for-byte copies can be exported because they are not attributed to anyone.
+    canExportCopy: held > 0 && !invalidIndex && !storageFailure,
+    invalidIndex: Boolean(invalidIndex),
+    storageFailure: Boolean(storageFailure),
+  };
+}
+
+// A copy that contains no claim about the owner: it is the raw text of the records that
+// were moved aside, so the person can keep or inspect them. It must never be imported
+// back as "mine": the app does not stamp these values for the current account.
+export function buildParkedCopy(rawForeign, { now = new Date() } = {}) {
+  const parsed = parseForeignStore(rawForeign);
+  if (!parsed) return null;
+  const payload = {
+    format: 'smartmaktab-offline-evidence-v1',
+    exportedAt: new Date(now).toISOString(),
+    note: 'Records that were set aside because this device cannot prove who owns them. They are not attributed to any account and are not imported automatically.',
+    records: parsed.items.map(item => ({ key: item.key, value: item.value, movedAt: item.movedAt, ownerProven: item.stamp !== null })),
+  };
+  return JSON.stringify(payload, null, 2);
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
-import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, isPersonalLocalKey, offlineRecordState, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
+import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, buildParkedCopy, isPersonalLocalKey, offlineRecordState, parkedSummary, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
 
 const ORG = '11111111-1111-4111-8111-111111111001';
 const USER_A = '33333333-3333-4333-8333-33333333300a';
@@ -97,12 +97,20 @@ test('a corrupt ownership index never widens access', () => {
   assert.equal(store.read(OFFLINE_OWNERSHIP_KEY), '{"version":1,"records":{"broken":1}}', 'the corrupt index is not rewritten');
 });
 
-test('the first run on a device does not move anything, and device labels are never treated as personal work', () => {
-  const store = memoryStore({ [teacherKey]: '{"teaching":[]}', 'smartmaktab.demo.workspace.v1': '{"primary":"school-teacher"}', 'smartmaktab.demo.teacher-school-names.v1': '{"demo-a":"МТМУ № 1"}' });
+test('the first run after an upgrade parks unproven records instead of showing them, and device labels are never moved', () => {
+  const legacy = '{"teaching":[{"classCode":"5Б","subject":"informatics"}]}';
+  const store = memoryStore({ [teacherKey]: legacy, 'smartmaktab.demo.workspace.v1': '{"primary":"school-teacher"}', 'smartmaktab.demo.teacher-school-names.v1': '{"demo-a":"МТМУ № 1"}' });
   const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
   assert.equal(result.previousUserId, '');
-  assert.deepEqual(result.moved, []);
-  assert.equal(store.read(teacherKey), '{"teaching":[]}');
+  assert.equal(result.firstRun, true);
+  assert.deepEqual(result.moved, [teacherKey], 'an unproven record is not displayed to the first account');
+  assert.deepEqual(result.unproven, [teacherKey]);
+  assert.equal(store.read(teacherKey), null);
+  const parked = parseForeignStore(store.read(OFFLINE_FOREIGN_KEY));
+  assert.equal(parked.items[0].value, legacy, 'the bytes survive the upgrade');
+  assert.equal(parked.items[0].stamp, null, 'and stay unowned, so nobody inherits them');
+  assert.equal(store.read('smartmaktab.demo.workspace.v1'), '{"primary":"school-teacher"}', 'device routing is not personality data');
+  assert.equal(store.read('smartmaktab.demo.teacher-school-names.v1'), '{"demo-a":"МТМУ № 1"}');
   assert.equal(store.read(OFFLINE_DEVICE_ACCOUNT_KEY), USER_A);
   assert.equal(isPersonalLocalKey('smartmaktab.demo.workspace.v1'), false);
   assert.equal(isPersonalLocalKey('smartmaktab.demo.teacher-school-names.v1'), false);
@@ -150,4 +158,42 @@ test('a late write from a previous account cannot become readable by the account
   const back = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
   assert.deepEqual(back.restored, [teacherKey], 'the owner still receives the value that was saved for them');
   assert.equal(store.read(teacherKey), valueA);
+});
+
+test('the interface can only report a count and offer an owner-free copy of parked records', () => {
+  const legacy = '{"teaching":[{"classCode":"5Б","subject":"informatics"}]}';
+  const store = memoryStore({ [teacherKey]: legacy });
+  const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
+  const summary = parkedSummary({ unproven: result.unproven.length, foreign: 0, invalidIndex: result.invalidIndex, storageFailure: result.storageFailure });
+  assert.deepEqual(summary, { legacyCount: 1, otherAccountCount: 0, canExportCopy: true, invalidIndex: false, storageFailure: false });
+  const copy = JSON.parse(buildParkedCopy(store.read(OFFLINE_FOREIGN_KEY), { now: Date.parse('2026-12-02T10:00:00Z') }));
+  assert.equal(copy.format, 'smartmaktab-offline-evidence-v1');
+  assert.equal(copy.records.length, 1);
+  assert.equal(copy.records[0].value, legacy);
+  assert.equal(copy.records[0].ownerProven, false, 'the copy never claims an owner');
+  assert.match(copy.note, /not attributed to any account/);
+  // A corrupt or missing file yields no copy instead of an empty promise.
+  assert.equal(buildParkedCopy('{"version":1,"items":[{"key":"bad"}]}'), null);
+  assert.equal(buildParkedCopy(null), null);
+  assert.equal(parkedSummary({ unproven: 0 }).canExportCopy, false);
+  assert.equal(parkedSummary({ unproven: 3, storageFailure: true }).canExportCopy, false);
+});
+
+test('a hand-off record of a freshly created workspace is owned by the person who made it', async () => {
+  // The wizard stamps the setup hand-off key it just wrote; without that stamp the record
+  // of the person who has just created the workspace would be parked as unproven.
+  const key = 'smartmaktab.demo.role-setup.v3.school-teacher';
+  const value = JSON.stringify({ school: ORG, first: 'Якум', last: 'Омӯзгор', fields: { teacherBirth: '01.01.1985' } });
+  const stamped = await withRecord(null, key, value, { userId: USER_A, organizationId: ORG, cabinetId: 'school-teacher' });
+  assert.equal(typeof stamped, 'string');
+  assert.equal(JSON.parse(stamped).records[key].userId, USER_A);
+  const store = memoryStore({ [key]: value, [OFFLINE_OWNERSHIP_KEY]: stamped, [OFFLINE_DEVICE_ACCOUNT_KEY]: USER_A });
+  const same = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
+  assert.deepEqual(same.moved, [], 'the author keeps their own record');
+  assert.equal(store.read(OFFLINE_FOREIGN_KEY), null, 'nothing is set aside for its own author');
+  // A colleague who signs in next on the same device does not get it, and it is not lost.
+  const other = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
+  assert.deepEqual(other.moved, [key]);
+  assert.deepEqual(other.unproven, [], 'the record is proven, so it is not reported as unowned');
+  assert.equal(parseForeignStore(store.read(OFFLINE_FOREIGN_KEY)).items[0].stamp.userId, USER_A);
 });

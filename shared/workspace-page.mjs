@@ -10,7 +10,8 @@ import {createCloudClient} from './cloud-client.mjs';
 import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
-import {clearActiveResume,appRoot,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
+import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
+import {OFFLINE_FOREIGN_KEY,buildParkedCopy,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -779,6 +780,68 @@ export function setupWorkspace({configured,school}){
  const profCard=createProfileManager(cabinetId,tg,label,()=>syncProfTopBar());
  profCard.cloudHost.dataset.profGroup='account';
  drawer.append(profCard.cloudHost);
+
+ // Records set aside because this PC cannot prove whose they are. The block states the
+ // limit instead of promising an owner check, and it only offers a raw copy: nothing is
+ // ever adopted for the account that is signed in.
+ const parkedHost=document.createElement('section');
+ parkedHost.className='section no-print';
+ parkedHost.id='smParkedRecords';
+ parkedHost.hidden=true;
+ const parkedTitle=document.createElement('h3');
+ const parkedText=document.createElement('p');
+ parkedText.className='small';
+ const parkedActions=document.createElement('div');
+ parkedActions.className='control';
+ const parkedCopyBtn=document.createElement('button');
+ parkedCopyBtn.type='button';
+ parkedCopyBtn.className='button alt';
+ parkedCopyBtn.id='smParkedCopyBtn';
+ parkedActions.append(parkedCopyBtn);
+ const parkedStatus=document.createElement('p');
+ parkedStatus.className='notice';
+ parkedStatus.id='smParkedStatus';
+ parkedStatus.setAttribute('role','status');
+ parkedHost.append(parkedTitle,parkedText,parkedActions,parkedStatus);
+ profCard.cloudHost.append(parkedHost);
+
+ function refreshParkedRecords(){
+  let raw=null;
+  try{raw=persistentStore.getItem(OFFLINE_FOREIGN_KEY);}catch{}
+  let items=[];
+  try{const parsed=raw?JSON.parse(raw):null;items=Array.isArray(parsed?.items)?parsed.items:[];}catch{}
+  const legacy=items.filter(item=>!item?.stamp).length;
+  const other=items.length-legacy;
+  const summary=parkedSummary({unproven:legacy,foreign:other});
+  parkedHost.hidden=legacy+other===0;
+  parkedTitle.textContent=label('Данные, которые ждут владельца','Маълумоте, ки соҳибашро интизор аст');
+  parkedText.textContent=[
+   legacy?label(`${legacy} старых записей не показаны: в них нет отметки владельца, и эта программа не может доказать, чьи они. Они сохранены на этом компьютере без изменений.`,
+    `${legacy} сабти кӯҳна нишон дода нашуданд: дар онҳо нишонаи соҳиб нест ва ин барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд. Онҳо дар ҳамин компютер бетағйир нигоҳ дошта шуданд.`):'',
+   other?label(`${other} записей другого аккаунта на этом компьютере отложены и вернутся только его владельцу.`,
+    `${other} сабти ҳисоби дигар дар ҳамин компютер бартараф нигоҳ дошта шуданд ва танҳо ба соҳиби он бармегарданд.`):'',
+   label('Что можно сделать: скачать копию этих записей (без указания владельца) и, если они ваши, внести данные заново под своим аккаунтом. Автоматически они никому не присваиваются.',
+    'Чӣ кардан мумкин аст: нусхаи ин сабтҳоро (бе нишони соҳиб) зеркашӣ кунед ва агар онҳо моли шумо бошанд, маълумотро бо ҳисоби худ аз нав ворид кунед. Онҳо худкор ба ягон кас нисбат дода намешаванд.'),
+  ].filter(Boolean).join(' ');
+  parkedCopyBtn.textContent=label('Скачать копию старых записей','Нусхаи сабтҳои кӯҳнаро зеркашӣ кардан');
+  parkedCopyBtn.disabled=!summary.canExportCopy;
+ }
+
+ parkedCopyBtn.addEventListener('click',async()=>{
+  try{
+   await flushOwnershipWrites();
+   const copy=buildParkedCopy(persistentStore.getItem(OFFLINE_FOREIGN_KEY));
+   if(!copy){parkedStatus.textContent=label('Копию создать не удалось: файл отложенных записей повреждён или пуст.','Нусха сохта нашуд: файли сабтҳои бартарафшуда вайрон ё холӣ аст.');return;}
+   const blob=new Blob([copy],{type:'application/json'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='SmartMaktab-old-records-no-owner.json';a.hidden=true;
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   parkedStatus.textContent=label('Копия сохранена. В ней нет отметки владельца — это просто ваши старые записи как есть.','Нусха захира шуд. Дар он нишони соҳиб нест — ин танҳо сабтҳои кӯҳнаи шумо тавре, ки ҳастанд.');
+  }catch{parkedStatus.textContent=label('Копию создать не удалось.','Нусха сохта нашуд.');}
+ });
+ document.addEventListener('cabinet:school',refreshParkedRecords);
+ document.addEventListener('cabinet:language',refreshParkedRecords);
+ refreshParkedRecords();
 
  function wrapAccordion(el,customTitle,defaultOpen=false,group='school'){
   if(!el)return null;
