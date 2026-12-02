@@ -83,14 +83,28 @@ export function parseForeignStore(raw) {
 
 // Who may read a record right now. 'unknown' means the page has no account context
 // (the offline file viewer), where the previous behaviour is preserved.
-export function offlineRecordState({ raw, key, userId }) {
+//
+// A record is bound to the account, the school and the position that wrote it, so all
+// three are checked before the bytes are handed back (`organizationId`/`cabinetId` come
+// from the page that is asking). A key that carries the school in its own name must also
+// agree with the stamp: that catches a record copied from another school's key.
+const ORGANIZATION_IN_KEY = /\.([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
+
+export function offlineRecordState({ raw, key, userId, organizationId = '', cabinetId = '' }) {
   if (typeof key !== 'string' || !isPersonalLocalKey(key) || !ACCOUNT_UUID.test(userId || '')) return 'unknown';
   if (raw === null || raw === undefined || raw === '') return 'unstamped';
   const parsed = parseAccountOwnershipIndex(raw);
   if (!parsed) return 'foreign'; // A corrupt provenance index must never widen access.
   const stamp = parsed.records[key];
   if (!stamp) return 'unstamped';
-  return stamp.userId === userId ? 'own' : 'foreign';
+  if (stamp.userId !== userId) return 'foreign';
+  // Another position of the same account: not this record's reader.
+  if (cabinetId && stamp.cabinetId !== cabinetId) return 'foreign';
+  // Another school of the same account (or a key that names a different school).
+  const keyOrganization = ORGANIZATION_IN_KEY.exec(key)?.[1] || '';
+  if (keyOrganization && keyOrganization !== stamp.organizationId) return 'foreign';
+  if (organizationId && stamp.organizationId !== organizationId) return 'foreign';
+  return 'own';
 }
 
 const sameParkedRecord = (item, key, value, stamp) => item.key === key && item.value === value &&

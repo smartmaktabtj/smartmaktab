@@ -36,7 +36,12 @@ export function viewerUserId(){
  return readStoredUserId('smartmaktab.profile.v1')||readStoredUserId('smartmaktab.cloud.session.v1');
 }
 export function personalRecordState(key){
- return offlineRecordState({raw:persistentStore.getItem(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId()});
+ // The reader is checked against the account, the school and the position of the page,
+ // not only the account: a teacher of two schools, or the director and the teacher of the
+ // same person, must not read each other's records.
+ const scope=currentOwnerScope();
+ return offlineRecordState({raw:persistentStore.getItem(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId(),
+  organizationId:scope?.organizationId||'',cabinetId:scope?.cabinetId||''});
 }
 function blockedForViewer(key){
  if(!isPersonalLocalKey(key))return false;
