@@ -31,6 +31,7 @@ export function bindOfflinePairingActions({
     const context=getContext();if(!context?.accessToken||!context.organizationId||!context.cabinetId||!context.memberAllowed){writeStatus('Барои pairing ҳисоби тасдиқшуда, мактаб ва вазифаи иҷозатдодашударо интихоб кунед.',true);return;}
     issueButton.disabled=true;
     try{
+      if(!context.memberAllowed){writeStatus('Барои pairing ҳисоби тасдиқшуда, мактаб ва вазифаи иҷозатдодашударо интихоб кунед.',true);return;}
       const result=await context.issue({request:request.request,confirmationCode:codeInput.value});
       const grantName=`SmartMaktab-${request.request.requestId}.grant.json`,dataName=`SmartMaktab-${request.request.requestId}.smdat`;
       if(android){

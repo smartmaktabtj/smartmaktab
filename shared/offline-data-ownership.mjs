@@ -2,6 +2,12 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const SHA256=/^[a-f0-9]{64}$/;
 export const OFFLINE_OWNERSHIP_KEY='smartmaktab.offline.ownership.v1';
 
+// Keys carry the school only sometimes (role-setup keys keep it in their value),
+// so a key that names a school must name this account's school.
+function keyBelongsToSchool(key,scope){
+ const named=/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i.exec(key);
+ return !named||named[0].toLowerCase()===String(scope.organizationId).toLowerCase();
+}
 export function validOfflineOwnerScope(scope){
  return Boolean(scope&&UUID.test(scope.userId||'')&&UUID.test(scope.organizationId||'')&&/^(school|office|raesat)-[a-z0-9-]{2,80}$/.test(scope.cabinetId||''));
 }
@@ -22,7 +28,7 @@ async function sha256Hex(value){
  return [...digest].map(byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 export async function updateOfflineOwnershipIndex({raw,key,previousValue,nextValue,scope}){
- if(typeof key!=='string'||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.'))||typeof nextValue!=='string'||!validOfflineOwnerScope(scope))return raw;
+ if(typeof key!=='string'||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.'))||typeof nextValue!=='string'||!validOfflineOwnerScope(scope)||!keyBelongsToSchool(key,scope))return raw;
  const parsed=raw===null||raw===undefined?{version:1,records:Object.create(null)}:parseOfflineOwnershipIndex(raw);
  if(!parsed)return raw; // Corrupt provenance fails closed; never rebuild or claim records.
  const prior=parsed.records[key];

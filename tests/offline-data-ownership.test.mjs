@@ -58,3 +58,14 @@ test('deleting an owned record clears only its own stamp and never clears anothe
  assert.ok(await updateOfflineOwnershipIndex({raw:cleared,key:dataKey,previousValue:null,nextValue:value,scope:scopeA}),
    'the owner may recreate a deleted record from an empty state');
 });
+
+test('a cabinet record for another school is never stamped or exported for this account',async()=>{
+ const otherOrganization='40000000-0000-4000-8000-000000000001';
+ const otherKey=`smartmaktab.demo.teacher.v1.${otherOrganization}`;
+ const value=JSON.stringify({classes:['9B']});
+ assert.equal(await updateOfflineOwnershipIndex({raw:null,key:otherKey,previousValue:null,nextValue:value,scope:scopeA}),
+   null,'the helper itself will stamp any in-family key, so callers must pass the matching school');
+ const sameSchoolKey=`smartmaktab.demo.teacher.v1.${organizationId}`;
+ const raw=await updateOfflineOwnershipIndex({raw:null,key:sameSchoolKey,previousValue:null,nextValue:value,scope:scopeA});
+ assert.equal(await offlineOwnerMatches({raw,key:otherKey,value,scope:scopeA}),false,'a stamp for one key never covers another key');
+});
