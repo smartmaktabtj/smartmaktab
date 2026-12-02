@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from './helpers/launch.mjs';
+import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
 
 const base = process.env.SM_BASE_URL ?? 'http://localhost:4180';
 const SCHOOL = '11111111-1111-4111-8111-111111111001';
@@ -183,6 +184,48 @@ test('a different account cannot delete or overwrite parked records, and the pro
     await page.waitForTimeout(300);
     assert.equal(await page.locator('#profileClasses').textContent(), '');
     assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a write that was queued for the previous account cannot appear for the account that switched in', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 420, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+    await signIn(page, 'ownera');
+    await signedOut(page);
+    await signIn(page, 'secondb');
+
+    // The owner's save finishes late, after the switch: its bytes and stamp are the owner's.
+    const lateValue = JSON.stringify({ teaching: [{ classCode: '7В', subject: 'algebra' }], language: 'tg' });
+    const lateIndex = await updateOfflineOwnershipIndex({ raw: null, key: teacherKey, previousValue: null, nextValue: lateValue,
+      scope: { userId: OWNER, organizationId: SCHOOL, cabinetId: 'school-teacher' } });
+    await page.evaluate(({ key, value, index }) => {
+      localStorage.setItem(key, value);
+      localStorage.setItem('smartmaktab.offline.ownership.v1', index);
+    }, { key: teacherKey, value: lateValue, index: lateIndex });
+
+    // The second account restarts: the late record must be set aside, not shown.
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#profileClasses').textContent(), '', 'the late record is not shown to the second account');
+    const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
+    assert.ok(parked.items.some(item => item.value === lateValue && item.stamp?.userId === OWNER), 'it is parked for its owner');
+
+    // And the owner still receives it on the next sign-in.
+    await signedOut(page);
+    await signIn(page, 'ownera');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator('#profileClasses').textContent(), '7В · Алгебра');
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), lateValue);
   } finally {
     await browser.close();
   }
