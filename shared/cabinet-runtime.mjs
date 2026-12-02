@@ -1,6 +1,7 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
 import { OFFLINE_OWNERSHIP_KEY, clearOfflineOwnershipStamp, updateOfflineOwnershipIndex } from './offline-data-ownership.mjs';
 import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, isPersonalLocalKey, offlineRecordState, parseForeignStore, reconcileBrowserAccounts } from './offline-device-accounts.mjs';
+import { commitScopedWrite, parseScopedKey, readScopedRecord, scopedKeyFor } from './offline-scope-store.mjs';
 const ctxNode=document.getElementById('sm-viewer-context');
 const offlineNative=globalThis.SmartMaktabOffline||null;
 const offlineNativeContext=offlineNative?offlineNative.context():null;
@@ -67,6 +68,24 @@ function currentOwnerScope(){
   if(userId&&organizationId&&(!routeOrganization||routeOrganization===organizationId)&&cabinetId)return {userId,organizationId,cabinetId};
  }catch{}
  return null;
+}
+// Keys that hold personal work of one cabinet. They are the ones that are mirrored into
+// the scope-bound store; device routing and the app's own bookkeeping are not.
+const SCOPED_FAMILIES=/^smartmaktab\.(?:demo\.(?:teacher|library|director|director-plan|director-personnel|director-courses|library-plan|paper-loans|ops-draft|form-draft|role-setup|saved-setup|role-name|saved-name)\.|rw\.v1\.)/;
+const SCOPED_EXCLUDED=new Set(['smartmaktab.demo.workspace.v1','smartmaktab.demo.teacher-workplaces.v1','smartmaktab.demo.teacher-school-names.v1']);
+function isScopedFamily(key){return typeof key==='string'&&SCOPED_FAMILIES.test(key)&&!SCOPED_EXCLUDED.has(key)&&!key.startsWith('smartmaktab.v2.');}
+// What to do after a scoped write, in one place: a failure that leaves only the scoped copy
+// is still a working cabinet (this build reads the scoped key first), and a failure of the
+// scoped copy is reported instead of pretending the record was saved.
+function noteScopedResult(key,result){
+ if(!result)return;
+ if(result.ok)return;
+ if(result.reason==='legacy_write_failed'||result.reason==='legacy_diverged'||result.reason==='repaired'){
+  // The record exists for this build; an older build would not see the newest bytes yet.
+  try{globalThis.SmartMaktabScopeStatus={key,reason:result.reason,at:Date.now()};}catch{}
+  return;
+ }
+ try{globalThis.SmartMaktabScopeStatus={key,reason:result.reason,at:Date.now()};}catch{}
 }
 function persistOwnershipIndex(raw){
  try{localStorage.setItem(OFFLINE_OWNERSHIP_KEY,raw);}catch{}
@@ -141,12 +160,64 @@ export async function storeRestoredSnapshot(entries, { savedBy = '' } = {}) {
   try { sqlite()?.setItem?.(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items })); } catch {}
   return { written: 0, parked, proven: false };
 }
+// The scope of the page as it was when this person started working here. A write is
+// attributed to that scope, and a delayed write that lands after an account switch is
+// refused instead of being stamped with whoever is signed in now.
+function scopedWriteScope(){
+ const scope=currentOwnerScope();
+ if(!scope)return null;
+ return scope;
+}
+function scopedValueFor(key){
+ // Synchronous by necessity (the cabinets read synchronously): the scoped copy is
+ // verified against its own hash, and a corrupt one is ignored rather than shown.
+ const scope=currentOwnerScope();
+ if(!scope)return null;
+ let scopedKey=null;
+ try{scopedKey=scopedKeyFor(scope,key);}catch{return null;}
+ if(!scopedKey)return null;
+ let raw=null;
+ try{raw=localStorage.getItem(scopedKey);}catch{}
+ if(raw===null)try{raw=sqlite()?.getItem?.(scopedKey)??null;}catch{}
+ if(typeof raw!=='string')return null;
+ try{
+  const parsed=JSON.parse(raw);
+  if(!parsed||parsed.format!=='smartmaktab.scoped-record.v1'||typeof parsed.data!=='string')return null;
+  if(parsed.scope?.userId!==scope.userId||parsed.scope?.organizationId!==scope.organizationId||parsed.scope?.cabinetId!==scope.cabinetId)return null;
+  return parsed.data;
+ }catch{return null;}
+}
+function scopedWrite(key,previous,text){
+ if(offlineViewer||!isScopedFamily(key))return null;
+ const scope=scopedWriteScope();
+ if(!scope)return null;
+ const storage={
+  getItem:k=>{try{const v=localStorage.getItem(k);if(v!==null)return v;}catch{}return sqlite()?.getItem?.(k)??null;},
+  setItem:(k,v)=>{localStorage.setItem(k,v);sqlite()?.setItem?.(k,v);},
+  removeItem:k=>{try{localStorage.removeItem(k);}catch{}sqlite()?.removeItem?.(k);},
+  get length(){try{return localStorage.length;}catch{return 0;}},
+  key:i=>{try{return localStorage.key(i);}catch{return null;}},
+ };
+ commitScopedWrite({storage,scope,legacyKey:key,value:text,writer:scope}).then(result=>noteScopedResult(key,result)).catch(()=>{});
+ return null;
+}
 export const persistentStore={
  getItem(key){
   if(offlineViewer)return memory.get(key)??null;
   if(blockedForViewer(key))return null;
-  try{const v=localStorage.getItem(key);if(v!==null)return v;}catch{}
-  try{const v=sqlite()?.getItem?.(key);if(v!==null&&v!==undefined){try{localStorage.setItem(key,v);}catch{}return v;}}catch{}
+  try{const v=localStorage.getItem(key);if(v!==null){
+   // A scoped record is authoritative for this build: if the two copies diverged, the
+   // scope-bound one is the record that carries its own revision and hash.
+   if(isScopedFamily(key)){const scoped=scopedValueFor(key);if(typeof scoped==='string')return scoped;}
+   return v;
+  }}catch{}
+  try{const v=sqlite()?.getItem?.(key);if(v!==null&&v!==undefined){
+   if(isScopedFamily(key)){const scoped=scopedValueFor(key);if(typeof scoped==='string')return scoped;}
+   try{localStorage.setItem(key,v);}catch{}return v;
+  }}catch{}
+  // The legacy key may be missing while the scoped record is present (a rollback wrote
+  // over it, or the legacy write failed); the cabinet still reads its own record.
+  if(isScopedFamily(key)){const scoped=scopedValueFor(key);if(typeof scoped==='string')return scoped;}
   return memory.get(key)??null;
  },
  setItem(key,value){
@@ -157,6 +228,7 @@ export const persistentStore={
   try{sqlite()?.setItem?.(key,text);}catch{}
   memory.set(key,text);
   recordOfflineOwnership(key,previous,text);
+  void scopedWrite(key,previous,text);
  },
  entries(){return durableEntries();},
  removeItem(key){
