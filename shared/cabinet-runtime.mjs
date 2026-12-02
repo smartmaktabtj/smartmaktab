@@ -1,6 +1,6 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
 import { OFFLINE_OWNERSHIP_KEY, clearOfflineOwnershipStamp, updateOfflineOwnershipIndex } from './offline-data-ownership.mjs';
-import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, OFFLINE_PENDING_OWNER_KEY, isPersonalLocalKey, mayReadUnowned, offlineRecordState, parseForeignStore, reconcileBrowserAccounts } from './offline-device-accounts.mjs';
+import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, isPersonalLocalKey, offlineRecordState, parseForeignStore, reconcileBrowserAccounts } from './offline-device-accounts.mjs';
 const ctxNode=document.getElementById('sm-viewer-context');
 const offlineNative=globalThis.SmartMaktabOffline||null;
 const offlineNativeContext=offlineNative?offlineNative.context():null;
@@ -38,20 +38,11 @@ export function viewerUserId(){
 export function personalRecordState(key){
  return offlineRecordState({raw:persistentStore.getItem(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId()});
 }
-function pendingOwnerId(){
- try{return String(persistentStore.getItem(OFFLINE_PENDING_OWNER_KEY)||'');}catch{return '';}
-}
 function blockedForViewer(key){
  if(!isPersonalLocalKey(key))return false;
  // A page that cannot name its account (a switch in progress) shows no personal record.
  if(ownerContextConflict())return true;
- // A record of a colleague is never shown.
- if(viewerUserId()!==''&&personalRecordState(key)==='foreign')return true;
- // A record without owner evidence is only shown to the account that was working on the
- // computer when it appeared. Anybody else sees an empty key instead of a colleague's
- // unproven work, and nothing had to be moved to achieve that.
- if(personalRecordState(key)==='unstamped')return !mayReadUnowned({pendingOwner:pendingOwnerId(),userId:viewerUserId()});
- return false;
+ return viewerUserId()!==''&&personalRecordState(key)==='foreign';
 }
 function durableEntries(){
  const found=new Map();

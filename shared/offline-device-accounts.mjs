@@ -17,11 +17,11 @@ export const OFFLINE_FOREIGN_KEY = 'smartmaktab.offline.foreign.v1';
 // exactly where they are (the update must not hide anybody's work) and only this list
 // remembers that they were there before the update and have no owner evidence.
 export const OFFLINE_ADOPTED_KEY = 'smartmaktab.offline.adopted.v1';
-// Who was working on this computer when the records without owner evidence appeared.
-// Such records stay exactly where they are and stay visible to that person, and to
-// nobody else: without this, the update would either hide somebody's working cabinet or
-// show it to the next colleague who signs in here. It is a visibility rule, not a
-// claim of ownership: the bytes are never stamped, never exported and never moved.
+// Who this build saw working on the computer when it first ran. Unstamped records stay
+// exactly where they are and keep working for that person; a colleague who signs in later
+// is told that the records here have no proven owner. This is NOT a claim of ownership and
+// NOT a read filter: the bytes are never stamped, never exported and never moved, and the
+// device still cannot prove whose they are.
 export const OFFLINE_PENDING_OWNER_KEY = 'smartmaktab.offline.pending-owner.v1';
 // Taking data off this computer and importing it elsewhere is switched off until the
 // release decision that enables it: nothing in the app may build such a file.
@@ -172,8 +172,8 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
       delete records[key];
     } else if (typeof value === 'string') {
       // No owner evidence at all. The record is never moved and never hidden by an
-      // update: the person keeps the cabinet they were working in. Visibility is decided
-      // separately (OFFLINE_PENDING_OWNER_KEY) and ownership is never invented.
+      // update: the person keeps the cabinet they were working in. The device only
+      // remembers that such records exist and who was here; ownership is never invented.
       unproven.push(key);
       unprovenKept.push(key);
       if (!adopted.has(key)) { adopted.add(key); newlyAdopted.push(key); }
@@ -205,9 +205,8 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
   }
   write(ACCOUNT_OWNERSHIP_KEY, JSON.stringify({ version: 1, records }));
   if (restored.length) write(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items: parked }));
-  // The first account seen on this build keeps seeing the records that have no owner
-  // evidence. Later accounts on the same computer do not, and nothing was moved to
-  // achieve that.
+  // Remember who was working here when such records were first seen, so the interface can
+  // say it plainly. Nothing is claimed and nothing is filtered by this value.
   if (newlyAdopted.length && !read(OFFLINE_PENDING_OWNER_KEY)) write(OFFLINE_PENDING_OWNER_KEY, userId);
   if (newlyAdopted.length) {
     const next = { version: 1, items: [...adopted].sort().map(key => ({ key, adoptedAt: new Date(now).toISOString() })) };
@@ -264,9 +263,9 @@ export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null
 // records are held, how many of them this account can prove are its own, and whether a
 // copy of those proven records can be produced at all. Bytes that belong to nobody
 // proven are never offered for download: anybody at this computer could click the button.
-// May this account read a record that carries no owner evidence? Only the account that
-// was working on the computer when such records were first seen, and nobody else.
-export function mayReadUnowned({ pendingOwner = '', userId = '' } = {}) {
+// Is this account the one that was working here when records without owner evidence were
+// first seen? Used for wording only: it must never unlock a download or a claim.
+export function workedHereAtUpdate({ pendingOwner = '', userId = '' } = {}) {
   if (!ACCOUNT_UUID.test(userId || '')) return false;
   return ACCOUNT_UUID.test(pendingOwner || '') && pendingOwner === userId;
 }

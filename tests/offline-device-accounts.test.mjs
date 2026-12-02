@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
-import { OFFLINE_ADOPTED_KEY, OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, OFFLINE_PENDING_OWNER_KEY, buildLocalDataCopy, buildParkedCopy, isPersonalLocalKey, mayReadUnowned, offlineRecordState, parkedSummary, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
+import { OFFLINE_ADOPTED_KEY, OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, OFFLINE_PENDING_OWNER_KEY, buildLocalDataCopy, buildParkedCopy, isPersonalLocalKey, workedHereAtUpdate, offlineRecordState, parkedSummary, parseForeignStore, reconcileBrowserAccounts, reconcileLocalAccounts } from '../shared/offline-device-accounts.mjs';
 
 const ORG = '11111111-1111-4111-8111-111111111001';
 const USER_A = '33333333-3333-4333-8333-33333333300a';
@@ -85,12 +85,13 @@ test('records without ownership evidence are kept in place and never adopted by 
   // It has no owner evidence, so no stamp is invented and nobody may export it.
   assert.deepEqual(JSON.parse(store.read(OFFLINE_OWNERSHIP_KEY)).records, {});
   assert.equal(offlineRecordState({ raw: store.read(OFFLINE_OWNERSHIP_KEY), key: teacherKey, userId: USER_A }), 'unstamped');
-  // A colleague on the same computer does not see it, and nothing was moved to achieve that.
+  // A colleague signing in later does not inherit it: nothing is moved and nothing is
+  // stamped, and the interface only knows that the person who was here saw it.
   const forB = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
   assert.deepEqual(forB.moved, []);
-  assert.equal(store.read(teacherKey), legacy, 'the bytes are still there for the owner');
-  assert.equal(mayReadUnowned({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_B }), false);
-  assert.equal(mayReadUnowned({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_A }), true);
+  assert.equal(store.read(teacherKey), legacy, 'the bytes are still there');
+  assert.equal(workedHereAtUpdate({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_B }), false);
+  assert.equal(workedHereAtUpdate({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_A }), true);
   // Coming back does not adopt it either.
   const forA = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
   assert.deepEqual(forA.restored, []);

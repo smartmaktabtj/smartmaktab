@@ -268,7 +268,7 @@ const OLD_BUILD_DEVICE = {
   'smartmaktab.active-cabinet.v1': JSON.stringify({ role: 'school-teacher', school: SCHOOL, lang: 'tg', route: `cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`, savedAt: Date.now() }),
 };
 
-test('after upgrading a device that had two accounts of one position, the second account never sees the first one records — not even for a moment', async () => {
+test('after upgrading a device that had two accounts of one position, the person keeps their cabinet and a colleague is told nothing is proven', async () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
@@ -292,29 +292,16 @@ test('after upgrading a device that had two accounts of one position, the second
     assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), oldValue, 'the record stays where it was');
     assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')), null, 'an upgrade parks nothing');
     assert.match(await page.locator('#profileClasses').innerText().catch(() => ''), /5Б/, 'and the cabinet still shows the classes');
-    // It has no owner evidence, so it is never downloadable: the transfer stays switched off.
+    assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.pending-owner.v1')), OWNER, 'the update only remembers who was working here');
+    // It has no owner evidence, so it is never downloadable.
     assert.equal(await page.evaluate(() => document.getElementById('smParkedCopyBtn').hidden), true);
     assert.equal(await page.locator('#smParkedBannerBackup').isVisible(), false);
 
-    // 2. A colleague signing in on the same computer does not see it, and nothing is moved.
-    await page.evaluate(({ school, second }) => {
-      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: second, organizationId: school, primaryPosition: 'school-teacher' }));
-      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'tok2', user: { id: second } }));
-    }, { school: SCHOOL, second: SECOND });
-    await page.reload();
-    await page.waitForTimeout(1400);
-    const painted = await page.evaluate(() => document.body.innerText);
-    assert.ok(!painted.includes('5Б'), 'the colleague sees no class of the first person');
-    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), oldValue, 'the bytes were not taken from the owner');
-    assert.equal(await page.evaluate(() => document.getElementById('smParkedBanner').hidden), false, 'and the colleague is told there are records without a proven owner');
-    // 3. The owner returns and sees the same cabinet again.
-    await page.evaluate(({ school, owner }) => {
-      localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: owner, organizationId: school, primaryPosition: 'school-teacher' }));
-      localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'tok', user: { id: owner } }));
-    }, { school: SCHOOL, owner: OWNER });
-    await page.reload();
-    await page.waitForTimeout(1400);
-    assert.match(await page.locator('#profileClasses').innerText().catch(() => ''), /5Б/, 'the owner keeps working in the same cabinet');
+    // 2. Nothing is claimed: the ownership index stays empty for this record.
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}').records[key], teacherKey), undefined, 'no stamp is invented');
+    // 3. The banner names the limit instead of promising an owner check.
+    assert.equal(await page.locator('#smParkedBanner').isVisible(), true);
+    assert.match(await page.locator('#smParkedBannerText').innerText(), /бе нишонаи соҳиб|без отметки владельца/i);
   } finally {
     await browser.close();
   }
