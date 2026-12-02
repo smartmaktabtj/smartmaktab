@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { createPairingRequest, deviceFingerprint, signGrant, validateLocalTime, validatePairingRequest, verifyGrant } from '../native/windows/offline-authorization.cjs';
+import { createPairingRequest, deviceFingerprint, pairingConfirmationCode, signGrant, validateLocalTime, validatePairingRequest, verifyGrant } from '../native/windows/offline-authorization.cjs';
 
 const signKeys = () => generateKeyPairSync('ed25519', { privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
 const grantPayload = (request, userId, orgId, now, expiresAt) => ({
@@ -17,6 +17,9 @@ test('pairing request pins a generated PC identity, strong encryption key and hu
   assert.equal(request.deviceId, deviceFingerprint(Buffer.from(request.devicePublicKey, 'base64')));
   assert.equal(validatePairingRequest(request, { now }).requestId, request.requestId);
   assert.throws(() => validatePairingRequest({ ...request, confirmationCode: '00000000' }, { now }), /confirmation code/);
+  const substituted={...request,dataEncryptionPublicKey:generateKeyPairSync('rsa',{modulusLength:3072,publicExponent:0x10001}).publicKey.export({type:'spki',format:'der'}).toString('base64')};
+  substituted.confirmationCode=pairingConfirmationCode(substituted);
+  assert.throws(() => validatePairingRequest(substituted, { now }), /signature/);
   assert.throws(() => validatePairingRequest(request, { now: Date.parse(request.expiresAt) }), /expired/);
 });
 

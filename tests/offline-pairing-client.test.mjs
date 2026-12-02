@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { createPairingRequest, signGrant, verifyGrant } from '../native/windows/offline-authorization.cjs';
+import { createPairingRequest, deviceFingerprint, pairingConfirmationCode, signGrant, verifyGrant } from '../native/windows/offline-authorization.cjs';
 import { decryptDataBundle } from '../native/windows/offline-data-transfer.cjs';
 import { issueOfflineGrantAndBundle, readOfflinePairRequest } from '../shared/offline-pairing.mjs';
 
@@ -32,6 +32,30 @@ test('Android/browser validates a PC request, confirms its code, authenticates, 
  const restored=decryptDataBundle(result.data,pair.request,verified,pair.dataEncryptionPrivateKey,{now});
  assert.deepEqual(restored.items.map(x=>x.key),['smartmaktab.demo.teacher.v1.'+ids.organizationId,'smartmaktab.profile.v1']);
  assert.doesNotMatch(JSON.stringify(result.data),/must-not-transfer|\"classes\":\[\"5A\"\]/);
+});
+
+test('pairing rejects a substituted encryption key and every altered protected PC request field before contacting Supabase',async()=>{
+ const pair=createPairingRequest(),now=Date.now(),otherDevice=generateKeyPairSync('ed25519'),otherEncryption=generateKeyPairSync('rsa',{modulusLength:3072,publicExponent:0x10001});let calls=0;
+ const changes=[
+  request=>{request.dataEncryptionPublicKey=otherEncryption.publicKey.export({type:'spki',format:'der'}).toString('base64');},
+  request=>{request.devicePublicKey=otherDevice.publicKey.export({type:'spki',format:'der'}).toString('base64');request.deviceId=deviceFingerprint(Buffer.from(request.devicePublicKey,'base64'));},
+  request=>{request.requestId='80000000-0000-4000-8000-000000000001';},
+  request=>{request.challengeNonce='B'.repeat(43);},
+  request=>{request.deviceLabel='Different PC';},
+  request=>{request.createdAt=new Date(now-1000).toISOString();},
+  request=>{request.expiresAt=new Date(now+9*60_000).toISOString();},
+ ];
+ for(const tamper of changes){
+  const altered={...pair.request};tamper(altered);
+  // An attacker can recompute the short human code, but cannot create the PC's signature.
+  altered.confirmationCode=pairingConfirmationCode(altered);
+  await assert.rejects(issueOfflineGrantAndBundle({pairRequest:altered,confirmationCode:altered.confirmationCode,accessToken:'test',organizationId:ids.organizationId,cabinetId:'school-teacher',
+   entries:{'smartmaktab.profile.v1':'must-not-export'},grantPublicKey:keyPair().publicKey,config:{url:'https://example.supabase.co',publishableKey:'public'},fetchImpl:async()=>{calls++;return {ok:false,status:500,json:async()=>({})};}}));
+ }
+ const badCode={...pair.request,confirmationCode:'00000000'};
+ await assert.rejects(issueOfflineGrantAndBundle({pairRequest:badCode,confirmationCode:badCode.confirmationCode,accessToken:'test',organizationId:ids.organizationId,cabinetId:'school-teacher',
+  entries:{},grantPublicKey:keyPair().publicKey,config:{url:'https://example.supabase.co',publishableKey:'public'},fetchImpl:async()=>{calls++;}}));
+ assert.equal(calls,0,'tampering must be rejected before requesting or producing any grant/data bundle');
 });
 
 test('pairing stops before contacting Supabase when the PC code is not manually confirmed',async()=>{
