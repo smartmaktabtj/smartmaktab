@@ -716,6 +716,7 @@ export function setupCloudWorkspace(article, group, school) {
       const raw = safeReadKey(persistentStore, 'smartmaktab.profile.v1');
       const prof = raw ? (JSON.parse(raw) || {}) : {};
       if (client.session?.access_token && m) {
+        prof.userId = client.session.user?.id || '';
         prof.organizationId = selectedOrgId || prof.organizationId || '';
         prof.organizationName = m.organization_name || prof.organizationName || '';
         prof.verificationStatus = ctx?.is_super_admin ? 'verified' : (m.verification_status || 'unverified');
@@ -726,6 +727,7 @@ export function setupCloudWorkspace(article, group, school) {
         prof.canManageUsers = canManageUsers();
         if (ctx?.profile?.full_name && !prof.fullName) prof.fullName = ctx.profile.full_name;
       } else {
+        delete prof.userId;
         delete prof.verificationStatus;
         delete prof.aliyaEnabled;
         delete prof.isSuperAdmin;

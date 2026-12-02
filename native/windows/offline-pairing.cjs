@@ -3,7 +3,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { createPairingRequest, validatePairingRequest, verifyGrant, validateLocalTime } = require('./offline-authorization.cjs');
-const { decryptDataBundle, planMerge, resolveConflicts, collectScopedItems, MAX_DATA_BYTES } = require('./offline-data-transfer.cjs');
+const { decryptDataBundle, planMerge, resolveConflicts, isScopedItem, collectScopedItems, MAX_DATA_BYTES } = require('./offline-data-transfer.cjs');
 const { readSelection } = require('./offline-package-selection.cjs');
 const MAX_FILE = MAX_DATA_BYTES * 2 + 1024 * 1024;
 
@@ -16,6 +16,7 @@ function cabinetPath(cabinetId) {
 function createOfflinePairingController({ dialog, safeStorage, storeRoot, packageStoreRoot = storeRoot, packagePublicKey, grantPublicKey }) {
   const configured = Boolean(packagePublicKey && grantPublicKey && safeStorage?.isEncryptionAvailable?.());
   let dataWriteQueue = Promise.resolve();
+  let importQueue = Promise.resolve();
   const secureFile = name => path.join(storeRoot, name);
   function encryptRecord(value) {
     if (!safeStorage?.isEncryptionAvailable?.()) throw new Error('Windows secure storage unavailable');
@@ -57,7 +58,9 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
     const state = await readSecure('offline-authorization.v1.enc');
     const id = await identity();
     if (!state || !id) return null;
-    const grant = verifyGrant(state.grant, grantPublicKey, { now, expectedDeviceId: id.request.deviceId, expectedRequestId: id.request.requestId, expectedNonce: id.request.challengeNonce });
+    // After import, the signed grant is bound to the stable device identity, not
+    // the latest one-use pairing request saved for a future renewal.
+    const grant = verifyGrant(state.grant, grantPublicKey, { now, expectedDeviceId: id.request.deviceId });
     const lastSeen = Number(state.lastSeenMs);
     const safeNow = validateLocalTime(now, lastSeen, Date.parse(grant.expiresAt));
     if (persistClock && safeNow > lastSeen) await saveSecure('offline-authorization.v1.enc', { ...state, lastSeenMs: safeNow });
@@ -69,8 +72,8 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
     return data;
   }
   function scopedKey(key, value, grant) {
-    return collectScopedItems({ [key]: value }, { userId: grant.userId, organizationId: grant.organizationId, cabinetId: grant.cabinetId,
-      deviceId: grant.deviceId, grantId: grant.grantId }).length === 1;
+    return isScopedItem(key, value, { userId: grant.userId, organizationId: grant.organizationId, cabinetId: grant.cabinetId,
+      deviceId: grant.deviceId, grantId: grant.grantId });
   }
   async function getItem(key) {
     const access = await authorization(); if (!access) return null;
@@ -115,7 +118,7 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       return { status: 'request_saved', confirmationCode: fresh.request.confirmationCode, expiresAt: fresh.request.expiresAt };
     } catch { return { status: 'failed' }; }
   }
-  async function importGrant(win) {
+  async function performImportGrant(win) {
     if (!configured) return { status: 'not_configured' };
     try {
       const id = await identity();
@@ -130,11 +133,22 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       const signedAt = Date.parse(Buffer.from(envelope.payload || '', 'base64url').toString('utf8') && JSON.parse(Buffer.from(envelope.payload, 'base64url').toString('utf8')).issuedAt);
       validatePairingRequest(id.request, { now: signedAt });
       const grant = verifyGrant(envelope, grantPublicKey, { now, expectedDeviceId: id.request.deviceId, expectedRequestId: id.request.requestId, expectedNonce: id.request.challengeNonce });
+      const importedRequests = await readSecure('offline-imported-requests.v1.enc');
+      const consumed = Array.isArray(importedRequests) ? importedRequests : [];
+      if (consumed.includes(grant.requestId)) return { status: 'replayed' };
       const privatePublic = crypto.createPublicKey(crypto.createPrivateKey(id.devicePrivateKey)).export({ type: 'spki', format: 'der' });
       if (privatePublic.toString('base64') !== grant.devicePublicKey) throw new Error('PC identity key mismatch');
       const bundle = decryptDataBundle(dataEnvelope, id.request, grant, id.dataEncryptionPrivateKey, { now });
       const prior = await readSecure('offline-user-data.v1.enc');
       const sameScope = prior?.format === 'smartmaktab-offline-local-data-v1' && prior.userId === grant.userId && prior.organizationId === grant.organizationId && prior.cabinetId === grant.cabinetId;
+      const hasPriorAccount = prior?.format === 'smartmaktab-offline-local-data-v1' && typeof prior.userId === 'string';
+      if (hasPriorAccount && !sameScope) {
+        const choice = await dialog.showMessageBox(win, { type: 'warning', title: 'Иваз кардани ҳисоби офлайн',
+          message: 'Ин grant ба ҳисоби дигар тааллуқ дорад. Иваз кардани он маълумоти маҳаллии ҳисоби қаблиро нест мекунад.',
+          detail: 'Танҳо идома диҳед, агар ин гузаришро худатон дархост карда бошед.',
+          buttons: ['Бекор кардан', 'Иваз кардани ҳисоб ва нест кардани маълумоти пешина'], defaultId: 0, cancelId: 0 });
+        if (choice.response !== 1) return { status: 'account_switch_cancelled' };
+      }
       const existing = sameScope ? prior : null;
       const current = new Map(Array.isArray(existing?.items) ? existing.items.map(x => [x.key, x.value]) : []);
       const merge = planMerge(current, bundle);
@@ -148,12 +162,18 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       }
       const resolved = resolveConflicts(merge, choices);
       for (const item of resolved.updates) current.set(item.key, item.value);
-      const conflictArchive = [...(Array.isArray(existing?.conflictArchive) ? existing.conflictArchive : []), ...resolved.conflictArchive].slice(-1000);
+      const conflictArchive = [...(Array.isArray(existing?.conflictArchive) ? existing.conflictArchive : []), ...resolved.conflictArchive];
+      await saveSecure('offline-imported-requests.v1.enc', [...new Set([...consumed, grant.requestId])]);
       await saveSecure('offline-user-data.v1.enc', { format: 'smartmaktab-offline-local-data-v1', userId: grant.userId, organizationId: grant.organizationId,
         cabinetId: grant.cabinetId, items: [...current].map(([key,value]) => ({ key, value })), conflictArchive });
       await saveSecure('offline-authorization.v1.enc', { grant: envelope, lastSeenMs: now });
       return { status: 'authorized', expiresAt: grant.expiresAt, conflictCount: merge.conflicts.length };
     } catch { return { status: 'invalid_or_expired' }; }
+  }
+  function importGrant(win) {
+    const operation = importQueue.then(() => performImportGrant(win));
+    importQueue = operation.catch(() => {});
+    return operation;
   }
   async function context() {
     const access = await authorization();

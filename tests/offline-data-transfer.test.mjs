@@ -1,49 +1,79 @@
-import { test } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { createPairingRequest } from '../native/windows/offline-authorization.cjs';
-import { makeDataBundle, encryptDataBundle, decryptDataBundle, planMerge, resolveConflicts } from '../native/windows/offline-data-transfer.cjs';
-const ids = { userId: '10000000-0000-4000-8000-000000000001', organizationId: '20000000-0000-4000-8000-000000000001', grantId: '70000000-0000-4000-8000-000000000001' };
+import { collectScopedItems, makeDataBundle, encryptDataBundle, decryptDataBundle, planMerge, resolveConflicts } from '../native/windows/offline-data-transfer.cjs';
+const ids={userId:'10000000-0000-4000-8000-000000000001',organizationId:'20000000-0000-4000-8000-000000000001'};
+const matchingProfile=()=>JSON.stringify({userId:ids.userId,organizationId:ids.organizationId,fullName:'Teacher'});
 
-test('USB data bundle is encrypted to this PC and excludes cloud credentials and other schools/roles', () => {
-  const now = Date.parse('2026-12-01T12:00:00Z'), pair = createPairingRequest({ now });
-  const scope = { ...ids, cabinetId: 'school-teacher', deviceId: pair.request.deviceId };
-  const source = {
-    'smartmaktab.profile.v1': JSON.stringify({ fullName: 'Teacher' }),
-    [`smartmaktab.demo.teacher.v1.${ids.organizationId}`]: JSON.stringify({ classes: ['5A'] }),
-    [`smartmaktab.demo.director.v1.${ids.organizationId}`]: JSON.stringify({ private: true }),
-    'smartmaktab.demo.role-setup.v3.school-teacher': JSON.stringify({ school: ids.organizationId, fields: { class: '5A' } }),
-    'smartmaktab.demo.saved-setup.v3.school-teacher': JSON.stringify({ school: '30000000-0000-4000-8000-000000000001', fields: { class: '8B' } }),
-    'smartmaktab.cloud.session.v1': JSON.stringify({ access_token: 'MUST NOT EXPORT' }),
-    [`smartmaktab.license.v1.${ids.organizationId}`]: JSON.stringify({ expires_at: 'MUST NOT EXPORT' }),
-    'smartmaktab.demo.teacher-workplaces.v1': JSON.stringify(['other school']),
-    'smartmaktab.demo.workspace.v1': JSON.stringify({ primary: 'school-teacher' }),
+test('USB data bundle is encrypted to this PC and excludes cloud credentials and other schools/roles',()=>{
+  const now=Date.parse('2026-12-01T12:00:00Z'), pair=createPairingRequest({now});
+  const scope={...ids,cabinetId:'school-teacher',deviceId:pair.request.deviceId,grantId:'30000000-0000-4000-8000-000000000001'};
+  const source={
+    'smartmaktab.profile.v1':JSON.stringify({userId:ids.userId,organizationId:ids.organizationId,fullName:'Teacher',isSuperAdmin:true,canManageUsers:true,access_token:'should-not-transfer'}),
+    [`smartmaktab.demo.teacher.v1.${ids.organizationId}`]:JSON.stringify({classes:['5A']}),
+    [`smartmaktab.demo.teacher.v1.${ids.organizationId}.sensitive`]:JSON.stringify({nested:{refresh_token:'should-not-transfer'}}),
+    'smartmaktab.profile.v1.wrong-scope':JSON.stringify({userId:'30000000-0000-4000-8000-000000000001',organizationId:ids.organizationId,fullName:'Wrong user'}),
+    [`smartmaktab.demo.director.v1.${ids.organizationId}`]:JSON.stringify({private:true}),
+    'smartmaktab.demo.role-setup.v3.school-teacher':JSON.stringify({school:ids.organizationId,fields:{class:'5A'}}),
+    'smartmaktab.demo.saved-setup.v3.school-teacher':JSON.stringify({school:'30000000-0000-4000-8000-000000000001',fields:{class:'8B'}}),
+    'smartmaktab.cloud.session.v1':JSON.stringify({access_token:'MUST NOT EXPORT'}),
+    [`smartmaktab.license.v1.${ids.organizationId}`]:JSON.stringify({expires_at:'MUST NOT EXPORT'}),
+    'smartmaktab.demo.teacher-workplaces.v1':JSON.stringify(['other school']),
+    'smartmaktab.demo.workspace.v1':JSON.stringify({primary:'school-teacher'}),
+    'smartmaktab.demo.role-name.v2.school-teacher':'Private school label',
   };
-  const bundle = makeDataBundle(source, scope, new Date(now).toISOString());
-  assert.deepEqual(bundle.items.map(x => x.key), ['smartmaktab.demo.role-setup.v3.school-teacher', 'smartmaktab.demo.teacher.v1.' + ids.organizationId, 'smartmaktab.profile.v1']);
-  const encrypted = encryptDataBundle(bundle, pair.request, { now });
-  assert.doesNotMatch(JSON.stringify(encrypted), /MUST NOT EXPORT|\"fullName\":\"Teacher\"|\"classes\":\[\"5A\"\]/);
-  const grant = { ...scope, requestId: pair.request.requestId, devicePublicKey: pair.request.devicePublicKey,
-    dataEncryptionPublicKey: pair.request.dataEncryptionPublicKey, issuedAt: new Date(now).toISOString() };
-  const restored = decryptDataBundle(encrypted, pair.request, grant, pair.dataEncryptionPrivateKey, { now });
-  assert.deepEqual(restored.items, bundle.items);
-  assert.throws(() => decryptDataBundle(encrypted, pair.request, { ...grant, organizationId: '30000000-0000-4000-8000-000000000001' }, pair.dataEncryptionPrivateKey, { now }), /another account/);
-  const wrong = generateKeyPairSync('rsa', { modulusLength: 3072, publicExponent: 0x10001 });
-  assert.throws(() => decryptDataBundle(encrypted, pair.request, grant, wrong.privateKey.export({ type: 'pkcs8', format: 'pem' }), { now }));
+  const bundle=makeDataBundle(source,scope,new Date(now).toISOString());
+  assert.deepEqual(bundle.items.map(x=>x.key),['smartmaktab.demo.role-setup.v3.school-teacher','smartmaktab.demo.teacher.v1.'+ids.organizationId,'smartmaktab.profile.v1']);
+  const encrypted=encryptDataBundle(bundle,pair.request,{now});
+  assert.doesNotMatch(JSON.stringify(encrypted),/MUST NOT EXPORT|\"fullName\":\"Teacher\"|\"classes\":\[\"5A\"\]/);
+  const grant={...scope,requestId:pair.request.requestId,devicePublicKey:pair.request.devicePublicKey,dataEncryptionPublicKey:pair.request.dataEncryptionPublicKey,issuedAt:new Date(now).toISOString()};
+  const restored=decryptDataBundle(encrypted,pair.request,grant,pair.dataEncryptionPrivateKey,{now});
+  assert.deepEqual(restored.items,bundle.items);
+  const restoredProfile=JSON.parse(restored.items.find(item=>item.key==='smartmaktab.profile.v1').value);
+  assert.deepEqual(Object.keys(restoredProfile).sort(),['fullName','organizationId','userId']);
+  assert.equal(restored.items.some(item=>item.key.endsWith('.sensitive')||item.key.includes('role-name')),false);
+  assert.throws(()=>decryptDataBundle(encrypted,pair.request,{...grant,organizationId:'30000000-0000-4000-8000-000000000001'},pair.dataEncryptionPrivateKey,{now}),/another account/);
+  const wrong=generateKeyPairSync('rsa',{modulusLength:3072,publicExponent:0x10001});
+  assert.throws(()=>decryptDataBundle(encrypted,pair.request,grant,wrong.privateKey.export({type:'pkcs8',format:'pem'}),{now}));
 });
 
-test('merge records both conflicting values and requires an explicit per-item choice', () => {
-  const now = Date.parse('2026-12-01T12:00:00Z'), pair = createPairingRequest({ now });
-  const scope = { ...ids, cabinetId: 'school-teacher', deviceId: pair.request.deviceId };
-  const bundle = makeDataBundle({ [`smartmaktab.demo.teacher.v1.${ids.organizationId}`]: JSON.stringify({ onPhone: true }) }, scope, new Date(now).toISOString());
-  const key = bundle.items[0].key;
-  const plan = planMerge(new Map([[key, JSON.stringify({ onPC: true })]]), bundle);
-  assert.equal(plan.updates.length, 0);
-  assert.equal(plan.conflicts.length, 1);
-  assert.throws(() => resolveConflicts(plan, {}), /Choose which version/);
-  const result = resolveConflicts(plan, { [key]: 'incoming' });
-  assert.equal(result.updates[0].value, bundle.items[0].value);
-  assert.equal(result.conflictArchive[0].local, JSON.stringify({ onPC: true }));
-  assert.equal(result.conflictArchive[0].incoming, bundle.items[0].value);
-  assert.equal(result.conflictArchive[0].choice, 'incoming');
+test('required cabinet record families survive filtering while wrong-user profiles fail closed',()=>{
+ const deviceId='a'.repeat(64),grantId='30000000-0000-4000-8000-000000000001';
+ const cases=[
+  ['school-teacher',[`smartmaktab.demo.teacher.v1.${ids.organizationId}`]],
+  ['school-director',[`smartmaktab.demo.director.v1.${ids.organizationId}`,`smartmaktab.demo.director-plan.v1.${ids.organizationId}`,`smartmaktab.demo.director-personnel.v1.${ids.organizationId}`,`smartmaktab.demo.director-courses.v1.${ids.organizationId}`]],
+  ['school-library-head',[`smartmaktab.demo.library.v1.${ids.organizationId}`,`smartmaktab.demo.library-plan.v1.${ids.organizationId}`,`smartmaktab.demo.paper-loans.v1.${ids.organizationId}`]],
+  ['school-academic-deputy',[`smartmaktab.demo.ops-draft.v1.${ids.organizationId}.school-academic-deputy.plan`,`smartmaktab.demo.form-draft.v1.${ids.organizationId}.school-academic-deputy.form`]],
+ ];
+ for(const [cabinetId,keys] of cases){
+  const scope={...ids,cabinetId,deviceId,grantId};
+  const data={'smartmaktab.profile.v1':matchingProfile()};
+  for(const key of keys)data[key]=JSON.stringify({valid:true});
+  data[`smartmaktab.demo.teacher.v1.${ids.organizationId}`]=JSON.stringify({wrongRole:true});
+  const exported=collectScopedItems(data,scope).map(item=>item.key);
+  for(const key of keys)assert.ok(exported.includes(key),`${cabinetId} required data key ${key} retained`);
+  if(cabinetId!=='school-teacher')assert.equal(exported.includes(`smartmaktab.demo.teacher.v1.${ids.organizationId}`),false,'different cabinet data excluded');
+ }
+ const wrongProfile=JSON.stringify({userId:'30000000-0000-4000-8000-000000000001',organizationId:ids.organizationId,fullName:'Other account'});
+ assert.throws(()=>makeDataBundle({'smartmaktab.profile.v1':wrongProfile,[`smartmaktab.demo.teacher.v1.${ids.organizationId}`]:JSON.stringify({privateData:true})},
+  {...ids,cabinetId:'school-teacher',deviceId,grantId}),/matching user and school profile/);
+ const wrongSchool=JSON.stringify({userId:ids.userId,organizationId:'30000000-0000-4000-8000-000000000001',fullName:'Other school'});
+ assert.throws(()=>makeDataBundle({'smartmaktab.profile.v1':wrongSchool,[`smartmaktab.demo.teacher.v1.${ids.organizationId}`]:JSON.stringify({privateData:true})},
+  {...ids,cabinetId:'school-teacher',deviceId,grantId}),/matching user and school profile/);
+});
+
+test('merge records both conflicting values and requires an explicit per-item choice',()=>{
+ const now=Date.parse('2026-12-01T12:00:00Z'),pair=createPairingRequest({now});
+ const scope={...ids,cabinetId:'school-teacher',deviceId:pair.request.deviceId,grantId:'30000000-0000-4000-8000-000000000001'};
+ const bundle=makeDataBundle({'smartmaktab.profile.v1':matchingProfile(),[`smartmaktab.demo.teacher.v1.${ids.organizationId}`]:JSON.stringify({onPhone:true})},scope,new Date(now).toISOString());
+ const key=`smartmaktab.demo.teacher.v1.${ids.organizationId}`;
+ const plan=planMerge(new Map([[key,JSON.stringify({onPC:true})]]),bundle);
+ assert.equal(plan.updates.length,1,'profile can merge without replacing unrelated local data');
+ assert.equal(plan.conflicts.length,1);
+ assert.throws(()=>resolveConflicts(plan,{}),/Choose which version/);
+ const resolved=resolveConflicts(plan,{[key]:'incoming'});
+ assert.equal(resolved.updates.find(item=>item.key===key).value,JSON.stringify({onPhone:true}));
+ assert.equal(resolved.conflictArchive[0].local,JSON.stringify({onPC:true}));
+ assert.equal(resolved.conflictArchive[0].incoming,JSON.stringify({onPhone:true}));
 });

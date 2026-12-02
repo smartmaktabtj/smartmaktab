@@ -4,6 +4,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createPairingRequest, deviceFingerprint, pairingConfirmationCode, signGrant, verifyGrant } from '../native/windows/offline-authorization.cjs';
 import { decryptDataBundle } from '../native/windows/offline-data-transfer.cjs';
 import { issueOfflineGrantAndBundle, readOfflinePairRequest } from '../shared/offline-pairing.mjs';
+import { readFile } from 'node:fs/promises';
 
 const ids={userId:'10000000-0000-4000-8000-000000000001',organizationId:'20000000-0000-4000-8000-000000000001',membershipId:'90000000-0000-4000-8000-000000000001'};
 const keyPair=()=>generateKeyPairSync('ed25519',{privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
@@ -18,7 +19,7 @@ test('Android/browser validates a PC request, confirms its code, authenticates, 
  const serverGrant=signGrant(grantPayload,signer.privateKey);let requests=0;
  const result=await issueOfflineGrantAndBundle({pairRequest:parsed.request,confirmationCode:parsed.confirmationCode,accessToken:'test-access-token',organizationId:ids.organizationId,cabinetId:'school-teacher',
   grantPublicKey:signer.publicKey,config:{url:'https://example.supabase.co',publishableKey:'public'},entries:{
-   'smartmaktab.profile.v1':JSON.stringify({fullName:'Teacher'}),
+   'smartmaktab.profile.v1':JSON.stringify({userId:ids.userId,organizationId:ids.organizationId,fullName:'Teacher',isSuperAdmin:true,refresh_token:'must-not-transfer'}),
    [`smartmaktab.demo.teacher.v1.${ids.organizationId}`]:JSON.stringify({classes:['5A']}),
    [`smartmaktab.demo.director.v1.${ids.organizationId}`]:JSON.stringify({mustNotTransfer:true}),
    'smartmaktab.cloud.session.v1':JSON.stringify({access_token:'must-not-transfer'}),
@@ -56,6 +57,20 @@ test('pairing rejects a substituted encryption key and every altered protected P
  await assert.rejects(issueOfflineGrantAndBundle({pairRequest:badCode,confirmationCode:badCode.confirmationCode,accessToken:'test',organizationId:ids.organizationId,cabinetId:'school-teacher',
   entries:{},grantPublicKey:keyPair().publicKey,config:{url:'https://example.supabase.co',publishableKey:'public'},fetchImpl:async()=>{calls++;}}));
  assert.equal(calls,0,'tampering must be rejected before requesting or producing any grant/data bundle');
+});
+
+test('client cannot export cabinet records under a different local account profile and never contains a service-role credential',async()=>{
+ const pair=createPairingRequest(),signer=keyPair(),now=Date.now(),payload={format:'smartmaktab-offline-grant-v1',grantId:'70000000-0000-4000-8000-000000000002',
+  requestId:pair.request.requestId,challengeNonce:pair.request.challengeNonce,...ids,cabinetId:'school-teacher',primaryPosition:'school-teacher',deviceId:pair.request.deviceId,
+  devicePublicKey:pair.request.devicePublicKey,dataEncryptionPublicKey:pair.request.dataEncryptionPublicKey,issuedAt:new Date(now).toISOString(),expiresAt:new Date(now+5*60_000).toISOString(),subscriptionStatus:'active'};
+ let calls=0;
+ await assert.rejects(issueOfflineGrantAndBundle({pairRequest:pair.request,confirmationCode:pair.request.confirmationCode,accessToken:'test',organizationId:ids.organizationId,cabinetId:'school-teacher',
+  entries:{'smartmaktab.profile.v1':JSON.stringify({userId:'30000000-0000-4000-8000-000000000001',organizationId:ids.organizationId}),
+   [`smartmaktab.demo.teacher.v1.${ids.organizationId}`]:JSON.stringify({privateData:'belongs-to-someone-else'})},
+  grantPublicKey:signer.publicKey,config:{url:'https://example.supabase.co',publishableKey:'public'},fetchImpl:async()=>{calls++;return {ok:true,status:200,json:async()=>({grant:signGrant(payload,signer.privateKey)})};}}),/Профили корбар ва мактаб мувофиқат намекунад/);
+ assert.equal(calls,1); // server grants are idempotently recoverable, but no mismatched data file is produced
+ const clientSource=await readFile(new URL('../shared/offline-pairing.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(clientSource,/SUPABASE_SERVICE_ROLE_KEY|service_role/);
 });
 
 test('pairing stops before contacting Supabase when the PC code is not manually confirmed',async()=>{

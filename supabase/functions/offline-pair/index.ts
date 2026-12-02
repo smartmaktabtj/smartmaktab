@@ -1,6 +1,7 @@
 import { validateOfflinePairRequest } from '../../../shared/offline-pair-request.mjs';
+import { assertOfflineDeviceClaim, assertOfflineMemberScope, assertPersonalOfflineSubscription, resolveOfflineReplayGrant } from '../../../shared/offline-grant-policy.mjs';
 // Authenticated, one-device offline enrolment. Uses existing membership,
-// personal-subscription and device-claim RPCs; no schema/service-role change.
+// personal-subscription and device-claim RPCs plus a private service-role replay guard.
 import { createClient } from 'npm:@supabase/supabase-js@2.100.1';
 
 const ORIGIN = 'https://smartmaktabtj.github.io';
@@ -20,6 +21,27 @@ async function sha256(bytes: Uint8Array) { return new Uint8Array(await crypto.su
 function canonical(payload: Record<string, unknown>) {
   const fields = ['format','grantId','requestId','challengeNonce','userId','organizationId','membershipId','cabinetId','primaryPosition','deviceId','devicePublicKey','dataEncryptionPublicKey','issuedAt','expiresAt','subscriptionStatus'];
   return new TextEncoder().encode(JSON.stringify(Object.fromEntries(fields.map(k => [k, payload[k]]))));
+}
+async function verifySignedGrant(envelope: unknown) {
+  const candidate = envelope as Record<string, unknown>;
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate) || Object.keys(candidate).sort().join(',') !== 'format,keyId,payload,signature' ||
+      candidate.format !== GRANT_FORMAT || typeof candidate.keyId !== 'string' || !SHA256.test(candidate.keyId) ||
+      typeof candidate.payload !== 'string' || !/^[A-Za-z0-9_-]+$/.test(candidate.payload) || typeof candidate.signature !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(candidate.signature)) throw new Error('request_replay_guard_unavailable');
+  const publicEncoded = Deno.env.get('OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64') || '';
+  if (!publicEncoded) throw new Error('signing_not_configured');
+  const publicDer = unb64(publicEncoded);
+  const publicKey = await crypto.subtle.importKey('spki', publicDer, { name: 'Ed25519' }, false, ['verify']);
+  const expectedKeyId = [...await sha256(publicDer)].map(x => x.toString(16).padStart(2,'0')).join('');
+  if (candidate.keyId !== expectedKeyId) throw new Error('request_replay_guard_unavailable');
+  const encodedPayload = candidate.payload.replace(/-/g, '+').replace(/_/g, '/');
+  const payloadBytes = unb64(encodedPayload + '='.repeat((4 - encodedPayload.length % 4) % 4));
+  const payload = JSON.parse(new TextDecoder().decode(payloadBytes)) as Record<string, unknown>;
+  const canonicalBytes = canonical(payload);
+  if (canonicalBytes.length !== payloadBytes.length || canonicalBytes.some((v, i) => v !== payloadBytes[i])) throw new Error('request_replay_guard_unavailable');
+  const signature = unb64(candidate.signature);
+  const signed = new Uint8Array(DOMAIN.length + 32); signed.set(DOMAIN); signed.set(await sha256(payloadBytes), DOMAIN.length);
+  if (signature.length !== 64 || !await crypto.subtle.verify('Ed25519', publicKey, signature, signed)) throw new Error('request_replay_guard_unavailable');
+  return payload;
 }
 async function sign(payload: Record<string, unknown>) {
   const privateEncoded = Deno.env.get('OFFLINE_GRANT_SIGNING_PRIVATE_KEY_BASE64') || '';
@@ -75,24 +97,22 @@ Deno.serve(async req => {
     if (authError || !authData.user?.id) return json(401, { error: 'invalid_session' });
     const userId = authData.user.id;
     const { data: ctx, error: ctxError } = await client.rpc('get_my_workspace_context');
-    if (ctxError || !ctx || ctx.user_id !== userId || ctx.is_super_admin === true || ctx.is_admin_manager === true) return json(403, { error: 'school_account_required' });
-    const membership = (Array.isArray(ctx.memberships) ? ctx.memberships : []).find((m: Record<string, unknown>) => m.organization_id === orgId);
-    if (!membership || membership.kind !== 'school' || membership.account_active !== true || membership.verification_status !== 'verified') return json(403, { error: 'verified_school_membership_required' });
-    const positions = [membership.primary_position, ...(Array.isArray(membership.extra_positions) ? membership.extra_positions : [])].filter((x): x is string => typeof x === 'string');
-    if (!membership.primary_position || !positions.includes(cabinetId)) return json(403, { error: 'position_not_allowed' });
+    if (ctxError || !ctx) return json(403, { error: 'school_account_required' });
+    let membership: Record<string, any>;
+    try { membership = assertOfflineMemberScope({ userId, context: ctx, organizationId: orgId, cabinetId }); }
+    catch (error) { return json(403, { error: (error as Error).message }); }
     const { data: license, error: licenseError } = await client.rpc('get_license_status', { p_org_id: orgId });
-    if (licenseError || !license || license.strict_personal !== true || license.configured !== true || license.organization_id !== orgId ||
-        license.access_allowed !== true || license.test_locked === true || !['active','trial'].includes(license.effective_status) ||
-        typeof license.expires_at !== 'string' || !Number.isFinite(Date.parse(license.expires_at)) || Date.now() >= Date.parse(license.expires_at)) return json(403, { error: 'personal_subscription_required' });
-    const { data: claim, error: claimError } = await client.rpc('claim_device_session', { p_org_id: orgId, p_device_id: pair.deviceId,
-      p_device_label: pair.deviceLabel, p_cabinet_id: cabinetId, p_device_kind: 'desktop' });
-    if (claimError || !claim || claim.allowed !== true || claim.verification_status && claim.verification_status !== 'verified') return json(403, { error: claim?.reason || 'device_claim_denied' });
+    if (licenseError) return json(403, { error: 'personal_subscription_required' });
+    let subscription: { expiresAtMs: number; subscriptionStatus: string };
+    try { subscription = assertPersonalOfflineSubscription(license, orgId, Date.now()); }
+    catch (error) {
+      const reason = (error as Error).message;
+      return json(403, { error: reason === 'personal_subscription_expired' ? reason : 'personal_subscription_required' });
+    }
     // Normalize the database timestamp to the nearest representable millisecond.
     // Date parsing truncates sub-millisecond precision, so this can never extend
     // access beyond the exact PostgreSQL subscription end.
-    const expiresAtMs = Date.parse(license.expires_at);
-    if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) return json(403, { error: 'personal_subscription_expired' });
-    const expiresAt = new Date(expiresAtMs).toISOString();
+    const expiresAt = new Date(subscription.expiresAtMs).toISOString();
     const payload = {
       format: GRANT_FORMAT, grantId: crypto.randomUUID(), requestId: pair.requestId, challengeNonce: pair.challengeNonce,
       userId, organizationId: orgId, membershipId: membership.membership_id, cabinetId,
@@ -102,10 +122,37 @@ Deno.serve(async req => {
     };
     if (typeof payload.membershipId !== 'string' || !UUID.test(payload.membershipId)) return json(403, { error: 'membership_invalid' });
     const signedGrant = await sign(payload);
-    return json(200, { grant: signedGrant, personalExpiresAt: expiresAt, serverNow: new Date().toISOString(), deviceKind: 'desktop' });
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    if (!serviceRoleKey) return json(503, { error: 'offline_pairing_unavailable' });
+    const { data: claim, error: claimError } = await client.rpc('claim_device_session', { p_org_id: orgId, p_device_id: pair.deviceId,
+      p_device_label: pair.deviceLabel, p_cabinet_id: cabinetId, p_device_kind: 'desktop' });
+    if (claimError) return json(403, { error: 'device_claim_denied' });
+    try { assertOfflineDeviceClaim(claim); }
+    catch (error) { return json(403, { error: (error as Error).message }); }
+    // Reserve the signed PC request exactly once using a private service-role RPC.
+    // The bearer token and this key are never included in the grant or USB files.
+    const serviceClient = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    const { data: replayResult, error: consumeError } = await serviceClient.rpc('consume_offline_pair_request', {
+      p_request_id: pair.requestId, p_device_id: pair.deviceId, p_user_id: userId, p_organization_id: orgId,
+      p_expires_at: pair.expiresAt, p_grant_envelope: signedGrant,
+    });
+    const recoveredGrant = resolveOfflineReplayGrant(replayResult, consumeError);
+    if (!recoveredGrant) return json(409, { error: 'pair_request_already_used' });
+    let recoveredClaims: Record<string, unknown>;
+    try { recoveredClaims = await verifySignedGrant(recoveredGrant); }
+    catch { throw new Error('request_replay_guard_unavailable'); }
+    if (recoveredClaims.requestId !== pair.requestId || recoveredClaims.challengeNonce !== pair.challengeNonce || recoveredClaims.userId !== userId ||
+        recoveredClaims.organizationId !== orgId || recoveredClaims.cabinetId !== cabinetId || recoveredClaims.deviceId !== pair.deviceId ||
+        recoveredClaims.devicePublicKey !== b64(pair.publicDer) || recoveredClaims.dataEncryptionPublicKey !== b64(pair.encryptionDer) || typeof recoveredClaims.expiresAt !== 'string') {
+      throw new Error('request_replay_guard_unavailable');
+    }
+    const recoveredExpiry = Date.parse(recoveredClaims.expiresAt);
+    if (!Number.isFinite(recoveredExpiry) || new Date(recoveredExpiry).toISOString() !== recoveredClaims.expiresAt) throw new Error('request_replay_guard_unavailable');
+    if (Date.now() >= recoveredExpiry) return json(409, { error: 'pair_request_already_used' });
+    return json(200, { grant: recoveredGrant, personalExpiresAt: recoveredClaims.expiresAt, serverNow: new Date().toISOString(), deviceKind: 'desktop' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'internal_error';
-    const status = ['signing_not_configured','signing_key_mismatch'].includes(message) ? 503 : 500;
+    const status = ['signing_not_configured','signing_key_mismatch','request_replay_guard_unavailable'].includes(message) ? 503 : 500;
     return json(status, { error: status === 503 ? 'offline_pairing_unavailable' : 'pairing_failed' });
   }
 });

@@ -42,7 +42,7 @@ def assemble():
     modes={'school-director':'cabinets/school/director.mjs','school-teacher':'cabinets/school/teacher.mjs','school-library-head':'cabinets/school/library-head.mjs'}
     paths={row['path']:modes.get(row['id'],'shared/cabinets.mjs') for row in REGISTRY}
     bundles={}
-    for entry in set(paths.values()):
+    for entry in dict.fromkeys(paths.values()):
         js=subprocess.check_output(['node',str(ROOT/'scripts/bundle-inline.cjs'),str(ROOT/entry)],encoding='utf8')
         assert '</script' not in js.lower()
         bundles[entry]=js
