@@ -25,7 +25,8 @@
     "test:scoped-store:browser": "node --test tests/scoped-store.browser.mjs",
     "test:rollback:browser": "node --test tests/rollback.browser.mjs",
     "test:offline-truth:browser": "node --test tests/offline-cabinet-truth.browser.mjs",
-    "test:local-docs-restart:browser": "node --test tests/local-docs-restart.browser.mjs"
+    "test:local-docs-restart:browser": "node --test tests/local-docs-restart.browser.mjs",
+    "test:local-docs-sync:browser": "node --test tests/local-docs-sync.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.100.1",

@@ -8,6 +8,8 @@ import {
 } from './doc-template-engine.mjs';
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
 import { createLocalDocs } from './local-docs.mjs';
+import { createLocalDocsSync } from './local-docs-sync.mjs';
+import { createPhoneTransfer } from './pc-to-phone.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
 
@@ -173,6 +175,12 @@ const SIDEBAR_CSS = `
 .sm-doc-local-head{display:flex;justify-content:flex-end;padding:4px 0 8px}
 .sm-doc-local-new{border:1px solid var(--sm-border,#ced9d2);background:#0f766e;color:#fff;border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer}
 .sm-doc-local-new.ghost{background:#fff;color:#0f766e;margin-right:6px}
+.sm-doc-local-sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--sm-border,#e3e9e5)}
+.sm-doc-local-new.sync{background:#0b5d57}
+.sm-doc-local-new.sync:disabled{background:#e6ebe8;color:#7b8a83;border-color:#dbe3df;cursor:not-allowed}
+.sm-doc-local-sync-note{margin:0;font-size:11.5px;line-height:1.35;color:#5b6b64}
+.sm-doc-local-sync-note[data-state="no-session"]{color:#8a5a1c}
+.sm-doc-local-sync-note[data-state="pending"]{color:#0f766e}
 .sm-doc-local-folders{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}
 .sm-doc-local-folder{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--sm-border,#ced9d2);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;max-width:100%}
 .sm-doc-local-folder b{color:#0f766e}
@@ -283,6 +291,20 @@ function getTexts(lang = 'tg') {
       localConflictNote: 'Обе версии сохранены на этом компьютере. Ничего не перезаписано.',
       localPending: 'не отправлено: ',
       localOnly: 'только на этом компьютере',
+      localSyncSend: 'Отправить в систему',
+      localSyncSending: 'Отправляю…',
+      localSyncDone: 'Всё отправлено. Копия есть в системе.',
+      localSyncPending: 'осталось отправить: ',
+      localSyncConflictCount: 'нужно выбрать версию: ',
+      localSyncFailed: 'не удалось отправить: ',
+      localSyncSignIn: 'Отправка станет доступна после входа в аккаунт. Документы остаются на компьютере.',
+      localSyncOffline: 'Нет связи. Документы сохранены и будут отправлены при подключении.',
+      localPhoneSend: 'Передать на телефон',
+      localPhoneHint: 'Файл для телефона. С телефона документ уйдёт в систему.',
+      localPhoneEmpty: 'Передавать пока нечего: все документы уже в системе.',
+      localPhoneReady: 'Файл сохранён. Передайте его на телефон — оттуда документ уйдёт в систему.',
+      localPhoneFailed: 'Не удалось создать файл: ',
+      localDeleteConflict: 'В системе есть более новая версия этого документа. Удаление отменено — сначала откройте документ и выберите нужную версию.',
     };
   }
   return {
@@ -341,6 +363,20 @@ function getTexts(lang = 'tg') {
     localConflictNote: 'Ҳар ду нусха дар ин компютер нигоҳ дошта шуданд. Ҳеҷ чиз аз нав навишта нашуд.',
     localPending: 'фиристода нашуда: ',
     localOnly: 'танҳо дар ин компютер',
+    localSyncSend: 'Ба система фиристодан',
+    localSyncSending: 'Мефиристам…',
+    localSyncDone: 'Ҳама фиристода шуд. Нусха дар система ҳаст.',
+    localSyncPending: 'боқӣ мондааст фиристодан: ',
+    localSyncConflictCount: 'нусха интихоб кардан лозим: ',
+    localSyncFailed: 'фиристода нашуд: ',
+    localSyncSignIn: 'Фиристодан баъди ба аккаунт даромадан дастрас мешавад. Ҳуҷҷатҳо дар компютер мемонанд.',
+    localSyncOffline: 'Алоқа нест. Ҳуҷҷатҳо захира шудаанд ва ҳангоми пайваст шудан фиристода мешаванд.',
+    localPhoneSend: 'Ба телефон додан',
+    localPhoneHint: 'Файл барои телефон. Аз телефон ҳуҷҷат ба система меравад.',
+    localPhoneEmpty: 'Ҳоло доданӣ нест: ҳамаи ҳуҷҷатҳо дар система ҳастанд.',
+    localPhoneReady: 'Файл захира шуд. Онро ба телефон диҳед — аз он ҷо ҳуҷҷат ба система меравад.',
+    localPhoneFailed: 'Файл сохта нашуд: ',
+    localDeleteConflict: 'Дар система нусхаи навтари ин ҳуҷҷат ҳаст. Нест кардан бекор шуд — аввал ҳуҷҷатро кушоед ва нусхаи лозимиро интихоб кунед.',
   };
 }
 
@@ -400,6 +436,31 @@ export function setupDocumentSidebar({
     }
     return localDocs;
   }
+  // Sending to the account. The client is created once the scope and a session are known; it
+  // is null when there is nothing to send with, and the interface then says so instead of
+  // pretending the documents are on their way.
+  let localSync = null;
+  let localSyncNote = '';
+  function getLocalSync() {
+    const docs = getLocalDocs();
+    if (!docs) return null;
+    const { client, hasSession } = getCloudSessionAndClient();
+    if (!hasSession) return null;
+    if (localSync && localSync.client === client) return localSync.sync;
+    const sync = createLocalDocsSync({
+      docs,
+      storage: {
+        getItem: key => persistentStore?.getItem?.(key) ?? null,
+        setItem: (key, value) => persistentStore?.setItem?.(key, value),
+        removeItem: key => persistentStore?.removeItem?.(key),
+      },
+      scope: docs.scope,
+      rpc: (fnName, params) => client.rpc(fnName, params),
+    });
+    localSync = { client, sync };
+    return sync;
+  }
+
   const openCategoryState = new Map(Object.entries(savedOpenCats?.[cabinetId] || {}));
   const openSubcategoryState = new Map();
 
@@ -1290,8 +1351,9 @@ export function setupDocumentSidebar({
       onSave: async ({ html, title }) => {
         const result = docs.saveDocument({ documentId: doc.id, html, title: title || doc.title });
         if (!result.ok) throw new Error(localSaveError(lang, result.reason));
-        refreshLocalQueue();
-        render();
+        // A save can happen with the sidebar hidden behind the editor, so redrawing the pane is
+        // not enough: the tab has to be told that what is waiting to be sent has changed.
+        afterLocalChange();
         return { local: true, revision: result.document?.revision ?? doc.revision, quota: null };
       },
       onReset: () => {
@@ -1323,7 +1385,7 @@ export function setupDocumentSidebar({
     });
     if (!name || !name.trim()) return;
     const created = docs.createDocument({ title: name.trim(), folderId: activeLocalFolder, html: '<p><br></p>' });
-    if (created.ok) refreshLocalQueue();
+    if (created.ok) afterLocalChange();
     if (!created.ok) {
       await smAlert({ title: t.errorTitle, message: localSaveError(lang, created.reason) });
       return;
@@ -1355,46 +1417,202 @@ export function setupDocumentSidebar({
     if (!docs) return;
     const ok = await smConfirm({ title: t.localDelete, message: t.localDeleteConfirm, confirmLabel: t.localDelete, cancelLabel: t.cancel, danger: true });
     if (!ok) return;
+    const sync = getLocalSync();
+    const doc = docs.documents().find(item => item.id === documentId);
+    // A document that already exists in the account is deleted there too, and only then here:
+    // if the server holds a newer version the deletion is refused instead of destroying it.
+    if (sync && doc?.remoteId) {
+      const remote = await sync.deleteEverywhere(documentId);
+      if (!remote.ok) {
+        await smAlert({ title: t.errorTitle, message: remote.status === 'conflict' ? t.localDeleteConflict : localSaveError(lang, remote.reason || remote.status) });
+        return;
+      }
+      refreshLocalQueue();
+      render();
+      return;
+    }
     const result = docs.deleteDocument(documentId);
     if (!result.ok) { await smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason) }); return; }
     refreshLocalQueue();
     render();
   }
 
-  // The queue is written next to the documents, from the plan: it lists what still has to go
-  // to the cloud. It never sends anything by itself.
+  // The queue is derived from the documents themselves, so it is rebuilt on every change and
+  // cannot drift from them. Writing it down keeps "not sent" visible after a restart; a queue
+  // that cannot be written does not make a save fail, because the documents are already on the
+  // computer and the plan can be rebuilt at any time.
+  // Every local change goes through here: the queue is rebuilt, and the "not sent" counter is
+  // refreshed where it is shown. The sidebar may be closed at that moment, so the counter is
+  // updated directly when it exists and the pane is re-rendered for when it is opened again.
+  function afterLocalChange() {
+    refreshLocalQueue();
+    const docs = getLocalDocs();
+    const lang = getLang();
+    if (!docs) return;
+    try {
+      const pending = localSyncState().pending;
+      const button = document.getElementById('smLocalSyncSend');
+      if (button) {
+        button.dataset.pending = String(pending);
+        button.disabled = pending === 0;
+        button.textContent = pending > 0 ? `${getTexts(lang).localSyncSend} (${pending})` : getTexts(lang).localSyncSend;
+      }
+      const note = document.getElementById('smLocalSyncNote');
+      if (note && !localSyncNote) {
+        note.textContent = sync ? `${getTexts(lang).localPending}${pending}` : getTexts(lang).localSyncSignIn;
+        note.dataset.state = sync ? 'pending' : 'no-session';
+      }
+    } catch {}
+    render();
+  }
+
   function refreshLocalQueue() {
     const docs = getLocalDocs();
     if (!docs) return;
     try {
       const plan = docs.planSync();
       docs.setQueue(plan.upload.map(item => ({ documentId: item.documentId, title: item.title, reason: item.reason, addedAt: new Date().toISOString() })));
-    } catch {
-      // A queue that cannot be written does not make the document save fail: the document
-      // itself is already on the computer, and the plan can be rebuilt at any time.
-    }
+    } catch {}
   }
 
-  function resolveLocalConflict(documentId, choice) {
+  // Carrying documents to a phone. The file is written here and moved by the person; the PC
+  // never sends it anywhere. Only what the phone answers afterwards can mark a document as sent,
+  // so this button says "file ready", never "sent".
+  function sendToPhone() {
     const docs = getLocalDocs();
     const lang = getLang();
+    const t = getTexts(lang);
+    if (!docs) return { ok: false, status: 'no_scope' };
+    let transfer;
+    try {
+      transfer = createPhoneTransfer({
+        storage: {
+          getItem: key => persistentStore?.getItem?.(key) ?? null,
+          setItem: (key, value) => persistentStore?.setItem?.(key, value),
+          removeItem: key => persistentStore?.removeItem?.(key),
+        },
+        scope: docs.scope,
+      });
+    } catch (error) {
+      localSyncNote = `${t.localPhoneFailed}${error?.message || ''}`;
+      render();
+      return { ok: false, status: 'unavailable' };
+    }
+    const built = transfer.build({ deviceLabel: 'Windows' });
+    if (!built.ok) {
+      localSyncNote = built.reason === 'nothing_to_export' ? t.localPhoneEmpty : `${t.localPhoneFailed}${built.reason}`;
+      render();
+      return built;
+    }
+    // The file is offered as a download; where the browser cannot save it, the text is shown in
+    // a dialog so the person can still copy it out instead of losing the work.
+    try {
+      const blob = new Blob([built.bytes], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = built.fileName;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (error) {
+      localSyncNote = `${t.localPhoneFailed}${error?.message || ''}`;
+      render();
+      return { ok: false, status: 'download_failed' };
+    }
+    localSyncNote = t.localPhoneReady;
+    render();
+    return { ok: true, status: 'file_ready', documents: built.documents, digest: built.digest, fileName: built.fileName };
+  }
+
+  // Sending is an explicit action: a person presses "send", or the cabinet calls it after the
+  // network comes back. Whatever the answer, the interface is re-rendered from the store, so it
+  // shows what really happened — sent, refused, or still waiting.
+  async function sendLocalDocuments() {
+    const docs = getLocalDocs();
+    const lang = getLang();
+    const t = getTexts(lang);
+    if (!docs) return { ok: false, status: 'no_scope' };
+    const sync = getLocalSync();
+    if (!sync) {
+      localSyncNote = t.localSyncSignIn;
+      render();
+      return { ok: false, status: 'no_session' };
+    }
+    localSyncNote = t.localSyncSending;
+    render();
+    let result;
+    try {
+      result = await sync.sendPending();
+    } catch (error) {
+      localSyncNote = `${t.localSyncFailed}${error?.message || ''}`;
+      render();
+      return { ok: false, status: 'error', reason: error?.message || 'error' };
+    }
+    const state = sync.status();
+    localSyncNote = state.pending === 0 && state.conflicts === 0
+      ? t.localSyncDone
+      : `${t.localSyncPending}${state.pending}${state.conflicts ? ` · ${t.localSyncConflictCount}${state.conflicts}` : ''}${state.lastError ? ` · ${t.localSyncFailed}${state.lastError}` : ''}`;
+    refreshLocalQueue();
+    render();
+    return result;
+  }
+
+  async function resolveLocalConflict(documentId, choice) {
+    const docs = getLocalDocs();
+    const lang = getLang();
+    const t = getTexts(lang);
     if (!docs) return;
+    const sync = getLocalSync();
+    // With an account, the choice is recorded on the server as well, and the version the person
+    // kept still has to be sent. Offline, the choice is kept here and the text stays queued.
+    if (sync) {
+      const result = await sync.resolveConflict({ documentId, choice });
+      if (!result.ok && result.status === 'network_error') {
+        localSyncNote = `${t.localSyncFailed}${result.reason || ''}`;
+        render();
+        return;
+      }
+      if (!result.ok) { void smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason || result.status) }); return; }
+      localSyncNote = result.status === 'kept_server' ? t.localSyncDone : t.localSyncPending + (sync.status().pending || 0);
+      refreshLocalQueue();
+      render();
+      return;
+    }
     const result = docs.resolveConflict({ documentId, choice });
-    if (!result.ok) { void smAlert({ title: getTexts(lang).errorTitle, message: localSaveError(lang, result.reason) }); return; }
+    if (!result.ok) { void smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason) }); return; }
     render();
   }
 
   // What still has to go to the cloud, counted from the local store only. Nothing is sent
   // here: the plan is a statement, not an action.
-  function localPendingCount() {
+  // What the pane counts as waiting. It is the same list the sender uses, so the counter and
+  // the button can never disagree: a document the account never had, or one whose text changed
+  // since the account last acknowledged it. A document with an unresolved conflict is counted
+  // separately — it is not sent until a person chooses, so it must not inflate the queue.
+  function localSyncState() {
     const docs = getLocalDocs();
-    if (!docs) return 0;
+    if (!docs) return { pending: 0, conflicts: 0 };
     try {
-      const plan = docs.planSync();
-      return plan.upload.length;
+      const sync = getLocalSync();
+      if (sync) return sync.status();
+      const state = docs.read();
+      if (!state.ok) return { pending: 0, conflicts: 0 };
+      const documents = state.store.documents;
+      const conflicts = documents.filter(doc => doc.conflict && !doc.conflict.resolvedAt).length;
+      const pending = documents
+        .filter(doc => !(doc.conflict && !doc.conflict.resolvedAt))
+        .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash).length;
+      return { pending, conflicts };
     } catch {
-      return 0;
+      return { pending: 0, conflicts: 0 };
     }
+  }
+
+  function localPendingCount() {
+    return localSyncState().pending;
   }
 
   function renderLocalPane(host, t, lang) {
@@ -1435,6 +1653,50 @@ export function setupDocumentSidebar({
     newFolder.addEventListener('click', () => { void createLocalFolder(); });
     head.append(newFolder, newDoc);
     host.appendChild(head);
+
+    // Sending to the account. The button states the truth: what is waiting, and what the last
+    // attempt returned. With no session it explains why nothing can be sent yet, and the
+    // documents are still saved here.
+    const syncState = localSyncState();
+    const waiting = syncState.pending;
+    const syncBar = document.createElement('div');
+    syncBar.className = 'sm-doc-local-sync';
+    syncBar.id = 'smLocalSyncBar';
+    const send = document.createElement('button');
+    send.type = 'button';
+    send.className = 'sm-doc-local-new sync';
+    send.id = 'smLocalSyncSend';
+    send.dataset.pending = String(waiting);
+    send.textContent = waiting > 0 ? `${t.localSyncSend} (${waiting})` : t.localSyncSend;
+    send.disabled = waiting === 0 || !getLocalSync();
+    send.addEventListener('click', () => { void sendLocalDocuments(); });
+    syncBar.appendChild(send);
+    // PC → phone: offered only when there is something a phone could carry, and it says what it
+    // does — the PC writes a file, the phone is what sends it on.
+    const localState = docs.read();
+    const phoneDocs = localState.ok
+      ? localState.store.documents.filter(doc => !doc.remoteId && !(doc.conflict && !doc.conflict.resolvedAt)).length
+      : 0;
+    if (phoneDocs > 0) {
+      const phone = document.createElement('button');
+      phone.type = 'button';
+      phone.className = 'sm-doc-local-new ghost';
+      phone.id = 'smLocalPhoneSend';
+      phone.title = t.localPhoneHint;
+      phone.textContent = `${t.localPhoneSend} (${phoneDocs})`;
+      phone.addEventListener('click', () => { sendToPhone(); });
+      syncBar.appendChild(phone);
+    }
+    if (localSyncNote || waiting > 0) {
+      const note = document.createElement('p');
+      note.className = 'sm-doc-local-sync-note';
+      note.id = 'smLocalSyncNote';
+      // Without a session the reason is said plainly instead of leaving a dead button.
+      note.textContent = localSyncNote || (getLocalSync() ? `${t.localPending}${waiting}` : t.localSyncSignIn);
+      note.dataset.state = getLocalSync() ? (localSyncNote ? 'info' : 'pending') : 'no-session';
+      syncBar.appendChild(note);
+    }
+    host.appendChild(syncBar);
 
     const folders = docs.folders();
     if (folders.length) {

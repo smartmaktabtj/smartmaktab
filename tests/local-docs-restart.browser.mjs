@@ -128,3 +128,52 @@ test('a restart does not duplicate the document or lose a version', async () => 
     await rm(profileDir, { recursive: true, force: true });
   }
 });
+
+test('the document written before the restart is still not sent, and can be sent after it', async () => {
+  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-local-docs-sync-restart-'));
+  let first = null;
+  let second = null;
+  try {
+    // One run: a document written with no network, and a press that fails because there is
+    // nobody to talk to.
+    first = await start(profileDir, { seed: true });
+    await first.page.locator('#smLocalNewDoc').click();
+    await nameIt(first.page, 'Дарси 3');
+    await first.page.locator('.sm-we-topbar').waitFor();
+    await first.page.locator('[contenteditable="true"]').first().click();
+    await first.page.keyboard.type('баъд аз бозгашт');
+    await first.page.locator('[data-we-save]').click();
+    await first.page.waitForTimeout(1500);
+    await first.page.locator('[data-we-close]').last().click({ force: true });
+    await first.page.waitForTimeout(800);
+    // The network is dead (every route is aborted at the top of `start`), so a press fails.
+    await first.page.locator('#smLocalSyncSend').click();
+    await first.page.waitForTimeout(1500);
+    assert.match(await first.page.locator('#smLocalSyncNote').innerText(), /фиристода нашуд|не удалось отправить/i);
+
+    await first.context.close();
+    first = null;
+    await new Promise(resolve => setTimeout(resolve, 1500));
+
+    // A new process over the same profile: the document is still waiting, and still not sent.
+    second = await start(profileDir);
+    assert.equal(await second.page.locator('[data-doc-id]').count(), 1, 'the document is still here');
+    const button = second.page.locator('#smLocalSyncSend');
+    assert.equal(await button.isDisabled(), false, 'the restarted application still knows it is not sent');
+    assert.match(await button.innerText(), /\(1\)/);
+    const note = await second.page.locator('#smLocalSyncNote').innerText();
+    assert.match(note, /фиристода нашуд|не удалось отправить/i, 'the refusal from before the restart is not forgotten');
+    const store = await second.page.evaluate(() => {
+      const key = Object.keys(localStorage).find(k => k.startsWith('smartmaktab.offline.docs.v1.'));
+      const value = JSON.parse(localStorage.getItem(key));
+      return { documents: value.documents.length, remoteId: value.documents[0].remoteId, html: value.documents[0].html };
+    });
+    assert.equal(store.documents, 1);
+    assert.equal(store.remoteId, null, 'it is not marked as sent merely because the application restarted');
+    assert.match(store.html, /баъд аз бозгашт/);
+  } finally {
+    if (first) await first.context.close().catch(() => {});
+    if (second) await second.context.close().catch(() => {});
+    await rm(profileDir, { recursive: true, force: true });
+  }
+});

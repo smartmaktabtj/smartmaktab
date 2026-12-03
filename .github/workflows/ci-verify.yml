@@ -85,6 +85,7 @@ jobs:
           run_bt test:scoped-store:browser
           run_bt test:offline-truth:browser
           run_bt test:local-docs-restart:browser
+          run_bt test:local-docs-sync:browser
 
   android-java-compile:
     runs-on: ubuntu-24.04
@@ -149,12 +150,14 @@ jobs:
       - run: npm --prefix native/windows ci --no-audit --no-fund
       - name: Run isolated Electron offline HTTPS smoke test
         run: node native/windows/node_modules/electron/cli.js tests/offline-protocol.electron.cjs
+      # The test is the parent: it starts the application twice as two separate processes, so
+      # "closed and started again" is a real restart and not a window reload.
       - name: Local Word documents survive a full Electron restart
         id: local_docs_restart
         shell: bash
         run: |
           set -o pipefail
-          node native/windows/node_modules/electron/cli.js tests/local-docs.electron.cjs 2>&1 | tee local-docs-restart.log
+          node tests/local-docs.electron.cjs 2>&1 | tee local-docs-restart.log
       - name: Keep the log of the restart run
         if: always()
         uses: actions/upload-artifact@v4

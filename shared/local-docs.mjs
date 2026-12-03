@@ -146,7 +146,9 @@ export function folderContents(store, folderId) {
     updatedAt: doc.updatedAt,
     bytes: doc.html.length,
     localOnly: !doc.remoteId,
-    hasConflict: Boolean(doc.conflict),
+    // A conflict that a person has already settled is history, not a question: only an
+    // unanswered one is shown as needing a choice.
+    hasConflict: Boolean(doc.conflict && !doc.conflict.resolvedAt),
     versions: store.versions.filter(item => item.docId === doc.id).length,
   }));
 }
