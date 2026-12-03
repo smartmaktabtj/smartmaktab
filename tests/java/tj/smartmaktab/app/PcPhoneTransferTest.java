@@ -9,6 +9,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The phone side of the PC → phone transfer, checked on the JVM.
@@ -195,13 +196,13 @@ public final class PcPhoneTransferTest {
   // 5. A retry with the same text is idempotent: the token is the same, so the server can answer
   //    `duplicate` instead of making a second document.
   final String[] tokens = new String[2];
-  PcPhoneTransfer.Transport sameText = (function, arguments) -> new JSONObject().put("ok", true).put("status", "duplicate")
+  PcPhoneTransfer.Transport sameText = (function, arguments) -> new JSONObject().put("ok", true).put("status", "unchanged").put("duplicate", true)
     .put("document_id", "srv-1").put("revision", 1).put("content_hash", arguments.getString("p_content_hash"));
   PcPhoneTransfer.PushOutcome firstTry = PcPhoneTransfer.push(sameText, PcPhoneTransfer.pending(reopened, USER, ORG, CABINET).getJSONObject(0), ORG, CABINET);
   tokens[0] = firstTry.confirmed() ? "confirmed" : "not";
   PcPhoneTransfer.PushOutcome retry = PcPhoneTransfer.push(sameText, PcPhoneTransfer.pending(reopened, USER, ORG, CABINET).getJSONObject(0), ORG, CABINET);
   tokens[1] = retry.confirmed() ? "confirmed" : "not";
-  check(firstTry.confirmed() && retry.confirmed(), "a `duplicate` answer is still a confirmation of this text");
+  check(firstTry.confirmed() && firstTry.duplicate && retry.confirmed() && retry.duplicate, "a `duplicate` answer is still a confirmation of this text");
   // The same text and the same base revision produce the same token, which is what makes a retry
   // land on `duplicate` instead of on a second document.
   String tokenA = PcPhoneTransfer.token(opened.documents.get(0).clientDocId, opened.documents.get(0).contentHash, 0);

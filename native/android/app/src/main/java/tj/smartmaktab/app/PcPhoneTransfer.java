@@ -521,7 +521,9 @@ final class PcPhoneTransfer {
    } else if (outcome.conflicted()) {
     // Both versions are on the server. Kept in the queue, marked, waiting for a person.
     item.put("conflict", true).put("conflictRevision", outcome.revision).put("conflictAt", System.currentTimeMillis());
-    db.setItem(item.getString("slot"), item.remove("slot").toString());
+    String slot = item.getString("slot");
+    item.remove("slot");
+    db.setItem(slot, item.toString());
     if (transferId == null) transferId = item.optString("transferId");
     refusals.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "conflict"));
     conflicts++;
@@ -529,7 +531,9 @@ final class PcPhoneTransfer {
    } else {
     item.put("attempts", item.optInt("attempts", 0) + 1).put("lastError", outcome.reason == null ? outcome.status : outcome.reason)
       .put("lastTriedAt", System.currentTimeMillis());
-    db.setItem(item.getString("slot"), item.remove("slot").toString());
+    String slot = item.getString("slot");
+    item.remove("slot");
+    db.setItem(slot, item.toString());
     failed++;
     lastError = outcome.reason == null ? outcome.status : outcome.reason;
     row.put("ok", false).put("reason", lastError);

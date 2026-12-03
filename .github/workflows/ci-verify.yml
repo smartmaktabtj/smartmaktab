@@ -160,6 +160,7 @@ jobs:
           }
           javac -d /tmp/sm-java-test \
             tests/java/org/json/*.java \
+            tests/java/android/util/Base64.java \
             native/android/app/src/main/java/tj/smartmaktab/app/WindowsRelease.java \
             native/android/app/src/main/java/tj/smartmaktab/app/OfflineWebRelease.java \
             native/android/app/src/main/java/tj/smartmaktab/app/KeyRules.java \

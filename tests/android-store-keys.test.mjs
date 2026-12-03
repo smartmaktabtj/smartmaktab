@@ -33,6 +33,18 @@ test('the Android key validator accepts the longest scope-bound key and still re
     return JSON.parse(`"${match[1]}"`); // the Java literal is already escaped
   };
   assert.match(javaSource, /KeyRules\.valid\(key\)/, 'the store uses the shared rule, not a copy of it');
+  // The store implements `PcPhoneTransfer.Store`, so its four methods have to be public: a
+  // package-private method cannot implement an interface method, even in one package. CI found
+  // this once; this line is why it does not come back.
+  for (const signature of [
+    'public synchronized String getItem(String key)',
+    'public synchronized boolean setItem(String key, String value)',
+    'public synchronized boolean removeItem(String key)',
+    'public synchronized java.util.List<String> keysStartingWith(String prefix)',
+  ]) {
+    assert.ok(javaSource.includes(signature), `the store declares the interface method public: ${signature}`);
+  }
+  assert.match(javaSource, /implements PcPhoneTransfer\.Store/, 'the store is the queue\'s store');
   assert.match(javaSource, /KeyRules\.validRoute\(route\)/, 'the store uses the shared route rule');
   const legacyPattern = new RegExp(`^${quoted('LEGACY')}$`);
   const scopedPattern = new RegExp(`^${quoted('SCOPED')}$`);
