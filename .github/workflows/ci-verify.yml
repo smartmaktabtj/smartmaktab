@@ -119,7 +119,16 @@ jobs:
           ANDROID_KEY_PASSWORD=ci-verify-pass \
           SM_RELEASE_VERSION=1.0.0 \
           SM_ANDROID_VERSION_CODE=1 \
-          gradle --no-daemon :app:compileReleaseJavaWithJavac
+          gradle --no-daemon :app:compileReleaseJavaWithJavac 2>&1 | tee /tmp/gradle.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # The log of a failed job is not always reachable from every environment, but the
+            # annotation is. A compiler error has to be readable without downloading anything.
+            grep -E "error:|warning:|What went wrong|Execution failed|Caused by" /tmp/gradle.log | head -20 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit "$status"
+          fi
         working-directory: native/android
 
 
