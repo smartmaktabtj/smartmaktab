@@ -404,3 +404,65 @@ test('Stage 1 DB: 5-region bootstrap, (1+extra)*2 quotas, mobile/desktop limits,
 
 
 
+
+test('the paid period ends exactly on expires_at on the server, not one instant later', async () => {
+  // The latest definition of the function is 20261207000100, and it compares with `<=` in two
+  // places: an org-wide contract (`lic.expires_at`) and a personal subscription
+  // (`mem.subscription_expires_at`). At the exact end instant the server therefore still says
+  // `access_allowed: true`, while the PC build blocks at `now >= expiresAt`.
+  //
+  // This test states today's behaviour, so it is honest now and turns red the moment
+  // PREPARED_20261201000100_license_status_strict_end_boundary.sql is applied — then the
+  // commented strict assertions below are the ones to switch on.
+  const source = await read('../supabase/migrations/20261207000100_subject_categories_underpayment_and_subscription_stacking.sql');
+  assert.match(source, /now_ts <= lic\.expires_at and lic\.status in \('trial', 'active'\)/, 'org-wide period ends with <=');
+  assert.match(source, /now_ts <= mem\.subscription_expires_at and mem\.subscription_status in \('trial', 'active'\)/, 'personal period ends with <=');
+
+  // The prepared migration (not applied) changes exactly those two comparisons and nothing else.
+  const prepared = await read('../supabase/migrations/PREPARED_20261201000100_license_status_strict_end_boundary.sql');
+  assert.match(prepared, /now_ts < lic\.expires_at and lic\.status in \('trial', 'active'\)/, 'org-wide period ends strictly');
+  assert.match(prepared, /now_ts < mem\.subscription_expires_at and mem\.subscription_status in \('trial', 'active'\)/, 'personal period ends strictly');
+  assert.doesNotMatch(prepared, /now_ts <= (lic\.expires_at|mem\.subscription_expires_at)/, 'no <= period end is left behind');
+  // It is a full, current redefinition, not a fragment written against an older body: the
+  // personal-subscription rules that only exist in 20261207000100 must be present.
+  assert.match(prepared, /is_personal_only_lic/, 'the personal subscription rules are preserved');
+  assert.match(prepared, /'subscription_months', mem\.subscription_months/, 'the personal payload is preserved');
+  assert.match(prepared, /not exists \(/, 'the membership read guard is preserved');
+
+  // Behaviour today, on a school whose contract ends at the exact instant it is read.
+  // `now()` is the transaction timestamp, so setting the end to `now()` and reading the status
+  // in the same transaction is a true equality — not "a moment later", which is grace either way.
+  await db.exec('begin');
+  let atEnd;
+  try {
+    const t = (await q('select now() as n'))[0].n;
+    await as(1, () => q("select public.admin_set_license($1,'active','annual',$2,30,'boundary')", [schoolBId, t]));
+    atEnd = (await as(5, () => q('select public.get_license_status($1) as s', [schoolBId])))[0].s;
+    const stamp = value => new Date(value).getTime();
+    assert.equal(stamp(atEnd.server_now), stamp(t), 'the read happens at the exact end instant');
+    assert.equal(stamp(atEnd.expires_at), stamp(t), 'the period ends at that same instant');
+  } finally {
+    await db.exec('rollback');
+  }
+  assert.equal(atEnd.effective_status, 'active');
+  assert.equal(atEnd.access_allowed, true, 'current server behaviour at the exact end instant');
+  // After the prepared migration this must become:
+  //   assert.notEqual(atEnd.effective_status, 'active');
+  //   assert.equal(atEnd.access_allowed, false);
+
+  // One second past the end the contract is no longer active; the grace branch is separate.
+  await as(1, () => q("select public.admin_set_license($1,'active','annual',now() - interval '1 second',30,'boundary-past')", [schoolBId]));
+  const past = (await as(5, () => q('select public.get_license_status($1) as s', [schoolBId])))[0].s;
+  assert.notEqual(past.effective_status, 'active');
+
+  // A personal subscription has no grace of its own: past its end it is simply expired.
+  await as(1, () => q("select public.admin_set_license($1,'expired','trial',now() - interval '30 days',30,'personal')", [schoolBId]));
+  await db.exec(`update public.school_memberships set subscription_status='active', subscription_expires_at=now() - interval '1 second', subscription_months=1 where user_id='${uid(5)}' and organization_id='${schoolBId}'`);
+  const personalPast = (await as(5, () => q('select public.get_license_status($1) as s', [schoolBId])))[0].s;
+  // The answer is the expired org-wide contract's, because the personal schedule has already
+  // run out and the personal branch only applies while it is still ahead. Either way access
+  // is refused, and no personal grace was invented.
+  assert.notEqual(personalPast.effective_status, 'active');
+  assert.equal(personalPast.access_allowed, false);
+});
+

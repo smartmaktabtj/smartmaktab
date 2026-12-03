@@ -7,6 +7,7 @@ import {
   renderTemplateWithAutofill,
 } from './doc-template-engine.mjs';
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
+import { createLocalDocs } from './local-docs.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
 
@@ -168,6 +169,26 @@ const SIDEBAR_CSS = `
   .sm-doc-file{padding:8px 8px}
   .sm-doc-mini-btn{min-width:34px;height:34px}
 }
+
+.sm-doc-local-head{display:flex;justify-content:flex-end;padding:4px 0 8px}
+.sm-doc-local-new{border:1px solid var(--sm-border,#ced9d2);background:#0f766e;color:#fff;border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer}
+.sm-doc-local-new.ghost{background:#fff;color:#0f766e;margin-right:6px}
+.sm-doc-local-folders{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}
+.sm-doc-local-folder{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--sm-border,#ced9d2);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;max-width:100%}
+.sm-doc-local-folder b{color:#0f766e}
+.sm-doc-local-folder.active{border-color:#0f766e;background:#e6f4ef}
+.sm-doc-local-list{display:flex;flex-direction:column;gap:6px}
+.sm-doc-local-row{display:flex;align-items:center;gap:6px;border:1px solid var(--sm-border,#e2e8e4);border-radius:9px;padding:6px 8px;background:#fff}
+.sm-doc-local-open{flex:1;display:inline-flex;align-items:center;gap:6px;border:0;background:none;text-align:left;font-size:13px;cursor:pointer;color:inherit;min-width:0}
+.sm-doc-local-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-doc-local-meta{font-size:11px;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.sm-doc-local-meta[data-state="local"]{background:#fef3c7;color:#92400e}
+.sm-doc-local-meta[data-state="synced"]{background:#dcfce7;color:#166534}
+.sm-doc-local-meta[data-state="conflict"]{background:#fee2e2;color:#991b1b}
+.sm-doc-local-choice{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 8px 4px}
+.sm-doc-local-choice-note{flex:1 1 100%;margin:0;font-size:11.5px;color:#7f1d1d}
+.sm-doc-local-pending{margin:0 0 8px;font-size:11.5px;color:#92400e;background:#fef3c7;border-radius:8px;padding:5px 9px}
+.sm-doc-local-delete{border:0;background:none;color:#991b1b;cursor:pointer;padding:2px;display:inline-flex}
 `;
 
 function ensureSidebarStyles() {
@@ -244,6 +265,24 @@ function getTexts(lang = 'tg') {
       expandDocs: 'Раскрыть документы',
       collapseDocs: 'Свернуть документы',
       closeDrawer: 'Закрыть панель',
+      tabLocal: 'На этом компьютере',
+      localTitle: 'Документы на этом компьютере',
+      localEmpty: 'На этом компьютере пока нет документов. Создайте папку и документ — они сохранятся без интернета.',
+      localNewDoc: '+ Новый документ',
+      localNewDocTitle: 'Новый документ',
+      localNewDocPrompt: 'Название документа:',
+      localSaved: 'Сохранено на этом компьютере',
+      localSavedHint: 'Документ сохранён на этом компьютере и отправится в систему, когда появится интернет.',
+      localOpenFolder: 'Открыть папку',
+      localConflict: 'Есть две версии — нужно выбрать',
+      localDelete: 'Удалить',
+      localDeleteConfirm: 'Удалить документ с этого компьютера? Предыдущая версия останется в истории.',
+      localVersions: 'Версии',
+      localKeepLocal: 'Оставить версию с компьютера',
+      localKeepRemote: 'Взять версию из системы',
+      localConflictNote: 'Обе версии сохранены на этом компьютере. Ничего не перезаписано.',
+      localPending: 'не отправлено: ',
+      localOnly: 'только на этом компьютере',
     };
   }
   return {
@@ -284,6 +323,24 @@ function getTexts(lang = 'tg') {
     expandDocs: 'Кушодани ҳуҷҷатҳо',
     collapseDocs: 'Пӯшидани паҳлӯпанел',
     closeDrawer: 'Пӯшидани паҳлӯпанел',
+    tabLocal: 'Дар ин компютер',
+    localTitle: 'Ҳуҷҷатҳо дар ин компютер',
+    localEmpty: 'Дар ин компютер ҳоло ҳуҷҷат нест. Папка ва ҳуҷҷат созед — онҳо бе интернет захира мешаванд.',
+    localNewDoc: '+ Ҳуҷҷати нав',
+    localNewDocTitle: 'Ҳуҷҷати нав',
+    localNewDocPrompt: 'Номи ҳуҷҷат:',
+    localSaved: 'Дар ин компютер захира шуд',
+    localSavedHint: 'Ҳуҷҷат дар ин компютер захира шуд ва ҳангоми пайдо шудани интернет ба система фиристода мешавад.',
+    localOpenFolder: 'Кушодани папка',
+    localConflict: 'Ду нусха ҳаст — интихоб лозим аст',
+    localDelete: 'Нест кардан',
+    localDeleteConfirm: 'Ҳуҷҷатро аз ин компютер нест мекунед? Нусхаи қаблӣ дар таърих мемонад.',
+    localVersions: 'Нусхаҳо',
+    localKeepLocal: 'Нусхаи компютерро нигоҳ доред',
+    localKeepRemote: 'Нусхаи системаро гиред',
+    localConflictNote: 'Ҳар ду нусха дар ин компютер нигоҳ дошта шуданд. Ҳеҷ чиз аз нав навишта нашуд.',
+    localPending: 'фиристода нашуда: ',
+    localOnly: 'танҳо дар ин компютер',
   };
 }
 
@@ -302,7 +359,7 @@ export function setupDocumentSidebar({
   const savedPins = readLocalUiJson(SIDEBAR_PIN_KEY, {});
   const savedOpenCats = readLocalUiJson(OPEN_CATS_KEY, {});
 
-  let activeTab = ['categories', 'favorites', 'folders'].includes(savedTabs?.[cabinetId]) ? savedTabs[cabinetId] : 'categories';
+  let activeTab = ['categories', 'favorites', 'folders', 'local'].includes(savedTabs?.[cabinetId]) ? savedTabs[cabinetId] : 'categories';
   let searchQuery = '';
   let userPinnedState = typeof savedPins?.[cabinetId] === 'boolean' ? savedPins[cabinetId] : null; // null = auto, true = collapsed, false = expanded
   let collapsed = userPinnedState === true;
@@ -311,6 +368,38 @@ export function setupDocumentSidebar({
   let library = null;
   let loading = false;
   let loadError = '';
+  // Documents and folders that live on this computer. They work with no network at all, and
+  // they are kept apart from the cloud library: an offline save cannot overwrite a cloud
+  // document, and a cloud document is never deleted because a cabinet opened offline.
+  let localDocs = null;
+  let localError = '';
+  let activeLocalFolder = '';
+  function localScope() {
+    const profile = (() => { try { return JSON.parse(persistentStore?.getItem?.('smartmaktab.profile.v1') || 'null'); } catch { return null; } })();
+    const session = (() => { try { return JSON.parse(persistentStore?.getItem?.('smartmaktab.cloud.session.v1') || 'null'); } catch { return null; } })();
+    const userId = profile?.userId || session?.user?.id || '';
+    const organizationId = resolveCloudOrgId() || profile?.organizationId || '';
+    if (!/^[0-9a-f-]{36}$/i.test(userId) || !/^[0-9a-f-]{36}$/i.test(organizationId) || !cabinetId) return null;
+    return { userId, organizationId, cabinetId };
+  }
+  function getLocalDocs() {
+    if (localDocs) return localDocs;
+    const scope = localScope();
+    if (!scope) return null;
+    try {
+      // The same persistent store as the rest of the cabinet: localStorage plus the SQLite
+      // mirror where the shell provides one.
+      localDocs = createLocalDocs({ storage: {
+        getItem: key => persistentStore?.getItem?.(key) ?? null,
+        setItem: (key, value) => persistentStore?.setItem?.(key, value),
+        removeItem: key => persistentStore?.removeItem?.(key),
+      }, scope });
+    } catch (err) {
+      localError = err?.message || 'local_store_unavailable';
+      localDocs = null;
+    }
+    return localDocs;
+  }
   const openCategoryState = new Map(Object.entries(savedOpenCats?.[cabinetId] || {}));
   const openSubcategoryState = new Map();
 
@@ -475,6 +564,9 @@ export function setupDocumentSidebar({
     loading = true;
     loadError = '';
     render();
+    // The local tab lives on this computer and must not wait for, or fail because of, the
+    // cloud request. It is rendered straight away and keeps working if that request fails.
+    if (activeTab === 'local') render();
     try {
       const orgId = resolveCloudOrgId();
       const subjectCodes = resolveTeacherSubjectCodes();
@@ -832,9 +924,15 @@ export function setupDocumentSidebar({
     const inSwitcher = homeFolderBarHost.dataset.inSwitcher === '1' || !!homeFolderBarHost.closest('#smHomeDualGrid');
     const { hasSession } = getCloudSessionAndClient();
     if (!hasSession && !inSwitcher) {
-      homeFolderBarHost.hidden = true;
-      return;
+      // No cloud session, but the local folder bar is still useful: it is what a person uses
+      // to work offline. With neither, the bar stays hidden.
+      if (!getLocalDocs()) {
+        homeFolderBarHost.hidden = true;
+        return;
+      }
     }
+    // The local folder bar is only shown where the cloud bar is shown. Hidden inside the
+    // home split grid the cloud bar keeps being hidden, so the cabinet layout is unchanged.
     if (!inSwitcher) {
       homeFolderBarHost.hidden = false;
     }
@@ -853,6 +951,28 @@ export function setupDocumentSidebar({
       titleEl.style.cssText = 'font-size:13.5px;display:inline-flex;align-items:center;gap:6px;';
       titleEl.innerHTML = `${smIcon('folder', 15)}<span>${escapeHtml(t.mainFoldersTitle)}</span>`;
       left.appendChild(titleEl);
+    }
+
+    // Without a cloud session the bar shows the folders that live on this computer, and the
+    // button creates one here. This is the path that works with no internet.
+    if (!hasSession) {
+      const local = getLocalDocs();
+      for (const f of (local?.folders() || []).slice(0, 8)) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'sm-doc-chip';
+        chip.dataset.localFolderId = f.id;
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:5px;';
+        chip.innerHTML = `${smIcon('folder', 13)}<span>${escapeHtml(f.name)}</span>`;
+        chip.addEventListener('click', () => {
+          collapsed = false;
+          activeTab = 'local';
+          saveTabPref(activeTab);
+          activeLocalFolder = f.id;
+          render();
+        });
+        left.appendChild(chip);
+      }
     }
 
     if (hasSession && library?.folders?.length) {
@@ -879,7 +999,8 @@ export function setupDocumentSidebar({
     createBtn.className = 'button alt sm-compact-btn';
     createBtn.id = 'smMainCreateFolderBtn';
     createBtn.textContent = t.createFolder;
-    createBtn.addEventListener('click', handleCreateFolder);
+    // Offline, a folder is created here; online, the cloud is asked as before.
+    createBtn.addEventListener('click', () => { void (hasSession ? handleCreateFolder() : createLocalFolder()); });
 
     topRow.append(left, createBtn);
     bar.append(topRow);
@@ -988,6 +1109,7 @@ export function setupDocumentSidebar({
       ['categories', 'library', t.tabCategories],
       ['favorites', 'star', t.tabFavorites],
       ['folders', 'folder', t.tabFolders],
+      ['local', 'save', t.tabLocal],
       ['search', 'search', t.searchPlaceholder],
     ]) {
       const rb = document.createElement('button');
@@ -1020,6 +1142,24 @@ export function setupDocumentSidebar({
     if (!hasSession) {
       const scrollZone = document.createElement('div');
       scrollZone.className = 'sm-doc-scroll-zone';
+      // Local documents need the account on this computer, not a cloud session: an offline
+      // cabinet must still be able to open and create its own documents.
+      if (getLocalDocs()) {
+        const localSwitch = document.createElement('button');
+        localSwitch.type = 'button';
+        localSwitch.className = 'sm-doc-tab active';
+        localSwitch.id = 'smLocalTabOffline';
+        localSwitch.textContent = t.tabLocal;
+        scrollZone.appendChild(localSwitch);
+        const localHost = document.createElement('div');
+        localHost.className = 'sm-doc-local-pane';
+        localHost.id = 'smLocalPane';
+        scrollZone.appendChild(localHost);
+        renderLocalPane(localHost, t, getLang());
+        body.appendChild(scrollZone);
+        sidebarHost.appendChild(body);
+        return;
+      }
       const hint = document.createElement('p');
       hint.className = 'sm-doc-empty';
       hint.textContent = t.signInHint;
@@ -1080,7 +1220,7 @@ export function setupDocumentSidebar({
 
     const tabs = document.createElement('div');
     tabs.className = 'sm-doc-tabs';
-    for (const [id, lbl] of [['categories', t.tabCategories], ['favorites', t.tabFavorites], ['folders', t.tabFolders]]) {
+    for (const [id, lbl] of [['categories', t.tabCategories], ['favorites', t.tabFavorites], ['folders', t.tabFolders], ['local', t.tabLocal]]) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `sm-doc-tab${activeTab === id ? ' active' : ''}`;
@@ -1124,8 +1264,287 @@ export function setupDocumentSidebar({
     sidebarHost.appendChild(footerZone);
   }
 
+  // ---------------------------------------------------------------------------
+  // The local tab: folders and documents that live on this computer. Everything here works
+  // with no network. A save that cannot be verified is reported as a failure, never as a
+  // success, and no local action ever deletes or rewrites a cloud document.
+  // ---------------------------------------------------------------------------
+  async function openLocalDocument(documentId) {
+    const docs = getLocalDocs();
+    const lang = getLang();
+    const t = getTexts(lang);
+    if (!docs) { await smAlert({ title: t.errorTitle, message: t.signInHint }); return; }
+    const doc = docs.documents().find(item => item.id === documentId);
+    if (!doc) { await smAlert({ title: t.errorTitle, message: t.errorTitle }); return; }
+    openDocumentEditorModal({
+      title: doc.title,
+      orgId: resolveCloudOrgId(),
+      cabinetId,
+      initialHtml: doc.html,
+      pageOrientation: doc.pageOrientation || 'portrait',
+      pageMarginsMm: doc.pageMarginsMm || DEFAULT_PAGE_MARGINS_MM,
+      editMode: 'full',
+      localOnly: true,
+      // The local save path: written to this computer, verified by reading back, and only
+      // then reported. The cloud is not involved, so it works with no internet at all.
+      onSave: async ({ html, title }) => {
+        const result = docs.saveDocument({ documentId: doc.id, html, title: title || doc.title });
+        if (!result.ok) throw new Error(localSaveError(lang, result.reason));
+        refreshLocalQueue();
+        render();
+        return { local: true, revision: result.document?.revision ?? doc.revision, quota: null };
+      },
+      onReset: () => {
+        const current = docs.documents().find(item => item.id === doc.id);
+        return current ? current.html : doc.html;
+      },
+    });
+  }
+
+  function localSaveError(lang, reason) {
+    const map = lang === 'ru'
+      ? { write_diverged: 'Не удалось проверить запись: документ не сохранён. Освободите место и повторите.', unreadable: 'Хранилище этого компьютера недоступно или повреждено. Документ не сохранён.', too_large: 'Документ слишком большой для этого компьютера.' }
+      : { write_diverged: 'Сабт тасдиқ нашуд: ҳуҷҷат захира нашудааст. Ҷой озод кунед ва такрор кунед.', unreadable: 'Анбори ин компютер дастрас нест ё вайрон шудааст. Ҳуҷҷат захира нашудааст.', too_large: 'Ҳуҷҷат барои ин компютер хеле калон аст.' };
+    return map[reason] || (lang === 'ru' ? 'Документ не сохранён.' : 'Ҳуҷҷат захира нашудааст.');
+  }
+
+  async function createLocalDocument() {
+    const lang = getLang();
+    const t = getTexts(lang);
+    const docs = getLocalDocs();
+    if (!docs) { await smAlert({ title: t.signInTitle, message: t.signInHint }); return; }
+    const name = await smPrompt({
+      title: t.localNewDocTitle,
+      label: t.localNewDocPrompt,
+      placeholder: lang === 'ru' ? 'Например: План урока' : 'Масалан: Нақшаи дарс',
+      confirmLabel: t.save,
+      cancelLabel: t.cancel,
+      maxLength: 180,
+    });
+    if (!name || !name.trim()) return;
+    const created = docs.createDocument({ title: name.trim(), folderId: activeLocalFolder, html: '<p><br></p>' });
+    if (created.ok) refreshLocalQueue();
+    if (!created.ok) {
+      await smAlert({ title: t.errorTitle, message: localSaveError(lang, created.reason) });
+      return;
+    }
+    render();
+    await openLocalDocument(created.document.id);
+  }
+
+  async function createLocalFolder() {
+    const lang = getLang();
+    const t = getTexts(lang);
+    const docs = getLocalDocs();
+    if (!docs) { await smAlert({ title: t.signInTitle, message: t.signInHint }); return; }
+    const name = await smPrompt({
+      title: t.folderTitle, label: t.folderPrompt, placeholder: t.folderPlaceholder,
+      confirmLabel: t.save, cancelLabel: t.cancel, maxLength: 80,
+    });
+    if (!name || !name.trim()) return;
+    const created = docs.createFolder(name.trim());
+    if (!created.ok) { await smAlert({ title: t.errorTitle, message: localSaveError(lang, created.reason) }); return; }
+    activeLocalFolder = created.folder?.id || '';
+    render();
+  }
+
+  async function deleteLocalDocument(documentId) {
+    const lang = getLang();
+    const t = getTexts(lang);
+    const docs = getLocalDocs();
+    if (!docs) return;
+    const ok = await smConfirm({ title: t.localDelete, message: t.localDeleteConfirm, confirmLabel: t.localDelete, cancelLabel: t.cancel, danger: true });
+    if (!ok) return;
+    const result = docs.deleteDocument(documentId);
+    if (!result.ok) { await smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason) }); return; }
+    refreshLocalQueue();
+    render();
+  }
+
+  // The queue is written next to the documents, from the plan: it lists what still has to go
+  // to the cloud. It never sends anything by itself.
+  function refreshLocalQueue() {
+    const docs = getLocalDocs();
+    if (!docs) return;
+    try {
+      const plan = docs.planSync();
+      docs.setQueue(plan.upload.map(item => ({ documentId: item.documentId, title: item.title, reason: item.reason, addedAt: new Date().toISOString() })));
+    } catch {
+      // A queue that cannot be written does not make the document save fail: the document
+      // itself is already on the computer, and the plan can be rebuilt at any time.
+    }
+  }
+
+  function resolveLocalConflict(documentId, choice) {
+    const docs = getLocalDocs();
+    const lang = getLang();
+    if (!docs) return;
+    const result = docs.resolveConflict({ documentId, choice });
+    if (!result.ok) { void smAlert({ title: getTexts(lang).errorTitle, message: localSaveError(lang, result.reason) }); return; }
+    render();
+  }
+
+  // What still has to go to the cloud, counted from the local store only. Nothing is sent
+  // here: the plan is a statement, not an action.
+  function localPendingCount() {
+    const docs = getLocalDocs();
+    if (!docs) return 0;
+    try {
+      const plan = docs.planSync();
+      return plan.upload.length;
+    } catch {
+      return 0;
+    }
+  }
+
+  function renderLocalPane(host, t, lang) {
+    if (localError || !getLocalDocs()) {
+      const p = document.createElement('p');
+      p.className = 'sm-doc-empty';
+      p.id = 'smLocalDocsError';
+      p.textContent = localError || t.signInHint;
+      host.appendChild(p);
+      return;
+    }
+    const docs = getLocalDocs();
+    const state = docs.read();
+    if (!state.ok) {
+      // A store that cannot be read is never shown as an empty one: saying "no documents"
+      // here would invite a save that overwrites somebody's work.
+      const p = document.createElement('p');
+      p.className = 'sm-doc-empty';
+      p.id = 'smLocalDocsError';
+      p.textContent = localSaveError(lang, state.reason);
+      host.appendChild(p);
+      return;
+    }
+
+    const head = document.createElement('div');
+    head.className = 'sm-doc-local-head';
+    const newDoc = document.createElement('button');
+    newDoc.type = 'button';
+    newDoc.className = 'sm-doc-local-new';
+    newDoc.id = 'smLocalNewDoc';
+    newDoc.textContent = t.localNewDoc;
+    newDoc.addEventListener('click', () => { void createLocalDocument(); });
+    const newFolder = document.createElement('button');
+    newFolder.type = 'button';
+    newFolder.className = 'sm-doc-local-new ghost';
+    newFolder.id = 'smLocalNewFolder';
+    newFolder.textContent = t.createFolder;
+    newFolder.addEventListener('click', () => { void createLocalFolder(); });
+    head.append(newFolder, newDoc);
+    host.appendChild(head);
+
+    const folders = docs.folders();
+    if (folders.length) {
+      const box = document.createElement('div');
+      box.className = 'sm-doc-local-folders';
+      box.id = 'smLocalFolders';
+      for (const folder of folders) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = `sm-doc-local-folder${activeLocalFolder === folder.id ? ' active' : ''}`;
+        row.dataset.folderId = folder.id;
+        const count = docs.contents(folder.id).length;
+        row.innerHTML = `${smIcon('folder', 14)}<span>${escapeHtml(folder.name)}</span><b>${count}</b>`;
+        row.addEventListener('click', () => {
+          activeLocalFolder = activeLocalFolder === folder.id ? '' : folder.id;
+          render();
+        });
+        box.appendChild(row);
+      }
+      const root = document.createElement('button');
+      root.type = 'button';
+      root.className = `sm-doc-local-folder${activeLocalFolder === '' ? ' active' : ''}`;
+      root.dataset.localRoot = '1';
+      root.textContent = lang === 'ru' ? 'Все документы' : 'Ҳамаи ҳуҷҷатҳо';
+      root.addEventListener('click', () => { activeLocalFolder = ''; render(); });
+      box.appendChild(root);
+      host.appendChild(box);
+    }
+
+    const pending = localPendingCount();
+    if (pending > 0) {
+      const note = document.createElement('p');
+      note.className = 'sm-doc-local-pending';
+      note.id = 'smLocalPending';
+      note.textContent = `${t.localPending}${pending}`;
+      host.appendChild(note);
+    }
+
+    const items = docs.contents(activeLocalFolder);
+    if (!items.length) {
+      const p = document.createElement('p');
+      p.className = 'sm-doc-empty';
+      p.id = 'smLocalEmpty';
+      p.textContent = t.localEmpty;
+      host.appendChild(p);
+      return;
+    }
+    const list = document.createElement('div');
+    list.className = 'sm-doc-local-list';
+    list.id = 'smLocalList';
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'sm-doc-local-row';
+      row.dataset.docId = item.id;
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'sm-doc-local-open';
+      open.dataset.openDoc = item.id;
+      open.innerHTML = `${smIcon('doc', 14)}<span>${escapeHtml(item.title)}</span>`;
+      open.addEventListener('click', () => { void openLocalDocument(item.id); });
+      const meta = document.createElement('span');
+      meta.className = 'sm-doc-local-meta';
+      // The truth about this document, in one word: only here, or already sent.
+      meta.textContent = item.hasConflict ? t.localConflict : (item.localOnly ? t.localOnly : t.localSaved);
+      meta.dataset.state = item.hasConflict ? 'conflict' : (item.localOnly ? 'local' : 'synced');
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'sm-doc-local-delete';
+      del.title = t.localDelete;
+      del.setAttribute('aria-label', t.localDelete);
+      del.innerHTML = smIcon('x', 13);
+      del.addEventListener('click', () => { void deleteLocalDocument(item.id); });
+      row.append(open, meta, del);
+      list.appendChild(row);
+      if (item.hasConflict) {
+        // Both texts are already kept as versions. This only records the person's choice,
+        // and the other text stays in the history either way.
+        const choiceBox = document.createElement('div');
+        choiceBox.className = 'sm-doc-local-choice';
+        choiceBox.dataset.conflictFor = item.id;
+        const note = document.createElement('p');
+        note.className = 'sm-doc-local-choice-note';
+        note.textContent = t.localConflictNote;
+        const keepLocal = document.createElement('button');
+        keepLocal.type = 'button';
+        keepLocal.className = 'sm-doc-local-new ghost';
+        keepLocal.dataset.resolve = 'local';
+        keepLocal.textContent = t.localKeepLocal;
+        keepLocal.addEventListener('click', () => resolveLocalConflict(item.id, 'local'));
+        const keepRemote = document.createElement('button');
+        keepRemote.type = 'button';
+        keepRemote.className = 'sm-doc-local-new';
+        keepRemote.dataset.resolve = 'remote';
+        keepRemote.textContent = t.localKeepRemote;
+        keepRemote.addEventListener('click', () => resolveLocalConflict(item.id, 'remote'));
+        choiceBox.append(note, keepLocal, keepRemote);
+        list.appendChild(choiceBox);
+      }
+    }
+    host.appendChild(list);
+  }
+
   function renderContentPane(host, t, lang) {
     host.replaceChildren();
+    // The local tab never depends on the cloud request: a cloud failure is not shown there,
+    // and a person's own documents stay reachable with no internet.
+    if (activeTab === 'local') {
+      renderLocalPane(host, t, lang);
+      return;
+    }
     if (loadError) {
       const err = document.createElement('p');
       err.className = 'sm-doc-empty';
@@ -1281,7 +1700,8 @@ export function setupDocumentSidebar({
     createBtn.style.justifyContent = 'center';
     createBtn.style.marginBottom = '8px';
     createBtn.textContent = t.createFolder;
-    createBtn.addEventListener('click', handleCreateFolder);
+    // Offline, a folder is created here; online, the cloud is asked as before.
+    createBtn.addEventListener('click', () => { void (hasSession ? handleCreateFolder() : createLocalFolder()); });
     host.appendChild(createBtn);
 
     if (!folders.length) {

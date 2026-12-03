@@ -23,6 +23,7 @@ const WORD_CSS = `
 .sm-we-root{--we-bg:#edf4f0;--we-surface:#ffffff;--we-surface-2:#f5faf7;--we-border:#c8ddd1;--we-text:#152e24;--we-muted:#4b6358;--we-accent:#0f6248;--we-accent-soft:#e6f4ed;--we-sheet-bg:#ffffff;--we-sheet-fg:#111827;--we-tbl-border:#334155;--we-th-bg:#eef5f1;--we-ruler-bg:#f5faf7;--we-ruler-fg:#4b6358;--we-status-bg:#0f6248;--we-status-fg:#ffffff;display:flex;flex-direction:column;background:var(--we-bg);border:1px solid var(--we-border);border-radius:12px;overflow:hidden;font-family:var(--font-sans,'Segoe UI',system-ui,-apple-system,sans-serif);color:var(--we-text)}
 .sm-we-root.night,.sm-we-modal.night,.sm-we-modal.night .sm-we-root{--we-bg:#0f1714;--we-surface:#16241f;--we-surface-2:#1c2e27;--we-border:#314d41;--we-text:#ebf6ef;--we-muted:#9fbdb0;--we-accent:#9ce2bd;--we-accent-soft:#213a30;--we-sheet-bg:#192822;--we-sheet-fg:#ebf6ef;--we-tbl-border:#3f5e50;--we-th-bg:#21362d;--we-ruler-bg:#14211c;--we-ruler-fg:#9fbdb0;--we-status-bg:#13201b;--we-status-fg:#ebf6ef}
 .sm-we-modal{position:fixed;inset:0;z-index:12000;background:var(--we-bg,#edf4f0);display:flex;flex-direction:column;height:100dvh;width:100vw;color:var(--we-text,#152e24);font-family:var(--font-sans,'Segoe UI',system-ui,-apple-system,sans-serif)}
+.sm-we-local-note{margin-left:auto;margin-right:8px;font-size:11.5px;color:#0f766e;background:#e6f4ef;border:1px solid #b7dcd0;border-radius:999px;padding:3px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
 .sm-we-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 16px;background:linear-gradient(135deg,#0f6248,#157355);color:#fff;flex-wrap:wrap;box-shadow:0 2px 8px rgba(15,46,34,.18);z-index:2}
 .sm-we-modal.night .sm-we-topbar{background:#14231d;border-bottom:1px solid #314d41}
 .sm-we-modal.pdf-mode .sm-we-topbar{background:linear-gradient(135deg,#184f3d,#20634d)}
@@ -1319,6 +1320,16 @@ export function openDocumentEditorModal(options = {}) {
     editor.setTheme(currentTheme);
     themeBtn.innerHTML = renderWeThemeLabel(currentTheme);
   });
+
+  // What this save will actually do, said plainly while the person is still working: a local
+  // save works with no internet, a cloud save does not.
+  if (options.localOnly) {
+    const note = document.createElement('div');
+    note.className = 'sm-we-local-note';
+    note.id = 'smWeLocalNote';
+    note.textContent = options.localNote || 'Захира дар ҳамин компютер · ин ҳуҷҷат бе интернет кор мекунад';
+    topbar.querySelector('[data-we-save]')?.before(note);
+  }
 
   const onSaveClick = async () => {
     if (!options.onSave) return;

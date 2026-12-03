@@ -68,27 +68,176 @@ test('without internet the cabinet opens and a record survives a restart of the 
   }
 });
 
-test('documents and folders do NOT work without internet: they are cloud functions, and the sidebar says so', async () => {
+// The local tab is the offline path for folders and documents. These helpers drive it the
+// way a person would: open the document drawer, switch to the local tab, use the buttons.
+async function openLocalTab(page) {
+  await evaluateStable(page, () => document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar', { detail: { open: true } })));
+  await page.locator('.sm-doc-tabs .sm-doc-tab').nth(3).waitFor();
+  await page.locator('.sm-doc-tabs .sm-doc-tab').nth(3).click();
+  await page.locator('#smLocalNewDoc').waitFor();
+}
+
+async function answerDialog(page, value) {
+  await page.locator('.sm-dlg-input').last().waitFor();
+  if (value) await page.locator('.sm-dlg-input').last().fill(value);
+  await page.locator('.sm-dlg-btn.primary').last().click();
+  await page.waitForTimeout(500);
+}
+
+async function localStore(page) {
+  return evaluateStable(page, () => {
+    const key = Object.keys(localStorage).find(k => k.startsWith('smartmaktab.offline.docs.v1.'));
+    return key ? JSON.parse(localStorage.getItem(key)) : null;
+  });
+}
+
+test('without internet a folder and a document are created, saved, and survive a restart', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, errors } = await offlineCabinet(browser);
+    await openLocalTab(page);
+
+    // A folder is created on this computer, with no server involved.
+    await page.locator('#smLocalNewFolder').click();
+    await answerDialog(page, 'Нақшаҳои дарсӣ');
+    assert.equal(await page.locator('[data-folder-id]:not([data-local-root])').count(), 1, 'the folder is listed locally');
+
+    // A document is created and opened in our own Word, and it says where it saves.
+    await page.locator('#smLocalNewDoc').click();
+    await answerDialog(page, 'Дарси информатика');
+    await page.locator('.sm-we-topbar').waitFor();
+    assert.equal(await page.locator('#smWeLocalNote').count(), 1, 'the editor says the document is saved on this computer');
+
+    // Typing and saving writes it locally...
+    const body = page.locator('[contenteditable="true"]').first();
+    await body.click();
+    await page.keyboard.type('Матни дарс аз рӯи барнома');
+    await page.locator('[data-we-save]').click();
+    await page.waitForTimeout(1500);
+    const store = await localStore(page);
+    assert.ok(store, 'the document is in the local store');
+    assert.equal(store.documents.length, 1);
+    assert.equal(store.folders.length, 1);
+    assert.match(store.documents[0].html, /Матни дарс/, 'the typed text is what was saved');
+
+    // ...and after a restart of the page (a restart of the PC looks the same) it is still there.
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').waitFor();
+    await openLocalTab(page);
+    assert.equal(await page.locator('[data-doc-id]').count(), 1, 'the document came back');
+    assert.equal(await page.locator('[data-folder-id]:not([data-local-root])').count(), 1, 'the folder came back');
+    await page.locator('[data-open-doc]').first().click();
+    await page.locator('.sm-we-topbar').waitFor();
+    assert.match(String(await page.locator('[contenteditable="true"]').first().innerHTML()), /Матни дарс/, 'the text came back too');
+    assert.deepEqual(errors, [], 'no page errors while working offline');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a failed write is reported as a failure and keeps the previous text', async () => {
   const browser = await chromium.launch();
   try {
     const { page } = await offlineCabinet(browser);
-    await evaluateStable(page, () => document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar', { detail: { open: true } })));
+    await openLocalTab(page);
+    await page.locator('#smLocalNewDoc').click();
+    await answerDialog(page, 'Дарси 2');
+    await page.locator('.sm-we-topbar').waitFor();
+    await page.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.type('Кӯҳна');
+    await page.locator('[data-we-save]').click();
     await page.waitForTimeout(1200);
-    assert.equal(await page.locator('.sm-doc-sidebar').count(), 1, 'the sidebar is mounted');
-    const text = String(await page.locator('.sm-doc-sidebar').textContent().catch(() => '')).replace(/\s+/g, ' ');
-    // The failure is shown to the person; nothing pretends to be a local library.
-    assert.match(text, /Failed to fetch|хатогӣ|ошибк/i, 'the offline failure is visible, not hidden');
-    // The folder action cannot open a dialog, because it needs the server.
-    const folderButton = page.locator('.sm-doc-sidebar button').filter({ hasText: /Ҷузъдон|Папка/i }).first();
-    if (await folderButton.count()) {
-      await folderButton.click();
-      await page.waitForTimeout(700);
-      assert.equal(await page.locator('dialog[open]').count(), 0, 'no local folder is invented offline');
-    }
-    // This is the documented gap for the release, and it is asserted so it cannot be
-    // reported as done by accident.
-    const source = readFileSync(new URL('../shared/doc-sidebar.mjs', import.meta.url), 'utf8');
-    assert.match(source, /client\.docStorage\(/, 'saving a document is a cloud call, so the editor has no offline save path');
+    const before = await localStore(page);
+    const beforeHtml = before.documents[0].html;
+    assert.match(beforeHtml, /Кӯҳна/);
+
+    // Now the store refuses every write, as a full or blocked disk would.
+    await page.evaluate(() => {
+      const real = Storage.prototype.setItem;
+      window.__smRestoreSetItem = () => { Storage.prototype.setItem = real; };
+      Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); };
+    });
+    await page.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.type(' Нав');
+    await page.locator('[data-we-save]').click();
+    await page.waitForTimeout(1500);
+
+    // The failure is shown, and the bytes on disk are exactly the ones from before.
+    const after = await localStore(page);
+    assert.equal(after.documents[0].html, beforeHtml, 'a failed save does not change the document');
+    assert.equal(after.documents[0].revision, before.documents[0].revision, 'and does not invent a new revision');
+    assert.ok(await page.locator('.sm-dlg-card').count() > 0 || /хатогӣ|ошибк/i.test(String(await page.locator('body').textContent())), 'the person is told the save failed');
+    await page.evaluate(() => window.__smRestoreSetItem());
+  } finally {
+    await browser.close();
+  }
+});
+
+test('when both sides changed, both versions are kept until a person chooses', async () => {
+  // This one is checked at the module level, with the module the page itself runs: the same
+  // bytes that the browser stores, the same conflict rules. The UI column for the two versions
+  // is asserted below in the offline drawer test.
+  const browser = await chromium.launch();
+  try {
+    const { page } = await offlineCabinet(browser);
+    await openLocalTab(page);
+    await page.locator('#smLocalNewDoc').click();
+    await answerDialog(page, 'Дарси 3');
+    await page.locator('.sm-we-topbar').waitFor();
+    await page.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.type('Нусхаи компютер');
+    await page.locator('[data-we-save]').click();
+    await page.waitForTimeout(1200);
+
+    // The module is not fetchable with the network blocked (its dynamic import is a network
+    // request), so it is supplied from the same file the page bundle is built from.
+    // Only the two pure scope helpers are needed; the rest of that file is unrelated.
+    const scopeSource = readFileSync(new URL('../shared/offline-scope-store.mjs', import.meta.url), 'utf8');
+    const scopeHelpers = `${scopeSource.slice(scopeSource.indexOf('const UUID'), scopeSource.indexOf('export function scopedKeyFor'))}`
+      .replace(/^export /gm, '');
+    const modSource = `${scopeHelpers}\n${readFileSync(new URL('../shared/local-docs.mjs', import.meta.url), 'utf8')
+      .replace("import { scopedKeyFor, validScopedScope } from './offline-scope-store.mjs';", '')}`;
+    const outcome = await page.evaluate(async ({ modSource }) => {
+      const mod = await import(`data:text/javascript;base64,${btoa(unescape(encodeURIComponent(modSource)))}`);
+      const storage = {
+        getItem: k => localStorage.getItem(k),
+        setItem: (k, v) => localStorage.setItem(k, v),
+        removeItem: k => localStorage.removeItem(k),
+      };
+      const key = Object.keys(localStorage).find(k => k.startsWith('smartmaktab.offline.docs.v1.'));
+      const scope = JSON.parse(localStorage.getItem(key)).scope;
+      const docs = mod.createLocalDocs({ storage, scope });
+      const docId = docs.documents()[0].id;
+      const localText = docs.documents()[0].html;
+      // The same document is known in the cloud, and then both sides change.
+      docs.noteRemoteCopy({ documentId: docId, remoteId: 'cloud-1', remoteHash: docs.documents()[0].contentHash });
+      docs.saveDocument({ documentId: docId, html: '<p>Нусхаи компютер + таҳрир</p>' });
+      const started = docs.startConflict({ documentId: docId, remoteHtml: '<p>Нусхаи система</p>' });
+      const plan = docs.planSync();
+      const versions = docs.versions(docId).map(v => v.source);
+      const kept = docs.versions(docId).map(v => v.html);
+      const resolved = docs.resolveConflict({ documentId: docId, choice: 'remote' });
+      const afterChoice = docs.versions(docId).map(v => v.html);
+      return {
+        localText,
+        versions,
+        kept,
+        afterChoice,
+        upload: plan.upload.length,
+        conflict: plan.conflict.length,
+        chosen: resolved.document?.conflict?.choice,
+        current: docs.documents()[0].html,
+      };
+    }, { modSource });
+    assert.ok(outcome.versions.includes('remote'), 'the cloud text is kept as a version');
+    assert.ok(outcome.versions.includes('local-before-conflict'), 'the computer text is kept as a version');
+    assert.ok(outcome.kept.includes('<p>Нусхаи система</p>'), 'the cloud text bytes are on this computer');
+    assert.equal(outcome.conflict, 1, 'the plan reports a conflict');
+    assert.equal(outcome.upload, 0, 'a conflict is never uploaded over the cloud copy');
+    // The choice is recorded, and the other text is still there afterwards.
+    assert.equal(outcome.chosen, 'remote');
+    assert.equal(outcome.current, '<p>Нусхаи система</p>');
+    assert.ok(outcome.afterChoice.includes('<p>Нусхаи компютер + таҳрир</p>'), 'the computer text survives the choice');
   } finally {
     await browser.close();
   }
