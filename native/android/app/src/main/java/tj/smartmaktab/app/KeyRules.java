@@ -26,7 +26,7 @@ final class KeyRules {
  static boolean valid(String key) {
   if (key == null) return false;
   if (key.startsWith("smartmaktab.v2.")) return SCOPED.matcher(key).matches();
-  if (key.startsWith("smartmaktab.phone.queue.1.")) return QUEUE.matcher(key).matches();
+  if (key.startsWith("smartmaktab.phone.queue.")) return QUEUE.matcher(key).matches();
   return LEGACY.matcher(key).matches();
  }
 
