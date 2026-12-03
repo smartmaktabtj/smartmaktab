@@ -230,7 +230,7 @@ public final class PcPhoneTransferTest {
   check(PcPhoneTransfer.open(new byte[0], code, USER, ORG, CABINET).reason.equals("empty"), "an empty file");
   check(PcPhoneTransfer.open("{".getBytes(StandardCharsets.UTF_8), code, USER, ORG, CABINET).reason.equals("not_json"), "not JSON");
   check(PcPhoneTransfer.open("{\"header\":{\"format\":\"smartmaktab.pc-to-phone.v1\"}}".getBytes(StandardCharsets.UTF_8), code, USER, ORG, CABINET).reason.equals("unknown_format"), "an older format");
-  check(PcPhoneTransfer.open(new byte[PcPhoneTransfer.MAX_FILE_BYTES + 1], code, USER, ORG, CABINET).reason.equals("too_large"), "an oversized file");
+  check(PcPhoneTransfer.open(new byte[(int) PcPhoneTransfer.MAX_FILE_BYTES + 1], code, USER, ORG, CABINET).reason.equals("too_large"), "an oversized file");
 
   check(!parsed.isNull("payload"), "the file this test read is the v2 one");
 
