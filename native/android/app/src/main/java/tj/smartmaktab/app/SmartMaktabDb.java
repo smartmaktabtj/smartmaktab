@@ -47,7 +47,7 @@ final class SmartMaktabDb extends SQLiteOpenHelper implements PcPhoneTransfer.St
 
  private static boolean validRoute(String route) { return KeyRules.validRoute(route); }
 
- synchronized String getItem(String key) {
+ public synchronized String getItem(String key) {
   if (!validKey(key)) return null;
   SQLiteDatabase db = getReadableDatabase();
   try (Cursor c = db.rawQuery("SELECT v FROM kv_store WHERE k = ?", new String[]{key})) {
@@ -55,7 +55,7 @@ final class SmartMaktabDb extends SQLiteOpenHelper implements PcPhoneTransfer.St
   }
  }
 
- synchronized boolean setItem(String key, String value) {
+ public synchronized boolean setItem(String key, String value) {
   // One queued document may be larger than an ordinary setting: 8 M characters of text plus its
   // title and hashes, still under the 12 MB the transfer file allows.
   if (!validKey(key) || value == null || value.length() > 1000000) return false;
@@ -67,7 +67,7 @@ final class SmartMaktabDb extends SQLiteOpenHelper implements PcPhoneTransfer.St
   return db.insertWithOnConflict("kv_store", null, cv, SQLiteDatabase.CONFLICT_REPLACE) != -1;
  }
 
- synchronized boolean removeItem(String key) {
+ public synchronized boolean removeItem(String key) {
   if (!validKey(key)) return false;
   SQLiteDatabase db = getWritableDatabase();
   db.delete("kv_store", "k = ?", new String[]{key});
@@ -78,7 +78,7 @@ final class SmartMaktabDb extends SQLiteOpenHelper implements PcPhoneTransfer.St
   * Keys of one prefix, without loading the values. Used by the transfer queue, which has to find
   * what is waiting for one account without scanning the whole store, and by nothing else.
   */
- synchronized java.util.List<String> keysStartingWith(String prefix) {
+ public synchronized java.util.List<String> keysStartingWith(String prefix) {
   java.util.List<String> out = new java.util.ArrayList<>();
   if (prefix == null || prefix.length() < 8 || prefix.length() > 600) return out;
   SQLiteDatabase db = getReadableDatabase();
