@@ -339,6 +339,7 @@ final class PcPhoneTransfer {
 
  /** What the server said about one document, as far as it can be trusted. */
  static final class PushOutcome {
+  // The statuses the server answers with, named where they are used.
   static final String CREATED = "created", UPDATED = "updated", UNCHANGED = "unchanged", CONFLICT = "conflict";
   final boolean ok; final String status; final String reason; final String serverDocumentId; final String contentHash; final int revision; final boolean duplicate;
   PushOutcome(boolean ok, String status, String reason, String serverDocumentId, String contentHash, int revision, boolean duplicate) {
@@ -384,10 +385,10 @@ final class PcPhoneTransfer {
   }
   String status = answer.optString("status", "");
   String serverHash = answer.optString("content_hash", null);
-  if (CONFLICT.equals(status)) {
+  if (PushOutcome.CONFLICT.equals(status)) {
    // The server kept its own text and kept ours beside it. Not sent, and not lost: a person
    // chooses on the PC or on the phone, and until then the queue remembers a conflict.
-   return new PushOutcome(true, CONFLICT, "conflict", answer.optString("document_id", null), serverHash, answer.optInt("revision", 0), false);
+   return new PushOutcome(true, PushOutcome.CONFLICT, "conflict", answer.optString("document_id", null), serverHash, answer.optInt("revision", 0), false);
   }
   if (PushOutcome.CREATED.equals(status) || PushOutcome.UPDATED.equals(status) || PushOutcome.UNCHANGED.equals(status)) {
    // The hash is the check that the confirmed text is the text that was queued.
