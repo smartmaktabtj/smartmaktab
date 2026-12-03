@@ -148,7 +148,7 @@ test('a refused document keeps its own reason, and nothing is invented for the o
 test('an answer that is not an answer is refused without touching the store', () => {
   const { storage, docs } = withDocuments();
   const transfer = createPhoneTransfer({ storage, scope: SCOPE });
-  const code = docs.read().store.documents.map(doc => doc.contentHash);
+  const code = docs.documents().map(doc => doc.contentHash);
   assert.equal(transfer.acceptAnswer('{').reason, 'not_json');
   assert.equal(transfer.acceptAnswer({ accepted: 'yes' }).reason, 'invalid_answer');
   assert.deepEqual(docs.documents().map(doc => doc.contentHash), code, 'the documents are exactly as they were');
