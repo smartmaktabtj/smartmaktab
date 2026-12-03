@@ -318,12 +318,33 @@ test('a document can be carried to a phone as a file, and the PC does not claim 
     const saved = await file.path();
     const text = await (await import('node:fs/promises')).readFile(saved, 'utf8');
     const envelope = JSON.parse(text);
-    assert.equal(envelope.format, 'smartmaktab.pc-to-phone.v1');
-    assert.equal(envelope.scope.userId, OWNER);
-    assert.equal(envelope.scope.organizationId, SCHOOL);
-    assert.equal(envelope.scope.cabinetId, 'school-teacher');
-    assert.equal(envelope.documents.length, 1);
-    assert.match(envelope.documents[0].html, /матини телефон/);
+    assert.equal(envelope.header.format, 'smartmaktab.pc-to-phone.v2');
+    assert.equal(envelope.header.cipher, 'AES-256-GCM');
+    assert.equal(envelope.header.scope.userId, OWNER);
+    assert.equal(envelope.header.scope.organizationId, SCHOOL);
+    assert.equal(envelope.header.scope.cabinetId, 'school-teacher');
+    assert.ok(envelope.header.documents >= 1);
+
+    // The code that opens the file is on the screen, not in the file, and it really opens it.
+    const code = (await run.page.locator('#smPhoneCodeValue').innerText()).trim();
+    assert.match(code, /^[2-9A-KM-NP-Z]{3}-[2-9A-KM-NP-Z]{3}-[2-9A-KM-NP-Z]{3}$/);
+    assert.equal(text.includes(code), false, 'the code is never written into the file');
+    assert.equal(/матини телефон/.test(text), false, 'the text is not in the clear');
+    const opened = await run.page.evaluate(async ([bytes, code]) => {
+      const module = await import('/shared/pc-to-phone.mjs');
+      const result = await module.readEnvelope(bytes, { code });
+      return { ok: result.ok, reason: result.reason || null, documents: result.documents?.map(d => d.html) || [] };
+    }, [text, code]);
+    assert.equal(opened.ok, true, `the file opens with the code shown on screen (${opened.reason})`);
+    assert.match(opened.documents[0], /матини телефон/);
+    // And without it, or with a wrong one, it does not open at all.
+    const wrong = await run.page.evaluate(async ([bytes]) => {
+      const module = await import('/shared/pc-to-phone.mjs');
+      return (await module.readEnvelope(bytes, { code: 'AAA-AAA-AAA' })).reason;
+    }, [text]);
+    assert.equal(wrong, 'cannot_open');
+    await run.page.locator('#smPhoneCodeDone').click();
+    assert.equal(await run.page.locator('#smPhoneCodeValue').count(), 0, 'the code is cleared from the screen');
 
     // The file is on the computer, but the document is still not in the account: the button
     // said "file saved", the document stayed "not sent", and nothing was pushed.

@@ -9,7 +9,7 @@ import {
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
 import { createLocalDocs } from './local-docs.mjs';
 import { createLocalDocsSync } from './local-docs-sync.mjs';
-import { createPhoneTransfer } from './pc-to-phone.mjs';
+import { createPhoneTransfer, createPhoneAnswerLoader } from './pc-to-phone.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
 
@@ -181,6 +181,13 @@ const SIDEBAR_CSS = `
 .sm-doc-local-sync-note{margin:0;font-size:11.5px;line-height:1.35;color:#5b6b64}
 .sm-doc-local-sync-note[data-state="no-session"]{color:#8a5a1c}
 .sm-doc-local-sync-note[data-state="pending"]{color:#0f766e}
+.sm-phone-code-overlay{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;background:#04231dcc;padding:18px}
+.sm-phone-code-card{background:#fff;color:#18332a;border-radius:14px;padding:20px 22px;max-width:420px;width:100%;box-shadow:0 20px 60px #0006;font:14px/1.45 system-ui,sans-serif}
+.sm-phone-code-card h4{margin:0 0 6px;font-size:16px}
+.sm-phone-code-card p{margin:0 0 10px;color:#4b5b54}
+.sm-phone-code-value{font:600 26px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.14em;text-align:center;background:#f2f7f4;border:1px dashed #9dbfb2;border-radius:10px;padding:12px 8px;margin:6px 0 12px;user-select:all}
+.sm-phone-code-warn{font-size:12px;color:#8a5a1c}
+.sm-phone-code-card button{margin-top:4px}
 .sm-doc-local-folders{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}
 .sm-doc-local-folder{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--sm-border,#ced9d2);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;max-width:100%}
 .sm-doc-local-folder b{color:#0f766e}
@@ -304,6 +311,17 @@ function getTexts(lang = 'tg') {
       localPhoneEmpty: 'Передавать пока нечего: все документы уже в системе.',
       localPhoneReady: 'Файл сохранён. Передайте его на телефон — оттуда документ уйдёт в систему.',
       localPhoneFailed: 'Не удалось создать файл: ',
+      localPhoneCodeTitle: 'Код для телефона',
+      localPhoneCodeHint: 'Файл зашифрован. Введите этот код на телефоне, чтобы открыть его. Без кода файл не читается.',
+      localPhoneCodeWarn: 'Код показывается один раз и не записывается в файл. Закрыв это окно, вы не сможете открыть этот файл — сделайте новый.',
+      localPhoneCodeDone: 'Готово',
+      localPhoneAnswer: 'Ответ с телефона…',
+      localPhoneAnswerHint: 'Файл, который сохранил телефон после отправки в облако',
+      localPhoneAnswerNoScope: 'Сначала откройте кабинет.',
+      localPhoneAnswerBad: 'Это не ответ с телефона, или файл повреждён. Ничего не отмечено.',
+      localPhoneAnswerOther: 'Этот ответ относится к другой передаче. Ничего не отмечено.',
+      localPhoneAnswerDone: 'Отмечено как отправленные: ',
+      localPhoneAnswerNothing: 'В ответе нет подтверждённых документов — ничего не отмечено.',
       localDeleteConflict: 'В системе есть более новая версия этого документа. Удаление отменено — сначала откройте документ и выберите нужную версию.',
     };
   }
@@ -376,6 +394,17 @@ function getTexts(lang = 'tg') {
     localPhoneEmpty: 'Ҳоло доданӣ нест: ҳамаи ҳуҷҷатҳо дар система ҳастанд.',
     localPhoneReady: 'Файл захира шуд. Онро ба телефон диҳед — аз он ҷо ҳуҷҷат ба система меравад.',
     localPhoneFailed: 'Файл сохта нашуд: ',
+    localPhoneCodeTitle: 'Рамз барои телефон',
+    localPhoneCodeHint: 'Файл рамзгузорӣ шудааст. Ин рамзро дар телефон нависед, то файл кушода шавад. Бе рамз файл хонда намешавад.',
+    localPhoneCodeWarn: 'Рамз як маротиба нишон дода мешавад ва дар файл навишта намешавад. Баъди пӯшидани ин равзана ин файлро кушода наметавонед — нав созед.',
+    localPhoneCodeDone: 'Тайёр',
+    localPhoneAnswer: 'Ҷавоб аз телефон…',
+    localPhoneAnswerHint: 'Файле, ки телефон баъди фиристодан ба абр нигоҳ дошт',
+    localPhoneAnswerNoScope: 'Аввал кабинетро кушоед.',
+    localPhoneAnswerBad: 'Ин ҷавоби телефон нест ё файл вайрон шудааст. Ҳеҷ чиз қайд нашуд.',
+    localPhoneAnswerOther: 'Ин ҷавоб ба интиқоли дигар тааллуқ дорад. Ҳеч чиз қайд нашуд.',
+    localPhoneAnswerDone: 'Ҳамчун фиристодашуда қайд шуд: ',
+    localPhoneAnswerNothing: 'Дар ҷавоб ҳуҷҷати тасдиқшуда нест — ҳеҷ чиз қайд нашуд.',
     localDeleteConflict: 'Дар система нусхаи навтари ин ҳуҷҷат ҳаст. Нест кардан бекор шуд — аввал ҳуҷҷатро кушоед ва нусхаи лозимиро интихоб кунед.',
   };
 }
@@ -1478,7 +1507,7 @@ export function setupDocumentSidebar({
   // Carrying documents to a phone. The file is written here and moved by the person; the PC
   // never sends it anywhere. Only what the phone answers afterwards can mark a document as sent,
   // so this button says "file ready", never "sent".
-  function sendToPhone() {
+  async function sendToPhone() {
     const docs = getLocalDocs();
     const lang = getLang();
     const t = getTexts(lang);
@@ -1498,7 +1527,7 @@ export function setupDocumentSidebar({
       render();
       return { ok: false, status: 'unavailable' };
     }
-    const built = transfer.build({ deviceLabel: 'Windows' });
+    const built = await transfer.build({ deviceLabel: 'Windows' });
     if (!built.ok) {
       localSyncNote = built.reason === 'nothing_to_export' ? t.localPhoneEmpty : `${t.localPhoneFailed}${built.reason}`;
       render();
@@ -1524,12 +1553,106 @@ export function setupDocumentSidebar({
     }
     localSyncNote = t.localPhoneReady;
     render();
-    return { ok: true, status: 'file_ready', documents: built.documents, digest: built.digest, fileName: built.fileName };
+    // The code is shown here and nowhere else: it is not in the file, and it is not written down.
+    await showPhoneCode(built.code, t);
+    return { ok: true, status: 'file_ready', documents: built.documents, digest: built.digest, fileName: built.fileName, transferId: built.transferId };
+  }
+
+  // The one-time code that opens the file on the phone. Big, monospaced and grouped, because it
+  // is read off this screen and typed on another device.
+  function showPhoneCode(code, t) {
+    return new Promise(resolve => {
+      const overlay = document.createElement('div');
+      overlay.className = 'sm-phone-code-overlay';
+      overlay.id = 'smPhoneCodeDialog';
+      const card = document.createElement('div');
+      card.className = 'sm-phone-code-card';
+      const title = document.createElement('h4');
+      title.textContent = t.localPhoneCodeTitle;
+      const explain = document.createElement('p');
+      explain.textContent = t.localPhoneCodeHint;
+      const value = document.createElement('div');
+      value.className = 'sm-phone-code-value';
+      value.id = 'smPhoneCodeValue';
+      value.textContent = code;
+      const warn = document.createElement('p');
+      warn.className = 'sm-phone-code-warn';
+      warn.textContent = t.localPhoneCodeWarn;
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'sm-doc-local-new';
+      close.id = 'smPhoneCodeDone';
+      close.textContent = t.localPhoneCodeDone;
+      close.addEventListener('click', () => {
+        overlay.remove();
+        // The code stays only as long as it is needed on this screen.
+        value.textContent = '';
+        resolve(true);
+      });
+      card.append(title, explain, value, warn, close);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+    });
   }
 
   // Sending is an explicit action: a person presses "send", or the cabinet calls it after the
   // network comes back. Whatever the answer, the interface is re-rendered from the store, so it
   // shows what really happened — sent, refused, or still waiting.
+  // The answer that comes back from the phone: a small file produced by the phone after the
+  // server confirmed the documents. Until this file is read, nothing on this computer is marked
+  // as sent — writing the transfer file alone is not a delivery.
+  let phoneAnswerLoader = null;
+  function getPhoneAnswerLoader() {
+    const docs = getLocalDocs();
+    if (!docs) return null;
+    if (phoneAnswerLoader) return phoneAnswerLoader;
+    try {
+      phoneAnswerLoader = createPhoneAnswerLoader({
+        storage: {
+          getItem: key => persistentStore?.getItem?.(key) ?? null,
+          setItem: (key, value) => persistentStore?.setItem?.(key, value),
+          removeItem: key => persistentStore?.removeItem?.(key),
+        },
+        scope: docs.scope,
+      });
+    } catch {
+      return null;
+    }
+    return phoneAnswerLoader;
+  }
+
+  // Reading the answer file is a separate, explicit action, and it says what it did: marked,
+  // refused, or "this answer is for another transfer".
+  async function readPhoneAnswerFromFile() {
+    const lang = getLang();
+    const t = getTexts(lang);
+    const loader = getPhoneAnswerLoader();
+    if (!loader) {
+      localSyncNote = t.localPhoneAnswerNoScope;
+      render();
+      return { ok: false, status: 'no_scope' };
+    }
+    const loaded = await loader.pickFile();
+    if (!loaded) return { ok: false, status: 'cancelled' };
+    if (!loaded.ok) {
+      localSyncNote = t.localPhoneAnswerBad;
+      render();
+      return { ok: false, status: loaded.reason };
+    }
+    const applied = loader.acceptAnswer(loaded.text);
+    if (!applied.ok) {
+      localSyncNote = applied.reason === 'other_transfer' ? t.localPhoneAnswerOther : t.localPhoneAnswerBad;
+      render();
+      return { ok: false, status: applied.reason };
+    }
+    localSyncNote = applied.accepted
+      ? `${t.localPhoneAnswerDone}${applied.accepted}`
+      : t.localPhoneAnswerNothing;
+    refreshLocalQueue();
+    render();
+    return applied;
+  }
+
   async function sendLocalDocuments() {
     const docs = getLocalDocs();
     const lang = getLang();
@@ -1684,9 +1807,19 @@ export function setupDocumentSidebar({
       phone.id = 'smLocalPhoneSend';
       phone.title = t.localPhoneHint;
       phone.textContent = `${t.localPhoneSend} (${phoneDocs})`;
-      phone.addEventListener('click', () => { sendToPhone(); });
+      phone.addEventListener('click', () => { void sendToPhone(); });
       syncBar.appendChild(phone);
     }
+    // The way back: the answer the phone saved. Offered even when nothing is waiting, because
+    // the answer may be read on a later day, after the program was closed and opened again.
+    const answerButton = document.createElement('button');
+    answerButton.type = 'button';
+    answerButton.className = 'sm-doc-local-new ghost';
+    answerButton.id = 'smLocalPhoneAnswer';
+    answerButton.title = t.localPhoneAnswerHint;
+    answerButton.textContent = t.localPhoneAnswer;
+    answerButton.addEventListener('click', () => { void readPhoneAnswerFromFile(); });
+    syncBar.appendChild(answerButton);
     if (localSyncNote || waiting > 0) {
       const note = document.createElement('p');
       note.className = 'sm-doc-local-sync-note';

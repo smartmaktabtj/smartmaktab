@@ -123,14 +123,37 @@ jobs:
         working-directory: native/android
 
 
-      - name: Test Android offline release selection on the JVM
+      # The Android classes that do not need a device are tested on the JVM, twice:
+      #   1. offline release selection, and the key rules of the store;
+      #   2. the phone side of the PC -> phone transfer, against files written by the real
+      #      computer code — the code from the screen, a wrong code, a changed byte, a cheaper key
+      #      derivation, another file's payload, another account's file, the queue (no
+      #      duplicates, survives a restart), a refusal, a confirmation, and the answer the
+      #      computer reads back.
+      # `SmartMaktabDb` and `PcPhoneTransfer` are compiled by gradle in the step above as well, so
+      # a change that breaks either is a failed job, not a surprise at release time.
+      - name: Test the Android classes that do not need a device
         run: |
+          set -euo pipefail
+          node tests/helpers/write-transfer-fixtures.mjs /tmp/sm-transfer
           mkdir -p /tmp/sm-java-test
-          javac -d /tmp/sm-java-test tests/java/org/json/*.java \
+          javac -d /tmp/sm-java-test \
+            tests/java/org/json/*.java \
             native/android/app/src/main/java/tj/smartmaktab/app/WindowsRelease.java \
             native/android/app/src/main/java/tj/smartmaktab/app/OfflineWebRelease.java \
-            tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java
+            native/android/app/src/main/java/tj/smartmaktab/app/KeyRules.java \
+            native/android/app/src/main/java/tj/smartmaktab/app/PcPhoneTransfer.java \
+            tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java \
+            tests/java/tj/smartmaktab/app/KeyRulesTest.java \
+            tests/java/tj/smartmaktab/app/PcPhoneTransferTest.java
           java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.KeyRulesTest
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.PcPhoneTransferTest \
+            /tmp/sm-transfer/first.smphone.json "$(cat /tmp/sm-transfer/first.code)" \
+            /tmp/sm-transfer/second.smphone.json "$(cat /tmp/sm-transfer/second.code)" \
+            /tmp/sm-transfer/foreign.smphone.json "$(cat /tmp/sm-transfer/foreign.code)" \
+            /tmp/sm-transfer/third.smphone.json "$(cat /tmp/sm-transfer/third.code)"
+          node tests/helpers/java-rules-check.mjs
 
   electron-offline-smoke:
     runs-on: windows-2022

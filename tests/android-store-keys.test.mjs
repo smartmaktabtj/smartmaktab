@@ -9,6 +9,10 @@ import { test } from 'node:test';
 import { commitScopedWrite, parseScopedRecord, scopedKeyFor } from '../shared/offline-scope-store.mjs';
 
 const javaSource = readFileSync(new URL('../native/android/app/src/main/java/tj/smartmaktab/app/SmartMaktabDb.java', import.meta.url), 'utf8');
+// The rules themselves moved to one small class so they can be tested without a device; the
+// store is now a caller of them. This test reads them where they are, and checks that the store
+// really uses them — a copy of a rule that the store ignores would be worse than no rule.
+const keyRulesSource = readFileSync(new URL('../native/android/app/src/main/java/tj/smartmaktab/app/KeyRules.java', import.meta.url), 'utf8');
 
 function memoryStore() {
   const data = new Map();
@@ -24,12 +28,14 @@ function memoryStore() {
 
 test('the Android key validator accepts the longest scope-bound key and still rejects junk', () => {
   const quoted = name => {
-    const match = new RegExp(`private static final String ${name} = "(.*)";`).exec(javaSource);
+    const match = new RegExp(`private static final Pattern ${name} = Pattern[.]compile[(]"(.*)"[)];`).exec(keyRulesSource);
     assert.ok(match, `${name} is declared`);
     return JSON.parse(`"${match[1]}"`); // the Java literal is already escaped
   };
-  const legacyPattern = new RegExp(`^${quoted('KEY_PATTERN')}$`);
-  const scopedPattern = new RegExp(`^${quoted('SCOPED_KEY_PATTERN')}$`);
+  assert.match(javaSource, /KeyRules\.valid\(key\)/, 'the store uses the shared rule, not a copy of it');
+  assert.match(javaSource, /KeyRules\.validRoute\(route\)/, 'the store uses the shared route rule');
+  const legacyPattern = new RegExp(`^${quoted('LEGACY')}$`);
+  const scopedPattern = new RegExp(`^${quoted('SCOPED')}$`);
   const validKey = key => (key.startsWith('smartmaktab.v2.') ? scopedPattern.test(key) : legacyPattern.test(key));
 
   const scope = {

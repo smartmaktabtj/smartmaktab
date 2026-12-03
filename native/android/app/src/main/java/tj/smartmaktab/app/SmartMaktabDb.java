@@ -11,12 +11,6 @@ import org.json.JSONObject;
 final class SmartMaktabDb extends SQLiteOpenHelper {
  private static final String DB_NAME = "smartmaktab.db";
  private static final int DB_VERSION = 1;
- private static final String KEY_PATTERN = "[A-Za-z0-9._:-]{1,128}";
- // Scope-bound keys carry the position, the school and the account in their name, so they
- // are longer than a legacy key. They are still one flat row: the schema is unchanged and
- // an older build keeps reading the legacy key it already knows.
- private static final String SCOPED_KEY_PATTERN = "smartmaktab\\.v2\\.[A-Za-z0-9._:-]{1,512}";
- private static final String ROUTE_PATTERN = "cabinets/(?:[a-z-]+/)*[a-z-]+\\.html\\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)";
 
  SmartMaktabDb(Context context) {
   super(context.getApplicationContext(), DB_NAME, null, DB_VERSION);
@@ -48,15 +42,10 @@ final class SmartMaktabDb extends SQLiteOpenHelper {
   onCreate(db);
  }
 
- private static boolean validKey(String key) {
-  if (key == null) return false;
-  if (key.startsWith("smartmaktab.v2.")) return key.matches(SCOPED_KEY_PATTERN);
-  return key.matches(KEY_PATTERN);
- }
+ // The queue uses the same key rules as everything else.
+ private static boolean validKey(String key) { return KeyRules.valid(key); }
 
- private static boolean validRoute(String route) {
-  return route != null && route.length() <= 240 && route.matches(ROUTE_PATTERN);
- }
+ private static boolean validRoute(String route) { return KeyRules.validRoute(route); }
 
  synchronized String getItem(String key) {
   if (!validKey(key)) return null;
@@ -67,7 +56,9 @@ final class SmartMaktabDb extends SQLiteOpenHelper {
  }
 
  synchronized boolean setItem(String key, String value) {
-  if (!validKey(key) || value == null || value.length() > 512000) return false;
+  // One queued document may be larger than an ordinary setting: 8 M characters of text plus its
+  // title and hashes, still under the 12 MB the transfer file allows.
+  if (!validKey(key) || value == null || value.length() > 1000000) return false;
   SQLiteDatabase db = getWritableDatabase();
   ContentValues cv = new ContentValues();
   cv.put("k", key);
@@ -81,6 +72,21 @@ final class SmartMaktabDb extends SQLiteOpenHelper {
   SQLiteDatabase db = getWritableDatabase();
   db.delete("kv_store", "k = ?", new String[]{key});
   return true;
+ }
+
+ /**
+  * Keys of one prefix, without loading the values. Used by the transfer queue, which has to find
+  * what is waiting for one account without scanning the whole store, and by nothing else.
+  */
+ synchronized java.util.List<String> keysStartingWith(String prefix) {
+  java.util.List<String> out = new java.util.ArrayList<>();
+  if (prefix == null || prefix.length() < 8 || prefix.length() > 600) return out;
+  SQLiteDatabase db = getReadableDatabase();
+  try (Cursor c = db.rawQuery("SELECT k FROM kv_store WHERE k >= ? AND k < ? ORDER BY k LIMIT 5000",
+      new String[]{prefix, prefix + "\uffff"})) {
+   while (c.moveToNext()) out.add(c.getString(0));
+  }
+  return out;
  }
 
  synchronized String getAllJson() {
