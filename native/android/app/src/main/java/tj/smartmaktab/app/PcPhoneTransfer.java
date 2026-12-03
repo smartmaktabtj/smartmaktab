@@ -292,6 +292,19 @@ final class PcPhoneTransfer {
  // The queue, in SQLite, so closing the application loses nothing
  // ---------------------------------------------------------------------------------------
 
+ /**
+  * The four operations the queue needs from the store, and nothing else. On the phone this is
+  * {@link SmartMaktabDb} (a flat SQLite table); in the JVM test it is a map. Narrowing it to these
+  * four is what makes the queue testable without a device, and it also keeps the transfer code
+  * from touching anything else in the store.
+  */
+ interface Store {
+  String getItem(String key);
+  boolean setItem(String key, String value);
+  boolean removeItem(String key);
+  List<String> keysStartingWith(String prefix);
+ }
+
  static final String PREFIX = "smartmaktab.phone.queue.1.";
  static final String PENDING_PREFIX = PREFIX + "pending.";
  static final String SENT_PREFIX = PREFIX + "sent.";
@@ -313,7 +326,7 @@ final class PcPhoneTransfer {
  }
 
  /** The keys of one scope that match a prefix, in a stable order. */
- static List<String> keys(SmartMaktabDb db, String prefix, String userId, String organizationId, String cabinetId) {
+ static List<String> keys(Store db, String prefix, String userId, String organizationId, String cabinetId) {
   List<String> out = new ArrayList<>();
   if (db == null || prefix == null) return out;
   String marker = prefix + organizationId + "." + cabinetId + "." + userId;
@@ -430,7 +443,7 @@ final class PcPhoneTransfer {
  // ---------------------------------------------------------------------------------------
 
  /** Puts the documents of an opened file into the queue of this account. Idempotent per transfer. */
- static JSONObject enqueue(SmartMaktabDb db, Acceptance acceptance, String userId, String organizationId, String cabinetId) throws Exception {
+ static JSONObject enqueue(Store db, Acceptance acceptance, String userId, String organizationId, String cabinetId) throws Exception {
   if (db == null || acceptance == null || !acceptance.ok) {
    return new JSONObject().put("ok", false).put("reason", acceptance == null ? "empty" : acceptance.reason);
   }
@@ -455,7 +468,7 @@ final class PcPhoneTransfer {
  }
 
  /** What is still waiting for this account. */
- static JSONArray pending(SmartMaktabDb db, String userId, String organizationId, String cabinetId) throws Exception {
+ static JSONArray pending(Store db, String userId, String organizationId, String cabinetId) throws Exception {
   JSONArray out = new JSONArray();
   for (String key : keys(db, PENDING_PREFIX, userId, organizationId, cabinetId)) {
    String raw = db.getItem(key);
@@ -475,7 +488,7 @@ final class PcPhoneTransfer {
   * Sends what is waiting, one document at a time. A refusal on one document does not stop the
   * others, and a document leaves the queue only after the server confirmed its text.
   */
- static JSONObject sendPending(SmartMaktabDb db, Transport transport, String userId, String organizationId, String cabinetId, int limit) throws Exception {
+ static JSONObject sendPending(Store db, Transport transport, String userId, String organizationId, String cabinetId, int limit) throws Exception {
   JSONArray waiting = pending(db, userId, organizationId, cabinetId);
   int sent = 0, failed = 0, conflicts = 0;
   JSONArray results = new JSONArray();
@@ -548,7 +561,7 @@ final class PcPhoneTransfer {
     .put("answeredAt", answeredAt);
  }
 
- static JSONObject answer(SmartMaktabDb db, String userId, String organizationId, String cabinetId, String transferId) throws Exception {
+ static JSONObject answer(Store db, String userId, String organizationId, String cabinetId, String transferId) throws Exception {
   JSONArray accepted = new JSONArray();
   JSONArray refused = new JSONArray();
   String wanted = transferId == null ? "" : transferId;

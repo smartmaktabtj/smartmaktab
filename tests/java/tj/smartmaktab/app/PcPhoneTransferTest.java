@@ -42,42 +42,18 @@ public final class PcPhoneTransferTest {
  // runs with nothing but the JDK and org.json. The real class is a SQLiteOpenHelper, which needs
  // a device; the naming and the limits that matter are exercised here through the same calls.
  // ---------------------------------------------------------------------------------------
- static final class MemoryDb {
+ static final class MemoryDb implements PcPhoneTransfer.Store {
   final Map<String, String> rows = new HashMap<>();
-  String getItem(String key) { return KeyRules.valid(key) ? rows.get(key) : null; }
-  boolean setItem(String key, String value) {
+  @Override public String getItem(String key) { return KeyRules.valid(key) ? rows.get(key) : null; }
+  @Override public boolean setItem(String key, String value) {
    if (!KeyRules.valid(key) || value == null || value.length() > 1000000) return false;
    rows.put(key, value);
    return true;
   }
-  boolean removeItem(String key) { rows.remove(key); return true; }
-  List<String> keysStartingWith(String prefix) {
+  @Override public boolean removeItem(String key) { rows.remove(key); return true; }
+  @Override public List<String> keysStartingWith(String prefix) {
    List<String> out = new ArrayList<>();
    for (String key : rows.keySet()) if (key.startsWith(prefix)) out.add(key);
-   java.util.Collections.sort(out);
-   return out;
-  }
- }
-
- // ---------------------------------------------------------------------------------------
- // The bridge the application uses: one place where the queue is written to the store.
- // Kept as a thin adapter so the test drives exactly what MainActivity will drive.
- // ---------------------------------------------------------------------------------------
- static final class Store {
-  final MemoryDb db;
-  Store(MemoryDb db) { this.db = db; }
-  JSONObject getItem(String key) {
-   String raw = db.getItem(key);
-   if (raw == null) return null;
-   try { return new JSONObject(raw); } catch (Exception error) { return null; }
-  }
-  boolean setItem(String key, JSONObject value) { return db.setItem(key, value.toString()); }
-  List<String> keys(String prefix, String user, String org, String cabinet) {
-   List<String> out = new ArrayList<>();
-   String marker = prefix + org + "." + cabinet + "." + user;
-   for (String key : db.keysStartingWith(prefix + org + "." + cabinet + "." + user)) {
-    if (key.equals(marker) || key.startsWith(marker + ".")) out.add(key);
-   }
    java.util.Collections.sort(out);
    return out;
   }

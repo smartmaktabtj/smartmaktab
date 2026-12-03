@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 import org.json.JSONObject;
 
 /** Durable SQLite store for workspace configuration, chosen roles, school profiles, and cabinet state. */
-final class SmartMaktabDb extends SQLiteOpenHelper {
+final class SmartMaktabDb extends SQLiteOpenHelper implements PcPhoneTransfer.Store {
  private static final String DB_NAME = "smartmaktab.db";
  private static final int DB_VERSION = 1;
 
