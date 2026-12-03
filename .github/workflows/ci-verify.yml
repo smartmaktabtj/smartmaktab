@@ -150,4 +150,15 @@ jobs:
       - name: Run isolated Electron offline HTTPS smoke test
         run: node native/windows/node_modules/electron/cli.js tests/offline-protocol.electron.cjs
       - name: Local Word documents survive a full Electron restart
-        run: node native/windows/node_modules/electron/cli.js tests/local-docs.electron.cjs
+        id: local_docs_restart
+        shell: bash
+        run: |
+          set -o pipefail
+          node native/windows/node_modules/electron/cli.js tests/local-docs.electron.cjs 2>&1 | tee /tmp/local-docs.log
+      - name: Keep the log of the restart run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-docs-restart-log
+          path: /tmp/local-docs.log
+          if-no-files-found: ignore
