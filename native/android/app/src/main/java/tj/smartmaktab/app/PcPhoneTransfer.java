@@ -389,7 +389,7 @@ final class PcPhoneTransfer {
    // chooses on the PC or on the phone, and until then the queue remembers a conflict.
    return new PushOutcome(true, CONFLICT, "conflict", answer.optString("document_id", null), serverHash, answer.optInt("revision", 0), false);
   }
-  if (CREATED.equals(status) || UPDATED.equals(status) || UNCHANGED.equals(status)) {
+  if (PushOutcome.CREATED.equals(status) || PushOutcome.UPDATED.equals(status) || PushOutcome.UNCHANGED.equals(status)) {
    // The hash is the check that the confirmed text is the text that was queued.
    if (serverHash == null || !serverHash.equalsIgnoreCase(contentHash)) {
     return new PushOutcome(false, "hash_mismatch", "server_hash_differs", answer.optString("document_id", null), serverHash, answer.optInt("revision", 0), answer.optBoolean("duplicate", false));
