@@ -154,11 +154,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          node native/windows/node_modules/electron/cli.js tests/local-docs.electron.cjs 2>&1 | tee /tmp/local-docs.log
+          node native/windows/node_modules/electron/cli.js tests/local-docs.electron.cjs 2>&1 | tee local-docs-restart.log
       - name: Keep the log of the restart run
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: local-docs-restart-log
-          path: /tmp/local-docs.log
-          if-no-files-found: ignore
+          path: local-docs-restart.log
+          if-no-files-found: warn
