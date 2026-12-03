@@ -18,3 +18,12 @@ const launch = (options = {}) => playwrightChromium.launch({
 
 export const chromium = Object.assign(Object.create(Object.getPrototypeOf(playwrightChromium)), playwrightChromium, { launch });
 export { devices };
+
+// A persistent profile: the browser keeps its own directory on disk, so closing the context and
+// opening a new one over the same directory is a real restart (a new browser process), not a
+// page reload. Used to check that local work survives the application being closed.
+export const launchPersistent = (profileDir, options = {}) => playwrightChromium.launchPersistentContext(profileDir, {
+  ...options,
+  ...(executablePath ? { executablePath, args: ['--no-sandbox', ...(options.args ?? [])] } : {}),
+  ...(environment ? { env: environment } : {}),
+});
