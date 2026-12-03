@@ -143,9 +143,21 @@ jobs:
       # a change that breaks either is a failed job, not a surprise at release time.
       - name: Test the Android classes that do not need a device
         run: |
-          set -euo pipefail
+          set -uo pipefail
           node tests/helpers/write-transfer-fixtures.mjs /tmp/sm-transfer
-          mkdir -p /tmp/sm-java-test
+          rm -rf /tmp/sm-java-test && mkdir -p /tmp/sm-java-test
+          LOG=/tmp/sm-jvm.log
+          : > "$LOG"
+          # Anything that fails writes its own reason into an annotation, because the job log of a
+          # failed run is not reachable from every environment.
+          annotate() {
+            grep -E "error:|AssertionError|Exception|error;|cannot find symbol|FAILED|expected" "$LOG" | head -25 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            echo "--- log tail ---"
+            tail -60 "$LOG"
+            exit 1
+          }
           javac -d /tmp/sm-java-test \
             tests/java/org/json/*.java \
             native/android/app/src/main/java/tj/smartmaktab/app/WindowsRelease.java \
@@ -154,15 +166,17 @@ jobs:
             native/android/app/src/main/java/tj/smartmaktab/app/PcPhoneTransfer.java \
             tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java \
             tests/java/tj/smartmaktab/app/KeyRulesTest.java \
-            tests/java/tj/smartmaktab/app/PcPhoneTransferTest.java
-          java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest
-          java -cp /tmp/sm-java-test tj.smartmaktab.app.KeyRulesTest
+            tests/java/tj/smartmaktab/app/PcPhoneTransferTest.java >> "$LOG" 2>&1 || annotate
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest >> "$LOG" 2>&1 || annotate
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.KeyRulesTest >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.PcPhoneTransferTest \
             /tmp/sm-transfer/first.smphone.json "$(cat /tmp/sm-transfer/first.code)" \
             /tmp/sm-transfer/second.smphone.json "$(cat /tmp/sm-transfer/second.code)" \
             /tmp/sm-transfer/foreign.smphone.json "$(cat /tmp/sm-transfer/foreign.code)" \
-            /tmp/sm-transfer/third.smphone.json "$(cat /tmp/sm-transfer/third.code)"
-          node tests/helpers/java-rules-check.mjs
+            /tmp/sm-transfer/third.smphone.json "$(cat /tmp/sm-transfer/third.code)" >> "$LOG" 2>&1 || annotate
+          node tests/helpers/java-rules-check.mjs 2>&1 | tee -a "$LOG" | tail -3
+          grep -q "^FAILED" "$LOG" && annotate
+          tail -6 "$LOG"
 
   electron-offline-smoke:
     runs-on: windows-2022
