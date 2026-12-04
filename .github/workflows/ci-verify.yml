@@ -82,6 +82,7 @@ jobs:
           run_bt test:document-library:browser
           run_bt test:aliya-admin:browser
           run_bt test:kitobkhona-portal:browser
+          run_bt test:legacy-snapshot:browser
           run_bt test:scoped-store:browser
           run_bt test:offline-truth:browser
           run_bt test:local-docs-restart:browser
