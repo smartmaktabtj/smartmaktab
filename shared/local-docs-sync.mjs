@@ -268,34 +268,60 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     });
   }
 
-  // The person's choice after a conflict. Both texts stay in the history on both sides.
+  // Verify the actual selected bytes and revision, including after a lost response. The
+  // existing resolve RPC is not token-idempotent: a retry can answer `no_conflict`.
   async function resolveConflict({ documentId, choice }) {
-    const doc = documents().find(item => item.id === documentId);
-    if (!doc || !doc.conflict) return { ok: false, status: 'no_conflict' };
+    const state = docs.read();
+    const doc = state.ok && state.store.documents.find(item => item.id === documentId);
+    if (!doc || !doc.conflict || doc.conflict.resolvedAt) return { ok: false, status: 'no_conflict' };
     if (choice !== 'local' && choice !== 'remote') return { ok: false, status: 'invalid_choice' };
+    const localVersion = state.store.versions.find(v => v.id === doc.conflict.localVersionId && v.docId === doc.id);
+    const remoteVersion = state.store.versions.find(v => v.id === doc.conflict.remoteVersionId && v.docId === doc.id);
+    const chosenVersion = choice === 'local' ? localVersion : remoteVersion;
+    const unchanged = current => current && current.html === localVersion?.html && current.title === localVersion?.title &&
+      current.contentHash === localVersion?.contentHash && current.conflict?.localVersionId === doc.conflict.localVersionId &&
+      current.conflict?.remoteVersionId === doc.conflict.remoteVersionId && !current.conflict?.resolvedAt;
+    if (!localVersion || !remoteVersion || !unchanged(doc) || localVersion.title !== remoteVersion.title) return { ok: false, status: 'local_version_changed' };
+    let confirmed = null;
     if (doc.remoteId) {
+      if (!Number.isInteger(doc.remoteRevision) || doc.remoteRevision < 1) return { ok: false, status: 'refused', reason: 'invalid_server_revision' };
       try {
-        const answer = await rpc('sync_local_document_resolve', {
+        const answer = await rpc('sync_local_document_resolve_checked', {
           p_document_id: doc.remoteId,
           p_choice: choice === 'local' ? 'device' : 'server',
-          p_client_token: null,
+          p_revision: doc.remoteRevision,
+          p_server_html: remoteVersion.html, p_server_hash: remoteVersion.contentHash, p_title: remoteVersion.title,
+          p_device_html: localVersion.html, p_device_hash: localVersion.contentHash,
         });
         const expected = choice === 'local' ? 'kept_device' : 'kept_server';
-        if (!answer || answer.ok !== true || answer.status !== expected) {
+        if (!answer || answer.ok !== true || ![expected, 'no_conflict'].includes(answer.status)) {
           return { ok: false, status: 'refused', reason: 'invalid_server_confirmation' };
         }
+        // Never interpret `no_conflict` as proof by itself: another device could have chosen
+        // differently. Verify the exact selected version and the expected revision instead.
+        const listing = await rpc('sync_local_document_list', { p_org_id: scope.organizationId, p_cabinet_id: scope.cabinetId, p_include_html: true });
+        const row = Array.isArray(listing?.documents) ? listing.documents.find(item => item.document_id === doc.remoteId && item.client_doc_id === doc.id) : null;
+        const revision = doc.remoteRevision + (choice === 'local' ? 1 : 0);
+        if (!listing?.ok || !row || row.deleted !== false || row.has_conflict !== false || row.revision !== revision ||
+            row.html !== chosenVersion.html || row.content_hash !== chosenVersion.contentHash || row.title !== chosenVersion.title) {
+          return { ok: false, status: 'refused', reason: 'resolution_not_verified' };
+        }
+        confirmed = row;
       } catch (error) {
-        // Nothing is changed locally either: a half-applied choice would be worse than none.
         return { ok: false, status: 'network_error', reason: error?.message || 'network_error' };
       }
     }
+    if (!unchanged(documents().find(item => item.id === documentId))) return { ok: false, status: 'local_version_changed' };
     const resolved = docs.resolveConflict({ documentId, choice });
     if (!resolved.ok) return { ok: false, status: 'refused', reason: resolved.reason };
-    if (choice === 'remote') {
+    if (confirmed) {
+      const noted = docs.noteRemoteCopy({ documentId, remoteId: confirmed.document_id, remoteRevision: confirmed.revision,
+        remoteHash: confirmed.content_hash, remoteTitle: confirmed.title });
+      if (!noted.ok) return { ok: false, status: 'record_failed', reason: noted.reason };
       dropEntry(documentId);
-      return { ok: true, status: 'kept_server' };
+      return { ok: true, status: choice === 'local' ? 'kept_device' : 'kept_server' };
     }
-    // Keeping the computer version means it still has to reach the server.
+    if (choice === 'remote') { dropEntry(documentId); return { ok: true, status: 'kept_server' }; }
     return pushOne(documentId);
   }
 
