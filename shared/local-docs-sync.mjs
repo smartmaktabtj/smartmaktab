@@ -163,8 +163,26 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
       });
     } catch (error) {
       const reason = error?.message || 'network_error';
-      putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
-      return { ok: false, status: 'network_error', reason, documentId, token };
+      // A previous push may have created a conflict even though its response was lost.
+      // Recover only if the stored conflict is byte-for-byte this send, and the server
+      // title also matches (the RPC does not store a separate conflict title).
+      if (reason === 'document_conflict_pending') {
+        try {
+          const listing = await rpc('sync_local_document_list', { p_org_id: scope.organizationId, p_cabinet_id: scope.cabinetId, p_include_html: true });
+          const row = Array.isArray(listing?.documents) ? listing.documents.find(item => item.client_doc_id === doc.id) : null;
+          if (!listing?.ok || !row || row.deleted !== false || row.has_conflict !== true ||
+              typeof row.document_id !== 'string' || !row.document_id || (doc.remoteId && row.document_id !== doc.remoteId) ||
+              !Number.isInteger(row.revision) || row.revision < 1 || typeof row.content_hash !== 'string' || !row.content_hash ||
+              typeof row.html !== 'string' || row.conflict_html !== doc.html || row.title !== doc.title) throw new Error('conflict_not_verified');
+          answer = { ok: true, status: 'conflict', document_id: row.document_id, revision: row.revision, stored_hash: row.content_hash, stored_html: row.html, recovered: true };
+        } catch {
+          putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'conflict_not_verified' });
+          return { ok: false, status: 'conflict_not_verified', documentId };
+        }
+      } else {
+        putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
+        return { ok: false, status: 'network_error', reason, documentId, token };
+      }
     }
     if (!answer || answer.ok !== true) {
       const reason = answer?.message || answer?.status || 'refused';
@@ -188,6 +206,12 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
           putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'remote_version_unavailable' });
           return { ok: false, status: 'remote_version_unavailable', documentId };
         }
+      }
+      // Do not label newer local edits as the version that the server received.
+      const current = documents().find(item => item.id === documentId);
+      if (!current || current.html !== doc.html || current.title !== doc.title || current.contentHash !== doc.contentHash || (current.conflict && !current.conflict.resolvedAt)) {
+        putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'local_version_changed' });
+        return { ok: false, status: 'local_version_changed', documentId };
       }
       const conflict = docs.startConflict({ documentId, remoteHtml, remoteHash: answer.stored_hash || null });
       if (!conflict.ok) return { ok: false, status: 'record_failed', reason: conflict.reason, documentId };
