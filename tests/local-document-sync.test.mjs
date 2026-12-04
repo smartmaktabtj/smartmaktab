@@ -365,3 +365,24 @@ test('all sync operations enforce paid personal time, held positions and account
     assert.equal((await list(db,5,orgA,'school-teacher',true)).documents.length,1);
   } finally { await db.close(); }
 });
+
+test('unresolved conflicts and hash collisions never discard or falsely accept document text', async () => {
+  const db = await boot();
+  try {
+    const { orgA } = await fixture(db);
+    const first='<p>first</p>', second='<p>second</p>', third='<p>third</p>';
+    const doc=await push(db,5,['conflict-guard',orgA,'school-teacher','Title',first,hash(first),0,'guard-base']);
+    const pending=await push(db,5,['conflict-guard',orgA,'school-teacher','Title',second,hash(second),0,'guard-conflict']);
+    assert.equal(pending.status,'conflict');
+    await assert.rejects(push(db,5,['conflict-guard',orgA,'school-teacher','Title',third,hash(third),1,'guard-third']),/document_conflict_pending/);
+    await assert.rejects(push(db,5,['conflict-guard',orgA,'school-teacher','Title',first,hash(first),1,'guard-base']),/document_conflict_pending/);
+    const items=(await list(db,5,orgA,'school-teacher',true)).documents;
+    assert.equal(items[0].html,first);
+    assert.equal(items[0].conflict_html,second);
+    await resolve(db,5,doc.document_id,'server');
+    await assert.rejects(push(db,5,['conflict-guard',orgA,'school-teacher','Title',third,hash(first),1,'collision-token']),/content_hash_collision/);
+    const renamed=await push(db,5,['conflict-guard',orgA,'school-teacher','New title',first,hash(first),1,'guard-base']);
+    assert.equal(renamed.status,'updated');
+    assert.equal((await list(db,5,orgA,'school-teacher',true)).documents[0].title,'New title');
+  } finally { await db.close(); }
+});
