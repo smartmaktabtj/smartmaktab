@@ -69,6 +69,7 @@ function fakeServer() {
         }
         if (args.p_base_revision !== row.revision) {
           row.conflict_html = args.p_html;
+          row.conflict_hash = args.p_content_hash;
           return {
             ok: true, duplicate: false, status: 'conflict', document_id: `srv-${key(args)}`,
             revision: row.revision, content_hash: row.content_hash, stored_hash: row.content_hash,
@@ -82,7 +83,18 @@ function fakeServer() {
         if (args.p_client_token) tokens.set(args.p_client_token, key(args));
         return { ok: true, duplicate: false, status: 'updated', document_id: `srv-${key(args)}`, revision: row.revision, content_hash: args.p_content_hash };
       }
-      if (name === 'sync_local_document_resolve') return { ok: true, status: args.p_choice === 'device' ? 'kept_device' : 'kept_server' };
+      if (name === 'sync_local_document_resolve_checked' || name === 'sync_local_document_resolve') {
+        const row = [...rows.entries()].find(([k]) => `srv-${k}` === args.p_document_id)?.[1];
+        if (!row) throw Error('document not found');
+        if (row.conflict_html === null) return {ok:true,status:'no_conflict',revision:row.revision};
+        if (name === 'sync_local_document_resolve_checked' && (row.revision !== args.p_revision || row.title !== args.p_title || row.html !== args.p_server_html || row.content_hash !== args.p_server_hash || row.conflict_html !== args.p_device_html || row.conflict_hash !== args.p_device_hash)) throw Error('conflict_version_changed');
+        if (args.p_choice === 'device') {
+          row.html=row.conflict_html; row.content_hash=row.conflict_hash; row.revision += 1;
+        }
+        row.conflict_html=null; row.conflict_hash=null;
+        return {ok:true,status:args.p_choice === 'device' ? 'kept_device' : 'kept_server',revision:row.revision,content_hash:row.content_hash};
+      }
+      if (name === 'sync_local_document_list') return {ok:true,documents:[...rows.entries()].filter(([k])=>k.startsWith(`${args.p_org_id}|${args.p_cabinet_id}|`)).map(([k,row])=>({document_id:`srv-${k}`,client_doc_id:k.split('|')[2],title:row.title,revision:row.revision,content_hash:row.content_hash,html:row.html,conflict_html:row.conflict_html,has_conflict:row.conflict_html!==null,deleted:false}))};
       if (name === 'sync_local_document_delete') {
         const row = [...rows.values()].find(item => `srv-${[...rows.keys()].find(k => rows.get(k) === item)}` === args.p_document_id);
         if (row && args.p_base_revision !== null && args.p_base_revision !== row.revision) {
@@ -263,7 +275,7 @@ test('after a conflict, choosing the computer version sends it and nothing is lo
 
   const chosen = await sync.resolveConflict({ documentId: doc.id, choice: 'local' });
   assert.equal(chosen.ok, true);
-  assert.equal(chosen.status, 'updated');
+  assert.equal(chosen.status, 'kept_device');
   const row = [...server.rows.values()][0];
   assert.equal(row.html, '<p>3 (pc)</p>', 'the version the person kept is now the current one');
   assert.equal(row.revision, 3, 'the server version moved on, so the change is a real new revision');
@@ -287,7 +299,7 @@ test('after a conflict, choosing the system version keeps the computer text in t
   assert.equal(docs.documents().find(item => item.id === doc.id).html, '<p>2 (server)</p>');
   const versions = docs.versions(doc.id).map(item => item.html);
   assert.ok(versions.includes('<p>3 (pc)</p>'), 'the computer text is still there');
-  assert.equal(server.calls.filter(call => call.name === 'sync_local_document_resolve').length, 1);
+  assert.equal(server.calls.filter(call => call.name === 'sync_local_document_resolve_checked').length, 1);
 });
 
 test('a refused conflict choice changes nothing, locally or on the server', async () => {
@@ -531,4 +543,52 @@ test('an edit while a conflict response is in flight is not mistaken for the sen
   assert.equal(docs.documents()[0].html,'<p>new edit</p>');
   assert.equal(docs.documents()[0].conflict,null);
   assert.equal(sync.status().pending,1);
+});
+
+test('lost resolution response is recovered only after verifying the selected version', async () => {
+  for (const choice of ['local','remote']) {
+    const {docs,sync,server}=setup();
+    const doc=makeDocument(docs,{html:'<p>base</p>'});
+    await sync.sendPending();
+    server.writeFromAnotherDevice({p_org_id:SCOPE.organizationId,p_cabinet_id:SCOPE.cabinetId,p_client_doc_id:doc.id,p_html:'<p>server</p>',p_content_hash:makeDocument(createLocalDocs({storage:memoryStorage(),scope:SCOPE}),{html:'<p>server</p>'}).contentHash});
+    docs.saveDocument({documentId:doc.id,html:'<p>device</p>'});
+    await sync.sendPending();
+    const original=server.rpc.bind(server);
+    let lost=true;
+    server.rpc=async(name,args)=>{ const result=await original(name,args); if(name==='sync_local_document_resolve_checked' && lost){lost=false;throw Error('lost response');} return result; };
+    assert.equal((await sync.resolveConflict({documentId:doc.id,choice})).status,'network_error');
+    assert.equal(sync.status().conflicts,1);
+    const recovered=await sync.resolveConflict({documentId:doc.id,choice});
+    assert.equal(recovered.ok,true);
+    assert.equal(sync.status().conflicts,0);
+    assert.equal(sync.status().pending,0);
+    assert.equal(docs.documents()[0].html,choice==='local'?'<p>device</p>':'<p>server</p>');
+    assert.equal(docs.documents()[0].remoteRevision,choice==='local'?3:2);
+  }
+});
+
+test('a different resolution or newer edit is never accepted as a lost response', async () => {
+  for (const mode of ['different-choice','new-revision','edit-during-call']) {
+    const {docs,sync,server}=setup();
+    const doc=makeDocument(docs,{html:'<p>base</p>'});
+    await sync.sendPending();
+    server.writeFromAnotherDevice({p_org_id:SCOPE.organizationId,p_cabinet_id:SCOPE.cabinetId,p_client_doc_id:doc.id,p_html:'<p>server</p>',p_content_hash:makeDocument(createLocalDocs({storage:memoryStorage(),scope:SCOPE}),{html:'<p>server</p>'}).contentHash});
+    docs.saveDocument({documentId:doc.id,html:'<p>device</p>'});
+    await sync.sendPending();
+    const original=server.rpc.bind(server);
+    if(mode==='different-choice') await original('sync_local_document_resolve',{p_document_id:docs.documents()[0].remoteId,p_choice:'server'});
+    if(mode==='new-revision') {
+      await original('sync_local_document_resolve',{p_document_id:docs.documents()[0].remoteId,p_choice:'device'});
+      [...server.rows.values()][0].revision += 1;
+    }
+    if(mode==='edit-during-call') server.rpc=async(name,args)=>{
+      const result=await original(name,args);
+      if(name==='sync_local_document_resolve_checked') docs.saveDocument({documentId:doc.id,html:'<p>new local edit</p>'});
+      return result;
+    };
+    const result=await sync.resolveConflict({documentId:doc.id,choice:'local'});
+    assert.equal(result.ok,false);
+    assert.equal(sync.status().conflicts,1);
+    if(mode==='edit-during-call') assert.equal(docs.documents()[0].html,'<p>new local edit</p>');
+  }
 });

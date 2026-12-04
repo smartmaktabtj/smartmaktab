@@ -386,3 +386,30 @@ test('unresolved conflicts and hash collisions never discard or falsely accept d
     assert.equal((await list(db,5,orgA,'school-teacher',true)).documents[0].title,'New title');
   } finally { await db.close(); }
 });
+
+test('checked conflict resolution locks and verifies both exact versions and permits safe retries', async () => {
+  const db=await boot();
+  try {
+    const {orgA}=await fixture(db);
+    const server='<p>server</p>', device='<p>device</p>';
+    const doc=await push(db,5,['checked-doc',orgA,'school-teacher','Title',server,hash(server),0,'checked-create']);
+    await push(db,5,['checked-doc',orgA,'school-teacher','Title',device,hash(device),0,'checked-conflict']);
+    const checked=(n,overrides={})=>{
+      const a={id:doc.document_id,choice:'device',revision:1,server,serverHash:hash(server),title:'Title',device,deviceHash:hash(device),...overrides};
+      return asUser(db,n,()=>rows(db,'select public.sync_local_document_resolve_checked($1,$2,$3,$4,$5,$6,$7,$8) r',[a.id,a.choice,a.revision,a.server,a.serverHash,a.title,a.device,a.deviceHash])).then(r=>r[0].r);
+    };
+    for (const wrong of [{revision:2},{server:'different'},{device:'different'},{deviceHash:'different'},{title:'different'}]) {
+      await assert.rejects(checked(5,wrong),/conflict_version_changed/);
+      const row=(await list(db,5,orgA,'school-teacher',true)).documents[0];
+      assert.equal(row.html,server); assert.equal(row.conflict_html,device);
+    }
+    await assert.rejects(checked(6),{code:'42501'});
+    const resolved=await checked(5);
+    assert.equal(resolved.status,'kept_device'); assert.equal(resolved.revision,2);
+    assert.equal((await checked(5)).status,'no_conflict');
+    const row=(await list(db,5,orgA,'school-teacher',true)).documents[0];
+    assert.equal(row.html,device); assert.equal(row.has_conflict,false);
+    await db.query("update public.school_memberships set subscription_expires_at=now()-interval '1 second' where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    await assert.rejects(checked(5),{code:'42501'});
+  } finally { await db.close(); }
+});
