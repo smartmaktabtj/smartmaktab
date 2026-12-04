@@ -66,6 +66,8 @@ async function fixture(db) {
   // `school-class-teacher` in school B.
   await asUser(db, 1, () => rows(db, "select public.admin_assign_membership($1,$2,'teacher','school-teacher')", [uid(5), orgA]));
   await asUser(db, 1, () => rows(db, "select public.admin_assign_membership($1,$2,'teacher','school-class-teacher')", [uid(5), orgB]));
+  // All ordinary tests use a valid personal subscription, not a school license.
+  await db.query(`update public.school_memberships set subscription_status='active', subscription_expires_at=now()+interval '30 days', subscription_test_locked=false where user_id in ($1,$2)`, [uid(5),uid(7)]);
   // Somebody who is a member of nothing.
   return { orgA, orgB };
 }
@@ -141,6 +143,7 @@ test('one account never sees the documents of another account in the same scope'
   const db = await boot();
   const { orgA } = await fixture(db);
   await asUser(db, 1, () => rows(db, "select public.admin_assign_membership($1,$2,'teacher','school-teacher')", [uid(7), orgA]));
+  await db.query(`update public.school_memberships set subscription_status='active', subscription_expires_at=now()+interval '30 days', subscription_test_locked=false where user_id=$1`, [uid(7)]);
   const html = '<p>личное</p>';
   const mine = await push(db, 5, ['doc-1', orgA, 'school-teacher', 'Мой', html, hash(html), 0, null]);
   const theirs = await list(db, 7, orgA, 'school-teacher', true);
@@ -322,4 +325,43 @@ test('the whole queue sent again after a dropped connection changes nothing', as
   assert.equal(after.documents[0].html, second);
   assert.deepEqual((await revisions(db, stored.document_id)).map(r => r.html), [first, second]);
   await db.close();
+});
+
+
+test('all sync operations enforce paid personal time, held positions and account status', async () => {
+  const db = await boot();
+  try {
+    const { orgA } = await fixture(db);
+    const v1='<p>original</p>',v2='<p>other</p>';
+    const doc=await push(db,5,['guard-doc',orgA,'school-teacher','x',v1,hash(v1),0,'guard-token']);
+    await push(db,5,['guard-doc',orgA,'school-teacher','x',v2,hash(v2),0,'guard-token-2']);
+    const checkBlocked = async () => {
+      await assert.rejects(list(db,5,orgA,'school-teacher',true),{code:'42501'});
+      await assert.rejects(push(db,5,['guard-doc',orgA,'school-teacher','x',v1,hash(v1),1,'guard-token-3']),{code:'42501'});
+      await assert.rejects(resolve(db,5,doc.document_id,'device'),{code:'42501'});
+      await assert.rejects(remove(db,5,doc.document_id,1),{code:'42501'});
+    };
+    // At the exact expiry boundary, even with a school licence, access fails.
+    await db.exec('begin');
+    await db.query("update public.school_memberships set subscription_expires_at=now() where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    await db.query('select set_config($1,$2,false)', ['request.jwt.claims', JSON.stringify({ sub: uid(5), role: 'authenticated' })]);
+    const boundary = await rows(db, "select smartmaktab_private.can_sync_local_documents($1,'school-teacher') allowed", [orgA]);
+    assert.equal(boundary[0].allowed,false, 'exact expiry is denied');
+    await db.exec('rollback');
+    await db.query("update public.school_memberships set subscription_expires_at=now()-interval '1 second' where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    await checkBlocked();
+    await db.query("update public.school_memberships set subscription_expires_at=now()+interval '30 days',subscription_test_locked=true where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    await checkBlocked();
+    await db.query("update public.school_memberships set subscription_test_locked=false,account_active=false where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    await checkBlocked();
+    await db.query("update public.school_memberships set account_active=true where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    await db.query("insert into public.user_profiles(user_id,is_blacklisted) values ($1,true) on conflict(user_id) do update set is_blacklisted=true",[uid(5)]);
+    await checkBlocked();
+    await db.query("update public.user_profiles set is_blacklisted=false where user_id=$1",[uid(5)]);
+    // A profile entry is not a held/paid position, and missing primary is not a wildcard.
+    await db.query("update public.school_memberships set primary_position=null, extra_positions='{}', position_profiles=$3::jsonb where user_id=$1 and organization_id=$2",[uid(5),orgA,JSON.stringify({'school-teacher':{}})]);
+    await checkBlocked();
+    await db.query("update public.school_memberships set max_extra_positions=1,extra_positions=array['school-teacher'] where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    assert.equal((await list(db,5,orgA,'school-teacher',true)).documents.length,1);
+  } finally { await db.close(); }
 });
