@@ -490,3 +490,45 @@ test('older documents with unknown acknowledged titles are conservatively queued
   docs.noteRemoteCopy({ documentId: doc.id, remoteId: 'old', remoteHash: doc.contentHash, remoteRevision: 1 });
   assert.equal(sync.status().pending, 1);
 });
+
+test('lost conflict response is recovered only when the server still holds the exact sent copy', async () => {
+  for (const mode of ['matching','different-text','different-title','deleted','different-id','no-conflict']) {
+    const storage=memoryStorage(), docs=createLocalDocs({storage,scope:SCOPE});
+    const doc=makeDocument(docs);
+    docs.noteRemoteCopy({documentId:doc.id,remoteId:'remote-1',remoteHash:'old',remoteRevision:1,remoteTitle:doc.title});
+    const row={document_id:'remote-1',client_doc_id:doc.id,title:doc.title,revision:2,content_hash:'server-hash',html:'<p>server</p>',conflict_html:doc.html,deleted:false,has_conflict:true};
+    if(mode==='different-text') row.conflict_html='<p>another device</p>';
+    if(mode==='different-title') row.title='different';
+    if(mode==='deleted') row.deleted=true;
+    if(mode==='different-id') row.document_id='remote-2';
+    if(mode==='no-conflict') row.has_conflict=false;
+    const rpc=async name=>{if(name==='sync_local_document_push') throw Error('document_conflict_pending'); if(name==='sync_local_document_list') return {ok:true,documents:[row]}; throw Error('unexpected');};
+    const sync=createLocalDocsSync({docs,storage,scope:SCOPE,rpc});
+    const result=await sync.pushOne(doc.id);
+    if(mode==='matching') {
+      assert.equal(result.status,'conflict');
+      assert.equal(result.answer.recovered,true);
+      assert.equal(docs.documents()[0].remoteRevision,2);
+      assert.ok(docs.read().store.versions.some(version=>version.html===row.html));
+    } else {
+      assert.equal(result.status,'conflict_not_verified');
+      assert.equal(docs.documents()[0].conflict,null);
+      assert.equal(docs.documents()[0].html,doc.html);
+      assert.equal(sync.status().pending,1);
+    }
+  }
+});
+
+test('an edit while a conflict response is in flight is not mistaken for the sent copy', async () => {
+  const storage=memoryStorage(),docs=createLocalDocs({storage,scope:SCOPE});
+  const doc=makeDocument(docs);
+  const rpc=async()=>{
+    docs.saveDocument({documentId:doc.id,html:'<p>new edit</p>',title:doc.title});
+    return {ok:true,status:'conflict',document_id:'remote-1',revision:2,stored_hash:'server-hash',stored_html:'<p>server</p>'};
+  };
+  const sync=createLocalDocsSync({docs,storage,scope:SCOPE,rpc});
+  assert.equal((await sync.pushOne(doc.id)).status,'local_version_changed');
+  assert.equal(docs.documents()[0].html,'<p>new edit</p>');
+  assert.equal(docs.documents()[0].conflict,null);
+  assert.equal(sync.status().pending,1);
+});
