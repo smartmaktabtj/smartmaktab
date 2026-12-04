@@ -59,12 +59,12 @@ function fakeServer() {
         }
         let row = rows.get(key(args));
         if (!row) {
-          row = { html: args.p_html, content_hash: args.p_content_hash, revision: 1, conflict_html: null };
+          row = { title: args.p_title, html: args.p_html, content_hash: args.p_content_hash, revision: 1, conflict_html: null };
           rows.set(key(args), row);
           if (args.p_client_token) tokens.set(args.p_client_token, key(args));
           return { ok: true, duplicate: false, status: 'created', document_id: `srv-${key(args)}`, revision: 1, content_hash: args.p_content_hash };
         }
-        if (row.html === args.p_html) {
+        if (row.html === args.p_html && row.title === args.p_title) {
           return { ok: true, duplicate: false, status: 'unchanged', document_id: `srv-${key(args)}`, revision: row.revision, content_hash: row.content_hash };
         }
         if (args.p_base_revision !== row.revision) {
@@ -76,6 +76,7 @@ function fakeServer() {
           };
         }
         row.html = args.p_html;
+        row.title = args.p_title;
         row.content_hash = args.p_content_hash;
         row.revision += 1;
         if (args.p_client_token) tokens.set(args.p_client_token, key(args));
@@ -158,7 +159,7 @@ test('a lost answer is retried with the same token, and the server answers dupli
   assert.equal(sync.status().pending, 0);
   const pushes = server.calls.filter(call => call.name === 'sync_local_document_push');
   assert.equal(pushes[0].args.p_client_token, pushes[1].args.p_client_token, 'the retry reuses the token of the text it is sending');
-  assert.equal(pushes[1].args.p_client_token, syncTokenFor({ documentId: docs.documents()[0].id, contentHash: docs.documents()[0].contentHash, baseRevision: 0 }));
+  assert.equal(pushes[1].args.p_client_token, syncTokenFor({ documentId: docs.documents()[0].id, contentHash: docs.documents()[0].contentHash, baseRevision: 0, title: docs.documents()[0].title }));
   // The journal is written down, so the retry also works after the application is restarted.
   assert.ok(storage.getItem(syncJournalKey(SCOPE)), 'the attempt is recorded next to the documents');
 });
@@ -408,4 +409,84 @@ test('the journal never lets an unsent document look sent after a restart', asyn
   assert.equal(sent.ok, true);
   assert.equal(second.sync.status().pending, 0);
   assert.equal(second.sync.status().failed, 0, 'the old failure is cleared once the text really is in the account');
+});
+
+test('unverified server acknowledgements never mark a document sent', async () => {
+  for (const answer of [
+    null, { ok: true }, { ok: true, status: 'created', document_id: 'srv-1', revision: 1 },
+    { ok: true, status: 'updated', document_id: 'srv-1', revision: 1, content_hash: 'bad' },
+    { ok: true, status: 'unexpected', document_id: 'srv-1', revision: 1, content_hash: 'bad' },
+  ]) {
+    const storage=memoryStorage(),docs=createLocalDocs({storage,scope:SCOPE});
+    const doc=makeDocument(docs);
+    const sync=createLocalDocsSync({docs,storage,scope:SCOPE,rpc:async()=>answer});
+    assert.equal((await sync.pushOne(doc.id)).ok,false);
+    assert.equal(sync.status().pending,1);
+    assert.equal(docs.documents()[0].remoteId,null);
+    assert.equal(docs.documents()[0].html,doc.html);
+  }
+});
+
+test('refused deletion or conflict resolution keeps local document and versions', async () => {
+  const {docs,sync,server,storage}=setup();
+  const doc=makeDocument(docs);
+  await sync.pushOne(doc.id);
+  const refusal=createLocalDocsSync({docs,storage,scope:SCOPE,rpc:async()=>({ok:false,status:'denied'})});
+  assert.equal((await refusal.deleteEverywhere(doc.id)).ok,false);
+  assert.equal(docs.documents().length,1);
+  assert.equal(docs.startConflict({documentId:doc.id,remoteHtml:'<p>другая версия</p>'}).ok,true);
+  const before=JSON.stringify(docs.read().store);
+  assert.equal((await refusal.resolveConflict({documentId:doc.id,choice:'remote'})).ok,false);
+  assert.equal(JSON.stringify(docs.read().store),before);
+});
+
+test('a real conflict response without HTML retrieves the remote version before choosing', async () => {
+  const storage=memoryStorage(),docs=createLocalDocs({storage,scope:SCOPE});
+  const doc=makeDocument(docs);
+  let available=false;
+  const rpc=async (name,args)=>{
+    if(name==='sync_local_document_push') return {ok:true,status:'conflict',document_id:'remote-1',revision:2,stored_hash:'remote-hash'};
+    if(name==='sync_local_document_list') return available ? {ok:true,documents:[{document_id:'remote-1',client_doc_id:doc.id,content_hash:'remote-hash',html:'<p>server</p>'}]} : {ok:false};
+    throw Error('unexpected');
+  };
+  const sync=createLocalDocsSync({docs,storage,scope:SCOPE,rpc});
+  assert.equal((await sync.pushOne(doc.id)).status,'remote_version_unavailable');
+  assert.equal(docs.documents()[0].conflict,null);
+  assert.equal(sync.status().pending,1);
+  available=true;
+  assert.equal((await sync.pushOne(doc.id)).status,'conflict');
+  const state=docs.read().store;
+  assert.ok(state.documents[0].conflict);
+  assert.ok(state.versions.some(v=>v.html==='<p>server</p>'));
+  assert.equal(state.documents[0].html,doc.html);
+});
+
+
+test('renames are queued and an edit during an in-flight send stays pending', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs);
+  await sync.sendPending();
+  docs.saveDocument({ documentId: doc.id, html: doc.html, title: 'Номи дуюм' });
+  assert.equal(sync.status().pending, 1);
+  const original = server.rpc.bind(server);
+  server.rpc = async (name, args) => {
+    const answer = await original(name, args);
+    if (name === 'sync_local_document_push') docs.saveDocument({ documentId: doc.id, html: doc.html, title: 'Номи сеюм' });
+    return answer;
+  };
+  await sync.sendPending();
+  assert.equal(docs.documents()[0].remoteTitle, 'Номи дуюм');
+  assert.equal(sync.status().pending, 1);
+  server.rpc = original;
+  await sync.sendPending();
+  assert.equal(sync.status().pending, 0);
+  assert.equal([...server.rows.values()][0].title, 'Номи сеюм');
+});
+
+test('older documents with unknown acknowledged titles are conservatively queued', async () => {
+  const { docs, sync } = setup();
+  const doc = makeDocument(docs);
+  await sync.sendPending();
+  docs.noteRemoteCopy({ documentId: doc.id, remoteId: 'old', remoteHash: doc.contentHash, remoteRevision: 1 });
+  assert.equal(sync.status().pending, 1);
 });

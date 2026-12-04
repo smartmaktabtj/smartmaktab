@@ -32,8 +32,8 @@ export function syncJournalKey(scope) {
 // A stable identity for one attempt: the document, the text being sent and the revision it is
 // based on. The same text sent again gives the same token — which is exactly what makes a
 // retry idempotent on the server.
-export function syncTokenFor({ documentId, contentHash, baseRevision = 0 }) {
-  const seed = `${documentId}|${contentHash}|${baseRevision}`;
+export function syncTokenFor({ documentId, contentHash, baseRevision = 0, title }) {
+  const seed = `${documentId}|${contentHash}|${baseRevision}${typeof title === 'string' ? `|${title}` : ''}`;
   let h1 = 0x811c9dc5, h2 = 0x01000193;
   for (let i = 0; i < seed.length; i += 1) {
     const code = seed.charCodeAt(i);
@@ -106,7 +106,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
   function pending() {
     return documents()
       .filter(doc => !(doc.conflict && !doc.conflict.resolvedAt))
-      .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash)
+      .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash || typeof doc.remoteTitle !== 'string' || doc.title !== doc.remoteTitle)
       .map(doc => {
         const entry = entryFor(doc.id);
         return {
@@ -145,9 +145,9 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     // The token belongs to this text and this base revision. Retrying the same text keeps it;
     // editing the text produces a new one, which is a genuinely new send.
     const known = entryFor(documentId);
-    const token = known?.token && known.contentHash === doc.contentHash && known.baseRevision === baseRevision
+    const token = known?.token && known.contentHash === doc.contentHash && known.title === doc.title && known.baseRevision === baseRevision
       ? known.token
-      : syncTokenFor({ documentId, contentHash: doc.contentHash, baseRevision });
+      : syncTokenFor({ documentId, contentHash: doc.contentHash, baseRevision, title: doc.title });
 
     let answer;
     try {
@@ -163,29 +163,52 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
       });
     } catch (error) {
       const reason = error?.message || 'network_error';
-      putEntry(documentId, { token, contentHash: doc.contentHash, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
+      putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
       return { ok: false, status: 'network_error', reason, documentId, token };
     }
     if (!answer || answer.ok !== true) {
       const reason = answer?.message || answer?.status || 'refused';
-      putEntry(documentId, { token, contentHash: doc.contentHash, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
+      putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
       return { ok: false, status: answer?.status || 'refused', reason, documentId, token };
     }
 
     if (answer.status === 'conflict') {
       // The server did NOT take this text; it kept its own and kept ours beside it. Locally the
       // same thing happens: our text becomes a version, the server text is stored beside it.
-      if (typeof answer.stored_html === 'string') {
-        docs.startConflict({ documentId, remoteHtml: answer.stored_html, remoteHash: answer.stored_hash || null });
+      let remoteHtml = answer.stored_html;
+      if (typeof remoteHtml !== 'string') {
+        // The production RPC returns hashes only on conflict. Retrieve the
+        // actual remote version before offering either choice; a hash is not a document.
+        try {
+          const listing = await rpc('sync_local_document_list', { p_org_id: scope.organizationId, p_cabinet_id: scope.cabinetId, p_include_html: true });
+          const remote = Array.isArray(listing?.documents) ? listing.documents.find(item => item.document_id === answer.document_id && item.client_doc_id === doc.id) : null;
+          if (!listing?.ok || !remote || remote.content_hash !== answer.stored_hash || typeof remote.html !== 'string') throw new Error('remote_version_unavailable');
+          remoteHtml = remote.html;
+        } catch (error) {
+          putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'remote_version_unavailable' });
+          return { ok: false, status: 'remote_version_unavailable', documentId };
+        }
       }
+      const conflict = docs.startConflict({ documentId, remoteHtml, remoteHash: answer.stored_hash || null });
+      if (!conflict.ok) return { ok: false, status: 'record_failed', reason: conflict.reason, documentId };
       docs.noteRemoteCopy({
         documentId,
         remoteId: answer.document_id || doc.remoteId || null,
         remoteHash: answer.stored_hash || null,
         remoteRevision: answer.revision ?? null,
       });
-      putEntry(documentId, { token, contentHash: doc.contentHash, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'conflict' });
+      putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'conflict' });
       return { ok: true, status: 'conflict', documentId, answer };
+    }
+
+    // Fail closed on partial, stale or malformed acknowledgements. Never mark an
+    // edit as sent just because an endpoint returned an arbitrary {ok:true}.
+    if (!['created', 'updated', 'unchanged'].includes(answer.status) ||
+        typeof answer.content_hash !== 'string' || answer.content_hash.toLowerCase() !== doc.contentHash.toLowerCase() ||
+        typeof answer.document_id !== 'string' || !answer.document_id ||
+        !Number.isInteger(answer.revision) || answer.revision < 1) {
+      putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'invalid_server_confirmation' });
+      return { ok: false, status: 'invalid_server_confirmation', documentId, token };
     }
 
     // Accepted: remember exactly what the server holds, so the next comparison knows which
@@ -194,6 +217,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
       documentId,
       remoteId: answer.document_id || doc.remoteId || null,
       remoteHash: answer.content_hash || doc.contentHash,
+      remoteTitle: doc.title,
       remoteRevision: answer.revision ?? null,
     });
     if (!noted.ok) return { ok: false, status: 'record_failed', reason: noted.reason, documentId };
@@ -227,11 +251,15 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     if (choice !== 'local' && choice !== 'remote') return { ok: false, status: 'invalid_choice' };
     if (doc.remoteId) {
       try {
-        await rpc('sync_local_document_resolve', {
+        const answer = await rpc('sync_local_document_resolve', {
           p_document_id: doc.remoteId,
           p_choice: choice === 'local' ? 'device' : 'server',
           p_client_token: null,
         });
+        const expected = choice === 'local' ? 'kept_device' : 'kept_server';
+        if (!answer || answer.ok !== true || answer.status !== expected) {
+          return { ok: false, status: 'refused', reason: 'invalid_server_confirmation' };
+        }
       } catch (error) {
         // Nothing is changed locally either: a half-applied choice would be worse than none.
         return { ok: false, status: 'network_error', reason: error?.message || 'network_error' };
@@ -262,6 +290,9 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
       }
       if (answer && answer.ok === false && answer.status === 'conflict') {
         return { ok: false, status: 'conflict', reason: 'newer_version_exists', revision: answer.revision ?? null };
+      }
+      if (!answer || answer.ok !== true || answer.status !== 'deleted') {
+        return { ok: false, status: 'refused', reason: 'invalid_server_confirmation' };
       }
     }
     const local = docs.deleteDocument(documentId);

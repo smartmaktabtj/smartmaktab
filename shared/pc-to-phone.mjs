@@ -349,6 +349,8 @@ export function applyPhoneAnswer(store, { answer, now = Date.now() } = {}) {
       remoteId: hit.serverDocumentId || doc.remoteId,
       remoteRevision: Number.isInteger(hit.revision) ? hit.revision : doc.remoteRevision,
       remoteHash: answeredHash,
+      // Older receipts confirm only content, not the title that was transferred.
+      remoteTitle: null,
       remoteUpdatedAt: stamp,
       syncedAt: stamp,
       via: 'phone',

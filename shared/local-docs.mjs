@@ -203,6 +203,7 @@ export function createDocument(store, { title, folderId = '', html = '<p><br></p
     remoteId: null,
     remoteRevision: null,
     remoteHash: null,
+    remoteTitle: null,
     conflict: null,
   };
   return { ok: true, document: doc, store: { ...store, documents: [...store.documents, doc] } };
@@ -270,10 +271,10 @@ export function deleteDocument(store, { documentId, now = Date.now() } = {}) {
 
 // Record what the cloud has for this document. Called only with data that came from the
 // server, so a later comparison knows which side changed.
-export function noteRemoteCopy(store, { documentId, remoteId, remoteHash, remoteRevision = null, remoteUpdatedAt = null, now = Date.now() } = {}) {
+export function noteRemoteCopy(store, { documentId, remoteId, remoteHash, remoteTitle = null, remoteRevision = null, remoteUpdatedAt = null, now = Date.now() } = {}) {
   const doc = store.documents.find(item => item.id === documentId);
   if (!doc) return { ok: false, reason: 'not_found' };
-  const updated = { ...doc, remoteId, remoteHash, remoteRevision, remoteUpdatedAt, syncedAt: new Date(now).toISOString() };
+  const updated = { ...doc, remoteId, remoteHash, remoteTitle, remoteRevision, remoteUpdatedAt, syncedAt: new Date(now).toISOString() };
   return { ok: true, document: updated, store: { ...store, documents: store.documents.map(item => (item.id === doc.id ? updated : item)) } };
 }
 
@@ -286,7 +287,7 @@ export function planSync(store) {
   const upload = [], download = [], conflict = [], inSync = [];
   for (const doc of store.documents) {
     if (!doc.remoteId) { upload.push({ documentId: doc.id, title: doc.title, reason: 'local_only' }); continue; }
-    const localChanged = doc.contentHash !== doc.remoteHash;
+    const localChanged = doc.contentHash !== doc.remoteHash || typeof doc.remoteTitle !== 'string' || doc.title !== doc.remoteTitle;
     const remoteChanged = typeof doc.remoteHash === 'string' && doc.remoteHash !== doc.contentHash;
     if (!localChanged) { inSync.push({ documentId: doc.id, title: doc.title }); continue; }
     if (!remoteChanged) { upload.push({ documentId: doc.id, title: doc.title, reason: 'local_edit' }); continue; }
