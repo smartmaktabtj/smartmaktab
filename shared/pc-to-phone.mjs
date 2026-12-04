@@ -320,34 +320,48 @@ export function applyPhoneAnswer(store, { answer, now = Date.now() } = {}) {
     if (!item || typeof item.clientDocId !== 'string') continue;
     accepted.set(item.clientDocId, item);
   }
+  const refusedList = Array.isArray(answer.refused) ? answer.refused : [];
+  const refusedMap = new Map();
+  for (const item of refusedList) {
+    if (!item || typeof item.clientDocId !== 'string') continue;
+    refusedMap.set(item.clientDocId, item);
+  }
   let matched = 0;
+  let mismatched = 0;
   const documents = store.documents.map(doc => {
     const hit = accepted.get(doc.id);
-    if (!hit) return doc;
-    matched += 1;
-    // The phone only sends the text the PC gave it, so the hash has to be the one in the file.
-    // If it is not, the phone changed the text and the document keeps its "not sent" state.
-    if (hit.contentHash && hit.contentHash !== doc.contentHash) {
-      return { ...doc, phoneTransfer: { at: stamp, status: 'text_changed_on_phone', answeredHash: hit.contentHash } };
+    if (!hit) {
+      const denied = refusedMap.get(doc.id);
+      if (!denied) return doc;
+      return { ...doc, phoneTransfer: { at: stamp, status: String(denied.reason || 'refused') } };
     }
+    // The phone only sends the text the PC gave it, so the hash has to match the current document.
+    // If it is missing or different (edited on PC or changed on phone), keep "not sent".
+    const answeredHash = typeof hit.contentHash === 'string' ? hit.contentHash.toLowerCase() : '';
+    const currentHash = typeof doc.contentHash === 'string' ? doc.contentHash.toLowerCase() : '';
+    if (!answeredHash || answeredHash !== currentHash) {
+      mismatched += 1;
+      return { ...doc, phoneTransfer: { at: stamp, status: answeredHash ? 'text_changed_on_phone' : 'missing_hash', answeredHash: answeredHash || null } };
+    }
+    matched += 1;
     return {
       ...doc,
       remoteId: hit.serverDocumentId || doc.remoteId,
       remoteRevision: Number.isInteger(hit.revision) ? hit.revision : doc.remoteRevision,
-      remoteHash: hit.contentHash || doc.contentHash,
+      remoteHash: answeredHash,
       remoteUpdatedAt: stamp,
       syncedAt: stamp,
       via: 'phone',
     };
   });
-  const refused = Array.isArray(answer.refused) ? answer.refused : [];
   return {
     ok: true,
     store: { ...store, documents, updatedAt: stamp },
     transferId: typeof answer.transferId === 'string' ? answer.transferId : null,
     accepted: matched,
-    refused: refused.length,
-    unmentioned: store.documents.length - matched - refused.filter(item => item && item.clientDocId).length,
+    mismatched,
+    refused: refusedList.length,
+    unmentioned: store.documents.length - matched - mismatched - refusedList.filter(item => item && item.clientDocId).length,
   };
 }
 
@@ -428,13 +442,18 @@ export function buildPhoneAnswer({ scope, transferId, accepted = [], refused = [
       contentHash: item.contentHash.toLowerCase(),
     });
   }
-  if (!rows.length) return { ok: false, reason: 'nothing_accepted' };
+  const refusedRows = Array.isArray(refused)
+    ? refused
+        .filter(item => item && typeof item.clientDocId === 'string' && item.clientDocId)
+        .map(item => ({ clientDocId: item.clientDocId.slice(0, 120), reason: String(item.reason || 'refused').slice(0, 40) }))
+    : [];
+  if (!rows.length && !refusedRows.length) return { ok: false, reason: 'nothing_accepted' };
   const answer = {
     format: PHONE_ANSWER_FORMAT,
     transferId,
     scope: { userId: cleanScope.userId, organizationId: cleanScope.organizationId, cabinetId: cleanScope.cabinetId },
     accepted: rows,
-    refused: refused.filter(item => item && typeof item.clientDocId === 'string').map(item => ({ clientDocId: item.clientDocId.slice(0, 120), reason: String(item.reason || 'refused').slice(0, 40) })),
+    refused: refusedRows,
     answeredAt: answeredAt || new Date().toISOString(),
   };
   return { ok: true, json: JSON.stringify(answer), answer, fileName: `smartmaktab-answer-${String(transferId).slice(0, 12)}.json` };
@@ -513,10 +532,13 @@ export function createPhoneAnswerLoader({ storage, scope, now = () => Date.now()
       // names are not in this cabinet, so the answer cannot be a delivery of them.
       const known = new Set(state.store.documents.map(doc => doc.id));
       const accepted = checked.answer.accepted.filter(item => item && known.has(item.clientDocId));
-      if (!accepted.length) {
+      const refused = Array.isArray(checked.answer.refused)
+        ? checked.answer.refused.filter(item => item && known.has(item.clientDocId))
+        : [];
+      if (!accepted.length && !refused.length) {
         return { ok: false, reason: 'other_transfer', transferId: checked.transferId };
       }
-      const applied = applyPhoneAnswer(state.store, { answer: { ...checked.answer, accepted }, now: now() });
+      const applied = applyPhoneAnswer(state.store, { answer: { ...checked.answer, accepted, refused }, now: now() });
       if (!applied.ok) return applied;
       const text = JSON.stringify({ ...applied.store, updatedAt: new Date(now()).toISOString() });
       try {

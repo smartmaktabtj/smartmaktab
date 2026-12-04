@@ -161,6 +161,7 @@ public final class PcPhoneTransferTest {
   JSONObject offline = PcPhoneTransfer.sendPending(db, (function, arguments) -> { throw new java.io.IOException("no network"); },
     USER, ORG, CABINET, 10);
   check(!offline.getBoolean("ok") && offline.getInt("sent") == 0 && offline.getInt("remaining") == 2, "a failure sends nothing and keeps the queue");
+  check(!offline.getString("transferId").isEmpty(), "transferId is kept even when network fails");
 
   // 2. The server answers, but with a different hash: that is not a confirmation.
   JSONObject lying = PcPhoneTransfer.sendPending(db, (function, arguments) -> new JSONObject()

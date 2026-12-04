@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
  private static final int PHONE_TRANSFER_PICK=39;
  private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37, SAVE_PHONE_ANSWER=38;
  private static final long MAX_TRANSFER_FILE=12L*1024L*1024L;
- private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9]{8}\\.smphone\\.json");
+ private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9]{8}(?: \\([0-9]{1,3}\\))?\\.smphone(?: \\([0-9]{1,3}\\))?\\.json");
  private WebView view;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
  private File windowsFile;private Thread windowsWorker;private TransferDialog windowsProgress;private WindowsRelease.CancelHandle windowsCancel;private boolean windowsBusy;
@@ -241,9 +241,29 @@ public final class MainActivity extends Activity {
   * queued; a send reports the server's answer, never its own opinion.
   */
  private final class PhoneTransferBridge {
+  private final java.util.Map<String,Integer> wrongCodeAttempts=new java.util.concurrent.ConcurrentHashMap<>();
   private boolean allowed(){return trustedOrigin&&smartDb!=null&&!isDestroyed()&&!isFinishing();}
 
   @JavascriptInterface public boolean available(){return allowed();}
+
+  @JavascriptInterface public String pendingStatus(String accountJson){
+   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\",\"pending\":0}";
+   try{
+    JSONObject account=new JSONObject(accountJson);
+    String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
+    int pendingCount=PcPhoneTransfer.pending(smartDb,userId,orgId,cabinetId).length();
+    String transferId=PcPhoneTransfer.latestTransferId(smartDb,userId,orgId,cabinetId);
+    JSONObject out=new JSONObject().put("ok",true).put("pending",pendingCount).put("transferId",transferId);
+    if(!transferId.isEmpty()){
+     JSONObject full=PcPhoneTransfer.answer(smartDb,userId,orgId,cabinetId,transferId);
+     JSONArray fullAccepted=full.optJSONArray("accepted"),fullRefused=full.optJSONArray("refused");
+     if((fullAccepted!=null&&fullAccepted.length()>0)||(fullRefused!=null&&fullRefused.length()>0)){
+      out.put("answer",PcPhoneTransfer.answerFile(fullAccepted,fullRefused,userId,orgId,cabinetId,transferId,System.currentTimeMillis()));
+     }
+    }
+    return out.toString();
+   }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\",\"pending\":0}";}
+  }
 
   /** Reads the chosen file and returns its text, or "" when the person cancelled. */
   @JavascriptInterface public String pickTransferFile(){
@@ -272,9 +292,24 @@ public final class MainActivity extends Activity {
    if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\"}";
    if(raw==null||raw.length()>MAX_TRANSFER_FILE)return "{\"ok\":false,\"reason\":\"too_large\"}";
    try{
+    String headerTransferId="";
+    try{
+     JSONObject parsed=new JSONObject(raw);
+     JSONObject hdr=parsed.optJSONObject("header");
+     if(hdr!=null)headerTransferId=hdr.optString("transferId","");
+    }catch(Exception ignored){}
+    if(!headerTransferId.isEmpty()){
+     Integer prior=wrongCodeAttempts.get(headerTransferId);
+     if(prior!=null&&prior>=5)return "{\"ok\":false,\"reason\":\"too_many_attempts\"}";
+    }
     JSONObject account=new JSONObject(accountJson);
     String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
     PcPhoneTransfer.Acceptance accepted=PcPhoneTransfer.open(raw.getBytes(StandardCharsets.UTF_8),code,userId,orgId,cabinetId);
+    if(!accepted.ok&&"cannot_open".equals(accepted.reason)&&!headerTransferId.isEmpty()){
+     Integer prior=wrongCodeAttempts.get(headerTransferId);
+     wrongCodeAttempts.put(headerTransferId,(prior==null?0:prior)+1);
+    }
+    if(accepted.ok&&!headerTransferId.isEmpty())wrongCodeAttempts.remove(headerTransferId);
     JSONObject result=PcPhoneTransfer.enqueue(smartDb,accepted,userId,orgId,cabinetId);
     // The screen needs the transfer id to name the answer file; it comes from the file's header,
     // which is readable on purpose, and it is only a label here.
@@ -294,8 +329,16 @@ public final class MainActivity extends Activity {
     PcPhoneTransfer.Transport transport=new PcPhoneTransfer.HttpsTransport(url,key,token);
     JSONObject sent=PcPhoneTransfer.sendPending(smartDb,transport,userId,orgId,cabinetId,25);
     String transferId=sent.optString("transferId","");
-    JSONObject answer=PcPhoneTransfer.answerFile(sent.optJSONArray("receipts"),sent.optJSONArray("refusals"),userId,orgId,cabinetId,transferId,System.currentTimeMillis());
-    sent.put("answer",answer.toString());
+    if(transferId.isEmpty())transferId=PcPhoneTransfer.latestTransferId(smartDb,userId,orgId,cabinetId);
+    if(!transferId.isEmpty()){
+     sent.put("transferId",transferId);
+     JSONObject full=PcPhoneTransfer.answer(smartDb,userId,orgId,cabinetId,transferId);
+     JSONArray fullAccepted=full.optJSONArray("accepted"),fullRefused=full.optJSONArray("refused");
+     if((fullAccepted!=null&&fullAccepted.length()>0)||(fullRefused!=null&&fullRefused.length()>0)){
+      JSONObject answer=PcPhoneTransfer.answerFile(fullAccepted,fullRefused,userId,orgId,cabinetId,transferId,System.currentTimeMillis());
+      sent.put("answer",answer);
+     }
+    }
     return sent.toString();
    }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\",\"sent\":0}";}
   }
@@ -303,8 +346,9 @@ public final class MainActivity extends Activity {
   /** Saves the answer file for the computer, through the same save dialog as a document. */
   @JavascriptInterface public boolean saveAnswerFile(String text,String name){
    if(!allowed()||text==null||text.isEmpty()||text.length()>4L*1024L*1024L)return false;
-   if(name==null||!name.matches("smartmaktab-answer-[A-Za-z0-9]{1,12}\\.json"))return false;
+   if(name==null||!name.matches("smartmaktab-answer-[A-Za-z0-9_-]{1,24}\\.json"))return false;
    try{
+    if(pendingAnswerFile!=null){pendingAnswerFile.delete();pendingAnswerFile=null;}
     File file=File.createTempFile("smartmaktab-answer-",".json",getCacheDir());
     try(FileOutputStream out=new FileOutputStream(file)){out.write(text.getBytes(StandardCharsets.UTF_8));}
     pendingAnswerFile=file;pendingAnswerName=name;
@@ -345,7 +389,6 @@ public final class MainActivity extends Activity {
      fileName=args.getString("name");if(fileName.length()>110||!fileName.matches("[A-Za-z0-9._-]+"))throw new IOException("name");
      boolean offlineGrant=fileName.matches("SmartMaktab-[0-9a-fA-F-]{36}\\.grant\\.json");
      boolean offlineData=fileName.matches("SmartMaktab-[0-9a-fA-F-]{36}\\.smdat");
-     boolean phoneAnswer=fileName.matches("smartmaktab-answer-[A-Za-z0-9]{1,12}\\.json")&&expected<=4L*1024L*1024L;
      fileMime=fileName.endsWith(".pdf")?"application/pdf":fileName.endsWith(".docx")?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":offlineGrant&&expected<=32768L?"application/json":offlineData&&expected<=50L*1024*1024?"application/octet-stream":null;
      if(fileMime==null)throw new IOException("type");
      draft=File.createTempFile("smartmaktab-",".tmp",getCacheDir());draftOut=new BufferedOutputStream(new FileOutputStream(draft));written=0;break;

@@ -10,6 +10,7 @@ import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor
 import { createLocalDocs } from './local-docs.mjs';
 import { createLocalDocsSync } from './local-docs-sync.mjs';
 import { createPhoneTransfer, createPhoneAnswerLoader } from './pc-to-phone.mjs';
+import { canReceivePhoneTransfer, mountPhoneTransferScreen } from './phone-transfer-ui.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
 
@@ -321,7 +322,12 @@ function getTexts(lang = 'tg') {
       localPhoneAnswerBad: 'Это не ответ с телефона, или файл повреждён. Ничего не отмечено.',
       localPhoneAnswerOther: 'Этот ответ относится к другой передаче. Ничего не отмечено.',
       localPhoneAnswerDone: 'Отмечено как отправленные: ',
+      localPhoneAnswerRefused: 'Спорные или отклонённые (остались на месте): ',
+      localPhoneAnswerChanged: 'Не отмечено (текст изменился): ',
       localPhoneAnswerNothing: 'В ответе нет подтверждённых документов — ничего не отмечено.',
+      localPhoneReceive: 'Принять файл с ПК',
+      localPhoneReceiveHint: 'Открыть файл передачи с компьютера по коду и отправить в облако',
+      localPhoneReceiveClose: 'Закрыть',
       localDeleteConflict: 'В системе есть более новая версия этого документа. Удаление отменено — сначала откройте документ и выберите нужную версию.',
     };
   }
@@ -404,7 +410,12 @@ function getTexts(lang = 'tg') {
     localPhoneAnswerBad: 'Ин ҷавоби телефон нест ё файл вайрон шудааст. Ҳеҷ чиз қайд нашуд.',
     localPhoneAnswerOther: 'Ин ҷавоб ба интиқоли дигар тааллуқ дорад. Ҳеч чиз қайд нашуд.',
     localPhoneAnswerDone: 'Ҳамчун фиристодашуда қайд шуд: ',
+    localPhoneAnswerRefused: 'Баҳснок ё радшуда (дар ҷояш монд): ',
+    localPhoneAnswerChanged: 'Қайд нашуд (матн тағйир ёфт): ',
     localPhoneAnswerNothing: 'Дар ҷавоб ҳуҷҷати тасдиқшуда нест — ҳеҷ чиз қайд нашуд.',
+    localPhoneReceive: 'Қабули файл аз компютер',
+    localPhoneReceiveHint: 'Файли интиқолро бо рамз кушодан ва ба абр фиристодан',
+    localPhoneReceiveClose: 'Пӯшидан',
     localDeleteConflict: 'Дар система нусхаи навтари ин ҳуҷҷат ҳаст. Нест кардан бекор шуд — аввал ҳуҷҷатро кушоед ва нусхаи лозимиро интихоб кунед.',
   };
 }
@@ -1645,12 +1656,53 @@ export function setupDocumentSidebar({
       render();
       return { ok: false, status: applied.reason };
     }
-    localSyncNote = applied.accepted
-      ? `${t.localPhoneAnswerDone}${applied.accepted}`
-      : t.localPhoneAnswerNothing;
+    const parts = [];
+    if (applied.accepted) parts.push(`${t.localPhoneAnswerDone}${applied.accepted}`);
+    if (applied.refused) parts.push(`${t.localPhoneAnswerRefused}${applied.refused}`);
+    if (applied.mismatched) parts.push(`${t.localPhoneAnswerChanged}${applied.mismatched}`);
+    localSyncNote = parts.length ? parts.join(' · ') : t.localPhoneAnswerNothing;
     refreshLocalQueue();
     render();
     return applied;
+  }
+
+  function openPhoneReceiveModal() {
+    const lang = getLang();
+    const t = getTexts(lang);
+    const existing = document.getElementById('smPhoneReceiveDialog');
+    if (existing) existing.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'sm-phone-code-overlay';
+    overlay.id = 'smPhoneReceiveDialog';
+    const card = document.createElement('div');
+    card.className = 'sm-phone-code-card';
+    card.style.maxWidth = '540px';
+    const screenStorage = {
+      getItem: key => {
+        try {
+          const fromLs = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+          if (fromLs !== null) return fromLs;
+        } catch {}
+        return persistentStore?.getItem?.(key) ?? null;
+      },
+      setItem: (key, value) => persistentStore?.setItem?.(key, value),
+      removeItem: key => persistentStore?.removeItem?.(key),
+    };
+    const screen = mountPhoneTransferScreen({ document, storage: screenStorage, lang, host: card });
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'sm-doc-local-new ghost';
+    close.id = 'smPhoneReceiveClose';
+    close.textContent = t.localPhoneReceiveClose;
+    close.addEventListener('click', () => {
+      screen?.destroy?.();
+      overlay.remove();
+      render();
+    });
+    card.appendChild(close);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    return screen;
   }
 
   async function sendLocalDocuments() {
@@ -1820,6 +1872,16 @@ export function setupDocumentSidebar({
     answerButton.textContent = t.localPhoneAnswer;
     answerButton.addEventListener('click', () => { void readPhoneAnswerFromFile(); });
     syncBar.appendChild(answerButton);
+    if (canReceivePhoneTransfer()) {
+      const receiveButton = document.createElement('button');
+      receiveButton.type = 'button';
+      receiveButton.className = 'sm-doc-local-new ghost';
+      receiveButton.id = 'smLocalPhoneReceive';
+      receiveButton.title = t.localPhoneReceiveHint;
+      receiveButton.textContent = t.localPhoneReceive;
+      receiveButton.addEventListener('click', () => { openPhoneReceiveModal(); });
+      syncBar.appendChild(receiveButton);
+    }
     if (localSyncNote || waiting > 0) {
       const note = document.createElement('p');
       note.className = 'sm-doc-local-sync-note';

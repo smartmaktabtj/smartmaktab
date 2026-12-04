@@ -70,40 +70,44 @@ async function start(profileDir, { documents, account = OWNER, org = SCHOOL, ses
     const store = new Map();
     let picked = null;
     let sentOnce = false;
-    globalThis.SmartMaktabNative = {
-      phoneTransfer: {
-        available: () => true,
-        async pickTransferFile() {
-          picked = raw;
-          return raw;
-        },
-        acceptTransferFile(file, code, accountJson) {
-          const account = JSON.parse(accountJson);
-          const parsed = JSON.parse(file);
-          // A wrong code must fail here too: the phone does not "trust the screen".
-          const codeLetters = String(code).toUpperCase().replace(/[^0-9A-Z]/g, '');
-          const expected = built.code.replace(/-/g, '');
-          if (codeLetters !== expected) return JSON.stringify({ ok: false, reason: 'cannot_open' });
-          if (parsed.header.scope.userId !== account.userId) return JSON.stringify({ ok: false, reason: 'scope_mismatch' });
-          if (parsed.header.scope.cabinetId !== account.cabinetId) return JSON.stringify({ ok: false, reason: 'scope_mismatch' });
-          const transferId = parsed.header.transferId;
-          const key = `transfer.${account.organizationId}.${account.cabinetId}.${account.userId}.${transferId}`;
-          if (store.has(key)) return JSON.stringify({ ok: true, duplicate: true, queued: 0, transferId });
-          store.set(key, true);
-          return JSON.stringify({ ok: true, duplicate: false, queued: 1, transferId, documents: 1 });
-        },
-        sendPending(accountJson) {
-          const account = JSON.parse(accountJson);
-          if (sentOnce) return JSON.stringify({ ok: true, sent: 0, failed: 0, conflicts: 0, remaining: 0, receipts: [], refusals: [] });
-          sentOnce = true;
-          return JSON.stringify({
-            ok: true, sent: 1, failed: 0, conflicts: 0, remaining: 0, transferId: 'tr-ui-1',
-            receipts: [{ clientDocId: 'doc-1', serverDocumentId: 'srv-ui-1', revision: 1, contentHash: 'abcdef0123456789' }],
-            refusals: [],
-          });
-        },
-        saveAnswerFile: () => true,
+    let queuedCount = 0;
+    let lastTransferId = '';
+    globalThis.SmartMaktabPhoneTransfer = {
+      available: () => true,
+      pendingStatus: () => JSON.stringify({ ok: true, pending: queuedCount, transferId: lastTransferId }),
+      async pickTransferFile() {
+        picked = raw;
+        return raw;
       },
+      acceptTransferFile(file, code, accountJson) {
+        const account = JSON.parse(accountJson);
+        const parsed = JSON.parse(file);
+        // A wrong code must fail here too: the phone does not "trust the screen".
+        const codeLetters = String(code).toUpperCase().replace(/[^0-9A-Z]/g, '');
+        const expected = built.code.replace(/-/g, '');
+        if (codeLetters !== expected) return JSON.stringify({ ok: false, reason: 'cannot_open' });
+        if (parsed.header.scope.userId !== account.userId) return JSON.stringify({ ok: false, reason: 'scope_mismatch' });
+        if (parsed.header.scope.cabinetId !== account.cabinetId) return JSON.stringify({ ok: false, reason: 'scope_mismatch' });
+        const transferId = parsed.header.transferId;
+        lastTransferId = transferId;
+        const key = `transfer.${account.organizationId}.${account.cabinetId}.${account.userId}.${transferId}`;
+        if (store.has(key)) return JSON.stringify({ ok: true, duplicate: true, queued: 0, transferId });
+        store.set(key, true);
+        queuedCount = 1;
+        return JSON.stringify({ ok: true, duplicate: false, queued: 1, transferId, documents: 1 });
+      },
+      sendPending(accountJson) {
+        JSON.parse(accountJson);
+        if (sentOnce) return JSON.stringify({ ok: true, sent: 0, failed: 0, conflicts: 0, remaining: 0, receipts: [], refusals: [] });
+        sentOnce = true;
+        queuedCount = 0;
+        return JSON.stringify({
+          ok: true, sent: 1, failed: 0, conflicts: 0, remaining: 0, transferId: lastTransferId || 'tr-ui-1',
+          receipts: [{ clientDocId: 'doc-1', serverDocumentId: 'srv-ui-1', revision: 1, contentHash: 'abcdef0123456789' }],
+          refusals: [],
+        });
+      },
+      saveAnswerFile: () => true,
     };
     globalThis.__smPickedFile = () => picked;
   }, { raw: built.bytes, built: { code: built.code } });
@@ -117,12 +121,14 @@ test('the phone screen opens the computer file only with the code from the scree
   const dir = await mkdtemp(path.join(tmpdir(), 'sm-phone-ui-'));
   const { context, page, built } = await start(dir, { documents: [{ id: 'doc-1', title: 'Дарси 1', html: '<p>матини телефон</p>', hash: 'abcdef0123456789' }] });
   try {
+    const hasReceiveButton = await page.locator('#smLocalPhoneReceive').isVisible().catch(() => false);
     const mounted = await page.evaluate(async () => {
       const module = await import('/shared/phone-transfer-ui.mjs');
       const screen = module.mountPhoneTransferScreen({ lang: 'ru' });
       globalThis.__smPhoneScreen = screen;
       return { present: Boolean(screen), hasCodeField: Boolean(document.getElementById('smPhoneTransferCode')) };
     });
+    assert.equal(hasReceiveButton, true, 'the Android cabinet sidebar shows the receive button');
     assert.equal(mounted.present, true);
     assert.equal(mounted.hasCodeField, true);
 
@@ -139,9 +145,9 @@ test('the phone screen opens the computer file only with the code from the scree
     assert.equal(right.queued, 1);
     assert.match(await page.evaluate(() => globalThis.__smPhoneScreen.note), /Документов в очереди: 1/);
 
-    // 3. Sending: the screen reports what the server said, and builds the answer file.
-    const sent = await page.evaluate(async () => globalThis.__smPhoneScreen.send());
-    assert.equal(sent.sent, 1);
+    // 3. Sending via real button click: the screen reports what the server said, and builds the answer file.
+    await page.locator('#smPhoneTransferSend').click();
+    await page.waitForFunction(() => /Отправлено и подтверждено: 1/.test(document.getElementById('smPhoneTransferNote')?.textContent || ''));
     const note = await page.evaluate(() => globalThis.__smPhoneScreen.note);
     assert.match(note, /Отправлено и подтверждено: 1/);
     const answer = await page.evaluate(() => globalThis.__smPhoneScreen.answer);
@@ -199,6 +205,7 @@ test('with no bridge at all the screen says so, and claims nothing', async () =>
   const { context, page } = await start(dir, { documents: [{ id: 'doc-1', title: 'Дарси', html: '<p>матн</p>' }] });
   try {
     const result = await page.evaluate(async () => {
+      delete globalThis.SmartMaktabPhoneTransfer;
       delete globalThis.SmartMaktabNative;
       const module = await import('/shared/phone-transfer-ui.mjs');
       const screen = module.mountPhoneTransferScreen({ lang: 'ru' });

@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createLocalDocs } from '../shared/local-docs.mjs';
-import { buildEnvelope, readEnvelope, applyPhoneAnswer, createPhoneTransfer, envelopeDigest, makeAccessCode, normalizeAccessCode, MAX_ENVELOPE_BYTES, PHONE_ENVELOPE_FORMAT } from '../shared/pc-to-phone.mjs';
+import { buildEnvelope, readEnvelope, applyPhoneAnswer, buildPhoneAnswer, createPhoneAnswerLoader, createPhoneTransfer, envelopeDigest, makeAccessCode, normalizeAccessCode, MAX_ENVELOPE_BYTES, PHONE_ENVELOPE_FORMAT } from '../shared/pc-to-phone.mjs';
 
 const SCOPE = Object.freeze({
   userId: '33333333-3333-4333-8333-33333333300a',
@@ -125,9 +125,38 @@ test('a phone that changed the text is not believed, and the document stays unse
     accepted: [{ clientDocId: first.id, serverDocumentId: 'srv-1', revision: 1, contentHash: 'ffffffffffffffff' }],
   });
   assert.equal(applied.ok, true);
+  assert.equal(applied.accepted, 0, 'mismatched hash is not counted as accepted');
+  assert.equal(applied.mismatched, 1);
   const doc = docs.documents().find(item => item.id === first.id);
   assert.equal(doc.remoteId, null, 'a changed text is not marked as the one in the account');
   assert.equal(doc.phoneTransfer.status, 'text_changed_on_phone');
+
+  const missingHash = transfer.acceptAnswer({
+    accepted: [{ clientDocId: first.id, serverDocumentId: 'srv-1', revision: 1 }],
+  });
+  assert.equal(missingHash.ok, true);
+  assert.equal(missingHash.accepted, 0, 'missing hash must not mark the document as sent');
+  assert.equal(missingHash.mismatched, 1);
+  assert.equal(docs.documents().find(item => item.id === first.id).remoteId, null);
+});
+
+test('a refused-only answer (e.g. all conflicts) builds cleanly and records refusal without marking sent', () => {
+  const { storage, docs, first } = withDocuments();
+  const built = buildPhoneAnswer({
+    scope: SCOPE,
+    transferId: 'tr-conflict-1',
+    accepted: [],
+    refused: [{ clientDocId: first.id, reason: 'conflict' }],
+  });
+  assert.equal(built.ok, true);
+  const loader = createPhoneAnswerLoader({ storage, scope: SCOPE });
+  const loaded = loader.acceptAnswer(built.json);
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.accepted, 0);
+  assert.equal(loaded.refused, 1);
+  const doc = docs.documents().find(item => item.id === first.id);
+  assert.equal(doc.remoteId, null);
+  assert.equal(doc.phoneTransfer.status, 'conflict');
 });
 
 test('a refused document keeps its own reason, and nothing is invented for the others', () => {

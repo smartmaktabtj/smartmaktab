@@ -502,6 +502,9 @@ final class PcPhoneTransfer {
   for (int i = 0; i < waiting.length() && attempt < Math.max(1, limit); i++) {
    JSONObject item = waiting.getJSONObject(i);
    attempt++;
+   if ((transferId == null || transferId.isEmpty()) && !item.optString("transferId").isEmpty()) {
+    transferId = item.optString("transferId");
+   }
    PushOutcome outcome = push(transport, item, organizationId, cabinetId);
    JSONObject row = new JSONObject().put("clientDocId", item.optString("clientDocId")).put("status", outcome.status);
    if (outcome.confirmed()) {
@@ -583,12 +586,38 @@ final class PcPhoneTransfer {
    if (accepted.length() >= 500) break;
   }
   for (String key : keys(db, PENDING_PREFIX, userId, organizationId, cabinetId)) {
-   JSONObject item = new JSONObject(db.getItem(key));
+   String raw = db.getItem(key);
+   if (raw == null) continue;
+   JSONObject item = new JSONObject(raw);
    if (!item.optBoolean("conflict", false)) continue;
    refused.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "conflict"));
   }
   return new JSONObject().put("transferId", transferId == null ? "" : transferId).put("accepted", accepted).put("refused", refused)
     .put("answeredAt", System.currentTimeMillis());
+ }
+
+ static String latestTransferId(Store db, String userId, String organizationId, String cabinetId) throws Exception {
+  if (db == null) return "";
+  for (String key : keys(db, PENDING_PREFIX, userId, organizationId, cabinetId)) {
+   String raw = db.getItem(key);
+   if (raw == null) continue;
+   String id = new JSONObject(raw).optString("transferId", "");
+   if (!id.isEmpty()) return id;
+  }
+  String latestId = "";
+  long latestAt = -1L;
+  for (String key : keys(db, TRANSFER_PREFIX, userId, organizationId, cabinetId)) {
+   String raw = db.getItem(key);
+   if (raw == null) continue;
+   JSONObject marker = new JSONObject(raw);
+   long at = marker.optLong("at", 0L);
+   String id = marker.optString("transferId", "");
+   if (!id.isEmpty() && at >= latestAt) {
+    latestAt = at;
+    latestId = id;
+   }
+  }
+  return latestId;
  }
 
  private static String reasonOf(Exception error) {

@@ -10,9 +10,9 @@
 // endpoint, and nothing here reports success without the server's answer: the Android side
 // (`PcPhoneTransfer.java`) writes the queue and the receipts, and this file only asks it to.
 import { getCloudConfig } from './cloud-config.mjs';
-import { buildPhoneAnswer, normalizeAccessCode, readEnvelope } from './pc-to-phone.mjs';
+import { buildPhoneAnswer, checkPhoneAnswer, normalizeAccessCode, readEnvelope } from './pc-to-phone.mjs';
 
-const bridge = () => globalThis.SmartMaktabNative?.phoneTransfer || null;
+const bridge = () => globalThis.SmartMaktabPhoneTransfer || globalThis.SmartMaktabNative?.phoneTransfer || null;
 
 export function canReceivePhoneTransfer() {
   return Boolean(bridge());
@@ -43,6 +43,7 @@ function texts(lang) {
       title: 'Файл с компьютера',
       codeLabel: 'Код с экрана компьютера',
       check: 'Открыть',
+      sendButton: 'Отправить в облако',
       sending: 'Отправка в облако…',
       accepted: 'Файл открыт. Документов в очереди: ',
       nothingYet: 'Пока ничего не отправлено.',
@@ -65,6 +66,7 @@ function texts(lang) {
         invalid_code: 'код введён неверно',
         damaged: 'файл повреждён',
         cannot_open: 'код не подходит или файл изменён',
+        too_many_attempts: 'слишком много неверных кодов — файл заблокирован',
         no_documents: 'в файле нет документов',
         invalid_document: 'документ в файле испорчен',
         invalid_hash: 'у документа нет правильной подписи текста',
@@ -81,6 +83,7 @@ function texts(lang) {
     title: 'Файл аз компютер',
     codeLabel: 'Рамз аз экрани компютер',
     check: 'Кушодан',
+    sendButton: 'Ба абр фиристодан',
     sending: 'Фиристодан ба абр…',
     accepted: 'Файл кушода шуд. Ҳуҷҷатҳо дар навбат: ',
     nothingYet: 'Ҳоло ҳеҷ чиз фиристода нашуд.',
@@ -103,6 +106,7 @@ function texts(lang) {
       invalid_code: 'рамз нодуруст навишта шуд',
       damaged: 'файл вайрон шудааст',
       cannot_open: 'рамз мувофиқ нест ё файл тағйир ёфтааст',
+      too_many_attempts: 'рамзҳои нодуруст хеле зиёданд — файл баста шуд',
       no_documents: 'дар файл ҳуҷҷат нест',
       invalid_document: 'ҳуҷҷати дар файл буда вайрон аст',
       invalid_hash: 'ҳуҷҷат имзои дурусти матн надорад',
@@ -132,7 +136,7 @@ function transportConfig(storage) {
   return { url: cfg.url, publishableKey: cfg.anonKey, accessToken };
 }
 
-export function mountPhoneTransferScreen({ document: doc = globalThis.document, storage = globalThis.localStorage, lang = 'tg' } = {}) {
+export function mountPhoneTransferScreen({ document: doc = globalThis.document, storage = globalThis.localStorage, lang = 'tg', host = null } = {}) {
   if (!doc) return null;
   const t = texts(lang);
   const native = bridge();
@@ -161,22 +165,59 @@ export function mountPhoneTransferScreen({ document: doc = globalThis.document, 
     <input id="smPhoneTransferCode" class="sm-phone-transfer-code" inputmode="text" autocomplete="off" spellcheck="false" maxlength="13" />
     <div class="sm-phone-transfer-actions">
       <button type="button" id="smPhoneTransferCheck">${escapeText(t.check)}</button>
-      <button type="button" id="smPhoneTransferSend" hidden>${escapeText(t.sending)}</button>
+      <button type="button" id="smPhoneTransferSend" hidden>${escapeText(t.sendButton)}</button>
       <button type="button" id="smPhoneTransferAnswer" hidden>${escapeText(t.answer)}</button>
     </div>
     <p class="sm-phone-transfer-note" id="smPhoneTransferNote" role="status"></p>
   `;
-  doc.body.appendChild(root);
+  (host || doc.body).appendChild(root);
   const codeInput = root.querySelector('#smPhoneTransferCode');
   const checkButton = root.querySelector('#smPhoneTransferCheck');
   const sendButton = root.querySelector('#smPhoneTransferSend');
   const answerButton = root.querySelector('#smPhoneTransferAnswer');
   const note = root.querySelector('#smPhoneTransferNote');
   let opened = null;
+  let lastTransferId = '';
   let answerText = null;
+  const wrongAttempts = new Map();
 
   const say = text => { note.textContent = text; };
   const reason = code => t.reasons[code] || code || '';
+  const adoptAnswer = (rawAnswer, fallback) => {
+    if (rawAnswer && typeof rawAnswer === 'object') {
+      const text = JSON.stringify(rawAnswer);
+      const checked = checkPhoneAnswer(text, { scope: session });
+      if (checked.ok && (checked.answer.accepted.length > 0 || (Array.isArray(checked.answer.refused) && checked.answer.refused.length > 0))) {
+        answerText = text;
+        answerButton.hidden = false;
+        if (checked.transferId) lastTransferId = checked.transferId;
+        return true;
+      }
+    }
+    if (fallback) {
+      const built = buildPhoneAnswer(fallback);
+      if (built.ok) {
+        answerText = built.json;
+        answerButton.hidden = false;
+        return true;
+      }
+    }
+    return false;
+  };
+
+  if (native && session && typeof native.pendingStatus === 'function') {
+    try {
+      const pendingState = JSON.parse(native.pendingStatus(JSON.stringify(session)));
+      if (pendingState?.ok) {
+        if (pendingState.transferId) lastTransferId = String(pendingState.transferId);
+        if ((pendingState.pending ?? 0) > 0) {
+          sendButton.hidden = false;
+          say(`${t.waiting}${pendingState.pending}`);
+        }
+        adoptAnswer(pendingState.answer, null);
+      }
+    } catch {}
+  }
 
   // One action per button, so the test can drive the screen exactly as a person does.
   async function runCheck() {
@@ -201,6 +242,14 @@ export function mountPhoneTransferScreen({ document: doc = globalThis.document, 
       return { ok: false, reason: 'unreadable' };
     }
     if (!raw) return { ok: false, reason: 'cancelled' };
+    let headerTransferId = '';
+    try {
+      headerTransferId = String(JSON.parse(raw)?.header?.transferId || '');
+    } catch {}
+    if (headerTransferId && (wrongAttempts.get(headerTransferId) || 0) >= 5) {
+      say(t.refused + reason('too_many_attempts'));
+      return { ok: false, reason: 'too_many_attempts' };
+    }
     // The phone opens the file with its own code path; the browser check here is a second pair of
     // eyes with the same rules, so a file that the interface shows as accepted really opens.
     let checked = null;
@@ -210,6 +259,9 @@ export function mountPhoneTransferScreen({ document: doc = globalThis.document, 
       checked = null;
     }
     if (checked && !checked.ok) {
+      if (checked.reason === 'cannot_open' && headerTransferId) {
+        wrongAttempts.set(headerTransferId, (wrongAttempts.get(headerTransferId) || 0) + 1);
+      }
       say(t.refused + reason(checked.reason));
       return { ok: false, reason: checked.reason };
     }
@@ -218,13 +270,18 @@ export function mountPhoneTransferScreen({ document: doc = globalThis.document, 
       accepted = JSON.parse(await native.acceptTransferFile(raw, code, JSON.stringify(session)));
     } catch (error) {
       say(t.refused + String(error?.message || error).slice(0, 120));
-      return;
+      return { ok: false, reason: 'error' };
     }
     if (!accepted || accepted.ok !== true) {
+      if (accepted?.reason === 'cannot_open' && headerTransferId) {
+        wrongAttempts.set(headerTransferId, (wrongAttempts.get(headerTransferId) || 0) + 1);
+      }
       say(t.refused + reason(accepted?.reason));
       return { ok: false, reason: accepted?.reason || 'refused' };
     }
+    if (headerTransferId) wrongAttempts.delete(headerTransferId);
     opened = accepted;
+    if (accepted.transferId) lastTransferId = String(accepted.transferId);
     say(`${t.accepted}${accepted.queued ?? accepted.documents ?? 0}`);
     sendButton.hidden = false;
     answerButton.hidden = true;
@@ -245,18 +302,18 @@ export function mountPhoneTransferScreen({ document: doc = globalThis.document, 
       if (result.remaining) parts.push(`${t.waiting}${result.remaining}`);
       if (result.failed && result.lastError) parts.push(`${t.sendFailed}${result.lastError}`);
       say(parts.join(' · '));
-      if ((result.sent ?? 0) > 0 || (result.conflicts ?? 0) > 0) {
-        const transferId = opened?.transferId || result.transferId || '';
-        const answer = buildPhoneAnswer({
-          scope: session,
-          transferId,
-          accepted: result.receipts || [],
-          refused: result.refusals || [],
-        });
-        if (answer.ok) {
-          answerText = answer.json;
-          answerButton.hidden = false;
-        }
+      const transferId = opened?.transferId || result.transferId || lastTransferId || '';
+      if (transferId) lastTransferId = String(transferId);
+      adoptAnswer(result.answer, ((result.sent ?? 0) > 0 || (result.conflicts ?? 0) > 0)
+        ? {
+            scope: session,
+            transferId,
+            accepted: result.receipts || [],
+            refused: result.refusals || [],
+          }
+        : null);
+      if ((result.remaining ?? 0) === 0 && ((result.sent ?? 0) > 0 || (result.conflicts ?? 0) > 0)) {
+        sendButton.hidden = true;
       }
       return result;
     } catch (error) {
@@ -268,11 +325,13 @@ export function mountPhoneTransferScreen({ document: doc = globalThis.document, 
   }
 
   checkButton.addEventListener('click', () => { void runCheck(); });
+  sendButton.addEventListener('click', () => { void runSend(); });
 
   async function runSaveAnswer() {
     if (!native || !answerText) return { ok: false, reason: 'nothing_to_save' };
+    const safeId = (opened?.transferId || lastTransferId || 'transfer').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'transfer';
     try {
-      await native.saveAnswerFile(answerText, `smartmaktab-answer-${(opened?.transferId || '').slice(0, 12)}.json`);
+      await native.saveAnswerFile(answerText, `smartmaktab-answer-${safeId}.json`);
       say(t.answerSaved);
       return { ok: true, answer: answerText };
     } catch (error) {
