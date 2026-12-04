@@ -292,7 +292,7 @@ function getTexts(lang = 'tg') {
       localOpenFolder: 'Открыть папку',
       localConflict: 'Есть две версии — нужно выбрать',
       localDelete: 'Удалить',
-      localDeleteConfirm: 'Удалить документ с этого компьютера? Предыдущая версия останется в истории.',
+      localDeleteConfirm: 'Удалить документ с этого компьютера? Если он синхронизирован и есть соединение, он также будет удалён из облака. Предыдущая версия останется в истории.',
       localVersions: 'Версии',
       localKeepLocal: 'Оставить версию с компьютера',
       localKeepRemote: 'Взять версию из системы',
@@ -328,6 +328,7 @@ function getTexts(lang = 'tg') {
       localPhoneReceive: 'Принять файл с ПК',
       localPhoneReceiveHint: 'Открыть файл передачи с компьютера по коду и отправить в облако',
       localPhoneReceiveClose: 'Закрыть',
+      localDeletedEdited: 'Документ удалён из облака, но во время удаления на компьютере появились новые изменения. Они сохранены на компьютере. Не удаляйте этот документ: автоматическое восстановление в облаке пока недоступно.',
       localDeleteConflict: 'В системе есть более новая версия этого документа. Удаление отменено — сначала откройте документ и выберите нужную версию.',
     };
   }
@@ -380,7 +381,7 @@ function getTexts(lang = 'tg') {
     localOpenFolder: 'Кушодани папка',
     localConflict: 'Ду нусха ҳаст — интихоб лозим аст',
     localDelete: 'Нест кардан',
-    localDeleteConfirm: 'Ҳуҷҷатро аз ин компютер нест мекунед? Нусхаи қаблӣ дар таърих мемонад.',
+    localDeleteConfirm: 'Ҳуҷҷатро аз ин компютер нест мекунед? Агар он ҳамоҳанг шуда бошад ва пайвастшавӣ дастрас бошад, аз абр ҳам нест мешавад. Нусхаи қаблӣ дар таърих мемонад.',
     localVersions: 'Нусхаҳо',
     localKeepLocal: 'Нусхаи компютерро нигоҳ доред',
     localKeepRemote: 'Нусхаи системаро гиред',
@@ -416,6 +417,7 @@ function getTexts(lang = 'tg') {
     localPhoneReceive: 'Қабули файл аз компютер',
     localPhoneReceiveHint: 'Файли интиқолро бо рамз кушодан ва ба абр фиристодан',
     localPhoneReceiveClose: 'Пӯшидан',
+    localDeletedEdited: 'Ҳуҷҷат аз абр нест шуд, вале ҳангоми несткунӣ дар компютер тағйироти нав пайдо шуд. Онҳо дар компютер нигоҳ дошта шуданд. Ин ҳуҷҷатро нест накунед: барқароркунии худкор дар абр ҳоло дастрас нест.',
     localDeleteConflict: 'Дар система нусхаи навтари ин ҳуҷҷат ҳаст. Нест кардан бекор шуд — аввал ҳуҷҷатро кушоед ва нусхаи лозимиро интихоб кунед.',
   };
 }
@@ -1464,7 +1466,7 @@ export function setupDocumentSidebar({
     if (sync && doc?.remoteId) {
       const remote = await sync.deleteEverywhere(documentId);
       if (!remote.ok) {
-        await smAlert({ title: t.errorTitle, message: remote.status === 'conflict' ? t.localDeleteConflict : localSaveError(lang, remote.reason || remote.status) });
+        await smAlert({ title: t.errorTitle, message: remote.reason === 'server_deleted_local_changed' ? t.localDeletedEdited : remote.status === 'conflict' ? t.localDeleteConflict : localSaveError(lang, remote.reason || remote.status) });
         return;
       }
       refreshLocalQueue();
