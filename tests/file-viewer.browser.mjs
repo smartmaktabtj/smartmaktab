@@ -2,7 +2,7 @@ import {fillStartupProfile,chooseInitialSchool} from './onboarding-fixtures.mjs'
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 async function viewer(browser,path){
  const page=await browser.newPage({viewport:{width:750,height:820}});
  page.setDefaultTimeout(6500);

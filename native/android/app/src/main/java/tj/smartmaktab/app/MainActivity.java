@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -16,20 +17,30 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 import androidx.webkit.*;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public final class MainActivity extends Activity {
  private static final String LIVE_HOST="smartmaktabtj.github.io", LIVE_ORIGIN="https://"+LIVE_HOST, LIVE_HOME=LIVE_ORIGIN+"/smartmaktab/", SUPABASE_HOST="waorfkkavzzpbrsvjjln.supabase.co";
  private static final long LIMIT=150L*1024*1024;
- private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37;
+ private static final int PHONE_TRANSFER_PICK=39;
+ private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37, SAVE_PHONE_ANSWER=38;
+ private static final long MAX_TRANSFER_FILE=12L*1024L*1024L;
+ private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9]{8}(?: \\([0-9]{1,3}\\))?\\.smphone(?: \\([0-9]{1,3}\\))?\\.json");
  private WebView view;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
  private File windowsFile;private Thread windowsWorker;private TransferDialog windowsProgress;private WindowsRelease.CancelHandle windowsCancel;private boolean windowsBusy;
  private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;
  private WindowsRelease.CancelHandle offlineCancel;private Thread offlineWorker;private TransferDialog offlineProgress;private boolean offlineBusy;
  private SmartMaktabDb smartDb;
+ private interface UriReader{void result(Uri uri,Exception error);}
+ private UriReader pendingTransferRead;
+ private File pendingAnswerFile;private String pendingAnswerName;
  private volatile boolean trustedOrigin = true;
  private volatile String pendingSharedReceiptJson = null;
  private long lastBackPressMs = 0L;
@@ -122,6 +133,7 @@ public final class MainActivity extends Activity {
   });
   view.addJavascriptInterface(new SqliteBridge(),"SmartMaktabSqlite");
   view.addJavascriptInterface(new NativeDocumentBridge(),"SmartMaktabNative");
+  view.addJavascriptInterface(new PhoneTransferBridge(),"SmartMaktabPhoneTransfer");
   if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(view,"SmartMaktabAndroid",Collections.singleton(LIVE_ORIGIN),(w,msg,origin,main,reply)->{
    if(!main||!ownOrigin(origin)||!own(Uri.parse(w.getUrl())))return; handle(msg.getData(),reply);
   });
@@ -221,6 +233,135 @@ public final class MainActivity extends Activity {
   }
  }
 
+ /**
+  * The phone half of the PC → phone transfer, exposed to the screen in shared/phone-transfer-ui.mjs.
+  *
+  * Only the trusted origin may call it, and every call reports what really happened: a file that
+  * was refused says why and changes nothing; an accepted file says how many documents were
+  * queued; a send reports the server's answer, never its own opinion.
+  */
+ private final class PhoneTransferBridge {
+  private final java.util.Map<String,Integer> wrongCodeAttempts=new java.util.concurrent.ConcurrentHashMap<>();
+  private boolean allowed(){return trustedOrigin&&smartDb!=null&&!isDestroyed()&&!isFinishing();}
+
+  @JavascriptInterface public boolean available(){return allowed();}
+
+  @JavascriptInterface public String pendingStatus(String accountJson){
+   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\",\"pending\":0}";
+   try{
+    JSONObject account=new JSONObject(accountJson);
+    String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
+    int pendingCount=PcPhoneTransfer.pending(smartDb,userId,orgId,cabinetId).length();
+    String transferId=PcPhoneTransfer.latestTransferId(smartDb,userId,orgId,cabinetId);
+    JSONObject out=new JSONObject().put("ok",true).put("pending",pendingCount).put("transferId",transferId);
+    if(!transferId.isEmpty()){
+     JSONObject full=PcPhoneTransfer.answer(smartDb,userId,orgId,cabinetId,transferId);
+     JSONArray fullAccepted=full.optJSONArray("accepted"),fullRefused=full.optJSONArray("refused");
+     if((fullAccepted!=null&&fullAccepted.length()>0)||(fullRefused!=null&&fullRefused.length()>0)){
+      out.put("answer",PcPhoneTransfer.answerFile(fullAccepted,fullRefused,userId,orgId,cabinetId,transferId,System.currentTimeMillis()));
+     }
+    }
+    return out.toString();
+   }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\",\"pending\":0}";}
+  }
+
+  /** Reads the chosen file and returns its text, or "" when the person cancelled. */
+  @JavascriptInterface public String pickTransferFile(){
+   if(!allowed())return "";
+   final String[] result=new String[1];
+   final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+   runOnUiThread(()->{
+    try{
+     Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+     pendingTransferRead=(uri,error)->{
+      if(uri==null){result[0]="";latch.countDown();return;}
+      new Thread(()->{
+       try{result[0]=readTransferText(uri);}catch(Exception ignored){result[0]="";}
+       latch.countDown();
+      }).start();
+     };
+     startActivityForResult(intent,PHONE_TRANSFER_PICK);
+    }catch(Exception error){result[0]="";latch.countDown();}
+   });
+   try{latch.await(120,TimeUnit.SECONDS);}catch(InterruptedException ignored){Thread.currentThread().interrupt();}
+   return result[0]==null?"":result[0];
+  }
+
+  /** Opens the file, checks the account and queues the documents. Nothing is sent here. */
+  @JavascriptInterface public String acceptTransferFile(String raw,String code,String accountJson){
+   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\"}";
+   if(raw==null||raw.length()>MAX_TRANSFER_FILE)return "{\"ok\":false,\"reason\":\"too_large\"}";
+   try{
+    String headerTransferId="";
+    try{
+     JSONObject parsed=new JSONObject(raw);
+     JSONObject hdr=parsed.optJSONObject("header");
+     if(hdr!=null)headerTransferId=hdr.optString("transferId","");
+    }catch(Exception ignored){}
+    if(!headerTransferId.isEmpty()){
+     Integer prior=wrongCodeAttempts.get(headerTransferId);
+     if(prior!=null&&prior>=5)return "{\"ok\":false,\"reason\":\"too_many_attempts\"}";
+    }
+    JSONObject account=new JSONObject(accountJson);
+    String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
+    PcPhoneTransfer.Acceptance accepted=PcPhoneTransfer.open(raw.getBytes(StandardCharsets.UTF_8),code,userId,orgId,cabinetId);
+    if(!accepted.ok&&"cannot_open".equals(accepted.reason)&&!headerTransferId.isEmpty()){
+     Integer prior=wrongCodeAttempts.get(headerTransferId);
+     wrongCodeAttempts.put(headerTransferId,(prior==null?0:prior)+1);
+    }
+    if(accepted.ok&&!headerTransferId.isEmpty())wrongCodeAttempts.remove(headerTransferId);
+    JSONObject result=PcPhoneTransfer.enqueue(smartDb,accepted,userId,orgId,cabinetId);
+    // The screen needs the transfer id to name the answer file; it comes from the file's header,
+    // which is readable on purpose, and it is only a label here.
+    if(accepted.ok&&accepted.transfer!=null)result.put("transferId",accepted.transfer.optString("transferId",""));
+    return result.toString();
+   }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\"}";}
+  }
+
+  /** Sends what is waiting through sync_local_document_push, and reports the server's answers. */
+  @JavascriptInterface public String sendPending(String accountJson,String configJson){
+   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\",\"sent\":0}";
+   try{
+    JSONObject account=new JSONObject(accountJson);
+    JSONObject config=new JSONObject(configJson==null||configJson.isEmpty()?"{}":configJson);
+    String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
+    String url=config.optString("url",""),key=config.optString("publishableKey",""),token=config.optString("accessToken","");
+    PcPhoneTransfer.Transport transport=new PcPhoneTransfer.HttpsTransport(url,key,token);
+    JSONObject sent=PcPhoneTransfer.sendPending(smartDb,transport,userId,orgId,cabinetId,25);
+    String transferId=sent.optString("transferId","");
+    if(transferId.isEmpty())transferId=PcPhoneTransfer.latestTransferId(smartDb,userId,orgId,cabinetId);
+    if(!transferId.isEmpty()){
+     sent.put("transferId",transferId);
+     JSONObject full=PcPhoneTransfer.answer(smartDb,userId,orgId,cabinetId,transferId);
+     JSONArray fullAccepted=full.optJSONArray("accepted"),fullRefused=full.optJSONArray("refused");
+     if((fullAccepted!=null&&fullAccepted.length()>0)||(fullRefused!=null&&fullRefused.length()>0)){
+      JSONObject answer=PcPhoneTransfer.answerFile(fullAccepted,fullRefused,userId,orgId,cabinetId,transferId,System.currentTimeMillis());
+      sent.put("answer",answer);
+     }
+    }
+    return sent.toString();
+   }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\",\"sent\":0}";}
+  }
+
+  /** Saves the answer file for the computer, through the same save dialog as a document. */
+  @JavascriptInterface public boolean saveAnswerFile(String text,String name){
+   if(!allowed()||text==null||text.isEmpty()||text.length()>4L*1024L*1024L)return false;
+   if(name==null||!name.matches("smartmaktab-answer-[A-Za-z0-9_-]{1,24}\\.json"))return false;
+   try{
+    if(pendingAnswerFile!=null){pendingAnswerFile.delete();pendingAnswerFile=null;}
+    File file=File.createTempFile("smartmaktab-answer-",".json",getCacheDir());
+    try(FileOutputStream out=new FileOutputStream(file)){out.write(text.getBytes(StandardCharsets.UTF_8));}
+    pendingAnswerFile=file;pendingAnswerName=name;
+    runOnUiThread(()->{
+     Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+       .setType("application/json").putExtra(Intent.EXTRA_TITLE,pendingAnswerName);
+     startActivityForResult(save,SAVE_PHONE_ANSWER);
+    });
+    return true;
+   }catch(Exception error){return false;}
+  }
+ }
+
  private final class SqliteBridge {
   @JavascriptInterface public String getItem(String key){return trustedOrigin&&smartDb!=null&&!isDestroyed()?smartDb.getItem(key):null;}
   @JavascriptInterface public boolean setItem(String key,String value){return trustedOrigin&&smartDb!=null&&!isDestroyed()&&smartDb.setItem(key,value);}
@@ -270,6 +411,12 @@ public final class MainActivity extends Activity {
   if(id==PICK&&picker!=null){ValueCallback<Uri[]> selected=picker;picker=null;selected.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));return;}
   Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
   if(id==SAVE_WINDOWS){saveWindows(uri);return;}
+  if(id==SAVE_PHONE_ANSWER){saveTextFile(uri);return;}
+  if(id==PHONE_TRANSFER_PICK){
+   UriReader reader=pendingTransferRead;pendingTransferRead=null;
+   if(reader!=null)reader.result(uri,null);
+   return;
+  }
   if(id==SAVE_OFFLINE_ZIP||id==SAVE_OFFLINE_SIG){saveOfflinePart(uri,id);return;}
   if(id==SAVE){JavaScriptReplyProxy reply=finalReply;finalReply=null;File file=draft;draft=null;
    if(uri==null||file==null){if(file!=null)file.delete();if(reply!=null)reply.postMessage("cancel");return;}
@@ -291,6 +438,47 @@ public final class MainActivity extends Activity {
  }
 
  private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
+
+ /**
+  * Reads a chosen file as text, refusing anything that is not obviously the transfer file. The
+  * size is bounded before reading, so a wrongly chosen file cannot fill the memory.
+  */
+ private String readTransferText(Uri uri) throws IOException{
+  if(uri==null)throw new IOException("missing");
+  String name=displayName(uri);
+  if(name!=null&&name.length()>0&&!TRANSFER_NAME.matcher(name).matches())throw new IOException("name");
+  try(InputStream in=getContentResolver().openInputStream(uri)){
+   if(in==null)throw new IOException("unreadable");
+   ByteArrayOutputStream out=new ByteArrayOutputStream();
+   byte[] buffer=new byte[16384];long total=0;
+   for(int n;(n=in.read(buffer))!=-1;){
+    total+=n;if(total>MAX_TRANSFER_FILE)throw new IOException("limit");
+    out.write(buffer,0,n);
+   }
+   if(total==0)throw new IOException("empty");
+   return out.toString("UTF-8");
+  }
+ }
+
+ private String displayName(Uri uri){
+  try(Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
+   if(cursor!=null&&cursor.moveToFirst()){
+    int index=cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+    if(index>=0)return cursor.getString(index);
+   }
+  }catch(Exception ignored){}
+  return null;
+ }
+
+ private void saveTextFile(Uri uri){
+  File file=pendingAnswerFile;pendingAnswerFile=null;
+  if(uri==null||file==null){if(file!=null)file.delete();return;}
+  new Thread(()->{
+   try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+    if(out!=null){byte[] bytes=new byte[8192];for(int n;(n=in.read(bytes))!=-1;)out.write(bytes,0,n);}
+   }catch(IOException ignored){}finally{file.delete();}
+  }).start();
+ }
 
  private static String formatBytes(long bytes){
   if(bytes<0)return "—";

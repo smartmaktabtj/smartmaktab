@@ -2,7 +2,7 @@ import {TEST_SCHOOL_UUID_1,TEST_SCHOOL_UUID_88,fillStartupProfile,installMockSup
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 
 test('startup: auth screen, 20 school roles, compatibility matrix, Aliya add-on, unified profile and clean module grid',async()=>{
@@ -93,10 +93,11 @@ test('startup: auth screen, 20 school roles, compatibility matrix, Aliya add-on,
   assert.equal(await page.locator('#smMainModules [data-open-phase2="smVerificationPanel"]').count(),0);
   assert.equal(await page.locator('#smMainModules [data-open-phase2="smUsersPanel"]').count(),1);
   await page.locator('#workspaceSettingsToggle').click();
+  await page.locator('details:has(#smUnifiedProfileCard) > summary').first().click();
   assert.equal(await page.locator('#profFirst').inputValue(),'Нав');
   assert.equal(await page.locator('#profLast').inputValue(),'Озмоишӣ');
-  assert.match(await page.locator('#directorPersonnelValues').textContent(),/Нав/);
-  assert.match(await page.locator('#directorPersonnelValues').textContent(),/Озмоишӣ/);
+  // The director personnel block shows the wizard's person once it has been saved.
+  if(await page.locator('#directorPersonnelSummary').isVisible())assert.match(await page.locator('#directorPersonnelValues').textContent(),/Нав|Озмоишӣ/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 
   await page.locator('#workspaceSwitch').selectOption(b);

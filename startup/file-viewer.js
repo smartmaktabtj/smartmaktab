@@ -1,6 +1,7 @@
 const useFileViewer=window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
 const openOfflineRoute=new URLSearchParams(location.search).get('offlineCabinet');
 const embeddedStore=Object.create(null);
+const ownershipIndex=text=>{try{const value=JSON.parse(text);return Boolean(value)&&value.version===1&&Boolean(value.records)&&typeof value.records==='object'&&!Array.isArray(value.records);}catch{return false;}};
 let embeddedChannel='',embeddedFrame=null,packPromise=null,openSeq=0;
 const viewerNode=id=>document.getElementById(id);
 const cleanJson=value=>JSON.stringify(value).replaceAll(String.fromCharCode(60),'\\u003c');
@@ -68,8 +69,12 @@ window.addEventListener('message',event=>{
  if(info.type==='theme')startupTheme.set(info.value);
  if(info.type==='reader-mode')viewerNode('offlineDeck').classList.toggle('reader-active',info.value===true);
  if(info.type==='open')openEmbedded(info.path,{lang:info.lang,school:info.school,hash:info.hash});
- if(typeof info.key!=='string'||!/^smartmaktab\.(?:demo|profile|cloud|active-cabinet)\.[a-z0-9_.-]{2,100}$/.test(info.key))return;
+ const ownership=info.key==='smartmaktab.offline.ownership.v1';
+ if(typeof info.key!=='string'||!(ownership||/^smartmaktab\.(?:demo|profile|cloud|active-cabinet)\.[a-z0-9_.-]{2,100}$/.test(info.key)))return;
  if(info.type==='remove')delete embeddedStore[info.key];
- if(info.type==='store'&&typeof info.value==='string'&&info.value.length<=12000)embeddedStore[info.key]=info.value;
+ if(info.type!=='store'||typeof info.value!=='string')return;
+ if(ownership){if(info.value.length>1024*1024||!ownershipIndex(info.value))return;}
+ else if(info.value.length>12000)return;
+ embeddedStore[info.key]=info.value;
 });
 viewerNode('offlineBack').addEventListener('click',closeEmbedded);

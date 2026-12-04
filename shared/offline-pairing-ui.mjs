@@ -31,6 +31,7 @@ export function bindOfflinePairingActions({
     const context=getContext();if(!context?.accessToken||!context.organizationId||!context.cabinetId||!context.memberAllowed){writeStatus('Барои pairing ҳисоби тасдиқшуда, мактаб ва вазифаи иҷозатдодашударо интихоб кунед.',true);return;}
     issueButton.disabled=true;
     try{
+      if(!context.memberAllowed){writeStatus('Барои pairing ҳисоби тасдиқшуда, мактаб ва вазифаи иҷозатдодашударо интихоб кунед.',true);return;}
       const result=await context.issue({request:request.request,confirmationCode:codeInput.value});
       const grantName=`SmartMaktab-${request.request.requestId}.grant.json`,dataName=`SmartMaktab-${request.request.requestId}.smdat`;
       if(android){
@@ -41,7 +42,11 @@ export function bindOfflinePairingActions({
       }else{
         context.saveFile(grantName,result.grant);context.saveFile(dataName,result.data);
       }
-      writeStatus(`Ду файли ҷудогона омода шуд (${result.itemCount} ҷузъи дода). Онҳоро ба ҳамин компютер интиқол диҳед. Иҷозат то ${result.expiresAt}. USB файлҳои воридшавӣ ё токен намегирад.`);
+      // The warning must describe exactly what happened: these records were left on the
+      // device untouched and are not in the file. It must not imply that the app can tell
+      // who owns them, because it cannot.
+      const legacyWarning=result.skippedUnownedCount?` ${result.skippedUnownedCount} сабт ба ин файл дохил нашуданд: онҳо моли ин ҳисоб ҳастанд ё не, дастгоҳ исбот карда наметавонад. Онҳо дар ҳамин дастгоҳ бетағйир монданд ва худкор ба ягон ҳисоб нисбат дода намешаванд.`:'';
+      writeStatus(`Ду файли ҷудогона омода шуд (${result.itemCount} ҷузъи дода). Онҳоро ба ҳамин компютер интиқол диҳед. Иҷозат то ${result.expiresAt}. USB файлҳои воридшавӣ ё токен намегирад.${legacyWarning}`);
     }catch(error){writeStatus(error.message||'Офлайн иҷозат дода нашуд.',true);}finally{issueButton.disabled=false;}
   });
   return {isAndroid:Boolean(android),isWindows:Boolean(windows),hasNativeSave:Boolean(android&&globalThis.SmartMaktabAndroid)};

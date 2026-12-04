@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium } from './helpers/launch.mjs';
 import { mkdir } from 'node:fs/promises';
 import { homeView } from './onboarding-fixtures.mjs';
 

@@ -1,0 +1,411 @@
+// Sending local documents to the account: the queue, retries, a dropped connection, rights and
+// conflicts with both versions kept.
+//
+// The server itself is covered by tests/local-document-sync.test.mjs on a real database. Here
+// the RPC is an in-memory stand-in that behaves like the real functions: it keeps one row per
+// (account, school, position, client id), takes a base revision, answers `conflict` instead of
+// overwriting, and answers `duplicate` for a token it has already seen. That lets these tests
+// drive the client the way a person would: connect, lose the network, press send twice, restart.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createLocalDocs } from '../shared/local-docs.mjs';
+import { createLocalDocsSync, syncTokenFor, syncJournalKey } from '../shared/local-docs-sync.mjs';
+
+const SCOPE = Object.freeze({
+  userId: '33333333-3333-4333-8333-33333333300a',
+  organizationId: '11111111-1111-4111-8111-111111111001',
+  cabinetId: 'school-teacher',
+});
+
+function memoryStorage(seed = {}) {
+  const map = new Map(Object.entries(seed));
+  return {
+    map,
+    getItem: key => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => { map.set(key, String(value)); },
+    removeItem: key => { map.delete(key); },
+  };
+}
+
+// The server, in memory, with the same answers as the real functions.
+function fakeServer() {
+  const rows = new Map();
+  const tokens = new Map();
+  const calls = [];
+  let online = true;
+  const key = (args) => `${args.p_org_id}|${args.p_cabinet_id}|${args.p_client_doc_id}`;
+  return {
+    calls,
+    rows,
+    setOnline(value) { online = value; },
+    failNext(error = 'connection lost') { this.nextError = error; },
+    // Somebody else writes straight to the server, as the other device would.
+    writeFromAnotherDevice(args) {
+      const row = rows.get(key(args));
+      if (!row) throw new Error('no such document');
+      row.html = args.p_html;
+      row.content_hash = args.p_content_hash;
+      row.revision += 1;
+      return row;
+    },
+    async rpc(name, args) {
+      calls.push({ name, args });
+      if (!online) throw new Error('Failed to fetch');
+      if (this.nextError) { const message = this.nextError; this.nextError = null; throw new Error(message); }
+      if (name === 'sync_local_document_push') {
+        if (args.p_client_token && tokens.has(args.p_client_token)) {
+          const row = rows.get(key(args));
+          return { ok: true, duplicate: true, status: 'unchanged', document_id: `srv-${key(args)}`, revision: row.revision, content_hash: row.content_hash };
+        }
+        let row = rows.get(key(args));
+        if (!row) {
+          row = { html: args.p_html, content_hash: args.p_content_hash, revision: 1, conflict_html: null };
+          rows.set(key(args), row);
+          if (args.p_client_token) tokens.set(args.p_client_token, key(args));
+          return { ok: true, duplicate: false, status: 'created', document_id: `srv-${key(args)}`, revision: 1, content_hash: args.p_content_hash };
+        }
+        if (row.html === args.p_html) {
+          return { ok: true, duplicate: false, status: 'unchanged', document_id: `srv-${key(args)}`, revision: row.revision, content_hash: row.content_hash };
+        }
+        if (args.p_base_revision !== row.revision) {
+          row.conflict_html = args.p_html;
+          return {
+            ok: true, duplicate: false, status: 'conflict', document_id: `srv-${key(args)}`,
+            revision: row.revision, content_hash: row.content_hash, stored_hash: row.content_hash,
+            sent_hash: args.p_content_hash, stored_html: row.html, kept_both: true,
+          };
+        }
+        row.html = args.p_html;
+        row.content_hash = args.p_content_hash;
+        row.revision += 1;
+        if (args.p_client_token) tokens.set(args.p_client_token, key(args));
+        return { ok: true, duplicate: false, status: 'updated', document_id: `srv-${key(args)}`, revision: row.revision, content_hash: args.p_content_hash };
+      }
+      if (name === 'sync_local_document_resolve') return { ok: true, status: args.p_choice === 'device' ? 'kept_device' : 'kept_server' };
+      if (name === 'sync_local_document_delete') {
+        const row = [...rows.values()].find(item => `srv-${[...rows.keys()].find(k => rows.get(k) === item)}` === args.p_document_id);
+        if (row && args.p_base_revision !== null && args.p_base_revision !== row.revision) {
+          return { ok: false, status: 'conflict', revision: row.revision };
+        }
+        return { ok: true, status: 'deleted' };
+      }
+      throw new Error(`unexpected rpc ${name}`);
+    },
+  };
+}
+
+function setup({ storage = memoryStorage(), server = fakeServer(), now = () => Date.now() } = {}) {
+  const docs = createLocalDocs({ storage, scope: SCOPE, now });
+  const sync = createLocalDocsSync({ docs, storage, scope: SCOPE, rpc: (name, args) => server.rpc(name, args), now });
+  return { storage, server, docs, sync };
+}
+
+function makeDocument(docs, { title = 'Дарси 1', html = '<p>як</p>' } = {}) {
+  const created = docs.createDocument({ title, html });
+  assert.equal(created.ok, true, 'the document is created on this computer');
+  return created.document;
+}
+
+test('a document written offline is sent once, and the server and the computer then agree', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs);
+  assert.equal(sync.status().pending, 1, 'a document that exists only here is waiting to be sent');
+
+  const result = await sync.sendPending();
+  assert.equal(result.ok, true);
+  assert.equal(result.sent, 1);
+  assert.equal(server.rows.size, 1);
+  assert.equal([...server.rows.values()][0].html, '<p>як</p>');
+  assert.equal(sync.status().pending, 0, 'nothing is left in the queue');
+  assert.equal(sync.status().inSync, 1, 'the computer knows the server has this text');
+  const stored = docs.documents().find(item => item.id === doc.id);
+  assert.equal(stored.remoteRevision, 1);
+  assert.equal(stored.contentHash, stored.remoteHash);
+});
+
+test('pressing send twice does not create a second document on the server', async () => {
+  const { docs, sync, server } = setup();
+  makeDocument(docs);
+  await sync.sendPending();
+  // The first answer was already applied, so there is nothing left to send: the second press
+  // is a no-op rather than a second write.
+  const second = await sync.sendPending();
+  assert.equal(second.attempted, 0);
+  assert.equal(server.rows.size, 1);
+  assert.equal(server.calls.filter(call => call.name === 'sync_local_document_push').length, 1);
+});
+
+test('a lost answer is retried with the same token, and the server answers duplicate', async () => {
+  const { docs, sync, server, storage } = setup();
+  makeDocument(docs);
+  // The server stores the document but the answer never reaches the computer.
+  const realRpc = server.rpc.bind(server);
+  server.rpc = async (name, args) => {
+    const answer = await realRpc(name, args);
+    throw new Error('Failed to fetch');
+  };
+  const first = await sync.sendPending();
+  assert.equal(first.ok, false, 'no answer is a failure, not a success');
+  assert.equal(sync.status().pending, 1, 'the document is still waiting');
+  assert.match(sync.status().lastError, /fetch/i);
+  assert.equal(server.rows.size, 1, 'but the server did receive it');
+
+  // The network comes back. The retry carries the same token and is recognised.
+  server.rpc = realRpc;
+  const retry = await sync.sendPending();
+  assert.equal(retry.ok, true);
+  assert.equal(server.rows.size, 1, 'no second document was created');
+  assert.equal(sync.status().pending, 0);
+  const pushes = server.calls.filter(call => call.name === 'sync_local_document_push');
+  assert.equal(pushes[0].args.p_client_token, pushes[1].args.p_client_token, 'the retry reuses the token of the text it is sending');
+  assert.equal(pushes[1].args.p_client_token, syncTokenFor({ documentId: docs.documents()[0].id, contentHash: docs.documents()[0].contentHash, baseRevision: 0 }));
+  // The journal is written down, so the retry also works after the application is restarted.
+  assert.ok(storage.getItem(syncJournalKey(SCOPE)), 'the attempt is recorded next to the documents');
+});
+
+test('a dropped connection leaves every document exactly where it was, and nothing is lost', async () => {
+  const { docs, sync, server } = setup();
+  makeDocument(docs, { title: 'Дарси 1', html: '<p>як</p>' });
+  makeDocument(docs, { title: 'Дарси 2', html: '<p>ду</p>' });
+  server.setOnline(false);
+  const offline = await sync.sendPending();
+  assert.equal(offline.ok, false);
+  assert.equal(offline.sent, 0);
+  assert.equal(offline.failed, 2);
+  assert.equal(sync.status().pending, 2);
+  assert.equal(docs.status().documents, 2, 'both documents are still on the computer');
+
+  server.setOnline(true);
+  const online = await sync.sendPending();
+  assert.equal(online.ok, true);
+  assert.equal(server.rows.size, 2);
+  assert.equal(sync.status().pending, 0);
+});
+
+test('one document that cannot be sent does not stop the others', async () => {
+  const { docs, sync, server } = setup();
+  makeDocument(docs, { title: 'A', html: '<p>a</p>' });
+  const broken = makeDocument(docs, { title: 'B', html: '<p>b</p>' });
+  makeDocument(docs, { title: 'C', html: '<p>c</p>' });
+  // One document is refused by the server (as it would be for a scope that is not held).
+  const realRpc = server.rpc.bind(server);
+  server.rpc = async (name, args) => {
+    if (name === 'sync_local_document_push' && args.p_title === 'B') {
+      const error = new Error('sync scope denied');
+      error.status = 403;
+      throw error;
+    }
+    return realRpc(name, args);
+  };
+  const result = await sync.sendPending();
+  assert.equal(result.sent, 2, 'the other two went through');
+  assert.equal(result.failed, 1);
+  assert.equal(server.rows.size, 2);
+  assert.equal(sync.status().pending, 1);
+  assert.equal(sync.status().items[0].documentId, broken.id, 'the refused one is the one still waiting');
+  assert.match(sync.status().lastError, /scope denied/);
+});
+
+test('the person\'s rights are not guessed on the computer: a refusal is shown as a refusal', async () => {
+  const { docs, sync, server } = setup();
+  makeDocument(docs);
+  const realRpc = server.rpc.bind(server);
+  server.rpc = async (name, args) => {
+    if (name === 'sync_local_document_push') {
+      const error = new Error('sync scope denied');
+      error.status = 403;
+      throw error;
+    }
+    return realRpc(name, args);
+  };
+  const result = await sync.sendPending();
+  assert.equal(result.ok, false);
+  assert.equal(sync.status().pending, 1);
+  assert.match(sync.status().lastError, /scope denied/);
+  // Nothing was marked as sent, so the interface cannot claim the document is in the account.
+  assert.equal(docs.documents()[0].remoteId, null);
+});
+
+test('two devices writing different text keep both versions, on the server and on the computer', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs, { html: '<p>версия 1</p>' });
+  await sync.sendPending();
+  // The other device writes version 2 straight to the server.
+  server.writeFromAnotherDevice({ p_org_id: SCOPE.organizationId, p_cabinet_id: SCOPE.cabinetId, p_client_doc_id: doc.id, p_html: '<p>версия 2 (телефон)</p>', p_content_hash: 'ffffffffffffffff' });
+
+  // This computer edits from its old revision, so the server must not take the text blindly.
+  docs.saveDocument({ documentId: doc.id, html: '<p>версия 3 (компьютер)</p>' });
+  const result = await sync.sendPending();
+  assert.equal(result.conflicts, 1, 'the send is reported as a conflict');
+  assert.equal(server.rows.size, 1, 'no second document was created');
+  const row = [...server.rows.values()][0];
+  assert.equal(row.html, '<p>версия 2 (телефон)</p>', 'the server kept its text');
+  assert.equal(row.conflict_html, '<p>версия 3 (компьютер)</p>', 'and kept ours beside it');
+
+  // Locally the same: our text stays current, the server text is stored as a version, and the
+  // conflict waits for a person.
+  const state = docs.documents().find(item => item.id === doc.id);
+  assert.equal(state.html, '<p>версия 3 (компьютер)</p>');
+  assert.ok(state.conflict, 'the conflict is recorded, not silently resolved');
+  const versions = docs.versions(doc.id).map(item => item.html);
+  assert.ok(versions.includes('<p>версия 2 (телефон)</p>'), 'the server text is recoverable on the computer');
+  assert.equal(sync.status().conflicts, 1);
+});
+
+test('after a conflict, choosing the computer version sends it and nothing is lost', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs, { html: '<p>1</p>' });
+  await sync.sendPending();
+  server.writeFromAnotherDevice({ p_org_id: SCOPE.organizationId, p_cabinet_id: SCOPE.cabinetId, p_client_doc_id: doc.id, p_html: '<p>2 (server)</p>', p_content_hash: 'ffffffffffffffff' });
+  docs.saveDocument({ documentId: doc.id, html: '<p>3 (pc)</p>' });
+  await sync.sendPending();
+
+  const chosen = await sync.resolveConflict({ documentId: doc.id, choice: 'local' });
+  assert.equal(chosen.ok, true);
+  assert.equal(chosen.status, 'updated');
+  const row = [...server.rows.values()][0];
+  assert.equal(row.html, '<p>3 (pc)</p>', 'the version the person kept is now the current one');
+  assert.equal(row.revision, 3, 'the server version moved on, so the change is a real new revision');
+  assert.equal((await sync.status()).conflicts, 0);
+  // Both texts are still in the local history.
+  const versions = docs.versions(doc.id).map(item => item.html);
+  assert.ok(versions.includes('<p>2 (server)</p>'));
+});
+
+test('after a conflict, choosing the system version keeps the computer text in the history', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs, { html: '<p>1</p>' });
+  await sync.sendPending();
+  server.writeFromAnotherDevice({ p_org_id: SCOPE.organizationId, p_cabinet_id: SCOPE.cabinetId, p_client_doc_id: doc.id, p_html: '<p>2 (server)</p>', p_content_hash: 'eeeeeeeeeeeeeeee' });
+  docs.saveDocument({ documentId: doc.id, html: '<p>3 (pc)</p>' });
+  await sync.sendPending();
+
+  const chosen = await sync.resolveConflict({ documentId: doc.id, choice: 'remote' });
+  assert.equal(chosen.ok, true);
+  assert.equal(chosen.status, 'kept_server');
+  assert.equal(docs.documents().find(item => item.id === doc.id).html, '<p>2 (server)</p>');
+  const versions = docs.versions(doc.id).map(item => item.html);
+  assert.ok(versions.includes('<p>3 (pc)</p>'), 'the computer text is still there');
+  assert.equal(server.calls.filter(call => call.name === 'sync_local_document_resolve').length, 1);
+});
+
+test('a refused conflict choice changes nothing, locally or on the server', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs, { html: '<p>1</p>' });
+  await sync.sendPending();
+  server.writeFromAnotherDevice({ p_org_id: SCOPE.organizationId, p_cabinet_id: SCOPE.cabinetId, p_client_doc_id: doc.id, p_html: '<p>2</p>', p_content_hash: 'dddddddddddddddd' });
+  docs.saveDocument({ documentId: doc.id, html: '<p>3</p>' });
+  await sync.sendPending();
+  server.setOnline(false);
+  const chosen = await sync.resolveConflict({ documentId: doc.id, choice: 'local' });
+  assert.equal(chosen.ok, false);
+  assert.equal(chosen.status, 'network_error');
+  // Still a conflict on this computer: a half-applied choice would hide the other text.
+  const state = docs.documents().find(item => item.id === doc.id);
+  assert.ok(state.conflict && !state.conflict.resolvedAt);
+  assert.equal(state.html, '<p>3</p>');
+});
+
+test('deleting a document the server has moved past is refused, and the document stays', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs);
+  await sync.sendPending();
+  server.writeFromAnotherDevice({ p_org_id: SCOPE.organizationId, p_cabinet_id: SCOPE.cabinetId, p_client_doc_id: doc.id, p_html: '<p>newer</p>', p_content_hash: 'cccccccccccccccc' });
+  const deleted = await sync.deleteEverywhere(doc.id);
+  assert.equal(deleted.ok, false);
+  assert.equal(deleted.status, 'conflict');
+  assert.equal(docs.documents().length, 1, 'nothing was deleted on this computer either');
+  assert.equal(server.rows.size, 1);
+});
+
+test('a document that only exists here is deleted without asking the server', async () => {
+  const { docs, sync, server } = setup();
+  const doc = makeDocument(docs);
+  const deleted = await sync.deleteEverywhere(doc.id);
+  assert.equal(deleted.ok, true);
+  assert.equal(docs.documents().length, 0);
+  assert.equal(server.calls.length, 0, 'the server was never asked about a document it does not have');
+});
+
+test('after a restart the same work is resumed, not repeated', async () => {
+  const storage = memoryStorage();
+  const server = fakeServer();
+  const first = setup({ storage, server });
+  const doc = makeDocument(first.docs);
+  await first.sync.sendPending();
+  first.docs.saveDocument({ documentId: doc.id, html: '<p>як (нав)</p>' });
+  assert.equal(first.sync.status().pending, 1);
+
+  // The application is closed and started again over the same storage: a new store and a new
+  // client, exactly as the cabinet builds them.
+  const second = setup({ storage, server });
+  assert.equal(second.sync.status().pending, 1, 'the pending work came back');
+  assert.equal(second.docs.documents().length, 1, 'and it is the same document, not a copy');
+  const sent = await second.sync.sendPending();
+  assert.equal(sent.ok, true);
+  assert.equal(server.rows.size, 1);
+  assert.equal([...server.rows.values()][0].html, '<p>як (нав)</p>');
+  assert.equal(second.sync.status().pending, 0);
+});
+
+test('the send token is stable for the same text and changes when the text changes', () => {
+  const base = { documentId: 'doc-1', contentHash: 'aaaaaaaaaaaaaaaa', baseRevision: 0 };
+  assert.equal(syncTokenFor(base), syncTokenFor({ ...base }));
+  assert.notEqual(syncTokenFor(base), syncTokenFor({ ...base, contentHash: 'bbbbbbbbbbbbbbbb' }));
+  assert.notEqual(syncTokenFor(base), syncTokenFor({ ...base, baseRevision: 2 }));
+  assert.match(syncTokenFor(base), /^[a-z0-9]{16,40}$/);
+});
+
+test('a whole offline session is sent after reconnecting without duplicates or lost text', async () => {
+  const storage = memoryStorage();
+  const server = fakeServer();
+  const { docs, sync } = setup({ storage, server });
+  // Three documents written with no internet, one of them edited twice.
+  const a = makeDocument(docs, { title: 'A', html: '<p>a1</p>' });
+  makeDocument(docs, { title: 'B', html: '<p>b1</p>' });
+  const c = makeDocument(docs, { title: 'C', html: '<p>c1</p>' });
+  docs.saveDocument({ documentId: c.id, html: '<p>c2</p>' });
+  docs.saveDocument({ documentId: a.id, html: '<p>a2</p>' });
+  // Pressing send with no network achieves nothing, and loses nothing.
+  server.setOnline(false);
+  await sync.sendPending();
+  server.setOnline(true);
+
+  const first = await sync.sendPending();
+  assert.equal(first.sent, 3);
+  assert.equal(server.rows.size, 3, 'three documents, not five');
+  const byTitle = new Map([...server.rows.values()].map(row => [row.html, row]));
+  assert.ok(byTitle.has('<p>a2</p>'), 'the last text of each document is what went');
+  assert.ok(byTitle.has('<p>b1</p>'));
+  assert.ok(byTitle.has('<p>c2</p>'));
+
+  // Sending again right after changes nothing: there is nothing waiting.
+  const again = await sync.sendPending();
+  assert.equal(again.attempted, 0);
+  assert.equal(server.rows.size, 3);
+  assert.equal(sync.status().pending, 0);
+});
+
+test('the journal never lets an unsent document look sent after a restart', async () => {
+  const storage = memoryStorage();
+  const server = fakeServer();
+  const first = setup({ storage, server });
+  const doc = makeDocument(first.docs);
+  server.setOnline(false);
+  await first.sync.sendPending();
+  assert.equal(first.sync.status().failed, 1);
+
+  // Restart: the refusal is still visible, and the document is still waiting.
+  const second = setup({ storage, server });
+  const state = second.sync.status();
+  assert.equal(state.pending, 1);
+  assert.equal(state.failed, 1);
+  assert.match(state.lastError, /fetch/i);
+  assert.equal(second.docs.documents().find(item => item.id === doc.id).remoteId, null, 'it was never marked as sent');
+
+  server.setOnline(true);
+  const sent = await second.sync.sendPending();
+  assert.equal(sent.ok, true);
+  assert.equal(second.sync.status().pending, 0);
+  assert.equal(second.sync.status().failed, 0, 'the old failure is cleared once the text really is in the account');
+});

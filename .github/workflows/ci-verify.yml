@@ -82,6 +82,10 @@ jobs:
           run_bt test:document-library:browser
           run_bt test:aliya-admin:browser
           run_bt test:kitobkhona-portal:browser
+          run_bt test:scoped-store:browser
+          run_bt test:offline-truth:browser
+          run_bt test:local-docs-restart:browser
+          run_bt test:local-docs-sync:browser
 
   android-java-compile:
     runs-on: ubuntu-24.04
@@ -115,18 +119,65 @@ jobs:
           ANDROID_KEY_PASSWORD=ci-verify-pass \
           SM_RELEASE_VERSION=1.0.0 \
           SM_ANDROID_VERSION_CODE=1 \
-          gradle --no-daemon :app:compileReleaseJavaWithJavac
+          gradle --no-daemon :app:compileReleaseJavaWithJavac 2>&1 | tee /tmp/gradle.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # The log of a failed job is not always reachable from every environment, but the
+            # annotation is. A compiler error has to be readable without downloading anything.
+            grep -E "error:|warning:|What went wrong|Execution failed|Caused by" /tmp/gradle.log | head -20 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit "$status"
+          fi
         working-directory: native/android
 
 
-      - name: Test Android offline release selection on the JVM
+      # The Android classes that do not need a device are tested on the JVM, twice:
+      #   1. offline release selection, and the key rules of the store;
+      #   2. the phone side of the PC -> phone transfer, against files written by the real
+      #      computer code — the code from the screen, a wrong code, a changed byte, a cheaper key
+      #      derivation, another file's payload, another account's file, the queue (no
+      #      duplicates, survives a restart), a refusal, a confirmation, and the answer the
+      #      computer reads back.
+      # `SmartMaktabDb` and `PcPhoneTransfer` are compiled by gradle in the step above as well, so
+      # a change that breaks either is a failed job, not a surprise at release time.
+      - name: Test the Android classes that do not need a device
         run: |
-          mkdir -p /tmp/sm-java-test
-          javac -d /tmp/sm-java-test tests/java/org/json/*.java \
+          set -uo pipefail
+          node tests/helpers/write-transfer-fixtures.mjs /tmp/sm-transfer
+          rm -rf /tmp/sm-java-test && mkdir -p /tmp/sm-java-test
+          LOG=/tmp/sm-jvm.log
+          : > "$LOG"
+          # Anything that fails writes its own reason into an annotation, because the job log of a
+          # failed run is not reachable from every environment.
+          annotate() {
+            grep -E "error:|AssertionError|Exception|error;|cannot find symbol|FAILED|expected" "$LOG" | head -25 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            echo "--- log tail ---"
+            tail -60 "$LOG"
+            exit 1
+          }
+          javac -d /tmp/sm-java-test \
+            tests/java/org/json/*.java \
+            tests/java/android/util/Base64.java \
             native/android/app/src/main/java/tj/smartmaktab/app/WindowsRelease.java \
             native/android/app/src/main/java/tj/smartmaktab/app/OfflineWebRelease.java \
-            tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java
-          java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest
+            native/android/app/src/main/java/tj/smartmaktab/app/KeyRules.java \
+            native/android/app/src/main/java/tj/smartmaktab/app/PcPhoneTransfer.java \
+            tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java \
+            tests/java/tj/smartmaktab/app/KeyRulesTest.java \
+            tests/java/tj/smartmaktab/app/PcPhoneTransferTest.java >> "$LOG" 2>&1 || annotate
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest >> "$LOG" 2>&1 || annotate
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.KeyRulesTest >> "$LOG" 2>&1 || annotate
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.PcPhoneTransferTest \
+            /tmp/sm-transfer/first.smphone.json "$(cat /tmp/sm-transfer/first.code)" \
+            /tmp/sm-transfer/second.smphone.json "$(cat /tmp/sm-transfer/second.code)" \
+            /tmp/sm-transfer/foreign.smphone.json "$(cat /tmp/sm-transfer/foreign.code)" \
+            /tmp/sm-transfer/third.smphone.json "$(cat /tmp/sm-transfer/third.code)" >> "$LOG" 2>&1 || annotate
+          node tests/helpers/java-rules-check.mjs 2>&1 | tee -a "$LOG" | tail -3
+          grep -q "^FAILED" "$LOG" && annotate
+          tail -6 "$LOG"
 
   electron-offline-smoke:
     runs-on: windows-2022
@@ -146,3 +197,18 @@ jobs:
       - run: npm --prefix native/windows ci --no-audit --no-fund
       - name: Run isolated Electron offline HTTPS smoke test
         run: node native/windows/node_modules/electron/cli.js tests/offline-protocol.electron.cjs
+      # The test is the parent: it starts the application twice as two separate processes, so
+      # "closed and started again" is a real restart and not a window reload.
+      - name: Local Word documents survive a full Electron restart
+        id: local_docs_restart
+        shell: bash
+        run: |
+          set -o pipefail
+          node tests/local-docs.electron.cjs 2>&1 | tee local-docs-restart.log
+      - name: Keep the log of the restart run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-docs-restart-log
+          path: local-docs-restart.log
+          if-no-files-found: warn

@@ -147,6 +147,28 @@ test('Subscription package discounts (0/3/5/10/15%), trial expiry lock, and prim
   assert.equal(trialExpired.allowed, false);
   assert.equal(trialExpired.reason, 'trial_expired');
 
+  // The subscription ends at the expiry instant itself, for an ordinary account too:
+  // equality is a lock, not the last valid millisecond.
+  const base = { configured: true, status: 'active', grace_days: 0 };
+  const expiry = Date.UTC(2026, 11, 1, 12, 0, 0);
+  const atExpiry = evaluateLicenseState({ ...base, expires_at: new Date(expiry).toISOString() }, expiry);
+  assert.equal(atExpiry.allowed, false, 'now === expires_at is already expired');
+  assert.equal(atExpiry.reason, 'grace_expired');
+  const justBefore = evaluateLicenseState({ ...base, expires_at: new Date(expiry).toISOString() }, expiry - 1);
+  assert.equal(justBefore.allowed, true, 'one millisecond earlier is still valid');
+  // A personal account never gets grace at all.
+  const personal = evaluateLicenseState({ ...base, strict_personal: true, status: 'trial', expires_at: new Date(expiry).toISOString(), grace_days: 30 }, expiry);
+  assert.equal(personal.allowed, false);
+  assert.equal(personal.status, 'locked');
+  // The grace window itself ends at its own last instant.
+  const graceEnd = expiry + 30 * 86_400_000;
+  const withinGrace = evaluateLicenseState({ ...base, grace_days: 30, expires_at: new Date(expiry).toISOString() }, graceEnd - 1);
+  assert.equal(withinGrace.status, 'locked', 'inside the renewal window the cabinet stays closed');
+  assert.equal(withinGrace.allowed, false);
+  assert.equal(withinGrace.renewWithinGrace, true, 'but the remaining time to renew is reported');
+  const atGraceEnd = evaluateLicenseState({ ...base, grace_days: 30, expires_at: new Date(expiry).toISOString() }, graceEnd);
+  assert.equal(atGraceEnd.allowed, false, 'the grace window ends at its boundary too');
+
   // submitReceiptForVerification passes months cleanly
   let postedBody = null;
   await submitReceiptForVerification({

@@ -26,6 +26,10 @@ const copy = {
     'Оплата подписки выполняется только в окне вашей основной должности:',
   ],
   lockUnverified: ['Барои санҷиши обуна ба интернет пайваст шавед.', 'Подключитесь к интернету для проверки подписки.'],
+  lockRenewWithinGrace: [
+    'Муҳлати иҷозатнома ба охир расид; дастрасӣ баста аст. То {days} рӯз барои харид/тамдид вақт ҳаст — маълумоти нигоҳдошташуда нест намешавад.',
+    'Срок подписки истёк, доступ закрыт. На продление осталось {days} дн. — сохранённые данные не удаляются.',
+  ],
   lockClock: [
     'Таърихи дастгоҳ ба ақиб баргардонида шудааст. Иҷозатномаро онлайн санҷед.',
     'Обнаружен перевод часов устройства назад. Выполните онлайн-проверку лицензии.',
@@ -138,7 +142,9 @@ export function evaluateLicenseState(record, nowMs = Date.now(), cabinetId = '')
   const lastVerifiedMs = record.lastVerifiedAt ? Date.parse(record.lastVerifiedAt) : 0;
   const maxSeenMs = Math.max(lastVerifiedMs || 0, Number(record.maxSeenNowMs) || 0);
   if (maxSeenMs && nowMs + CLOCK_SKEW_TOLERANCE_MS < maxSeenMs) {
-    return { status: 'locked', allowed: false, reason: 'clock_tampered', daysLeft: 0, graceDaysLeft: 0, clockTampered: true };
+    // The clock moved backwards past what this device has already seen. Nothing is served
+    // from the cached licence until the server answers again: no grace, no offline use.
+    return { status: 'locked', allowed: false, reason: 'clock_tampered', daysLeft: 0, graceDaysLeft: 0, clockTampered: true, requiresOnlineCheck: true };
   }
   if (record.status === 'suspended') {
     return { status: 'locked', allowed: false, reason: 'suspended', daysLeft: 0, graceDaysLeft: 0, clockTampered: false };
@@ -149,13 +155,26 @@ export function evaluateLicenseState(record, nowMs = Date.now(), cabinetId = '')
     return { status: 'locked', allowed: false, reason: 'invalid_license', daysLeft: 0, graceDaysLeft: 0, clockTampered: false };
   }
   const graceEndMs = expiresMs + graceDays * MS_PER_DAY;
-  if ((record.strict_personal ? nowMs < expiresMs : nowMs <= expiresMs) && (record.status === 'active' || record.status === 'trial')) {
+  // The licence ends at `expires_at` itself: `now >= expiresAt` is a lock, for every kind
+  // of account. The grace window does not keep the cabinet open — it only says how long
+  // the subscription can still be renewed, and how long the app will accept a cached
+  // licence at all. Work that is already saved stays readable; writing and the cabinet
+  // itself are closed until the subscription is renewed or the server confirms it.
+  if (nowMs < expiresMs && (record.status === 'active' || record.status === 'trial')) {
     const daysLeft = Math.max(0, Math.ceil((expiresMs - nowMs) / MS_PER_DAY));
     return { status: record.status, allowed: true, reason: 'valid', daysLeft, graceDaysLeft: graceDays, clockTampered: false };
   }
-  if (graceDays > 0 && nowMs <= graceEndMs && record.status !== 'expired') {
+  if (graceDays > 0 && nowMs < graceEndMs && record.status !== 'expired') {
     const graceDaysLeft = Math.max(0, Math.ceil((graceEndMs - nowMs) / MS_PER_DAY));
-    return { status: 'grace', allowed: true, reason: 'offline_grace', daysLeft: 0, graceDaysLeft, clockTampered: false };
+    return {
+      status: 'locked',
+      allowed: false,
+      reason: record.status === 'trial' ? 'trial_expired' : 'subscription_expired',
+      daysLeft: 0,
+      graceDaysLeft,
+      renewWithinGrace: true,
+      clockTampered: false,
+    };
   }
   return {
     status: 'locked',
@@ -296,7 +315,7 @@ export function mountLicenseGate(container, { orgId, cabinetId = '', storage, on
     } else {
       p.textContent = t('lockExpired');
     }
-    const subscriptionLock = record?.strict_personal && ['trial_expired', 'grace_expired', 'invalid_license', 'test_locked'].includes(state.reason);
+    const subscriptionLock = record?.strict_personal && ['trial_expired', 'grace_expired', 'subscription_expired', 'invalid_license', 'test_locked'].includes(state.reason);
     if (!isPrimaryPosition && !subscriptionLock && (primaryPosition || record?.primary_position)) {
       const noteP = document.createElement('p');
       noteP.className = 'small';

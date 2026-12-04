@@ -25,3 +25,5 @@ native/android/release/
 
 __pycache__/
 *.pyc
+
+local-docs-restart.log

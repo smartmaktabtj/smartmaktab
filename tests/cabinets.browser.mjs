@@ -2,7 +2,7 @@ import {openView,backView,homeView} from './onboarding-fixtures.mjs';
 import {pickClass} from './onboarding-fixtures.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 const host=process.env.SM_BASE_URL??'http://localhost:4180';
 
 test('three physically separate synthetic workspaces work in Chromium',async()=>{

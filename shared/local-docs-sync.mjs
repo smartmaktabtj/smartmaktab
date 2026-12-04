@@ -1,0 +1,285 @@
+// Sending the documents written on this computer to the account.
+//
+// `local-docs.mjs` decides *what* has to be sent; this module does the sending, so every path
+// (the button in the interface, a retry after a restart, the queue after the network comes
+// back) obeys the same rules:
+//
+//  1. What has to be sent is always derived from the local store itself (`planSync`), never
+//     from a separate list. A list can be lost or half-written; the documents cannot.
+//  2. One document at a time. A failure on one document does not stop the others.
+//  3. Every send carries the revision the computer last saw, so the server can answer
+//     `conflict` instead of overwriting somebody else's text. Both versions are then kept,
+//     on the server and on this computer, until a person chooses.
+//  4. Every send carries a token that is stable for that attempt (document + text + revision).
+//     A dropped connection or a second press therefore cannot create a second document: the
+//     retry finds its own token and the server answers `duplicate`.
+//  5. Only the server's answer counts as success. Until then the document stays "not sent".
+//     A journal beside the documents records the last attempt and its refusal, so the
+//     interface can say "could not be sent: …" after a restart too.
+//  6. Nothing here reaches the network by itself: the caller passes `rpc`, so the same code
+//     runs in the browser, in Electron and in tests.
+import { localDocsKey, localDocsQueueKey } from './local-docs.mjs';
+
+export const SYNC_JOURNAL_FORMAT = 'smartmaktab.offline-docs-sync.v1';
+
+const JOURNAL_PREFIX = 'smartmaktab.offline.docs.sync.v1.';
+
+export function syncJournalKey(scope) {
+  if (!scope?.cabinetId || !scope?.organizationId || !scope?.userId) return null;
+  return `${JOURNAL_PREFIX}${scope.cabinetId}.${scope.organizationId}.${scope.userId}`;
+}
+
+// A stable identity for one attempt: the document, the text being sent and the revision it is
+// based on. The same text sent again gives the same token — which is exactly what makes a
+// retry idempotent on the server.
+export function syncTokenFor({ documentId, contentHash, baseRevision = 0 }) {
+  const seed = `${documentId}|${contentHash}|${baseRevision}`;
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < seed.length; i += 1) {
+    const code = seed.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + code * 31, 0x85ebca6b) >>> 0;
+  }
+  return `t${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}${seed.length.toString(16)}`;
+}
+
+function readJournal(raw) {
+  if (!raw) return { entries: [], invalid: false };
+  try {
+    const value = JSON.parse(raw);
+    if (value?.format !== SYNC_JOURNAL_FORMAT || !Array.isArray(value.entries)) return { entries: [], invalid: true };
+    return { entries: value.entries, invalid: false };
+  } catch {
+    return { entries: [], invalid: true };
+  }
+}
+
+function writeJournalled(storage, key, entries) {
+  const text = JSON.stringify({ format: SYNC_JOURNAL_FORMAT, version: 1, entries });
+  try {
+    storage.setItem(key, text);
+  } catch {
+    return { ok: false, reason: 'write_failed' };
+  }
+  // Read back: a journal that silently did not land would let the interface claim "sent".
+  if (storage.getItem(key) !== text) return { ok: false, reason: 'write_diverged' };
+  return { ok: true };
+}
+
+export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Date.now() } = {}) {
+  if (!docs || typeof docs.read !== 'function') throw new Error('A local documents store is required');
+  if (typeof rpc !== 'function') throw new Error('An rpc function is required');
+  const clearKey = localDocsKey(scope);
+  const journalKey = syncJournalKey(scope);
+  if (!clearKey || !journalKey) throw new Error('A scope (account, school, position) is required');
+  if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
+    throw new Error('A storage backend is required');
+  }
+
+  const entries = () => readJournal(storage.getItem(journalKey)).entries;
+  const saveEntries = list => writeJournalled(storage, journalKey, list);
+  const entryFor = documentId => entries().find(item => item.documentId === documentId) || null;
+  const putEntry = (documentId, patch) => {
+    const list = entries();
+    const existing = list.find(item => item.documentId === documentId);
+    const next = existing ? { ...existing, ...patch } : { documentId, ...patch };
+    saveEntries(existing ? list.map(item => (item.documentId === documentId ? next : item)) : [...list, next]);
+    return next;
+  };
+  const dropEntry = documentId => saveEntries(entries().filter(item => item.documentId !== documentId));
+
+  const documents = () => {
+    const state = docs.read();
+    return state.ok ? state.store.documents : [];
+  };
+
+  // What still has to go, with what is known about the last attempt.
+  //
+  // "Still has to go" is decided here, not by the server list: a document the account does not
+  // have at all, or whose text differs from what the account last acknowledged. A document with
+  // an unresolved conflict is NOT sent — it waits for a person, because sending it again would
+  // either overwrite the other version or make a second conflict.
+  //
+  // Note that a document whose text changed while the account also changed is still put in this
+  // list: the computer does not decide who wins. It sends with the revision it last saw, and the
+  // server answers `conflict` — which is the only answer that can be trusted.
+  function pending() {
+    return documents()
+      .filter(doc => !(doc.conflict && !doc.conflict.resolvedAt))
+      .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash)
+      .map(doc => {
+        const entry = entryFor(doc.id);
+        return {
+          documentId: doc.id,
+          title: doc.title,
+          reason: !doc.remoteId ? 'local_only' : 'local_edit',
+          baseRevision: Number.isInteger(doc.remoteRevision) && doc.remoteRevision > 0 ? doc.remoteRevision : 0,
+          attempts: entry?.attempts || 0,
+          lastError: entry?.lastError || null,
+          lastTriedAt: entry?.lastTriedAt || null,
+        };
+      });
+  }
+
+  function status() {
+    const plan = docs.planSync();
+    const waiting = pending();
+    const failed = waiting.filter(item => item.lastError);
+    const unresolved = documents().filter(doc => doc.conflict && !doc.conflict.resolvedAt).length;
+    return Object.freeze({
+      pending: waiting.length,
+      conflicts: unresolved,
+      inSync: documents().length - waiting.length - unresolved,
+      failed: failed.length,
+      lastError: failed[0]?.lastError || null,
+      items: Object.freeze(waiting),
+    });
+  }
+
+  // One document. Returns the server's answer — never a guess.
+  async function pushOne(documentId) {
+    const doc = documents().find(item => item.id === documentId);
+    if (!doc) return { ok: false, status: 'not_found', documentId };
+    if (doc.conflict && !doc.conflict.resolvedAt) return { ok: false, status: 'conflict_pending', documentId };
+    const baseRevision = Number.isInteger(doc.remoteRevision) && doc.remoteRevision > 0 ? doc.remoteRevision : 0;
+    // The token belongs to this text and this base revision. Retrying the same text keeps it;
+    // editing the text produces a new one, which is a genuinely new send.
+    const known = entryFor(documentId);
+    const token = known?.token && known.contentHash === doc.contentHash && known.baseRevision === baseRevision
+      ? known.token
+      : syncTokenFor({ documentId, contentHash: doc.contentHash, baseRevision });
+
+    let answer;
+    try {
+      answer = await rpc('sync_local_document_push', {
+        p_client_doc_id: doc.id,
+        p_org_id: scope.organizationId,
+        p_cabinet_id: scope.cabinetId,
+        p_title: doc.title,
+        p_html: doc.html,
+        p_content_hash: doc.contentHash,
+        p_base_revision: baseRevision,
+        p_client_token: token,
+      });
+    } catch (error) {
+      const reason = error?.message || 'network_error';
+      putEntry(documentId, { token, contentHash: doc.contentHash, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
+      return { ok: false, status: 'network_error', reason, documentId, token };
+    }
+    if (!answer || answer.ok !== true) {
+      const reason = answer?.message || answer?.status || 'refused';
+      putEntry(documentId, { token, contentHash: doc.contentHash, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
+      return { ok: false, status: answer?.status || 'refused', reason, documentId, token };
+    }
+
+    if (answer.status === 'conflict') {
+      // The server did NOT take this text; it kept its own and kept ours beside it. Locally the
+      // same thing happens: our text becomes a version, the server text is stored beside it.
+      if (typeof answer.stored_html === 'string') {
+        docs.startConflict({ documentId, remoteHtml: answer.stored_html, remoteHash: answer.stored_hash || null });
+      }
+      docs.noteRemoteCopy({
+        documentId,
+        remoteId: answer.document_id || doc.remoteId || null,
+        remoteHash: answer.stored_hash || null,
+        remoteRevision: answer.revision ?? null,
+      });
+      putEntry(documentId, { token, contentHash: doc.contentHash, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'conflict' });
+      return { ok: true, status: 'conflict', documentId, answer };
+    }
+
+    // Accepted: remember exactly what the server holds, so the next comparison knows which
+    // side changed. The document is marked sent only here, after the answer.
+    const noted = docs.noteRemoteCopy({
+      documentId,
+      remoteId: answer.document_id || doc.remoteId || null,
+      remoteHash: answer.content_hash || doc.contentHash,
+      remoteRevision: answer.revision ?? null,
+    });
+    if (!noted.ok) return { ok: false, status: 'record_failed', reason: noted.reason, documentId };
+    dropEntry(documentId);
+    return { ok: true, status: answer.status, duplicate: answer.duplicate === true, documentId, answer };
+  }
+
+  // Everything that is waiting, in the order of the changes.
+  async function sendPending({ limit = 100 } = {}) {
+    const waiting = pending();
+    const results = [];
+    for (const item of waiting.slice(0, limit)) {
+      results.push(await pushOne(item.documentId));
+    }
+    const failed = results.filter(result => !result.ok);
+    return Object.freeze({
+      ok: failed.length === 0,
+      attempted: results.length,
+      sent: results.filter(result => result.ok && result.status !== 'conflict').length,
+      conflicts: results.filter(result => result.status === 'conflict' || result.status === 'conflict_pending').length,
+      failed: failed.length,
+      results: Object.freeze(results),
+      status: status(),
+    });
+  }
+
+  // The person's choice after a conflict. Both texts stay in the history on both sides.
+  async function resolveConflict({ documentId, choice }) {
+    const doc = documents().find(item => item.id === documentId);
+    if (!doc || !doc.conflict) return { ok: false, status: 'no_conflict' };
+    if (choice !== 'local' && choice !== 'remote') return { ok: false, status: 'invalid_choice' };
+    if (doc.remoteId) {
+      try {
+        await rpc('sync_local_document_resolve', {
+          p_document_id: doc.remoteId,
+          p_choice: choice === 'local' ? 'device' : 'server',
+          p_client_token: null,
+        });
+      } catch (error) {
+        // Nothing is changed locally either: a half-applied choice would be worse than none.
+        return { ok: false, status: 'network_error', reason: error?.message || 'network_error' };
+      }
+    }
+    const resolved = docs.resolveConflict({ documentId, choice });
+    if (!resolved.ok) return { ok: false, status: 'refused', reason: resolved.reason };
+    if (choice === 'remote') {
+      dropEntry(documentId);
+      return { ok: true, status: 'kept_server' };
+    }
+    // Keeping the computer version means it still has to reach the server.
+    return pushOne(documentId);
+  }
+
+  // Deleting is the one operation that cannot be repeated from the text, so it is refused when
+  // the server holds a newer revision. The document stays on the computer until the delete is
+  // accepted, and the queue entry goes with it.
+  async function deleteEverywhere(documentId) {
+    const doc = documents().find(item => item.id === documentId);
+    if (!doc) return { ok: false, status: 'not_found' };
+    if (doc.remoteId) {
+      let answer = null;
+      try {
+        answer = await rpc('sync_local_document_delete', { p_document_id: doc.remoteId, p_base_revision: doc.remoteRevision ?? null });
+      } catch (error) {
+        return { ok: false, status: 'network_error', reason: error?.message || 'network_error' };
+      }
+      if (answer && answer.ok === false && answer.status === 'conflict') {
+        return { ok: false, status: 'conflict', reason: 'newer_version_exists', revision: answer.revision ?? null };
+      }
+    }
+    const local = docs.deleteDocument(documentId);
+    if (!local.ok) return { ok: false, status: 'refused', reason: local.reason };
+    dropEntry(documentId);
+    return { ok: true, status: 'deleted' };
+  }
+
+  // After a restart the same work must be resumed, not repeated: `pending()` is rebuilt from
+  // the documents, and the journal only adds what was already tried.
+  return Object.freeze({
+    syncTokenFor,
+    pending,
+    status,
+    pushOne,
+    sendPending,
+    resolveConflict,
+    deleteEverywhere,
+    journal: entries,
+  });
+}

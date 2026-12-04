@@ -1,4 +1,5 @@
 import { validateOfflinePairRequest } from './offline-pair-request.mjs';
+import { offlineOwnerMatches, OFFLINE_OWNERSHIP_KEY } from './offline-data-ownership.mjs';
 const GRANT_FORMAT='smartmaktab-offline-grant-v1';
 const DATA_FORMAT='smartmaktab-offline-data-v1';
 const DOMAIN=new TextEncoder().encode('SmartMaktab offline authorization v1\0');
@@ -24,6 +25,22 @@ function fromBase64Url(text){if(typeof text!=='string'||!/^[A-Za-z0-9_-]+$/.test
 function hex(bytes){return [...bytes].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function sha(bytes){return new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));}
 function bytesEqual(a,b){return a.length===b.length&&a.every((v,i)=>v===b[i]);}
+const SENSITIVE_FIELD=/(?:session|token|password|secret|credential|license|auth|service.?role|private.?key|api.?key)/i;
+const TOKEN_LIKE=/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|\bsb_(?:publishable|secret)_[A-Za-z0-9_-]{16,}\b/;
+const PROFILE_FIELDS=new Set(['userId','organizationId','organizationName','fullName','full_name','primaryPosition','teacherTeaching','teacherClasses','teacherLanguage','teacherSubjects','customMethodName','person']);
+function hasSensitiveContent(text){
+ if(typeof text!=='string'||TOKEN_LIKE.test(text))return true;
+ let value;try{value=JSON.parse(text);}catch{return false;}
+ const visit=(node,depth=0)=>{if(depth>20)return true;if(typeof node==='string')return TOKEN_LIKE.test(node);if(Array.isArray(node))return node.length>10000||node.some(item=>visit(item,depth+1));if(!node||typeof node!=='object')return false;const keys=Object.keys(node);return keys.length>1000||keys.some(key=>SENSITIVE_FIELD.test(key)||visit(node[key],depth+1));};
+ return visit(value);
+}
+function safeProfile(value,scope){
+ if(typeof value!=='string'||encoder.encode(value).length>256*1024)return null;
+ let profile;try{profile=JSON.parse(value);}catch{return null;}
+ if(!profile||typeof profile!=='object'||Array.isArray(profile)||profile.userId!==scope.userId||profile.organizationId!==scope.organizationId)return null;
+ const clean={};for(const [key,item] of Object.entries(profile)){if(!PROFILE_FIELDS.has(key)||hasSensitiveContent(JSON.stringify(item)))continue;if(typeof item==='string'||typeof item==='number'||typeof item==='boolean'||(item&&typeof item==='object'))clean[key]=item;}
+ clean.userId=scope.userId;clean.organizationId=scope.organizationId;return JSON.stringify(clean);
+}
 function pemBytes(pem){return fromBase64(String(pem||'').replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/g,''));}
 function canonicalGrant(payload){
  const keys=['format','grantId','requestId','challengeNonce','userId','organizationId','membershipId','cabinetId','primaryPosition','deviceId','devicePublicKey','dataEncryptionPublicKey','issuedAt','expiresAt','subscriptionStatus'];
@@ -47,25 +64,36 @@ async function verifyGrant(envelope,publicPem,request,now=Date.now()){
 }
 function scopedKey(key,scope,value){
  if(typeof key!=='string'||BLOCKED.test(key))return false;
- if(key==='smartmaktab.profile.v1')return true;
+ if(key==='smartmaktab.profile.v1')return safeProfile(value,scope)!==null;
+ // The role workload store is the only non-demo family that belongs to a position and
+ // a school. It is checked before the demo prefix below, or it could never be exported.
+ const workload=key===`smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`;
+ if(workload)return true;
  const prefix='smartmaktab.demo.';if(!key.startsWith(prefix)||['workspace.v1','teacher-workplaces.v1','teacher-school-names.v1'].some(x=>key===prefix+x))return false;
  const local=key.slice(prefix.length),family=ROLE_FAMILIES[scope.cabinetId]||[],drafts=ROLE_DRAFTS[scope.cabinetId]||[];
  const schoolData=family.some(token=>local.startsWith(token)&&(local.includes(`.${scope.organizationId}.`)||local.endsWith(`.${scope.organizationId}`)));
- const roleName=local===`role-name.v2.${scope.cabinetId}`||local===`saved-name.v2.${scope.cabinetId}`;
+ const roleName=false; // Position labels are not organization-scoped; do not export them.
  const setupKey=local===`role-setup.v3.${scope.cabinetId}`||local===`saved-setup.v3.${scope.cabinetId}`;
  let roleSetup=false;if(setupKey&&typeof value==='string'){try{roleSetup=JSON.parse(value)?.school===scope.organizationId;}catch{}}
  const orgDraft=['ops-draft.v1.','form-draft.v1.'].some(token=>local.startsWith(token)&&local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
  const roleDraft=drafts.some(token=>local.startsWith(token)&&local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
- const workload=key===`smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`;
- return schoolData||roleName||roleSetup||orgDraft||roleDraft||workload;
+ return schoolData||roleName||roleSetup||orgDraft||roleDraft;
 }
-async function collectItems(entries,scope){
+export async function collectItems(entries,scope){
  const pairs=entries instanceof Map?[...entries]:Array.isArray(entries)?entries:Object.entries(entries||{});
  if(pairs.length>20000)throw Error('Маълумоти зиёдатӣ барои интиқол.');
- const items=[];
- for(const [key,value] of pairs){if(typeof value!=='string'||!scopedKey(key,scope,value))continue;const bytes=encoder.encode(value);if(bytes.length>2*1024*1024)throw Error(`Маълумоти калон барои интиқол: ${key}`);items.push({key,value,sha256:hex(await sha(bytes))});}
+ const profileEntry=pairs.find(([key])=>key==='smartmaktab.profile.v1');
+ if(!profileEntry||safeProfile(profileEntry[1],scope)===null)throw Error('Профили корбар ва мактаб мувофиқат намекунад; маълумот барои интиқол баста шуд.');
+ const ownershipRaw=pairs.find(([key])=>key===OFFLINE_OWNERSHIP_KEY)?.[1]??null;
+ const items=[];let skippedUnownedCount=0;
+ for(const [key,value] of pairs){
+  if(typeof value!=='string'||!scopedKey(key,scope,value))continue;
+  if(key!=='smartmaktab.profile.v1'&&!await offlineOwnerMatches({raw:ownershipRaw,key,value,scope})){skippedUnownedCount++;continue;}
+  const safeValue=key==='smartmaktab.profile.v1'?safeProfile(value,scope):(hasSensitiveContent(value)?null:value);if(typeof safeValue!=='string')continue;
+  const bytes=encoder.encode(safeValue);if(bytes.length>2*1024*1024)throw Error(`Маълумоти калон барои интиқол: ${key}`);items.push({key,value:safeValue,sha256:hex(await sha(bytes))});
+ }
  items.sort((a,b)=>a.key.localeCompare(b.key));if(items.length>MAX_ITEMS)throw Error('Шумораи маълумоти интиқол аз ҳад зиёд аст.');
- const size=encoder.encode(JSON.stringify(items)).length;if(size>MAX_DATA_BYTES)throw Error('Ҳаҷми маълумоти интиқол аз ҳад зиёд аст.');return items;
+ const size=encoder.encode(JSON.stringify(items)).length;if(size>MAX_DATA_BYTES)throw Error('Ҳаҷми бастаи маълумот аз ҳад зиёд аст.');return {items,skippedUnownedCount};
 }
 async function makeEncryptedData(request,grant,items){
  const payload={format:DATA_FORMAT,version:1,userId:grant.userId,organizationId:grant.organizationId,cabinetId:grant.cabinetId,deviceId:grant.deviceId,grantId:grant.grantId,createdAt:new Date().toISOString(),items};
@@ -88,8 +116,8 @@ export async function issueOfflineGrantAndBundle({pairRequest,confirmationCode,a
  const grant=await verifyGrant(body.grant,grantPublicKey,request);
  if(grant.organizationId!==organizationId||grant.cabinetId!==cabinetId)throw Error('Grant ба мактаб ё вазифаи интихобшуда мувофиқ нест.');
  const scope={userId:grant.userId,organizationId:grant.organizationId,cabinetId:grant.cabinetId,deviceId:grant.deviceId,grantId:grant.grantId};
- const items=await collectItems(entries,scope),data=await makeEncryptedData(request,grant,items);
- return {request,grant:body.grant,data,expiresAt:grant.expiresAt,itemCount:items.length};
+ const collected=await collectItems(entries,scope),data=await makeEncryptedData(request,grant,collected.items);
+ return {request,grant:body.grant,data,expiresAt:grant.expiresAt,itemCount:collected.items.length,skippedUnownedCount:collected.skippedUnownedCount};
 }
 export async function readOfflinePairRequest(file){
  if(!file||file.size<1||file.size>24000)throw Error('Файли дархост нодуруст ё калон аст.');

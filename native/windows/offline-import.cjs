@@ -3,6 +3,7 @@
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const { stagePackage, readBounded } = require('./offline-package-store.cjs');
+const { readSelection } = require('./offline-package-selection.cjs');
 const { MAX_PACKAGE_BYTES, MAX_SIGNATURE_BYTES } = require('./offline-package-signature.cjs');
 
 function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, preview = null, isAuthorized = async () => false }) {
@@ -12,7 +13,18 @@ function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, pr
     const parsed = crypto.createPublicKey(trustedPublicKey);
     if (parsed.type === 'public' && parsed.asymmetricKeyType === 'ed25519') key = parsed.export({ type: 'spki', format: 'pem' });
   } catch {}
-  function status() { return { available: !!key, activated: false }; }
+  // What the window can tell a person without opening the program: which version would be
+  // opened now, and whether an update is only staged. Reading the selected package proves
+  // the stored bytes again, so a damaged package shows up here instead of at launch.
+  async function status() {
+    if (!key) return { available: false, activated: false };
+    let selected = null;
+    try {
+      const current = await readSelection(storeRoot, key);
+      if (current) selected = { version: current.info.version, sha256: current.info.sha256 };
+    } catch { selected = { damaged: true }; }
+    return { available: true, activated: false, selected };
+  }
   async function run(win) {
     if (!key) return { status: 'not_configured' };
     if (busy) return { status: 'busy' };

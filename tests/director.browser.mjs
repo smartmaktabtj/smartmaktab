@@ -1,7 +1,7 @@
 import {openView,backView,homeView} from './onboarding-fixtures.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {chromium} from 'playwright';
+import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 test('Chromium: director profile, school-year validation and printable plan',async()=>{
   const browser=await chromium.launch();

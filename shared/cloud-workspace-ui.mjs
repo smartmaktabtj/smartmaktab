@@ -1,4 +1,4 @@
-import { appRoot, clearActiveResume, openCabinetView, persistentStore, viewerContext } from './cabinet-runtime.mjs';
+import { appRoot, clearActiveResume, openCabinetView, persistentStore, storeRestoredSnapshot, viewerContext, flushOfflineOwnershipWrites } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
 import { cacheVerifiedLicense, clearCachedLicense, detectDeviceKind, getOrCreateDeviceId, mountLicenseGate, readCachedLicenseForUser, evaluateLicenseState } from './license-guard.mjs';
@@ -83,6 +83,8 @@ const copy = {
   syncDown: ['Навсозӣ аз система', 'Загрузить записи из системы'],
   restoreLocal: ['Барқарор дар ин дастгоҳ', 'Восстановить на устройство'],
   restoredLocal: ['Маълумот аз система барқарор шуд.', 'Данные из системы восстановлены локально.'],
+  restoredParked: ['Ин нусха аз ҳисоби дигар аст ё соҳибаш номаълум: маълумот ба ҳисоби шумо нисбат дода нашуд ва дар бахши «маълумоти бе соҳиб» нигоҳ дошта шуд.', 'Эта копия сделана другим аккаунтом или владелец неизвестен: данные не присвоены вашему аккаунту и сохранены в разделе «данные без владельца».'],
+  restoreEmpty: ['Дар нусха маълумоти кабинет нест.', 'В копии нет данных кабинета.'],
   verifHeading: ['Верификатсияи ҳисоб (барои дастрасӣ ба пойгоҳи додаҳо)', 'Верификация аккаунта (для доступа к базе данных)'],
   verifExplainDirector: [
     'Маълумоти худро фиристед. Дархости шуморо шуъбаи маориф ё раёсат тасдиқ мекунад. То тасдиқ танҳо бо файлҳои маҳаллӣ кор кардан мумкин аст.',
@@ -643,8 +645,8 @@ export function setupCloudWorkspace(article, group, school) {
       const positions=[member?.primary_position,...(Array.isArray(member?.extra_positions)?member.extra_positions:[])].filter(Boolean);
       return {accessToken:client.session?.access_token||'',organizationId:selectedOrgId,cabinetId,
         memberAllowed:Boolean(member?.kind==='school'&&member.account_active===true&&member.verification_status==='verified'&&positions.includes(cabinetId)),
-        issue:({request,confirmationCode})=>issueOfflineGrantAndBundle({pairRequest:request,confirmationCode,accessToken:client.session?.access_token,
-          organizationId:selectedOrgId,cabinetId,entries:persistentStore.entries?.()||[],config:getCloudConfig(persistentStore),grantPublicKey:OFFLINE_GRANT_PUBLIC_KEY}),
+        issue:async({request,confirmationCode})=>{await flushOfflineOwnershipWrites();return issueOfflineGrantAndBundle({pairRequest:request,confirmationCode,accessToken:client.session?.access_token,
+          organizationId:selectedOrgId,cabinetId,entries:persistentStore.entries?.()||[],config:getCloudConfig(persistentStore),grantPublicKey:OFFLINE_GRANT_PUBLIC_KEY});},
         nativeSave,saveFile:saveOfflineFile};
     },
   });
@@ -716,6 +718,7 @@ export function setupCloudWorkspace(article, group, school) {
       const raw = safeReadKey(persistentStore, 'smartmaktab.profile.v1');
       const prof = raw ? (JSON.parse(raw) || {}) : {};
       if (client.session?.access_token && m) {
+        prof.userId = client.session.user?.id || '';
         prof.organizationId = selectedOrgId || prof.organizationId || '';
         prof.organizationName = m.organization_name || prof.organizationName || '';
         prof.verificationStatus = ctx?.is_super_admin ? 'verified' : (m.verification_status || 'unverified');
@@ -726,6 +729,7 @@ export function setupCloudWorkspace(article, group, school) {
         prof.canManageUsers = canManageUsers();
         if (ctx?.profile?.full_name && !prof.fullName) prof.fullName = ctx.profile.full_name;
       } else {
+        delete prof.userId;
         delete prof.verificationStatus;
         delete prof.aliyaEnabled;
         delete prof.isSuperAdmin;
@@ -1503,7 +1507,10 @@ export function setupCloudWorkspace(article, group, school) {
       return;
     }
     try {
-      const rows = await client.listRecordsDetail({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false });
+      // Falls back to the plain listing when the server-side author column is not deployed
+      // yet; in that case `snapshot_saved_by` is absent and no snapshot is restored as own.
+      const rows = await client.listRecordsDetailOwned({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false })
+        .catch(() => client.listRecordsDetail({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false }));
       cloudList.replaceChildren(...(rows?.length ? rows.slice(0, 20).map(r => {
         const li = make('li');
         const label = make('span');
@@ -1513,11 +1520,19 @@ export function setupCloudWorkspace(article, group, school) {
           const restoreBtn = make('button', 'button alt');
           restoreBtn.type = 'button';
           restoreBtn.textContent = t('restoreLocal');
-          restoreBtn.addEventListener('click', () => {
-            for (const [k, v] of Object.entries(r.payload.local_snapshot)) {
-              if (k.startsWith('smartmaktab.demo.') && typeof v === 'string') persistentStore.setItem(k, v);
-            }
-            statusMessage = t('restoredLocal');
+          restoreBtn.addEventListener('click', async () => {
+            // A snapshot of another account (or of an older build that did not record who
+            // saved it) is not written into this account's records: its bytes are parked
+            // as unproven, so the person cannot be handed a colleague's data with one
+            // click and nothing is attributed to anybody silently.
+            // The author of a snapshot is decided by the server (`updated_by`, set from
+            // auth.uid() inside save_school_record); `saved_by` in the payload is written by
+            // the client and is worthless as proof. Without a server answer the snapshot is
+            // treated as not proven.
+            const result = await storeRestoredSnapshot(r.payload.local_snapshot, { savedBy: r.payload.snapshot_saved_by || '' });
+            statusMessage = result.proven
+              ? t('restoredLocal')
+              : (result.parked ? t('restoredParked') : t('restoreEmpty'));
             renderLabels();
           });
           li.append(restoreBtn);
@@ -1853,6 +1868,8 @@ export function setupCloudWorkspace(article, group, school) {
         p_org_id: selectedOrgId,
         p_record_type: 'plan',
         p_title: `${activeSchool.name} · ${article.dataset.cabinetId}`,
+        // The author of this snapshot is recorded by the server from the session
+        // (`updated_by`), not by this payload: a payload field can be forged by any client.
         p_payload: { school: activeSchool, cabinet_id: article.dataset.cabinetId, local_snapshot: localSnapshot, synced_at: new Date().toISOString() },
       });
       statusMessage = t('savedCloud');

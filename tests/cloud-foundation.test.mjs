@@ -401,6 +401,3 @@ test('Stage 1 DB: 5-region bootstrap, (1+extra)*2 quotas, mobile/desktop limits,
   assert.equal(delRes.deleted_user_id, tchUid);
   assert.equal(delRes.should_delete_auth_user, true);
 });
-
-
-

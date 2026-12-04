@@ -10,7 +10,8 @@ import {createCloudClient} from './cloud-client.mjs';
 import {getCloudConfig} from './cloud-config.mjs';
 import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
-import {clearActiveResume,appRoot,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
+import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
+import {OFFLINE_FOREIGN_KEY,OFFLINE_RECOVERED_KEY,OFFLINE_RECOVERY_STEPS,buildLocalDataCopy,buildParkedCopy,markRecovered,parseRecoveredStore,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -780,6 +781,315 @@ export function setupWorkspace({configured,school}){
  profCard.cloudHost.dataset.profGroup='account';
  drawer.append(profCard.cloudHost);
 
+ // Records set aside because this PC cannot prove whose they are. The block states the
+ // limit instead of promising an owner check, and it only offers a raw copy: nothing is
+ // ever adopted for the account that is signed in.
+ const parkedHost=document.createElement('section');
+ parkedHost.className='section no-print';
+ parkedHost.id='smParkedRecords';
+ parkedHost.hidden=true;
+ const parkedTitle=document.createElement('h3');
+ const parkedText=document.createElement('p');
+ parkedText.className='small';
+ const parkedActions=document.createElement('div');
+ parkedActions.className='control';
+ const parkedCopyBtn=document.createElement('button');
+ parkedCopyBtn.type='button';
+ parkedCopyBtn.className='button alt';
+ parkedCopyBtn.id='smParkedCopyBtn';
+ // The recovery process for records without an owner: a listed procedure with its risks,
+ // not a download and not an automatic claim.
+ const parkedRecoveryBtn=document.createElement('button');
+ parkedRecoveryBtn.type='button';
+ parkedRecoveryBtn.className='button';
+ parkedRecoveryBtn.id='smParkedRecoveryBtn';
+ parkedActions.append(parkedRecoveryBtn,parkedCopyBtn);
+ const parkedStatus=document.createElement('p');
+ parkedStatus.className='notice';
+ parkedStatus.id='smParkedStatus';
+ parkedStatus.setAttribute('role','status');
+ parkedHost.append(parkedTitle,parkedText,parkedActions,parkedStatus);
+ profCard.cloudHost.append(parkedHost);
+ // Records that this device is holding back are also announced at the top of the page,
+ // not only inside the settings: an update can hide a person's own work, and they must
+ // see that immediately instead of discovering an empty cabinet.
+ const parkedBanner=document.createElement('section');
+ parkedBanner.id='smParkedBanner';
+ parkedBanner.className='section no-print';
+ parkedBanner.setAttribute('role','status');
+ parkedBanner.hidden=true;
+ const parkedBannerTitle=document.createElement('h3');
+ const parkedBannerText=document.createElement('p');
+ parkedBannerText.className='small';
+ parkedBannerText.id='smParkedBannerText';
+ const parkedBannerActions=document.createElement('div');
+ parkedBannerActions.className='control';
+ const parkedBannerOpen=document.createElement('button');
+ parkedBannerOpen.type='button';
+ parkedBannerOpen.className='button';
+ parkedBannerOpen.id='smParkedBannerOpen';
+ const parkedBannerBackup=document.createElement('button');
+ parkedBannerBackup.type='button';
+ parkedBannerBackup.className='button alt';
+ parkedBannerBackup.id='smParkedBannerBackup';
+ parkedBannerActions.append(parkedBannerOpen,parkedBannerBackup);
+ parkedBanner.append(parkedBannerTitle,parkedBannerText,parkedBannerActions);
+ // The same rule, stated for the case that it exists for: a second account on one profile.
+ const profileRule=document.createElement('section');
+ profileRule.id='smProfileRule';
+ profileRule.className='section no-print';
+ profileRule.setAttribute('role','status');
+ profileRule.hidden=true;
+ const profileRuleTitle=document.createElement('h3');
+ const profileRuleText=document.createElement('p');
+ profileRuleText.className='small';
+ profileRuleText.id='smProfileRuleText';
+ const profileRuleCopy=document.createElement('button');
+ profileRuleCopy.type='button';
+ profileRuleCopy.className='button alt';
+ profileRuleCopy.id='smProfileRuleCopy';
+ profileRule.append(profileRuleTitle,profileRuleText,profileRuleCopy);
+
+ // One account per Windows profile: this is the release rule, so a second account on the
+ // same profile is told plainly what happened to its data and what to do, instead of being
+ // shown a mixed cabinet. Nothing is reassigned: the records of the account that was here
+ // before stay parked (see `OFFLINE_FOREIGN_KEY`) and return only to their own account.
+ function otherAccountOnProfile(){
+  try{
+   const current=currentAccountId();
+   if(!current)return null;
+   // Every account that has ever signed in on this Windows profile. The current one is the
+   // account of the page; any other entry means a second person used the same profile.
+   const parsed=JSON.parse(persistentStore.getItem('smartmaktab.offline.profile-accounts.v1')||'null');
+   const seen=Array.isArray(parsed?.accounts)?parsed.accounts.map(item=>item?.userId).filter(id=>typeof id==='string'):[];
+   const others=seen.filter(id=>id&&id!==current);
+   if(!others.length)return null;
+   const parked=parkedItems().filter(item=>item?.stamp&&item.stamp.userId!==current).length;
+   return {first:typeof parsed?.first==='string'?parsed.first:others[0],previous:others[0],count:others.length,parked};
+  }catch{return null;}
+ }
+ function renderProfileRule(){
+  const other=otherAccountOnProfile();
+  profileRule.hidden=!other;
+  if(!other)return;
+  profileRuleTitle.textContent=label('На этом профиле Windows уже работал другой аккаунт','Дар ин профили Windows аллакай ҳисоби дигар кор кардааст');
+  profileRuleText.textContent=[
+   label(`Сейчас вы вошли как другой аккаунт. Данные аккаунта, который работал здесь раньше, не показываются и не переносятся в ваш кабинет: программа не может отдать их второму человеку.${other.parked?` Записей прежнего аккаунта на этом компьютере: ${other.parked}; они вернутся только ему.`:''}`,
+    `Ҳоло шумо ҳамчун ҳисоби дигар ворид шудаед. Маълумоти ҳисобе, ки қаблан дар ин ҷо кор мекард, нишон дода намешавад ва ба кабинети шумо кӯчонида намешавад: барнома онро ба шахси дуюм дода наметавонад.${other.parked?` Сабтҳои ҳисоби пешина дар ин компютер: ${other.parked}; онҳо танҳо ба ӯ бармегарданд.`:''}`),
+   label('Один аккаунт SmartMaktab — один профиль Windows. Для другого аккаунта создайте отдельный профиль пользователя Windows: тогда у каждого будут свои данные и свой офлайн-доступ.',
+    'Як ҳисоби SmartMaktab — як профили Windows. Барои ҳисоби дигар профили алоҳидаи корбарӣ дар Windows созед: он гоҳ ҳар кас маълумоти худ ва дастрасии офлайни худро хоҳад дошт.'),
+   label('Если компьютер передают другому человеку, передайте его вместе с аккаунтом: прежний владелец выходит из системы и передаёт устройство через раздел устройств. Записи прежнего аккаунта остаются его и не переходят новому.',
+    'Агар компютер ба шахси дигар дода шавад, онро якҷоя бо ҳисоб супоред: соҳиби пешина аз система мебарояд ва дастгоҳро тавассути бахши дастгоҳҳо месупорад. Сабтҳои ҳисоби пешина моли ӯ мемонанд ва ба нав намегузаранд.'),
+  ].join(' ');
+  profileRuleCopy.hidden=true; // no copy button: parked records are not exportable
+ }
+  function myRecordCount(account){
+  if(!account)return 0;
+  let count=0;
+  try{
+   const index=JSON.parse(persistentStore.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};
+   for(const stamp of Object.values(index))if(stamp?.userId===account)count+=1;
+  }catch{}
+  return count;
+ }
+ function currentAccountId(){
+  const readId=key=>{try{const value=JSON.parse(persistentStore.getItem(key)||'null');return typeof value?.userId==='string'?value.userId:(typeof value?.user?.id==='string'?value.user.id:'');}catch{return '';}};
+  const fromProfile=readId('smartmaktab.profile.v1'),fromSession=readId('smartmaktab.cloud.session.v1');
+  // While a switch is in progress (profile and session name different people) the page
+  // cannot tell whose copy it would build, so it offers no copy at all.
+  if(fromProfile&&fromSession&&fromProfile!==fromSession)return '';
+  return fromProfile||fromSession;
+ }
+ function parkedItems(){
+  let raw=null;
+  try{raw=persistentStore.getItem(OFFLINE_FOREIGN_KEY);}catch{}
+  try{const parsed=raw?JSON.parse(raw):null;return Array.isArray(parsed?.items)?parsed.items:[];}catch{return [];}
+ }
+ function unprovenPresentCount(){
+  // How many records on this computer have no owner evidence. Counted from the raw store
+  // (not through the per-account filter), because a colleague must be told that such
+  // records exist here even though they are not shown to them.
+  let count=0;
+  try{
+   const index=JSON.parse(localStorage.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};
+   for(let i=0;i<localStorage.length;i+=1){
+    const key=localStorage.key(i);
+    if(!key||!/^smartmaktab\.(?:demo|rw)\./.test(key))continue;
+    if(key==='smartmaktab.demo.workspace.v1'||key==='smartmaktab.demo.teacher-workplaces.v1'||key==='smartmaktab.demo.teacher-school-names.v1')continue;
+    if(index[key])continue;
+    if(typeof localStorage.getItem(key)==='string')count+=1;
+   }
+  }catch{return 0;}
+  return count;
+ }
+ // The four-step recovery, rendered from the same list the tests use.
+ const recoveryPanel=document.createElement('div');
+ recoveryPanel.id='smRecoveryPanel';
+ recoveryPanel.hidden=true;
+ const recoveryList=document.createElement('ol');
+ recoveryList.className='small';
+ recoveryList.id='smRecoverySteps';
+ const recoveryStatus=document.createElement('p');
+ recoveryStatus.className='notice';
+ recoveryStatus.id='smRecoveryStatus';
+ recoveryStatus.setAttribute('role','status');
+ const recoveryDone=document.createElement('button');
+ recoveryDone.type='button';
+ recoveryDone.className='button alt';
+ recoveryDone.id='smRecoveryDone';
+ recoveryPanel.append(recoveryList,recoveryDone,recoveryStatus);
+ parkedHost.append(recoveryPanel);
+ function recoveredKeys(){
+  try{return parseRecoveredStore(persistentStore.getItem(OFFLINE_RECOVERED_KEY))?.records||{};}catch{return {};}
+ }
+ function renderRecovery(){
+  const done=recoveredKeys();
+  recoveryList.replaceChildren(...OFFLINE_RECOVERY_STEPS.map(step=>{
+   const item=document.createElement('li');
+   const title=document.createElement('strong');
+   title.textContent=label(step.title.ru,step.title.tg);
+   const detail=document.createElement('span');
+   detail.textContent=' '+label(step.detail.ru,step.detail.tg);
+   const risk=document.createElement('em');
+   risk.textContent=' '+label('Риск: '+step.risk.ru,'Хатар: '+step.risk.tg);
+   item.append(title,detail,risk);
+   return item;
+  }));
+  recoveryDone.textContent=label('Отметить старые записи как обработанные','Сабтҳои кӯҳнаро ҳамчун коркардшуда қайд кардан');
+  recoveryDone.hidden=Object.keys(done).length>0&&unprovenKeptKeys().every(key=>done[key]);
+  recoveryStatus.textContent='';
+ }
+ function unprovenKeptKeys(){
+  const keys=[];
+  try{
+   const index=JSON.parse(localStorage.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};
+   for(let i=0;i<localStorage.length;i+=1){
+    const key=localStorage.key(i);
+    if(!key||!/^smartmaktab\.(?:demo|rw)\./.test(key))continue;
+    if(key==='smartmaktab.demo.workspace.v1'||key==='smartmaktab.demo.teacher-workplaces.v1'||key==='smartmaktab.demo.teacher-school-names.v1')continue;
+    if(!index[key]&&typeof localStorage.getItem(key)==='string')keys.push(key);
+   }
+  }catch{return [];}
+  return keys;
+ }
+ function refreshParkedRecords(){
+  const items=parkedItems();
+  const account=currentAccountId();
+  const mine=account?items.filter(item=>item?.stamp?.userId===account).length:0;
+  const other=items.filter(item=>item?.stamp&&item.stamp.userId!==account).length;
+  const legacy=items.filter(item=>!item?.stamp).length;
+  // The records this account is working with right now can be in the file too, so the
+  // button depends on proven records of both kinds.
+  const mineTotal=account?myRecordCount(account):0;
+  const unproven=unprovenPresentCount();
+  const summary=parkedSummary({unproven,foreign:other,mine,mineTotal});
+  parkedHost.hidden=unproven+other+mine===0;
+  parkedTitle.textContent=label('Данные без подтверждённого владельца','Маълумоти бе соҳиби исботшуда');
+  parkedText.textContent=[
+   unproven?label(`${unproven} записей на этом компьютере не имеют отметки владельца. Они остаются в кабинете и продолжают работать, но их нельзя скачать и нельзя перенести на другой компьютер: программа не может доказать, чьи они.`,
+    `${unproven} сабт дар ҳамин компютер нишонаи соҳиб надоранд. Онҳо дар кабинет мемонанд ва кор мекунанд, аммо онҳоро зеркашӣ кардан ва ба компютери дигар кӯчонидан мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
+   other?label(`${other} записей другого аккаунта отложены и вернутся, когда их владелец войдёт на этом компьютере.`,
+    `${other} сабти ҳисоби дигар бартараф нигоҳ дошта шуданд ва вақте соҳиби онҳо дар ҳамин компютер ворид шавад, бармегарданд.`):'',
+   mine?label(`${mine} отложенных записей принадлежат вашему аккаунту — их можно скачать копией.`,
+    `${mine} сабти бартарафшуда ба ҳисоби шумо тааллуқ доранд — онҳоро ҳамчун нусха зеркашӣ кардан мумкин аст.`):'',
+   label('Ничего не удалено. Записи без отметки владельца не присваиваются ни одному аккаунту. Если данные ваши, внесите их заново под своим аккаунтом.',
+    'Ҳеҷ чиз нест нашудааст. Сабтҳои бе нишонаи соҳиб ба ягон ҳисоб нисбат дода намешаванд. Агар маълумот моли шумо бошад, онро бо ҳисоби худ аз нав ворид кунед.'),
+  ].filter(Boolean).join(' ');
+  parkedCopyBtn.textContent=label('Скачать копию моих отложенных записей','Нусхаи сабтҳои бартарафшудаи худро зеркашӣ кардан');
+  // Moving data off this computer is switched off until the release decision that enables it.
+  parkedCopyBtn.hidden=true;
+  // A person sees the process only when there is something to recover, and only on a page
+  // that can name its account.
+  parkedRecoveryBtn.hidden=unproven===0;
+  parkedRecoveryBtn.textContent=label('Как восстановить старые записи','Чӣ тавр сабтҳои кӯҳнаро барқарор кардан');
+  parkedCopyBtn.disabled=!summary.canExportCopy;
+  // The same facts, stated at the top of the page without jargon.
+  renderProfileRule();
+  parkedBanner.hidden=unproven+other+mine===0;
+  if(!parkedBanner.hidden){
+   parkedBannerTitle.textContent=label('На этом компьютере есть записи без подтверждённого владельца','Дар ҳамин компютер сабтҳои бе соҳиби исботшуда ҳастанд');
+   parkedBannerText.textContent=[
+    unproven?label(`Записей без отметки владельца: ${unproven}. Они остаются в кабинете, но скачать или перенести их нельзя: программа не может доказать, чьи они.`,
+     `Сабтҳо бе нишонаи соҳиб: ${unproven}. Онҳо дар кабинет мемонанд, аммо зеркашӣ ё кӯчонидани онҳо мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
+    other?label(`Записей другого аккаунта: ${other}. Они вернутся только своему владельцу.`,
+     `Сабтҳои ҳисоби дигар: ${other}. Онҳо танҳо ба соҳиби худ бармегарданд.`):'',
+    mine?label(`Ваших отложенных записей: ${mine}. Их можно скачать копией.`,
+     `Сабтҳои бартарафшудаи шумо: ${mine}. Онҳоро ҳамчун нусха зеркашӣ кардан мумкин аст.`):'',
+    label('Ничего не удалено и не перемещено.','Ҳеҷ чиз нест ё кӯчонида нашудааст.'),
+   ].filter(Boolean).join(' ');
+   parkedBannerOpen.textContent=label('Подробнее','Тафсилот');
+   parkedBannerBackup.textContent=label('Скачать резервную копию моих записей','Нусхаи эҳтиётии сабтҳои манро зеркашӣ кардан');
+   // The file only ever contains records proven to be this account's.
+   parkedBannerBackup.hidden=true;
+  }
+ }
+ parkedRecoveryBtn.addEventListener('click',()=>{
+  recoveryPanel.hidden=!recoveryPanel.hidden;
+  if(!recoveryPanel.hidden)renderRecovery();
+ });
+ recoveryDone.addEventListener('click',async()=>{
+  await flushOwnershipWrites();
+  const account=currentAccountId();
+  if(!account){recoveryStatus.textContent=label('Сначала войдите под своим аккаунтом: отметка делается от имени аккаунта.','Аввал бо ҳисоби худ ворид шавед: қайд аз номи ҳисоб гузошта мешавад.');return;}
+  const next=markRecovered(persistentStore.getItem(OFFLINE_RECOVERED_KEY),{keys:unprovenKeptKeys(),userId:account});
+  if(!next){recoveryStatus.textContent=label('Отмечать нечего или хранилище недоступно.','Қайд кардан чизе нест ё анбор дастрас нест.');return;}
+  try{persistentStore.setItem(OFFLINE_RECOVERED_KEY,next);}catch{}
+  renderRecovery();
+  refreshParkedRecords();
+  recoveryStatus.textContent=label('Отмечено. Записи не удалены: они остаются на этом компьютере.','Қайд шуд. Сабтҳо нест нашудаанд: онҳо дар ҳамин компютер мемонанд.');
+ });
+ parkedCopyBtn.addEventListener('click',async()=>{
+  try{
+   await flushOwnershipWrites();
+   // Only records whose own stamp names this account go into the file; everything else
+   // stays on the device, so the button cannot become a way to read a colleague's data.
+   const copy=await buildParkedCopy(persistentStore.getItem(OFFLINE_FOREIGN_KEY),{userId:currentAccountId()});
+   if(!copy){parkedStatus.textContent=label('Копия не создана: на этом компьютере нет отложенных записей, которые доказуемо принадлежат вашему аккаунту. Записи без отметки владельца не выдаются никому.','Нусха сохта нашуд: дар ҳамин компютер сабтҳои бартарафшудае нест, ки ба ҳисоби шумо исботшуда тааллуқ дошта бошанд. Сабтҳои бе нишони соҳиб ба ягон кас дода намешаванд.');return;}
+   const blob=new Blob([copy],{type:'application/json'});
+   const url=URL.createObjectURL(blob),a=document.createElement('a');
+   a.href=url;a.download='SmartMaktab-old-records-no-owner.json';a.hidden=true;
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   parkedStatus.textContent=label('Копия сохранена. В ней только записи, которые на этом компьютере доказанно принадлежат вашему аккаунту.','Нусха захира шуд. Дар он танҳо сабтҳое ҳастанд, ки дар ҳамин компютер ба ҳисоби шумо исботшуда тааллуқ доранд.');
+  }catch{parkedStatus.textContent=label('Копию создать не удалось.','Нусха сохта нашуд.');}
+ });
+ // A backup of this device's records: a person who is about to lose sight of their work
+ // must be able to save it first. Every record is labelled with the stamp it already has,
+ // so the file never claims an owner that the device cannot prove.
+ async function downloadLocalBackup(){
+  await flushOwnershipWrites();
+  const account=currentAccountId();
+  const records=[];
+  let keys=[];
+  try{for(let i=0;i<localStorage.length;i+=1){const key=localStorage.key(i);if(key)keys.push(key);}}catch{}
+  const stampIndex=(()=>{try{return JSON.parse(persistentStore.getItem('smartmaktab.offline.ownership.v1')||'null')?.records||{};}catch{return {};}})();
+  for(const key of keys){
+   if(!/^smartmaktab\.(?:demo|rw)\./.test(key))continue;
+   let value=null;
+   try{value=persistentStore.getItem(key);}catch{}
+   if(typeof value!=='string')continue;
+   records.push({key,value,stamp:stampIndex[key]||null});
+  }
+  // Only proven records of this account go into the file.
+  const copy=await buildLocalDataCopy({records,parked:parkedItems(),userId:account});
+  if(!copy){parkedStatus.textContent=label('Копия не создана: на этом компьютере нет записей, доказуемо принадлежащих вашему аккаунту. Записи без отметки владельца не скачиваются никому.','Нусха сохта нашуд: дар ҳамин компютер сабтҳое нест, ки ба ҳисоби шумо исботшуда тааллуқ дошта бошанд. Сабтҳои бе нишонаи соҳиб ба ягон кас зеркашӣ карда намешаванд.');return;}
+  const blob=new Blob([copy],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='SmartMaktab-local-data-backup.json';a.hidden=true;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  parkedStatus.textContent=label('Резервная копия сохранена. В ней только записи, доказуемо принадлежащие вашему аккаунту.','Нусхаи эҳтиётӣ захира шуд. Дар он танҳо сабтҳое ҳастанд, ки ба ҳисоби шумо исботшуда тааллуқ доранд.');
+ }
+ // The inline block is the reliable way to show the detailed text: it lives inside the
+ // settings screen, and this button must never promise a screen it cannot open.
+ parkedBannerOpen.addEventListener('click',()=>{
+  if(parkedHost.hidden){parkedBannerText.textContent=label('Подробностей нет: записей, скрытых от показа, на этом компьютере сейчас не осталось.','Тафсилот нест: сабтҳое, ки аз нишон додан пинҳон шудаанд, дар ҳамин компютер намондаанд.');return;}
+  parkedHost.scrollIntoView({block:'center'});
+ });
+ parkedBannerBackup.addEventListener('click',()=>{void downloadLocalBackup();});
+
+ document.addEventListener('cabinet:school',refreshParkedRecords);
+ document.addEventListener('cabinet:language',refreshParkedRecords);
+ refreshParkedRecords();
+
  function wrapAccordion(el,customTitle,defaultOpen=false,group='school'){
   if(!el)return null;
   const det=document.createElement('details');
@@ -965,6 +1275,12 @@ export function setupWorkspace({configured,school}){
  homeLayout.append(homeMain);
  if(!mainFrame)homeLayout.prepend(docSidebarHost);
  article.prepend(drawer,homeLayout);
+
+ homeLayout.before(parkedBanner);
+ // The profile rule sits above the home layout, before the parked-record banner: it is the
+ // first thing a second account has to read.
+ article.insertBefore(profileRule,homeLayout);
+
 
  if(teacher)drawer.append(wrapAccordion($('teacherSubjects'),null,keepInitialIntakeOpen,'personal'));
 

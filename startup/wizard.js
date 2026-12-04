@@ -88,6 +88,7 @@ const empty=()=>({
 let state=empty();
 let step=wantsRegister?1:0;
 let authorityLoginMode=false;
+let setupOwnerId='';
 let lang='tg';
 saveLanguage('tg');
 
@@ -171,6 +172,45 @@ function updateLatinWarnings(){
  if(rw)rw.hidden=!(hasCyrillic($('regLogin')?.value)||hasCyrillic($('regPassword')?.value)||hasCyrillic($('regPassword2')?.value));
 }
 
+// Only these key families can be exported for a role, so only they are stamped.
+// The setup hand-off keys are written by this very wizard from what the signed-in person
+// just typed, so they are proven as well: leaving them unstamped would park the fresh
+// data of the person who just created it.
+const OWNED_FAMILIES=[
+ ['smartmaktab.demo.teacher.v1.','school-teacher',false],
+ ['smartmaktab.demo.library.v1.','school-library-head',false],
+ ['smartmaktab.demo.director.v1.','school-director',false],
+ // [prefix, default cabinet, is the suffix a cabinet id instead of a school id]
+ ['smartmaktab.demo.role-setup.v3.','school-teacher',true],
+];
+// The start screen writes the same school-role keys as a cabinet, so it must
+// leave the same ownership evidence: shared/offline-data-ownership.mjs rejects
+// legacy bytes and other accounts instead of adopting them.
+async function stampOwnedRecords(payload,userId){
+ if(typeof userId!=='string'||!userId)return;
+ const read=key=>localStorage.getItem(key)??globalThis.SmartMaktabSqlite?.getItem?.(key)??null;
+ let profile={};try{profile=JSON.parse(payload[profileStorageKey]||'null')||{};}catch{}
+ const organizationId=profile.organizationId;
+ for(const [key,value] of Object.entries(payload)){
+  if(typeof value!=='string')continue;
+  const family=OWNED_FAMILIES.find(([prefix])=>key.startsWith(prefix));
+  if(!family)continue;
+  const [prefix,defaultCabinet,byCabinet]=family;
+  const suffix=key.slice(prefix.length);
+  if(byCabinet){
+   // Hand-off keys name a cabinet and keep the school inside the value, so that is the
+   // proof this record was produced for this school by this sign-in.
+   if(!roster.has(suffix))continue;
+   let school='';try{school=JSON.parse(value)?.school||'';}catch{}
+   if(school!==organizationId)continue;
+  }else if(suffix!==organizationId)continue;
+  const scope={userId,organizationId,cabinetId:byCabinet?suffix:defaultCabinet};
+  if(!validOfflineOwnerScope(scope))continue;
+  const raw=read(OFFLINE_OWNERSHIP_KEY);
+  const updated=await updateOfflineOwnershipIndex({raw,key,previousValue:read(key),nextValue:value,scope});
+  if(typeof updated==='string'&&updated!==raw)writeStoreItem(OFFLINE_OWNERSHIP_KEY,updated);
+ }
+}
 function writeStoreItem(k,v){
  try{localStorage.setItem(k,v);}catch{}
  try{globalThis.SmartMaktabSqlite?.setItem?.(k,v);}catch{}
@@ -831,6 +871,10 @@ $('loginForm')?.addEventListener('submit',async ev=>{
     return;
    }
   }
+  // The session is written only after the records of another account on this device
+  // have been set aside; otherwise a queued save could still read them under the new
+  // session. Nothing has been written for this account yet, so a failure is harmless.
+  reconcileBrowserAccounts(authJson.user?.id,{skip:useFileViewer});
   writeStoreItem(cloudSessionKey,JSON.stringify(authJson));
   if(primaryMem){
    const posList=[primaryMem.primary_position||'school-director',...(Array.isArray(primaryMem.extra_positions)?primaryMem.extra_positions:[])];
@@ -890,13 +934,18 @@ $('loginForm')?.addEventListener('submit',async ev=>{
     canManageUsers:Boolean(ctx?.is_super_admin)||(primaryMem.verification_status==='verified'&&(canPositionManageUsers(primaryMem.primary_position)||(primaryMem.extra_positions||[]).some(canPositionManageUsers))),
     canReviewVerifications:Boolean(ctx?.is_super_admin)||(primaryMem.kind==='education_authority'?primaryMem.verification_status==='verified':(primaryMem.verification_status==='verified'&&canPositionVerifySchoolStaff(primaryMem.primary_position))),
    };
+   const teacherKey=`smartmaktab.demo.teacher.v1.${primaryMem.organization_id}`;
+   // Ownership is stamped from the bytes already on this device, before this
+   // account overwrites them, so legacy or foreign records stay unproven.
+   await stampOwnedRecords({[profileStorageKey]:JSON.stringify(savedProf),
+    ...(uniquePos.includes('school-teacher')&&cloudTeacherTeaching.length?{[teacherKey]:JSON.stringify({language:cloudTeacherLang,teaching:cloudTeacherTeaching,classes:cloudTeacherClasses})}:{})},authJson.user?.id);
    writeStoreItem(profileStorageKey,JSON.stringify(savedProf));
    if(uniquePos.includes('school-teacher')&&cloudTeacherTeaching.length){
-    const teacherKey=`smartmaktab.demo.teacher.v1.${primaryMem.organization_id}`;
     const teacherJson=JSON.stringify({language:cloudTeacherLang,teaching:cloudTeacherTeaching,classes:cloudTeacherClasses});
     writeStoreItem(teacherKey,teacherJson);
     try{sessionStorage.setItem(teacherKey,teacherJson);}catch{}
    }
+   if(typeof authJson?.user?.id==='string')setupOwnerId=authJson.user.id;
 
    const targetRow=roster.get(roles[0].id);
    const targetLang='tg';
@@ -1352,6 +1401,7 @@ $('begin').addEventListener('click',async()=>{
    }
    writeStoreItem(cloudSessionKey,JSON.stringify(sessionObj));
    writeStoreItem('smartmaktab.cloud.last_org.v1',targetSchoolId);
+   if(typeof sessionObj?.user?.id==='string')setupOwnerId=sessionObj.user.id;
   }else if(!targetSchoolId&&newSchoolPayload){
    const slugId='custom-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
    const localEntry={id:slugId,...newSchoolPayload};
@@ -1404,6 +1454,10 @@ $('begin').addEventListener('click',async()=>{
    Object.assign(payload,buildRolePayload(role,schools[role.id],dataForRole(role.id),allowName?pForRole:{first:'',last:''}));
   }
 
+  // The wizard writes the same position keys as a cabinet: a different account that
+  // was the last one on this device must not have its records overwritten or inherited.
+  if(!useFileViewer)reconcileBrowserAccounts(setupOwnerId);
+  if(!useFileViewer)await stampOwnedRecords(payload,setupOwnerId);
   const activeSchoolName=resolveSchoolTitle(schools[row.id]);
   const intro=brandSplash.play('school',{school:activeSchoolName,role:roles[0].title,lang});
   if(useFileViewer)void getPack().catch(()=>{});
