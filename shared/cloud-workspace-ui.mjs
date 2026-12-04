@@ -81,7 +81,8 @@ const copy = {
   verifStatusLine: ['Ҳолати верификатсия', 'Статус верификации'],
   syncUp: ['Ҳамоҳангсозӣ бо система', 'Сохранить данные кабинета в систему'],
   syncDown: ['Навсозӣ аз система', 'Загрузить записи из системы'],
-  restoreLocal: ['Барқарор дар ин дастгоҳ', 'Восстановить на устройство'],
+  restoreLocal: ['Санҷиши нусхаи пешина', 'Проверить старую копию'],
+  restoreUnverified: ['Соҳиби маълумоти нусха тасдиқ нашудааст. Маълумоти ин дастгоҳ ва нусхаи абрӣ тағйир дода нашуданд.', 'Владелец данных копии не подтверждён. Данные на устройстве и облачная копия не изменены.'],
   restoredLocal: ['Маълумот аз система барқарор шуд.', 'Данные из системы восстановлены локально.'],
   restoredParked: ['Ин нусха аз ҳисоби дигар аст ё соҳибаш номаълум: маълумот ба ҳисоби шумо нисбат дода нашуд ва дар бахши «маълумоти бе соҳиб» нигоҳ дошта шуд.', 'Эта копия сделана другим аккаунтом или владелец неизвестен: данные не присвоены вашему аккаунту и сохранены в разделе «данные без владельца».'],
   restoreEmpty: ['Дар нусха маълумоти кабинет нест.', 'В копии нет данных кабинета.'],
@@ -1507,8 +1508,7 @@ export function setupCloudWorkspace(article, group, school) {
       return;
     }
     try {
-      // Falls back to the plain listing when the server-side author column is not deployed
-      // yet; in that case `snapshot_saved_by` is absent and no snapshot is restored as own.
+      // Both forms may contain unverified legacy snapshots; neither establishes ownership.
       const rows = await client.listRecordsDetailOwned({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false })
         .catch(() => client.listRecordsDetail({ p_org_id: selectedOrgId, p_record_type: null, p_include_deleted: false }));
       cloudList.replaceChildren(...(rows?.length ? rows.slice(0, 20).map(r => {
@@ -1521,18 +1521,10 @@ export function setupCloudWorkspace(article, group, school) {
           restoreBtn.type = 'button';
           restoreBtn.textContent = t('restoreLocal');
           restoreBtn.addEventListener('click', async () => {
-            // A snapshot of another account (or of an older build that did not record who
-            // saved it) is not written into this account's records: its bytes are parked
-            // as unproven, so the person cannot be handed a colleague's data with one
-            // click and nothing is attributed to anybody silently.
-            // The author of a snapshot is decided by the server (`updated_by`, set from
-            // auth.uid() inside save_school_record); `saved_by` in the payload is written by
-            // the client and is worthless as proof. Without a server answer the snapshot is
-            // treated as not proven.
-            const result = await storeRestoredSnapshot(r.payload.local_snapshot, { savedBy: r.payload.snapshot_saved_by || '' });
-            statusMessage = result.proven
-              ? t('restoredLocal')
-              : (result.parked ? t('restoredParked') : t('restoreEmpty'));
+            // Neither a client field nor the last editor of a shared school record
+            // proves who owns its contents. Never overwrite local data on that basis.
+            const result = await storeRestoredSnapshot(r.payload.local_snapshot);
+            statusMessage = result.unverified ? t('restoreUnverified') : t('restoreEmpty');
             renderLabels();
           });
           li.append(restoreBtn);

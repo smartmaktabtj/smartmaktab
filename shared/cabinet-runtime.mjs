@@ -125,40 +125,15 @@ function forgetOfflineOwnership(key,previousValue){
 //    -> the bytes are put into the parked store as unproven, exactly like legacy records
 //    of a previous version. They are never stamped for the account that clicked restore,
 //    never shown in the cabinet and never claimed as that account's data.
-export async function storeRestoredSnapshot(entries, { savedBy = '' } = {}) {
-  if (!entries || typeof entries !== 'object') return { written: 0, parked: 0, proven: false };
-  const scope = currentOwnerScope();
-  const candidates = Object.entries(entries).filter(([key, value]) => typeof key === 'string' && typeof value === 'string' &&
-    (key.startsWith('smartmaktab.demo.') || key.startsWith('smartmaktab.rw.v1.')));
-  if (!candidates.length) return { written: 0, parked: 0, proven: false };
-  const proven = Boolean(scope && savedBy && savedBy === scope.userId);
-  if (proven) {
-    for (const [key, value] of candidates) {
-      const previousValue = persistentStore.getItem(key);
-      try { localStorage.setItem(key, value); } catch {}
-      try { sqlite()?.setItem?.(key, value); } catch {}
-      memory.set(key, value);
-      // The index is updated exactly as a normal write would: the stamp matches these bytes.
-      const updated = await updateOfflineOwnershipIndex({ raw: persistentStore.getItem(OFFLINE_OWNERSHIP_KEY), key, previousValue, nextValue: value, scope });
-      if (typeof updated === 'string' && updated !== persistentStore.getItem(OFFLINE_OWNERSHIP_KEY)) {
-        try { localStorage.setItem(OFFLINE_OWNERSHIP_KEY, updated); } catch {}
-        try { sqlite()?.setItem?.(OFFLINE_OWNERSHIP_KEY, updated); } catch {}
-      }
-    }
-    return { written: candidates.length, parked: 0, proven: true };
-  }
-  const rawForeign = persistentStore.getItem(OFFLINE_FOREIGN_KEY);
-  const parsed = rawForeign === null || rawForeign === '' ? { version: 1, items: [] } : parseForeignStore(rawForeign);
-  const items = parsed ? parsed.items : [];
-  let parked = 0;
-  for (const [key, value] of candidates) {
-    if (items.some(item => item.key === key && item.value === value)) continue;
-    items.push({ key, value, movedAt: new Date().toISOString(), stamp: null });
-    parked += 1;
-  }
-  try { localStorage.setItem(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items })); } catch {}
-  try { sqlite()?.setItem?.(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items })); } catch {}
-  return { written: 0, parked, proven: false };
+// Legacy school snapshots are client-supplied and the last editor does not prove
+// ownership of their contents. Never promote or overwrite local records on that
+// basis, even if a client-supplied or server-provided author matches this user.
+// Leave both the original cloud snapshot and all local bytes untouched.
+export async function storeRestoredSnapshot(entries) {
+ const hasRecords = entries && typeof entries === 'object' && !Array.isArray(entries) &&
+  Object.entries(entries).some(([key, value]) => typeof value === 'string' &&
+   (key.startsWith('smartmaktab.demo.') || key.startsWith('smartmaktab.rw.v1.')));
+ return { written: 0, parked: 0, proven: false, unverified: Boolean(hasRecords) };
 }
 // The scope of the page as it was when this person started working here. A write is
 // attributed to that scope, and a delayed write that lands after an account switch is

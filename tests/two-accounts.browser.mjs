@@ -635,45 +635,24 @@ async function restoreSnapshotAsSecond(page, payload) {
   await page.reload();
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
-    [...document.querySelectorAll('button')].filter(button => /Восстановить|Барқарор/.test(button.textContent))[0]?.click();
+    [...document.querySelectorAll('button')].filter(button => /Проверить старую копию|Санҷиши нусхаи пешина/.test(button.textContent))[0]?.click();
   });
   await page.waitForTimeout(800);
 }
 
-test('a cloud snapshot is restored as own only when the server says this account saved it', async () => {
+test('legacy cloud snapshots cannot overwrite local data or acquire ownership even with an author claim', async () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
     const page = await context.newPage();
     page.setDefaultTimeout(9000);
-    const ownerBytes = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
-    // 1. The server says the snapshot is not this account's (older build, colleague, or a
-    //    forged `saved_by` inside the payload, which is written by the client).
-    await restoreSnapshotAsSecond(page, { saved_by: SECOND, snapshot_saved_by: null, local_snapshot: { [teacherKey]: ownerBytes } });
-    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null, 'a forged saved_by restores nothing');
-    const parked = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')));
-    assert.ok(parked.items.some(item => item.value === ownerBytes && item.stamp === null), 'the bytes are parked as unproven');
+    const bytes = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
+    await restoreSnapshotAsSecond(page, { saved_by: SECOND, snapshot_saved_by: SECOND, local_snapshot: { [teacherKey]: bytes } });
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), null, 'unverified snapshot not written');
     const stamps = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}'));
     assert.equal(stamps.records[teacherKey], undefined, 'no ownership stamp is invented');
-  } finally {
-    await browser.close();
-  }
-});
-
-test('a person can still bring back a cloud snapshot that the server attributes to this account', async () => {
-  const browser = await chromium.launch();
-  try {
-    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
-    const page = await context.newPage();
-    page.setDefaultTimeout(9000);
-    const ownBytes = JSON.stringify({ teaching: [{ classCode: '7В', subject: 'algebra' }], language: 'tg' });
-    await restoreSnapshotAsSecond(page, { snapshot_saved_by: SECOND, local_snapshot: { [teacherKey]: ownBytes } });
-    assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), ownBytes, 'the own snapshot is restored');
-    const stamps = JSON.parse(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.ownership.v1')));
-    assert.equal(stamps.records[teacherKey].userId, SECOND, 'and it is stamped for the account the server named');
-  } finally {
-    await browser.close();
-  }
+    assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')), null, 'unverified data not copied to device');
+  } finally { await browser.close(); }
 });
 
 test('after an update the cabinet keeps working and the person is told what can never be moved off this computer', async () => {
