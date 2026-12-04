@@ -95,12 +95,12 @@ function fakeServer() {
         return {ok:true,status:args.p_choice === 'device' ? 'kept_device' : 'kept_server',revision:row.revision,content_hash:row.content_hash};
       }
       if (name === 'sync_local_document_list') return {ok:true,documents:[...rows.entries()].filter(([k])=>k.startsWith(`${args.p_org_id}|${args.p_cabinet_id}|`)).map(([k,row])=>({document_id:`srv-${k}`,client_doc_id:k.split('|')[2],title:row.title,revision:row.revision,content_hash:row.content_hash,html:row.html,conflict_html:row.conflict_html,has_conflict:row.conflict_html!==null,deleted:false}))};
-      if (name === 'sync_local_document_delete') {
+      if (name === 'sync_local_document_delete_checked') {
         const row = [...rows.values()].find(item => `srv-${[...rows.keys()].find(k => rows.get(k) === item)}` === args.p_document_id);
-        if (row && args.p_base_revision !== null && args.p_base_revision !== row.revision) {
+        if (row && args.p_revision !== row.revision) {
           return { ok: false, status: 'conflict', revision: row.revision };
         }
-        return { ok: true, status: 'deleted' };
+        return { ok: true, status: 'deleted', revision: row?.revision };
       }
       throw new Error(`unexpected rpc ${name}`);
     },
@@ -591,4 +591,30 @@ test('a different resolution or newer edit is never accepted as a lost response'
     assert.equal(sync.status().conflicts,1);
     if(mode==='edit-during-call') assert.equal(docs.documents()[0].html,'<p>new local edit</p>');
   }
+});
+
+test('an edit during a confirmed remote delete remains on the computer', async () => {
+  const {docs,sync,server}=setup();
+  const doc=makeDocument(docs);
+  await sync.sendPending();
+  const original=server.rpc.bind(server);
+  server.rpc=async(name,args)=>{
+    const result=await original(name,args);
+    if(name==='sync_local_document_delete_checked') docs.saveDocument({documentId:doc.id,html:'<p>new edit</p>',title:'New title'});
+    return result;
+  };
+  const result=await sync.deleteEverywhere(doc.id);
+  assert.equal(result.ok,false);
+  assert.equal(result.reason,'server_deleted_local_changed');
+  assert.equal(docs.documents()[0].html,'<p>new edit</p>');
+  assert.equal(docs.documents()[0].title,'New title');
+});
+
+test('deletion cannot discard an unresolved local conflict or an unverified revision', async () => {
+  const {docs,sync}=setup();
+  const doc=makeDocument(docs);
+  await sync.sendPending();
+  docs.startConflict({documentId:doc.id,remoteHtml:'<p>other</p>'});
+  assert.equal((await sync.deleteEverywhere(doc.id)).reason,'conflict_pending');
+  assert.equal(docs.documents().length,1);
 });

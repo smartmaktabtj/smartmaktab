@@ -331,19 +331,29 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
   async function deleteEverywhere(documentId) {
     const doc = documents().find(item => item.id === documentId);
     if (!doc) return { ok: false, status: 'not_found' };
+    if (doc.conflict && !doc.conflict.resolvedAt) return { ok: false, status: 'conflict', reason: 'conflict_pending' };
     if (doc.remoteId) {
+      if (!Number.isInteger(doc.remoteRevision) || doc.remoteRevision < 1) return { ok: false, status: 'refused', reason: 'invalid_server_revision' };
       let answer = null;
       try {
-        answer = await rpc('sync_local_document_delete', { p_document_id: doc.remoteId, p_base_revision: doc.remoteRevision ?? null });
+        answer = await rpc('sync_local_document_delete_checked', { p_document_id: doc.remoteId, p_revision: doc.remoteRevision });
       } catch (error) {
         return { ok: false, status: 'network_error', reason: error?.message || 'network_error' };
       }
       if (answer && answer.ok === false && answer.status === 'conflict') {
         return { ok: false, status: 'conflict', reason: 'newer_version_exists', revision: answer.revision ?? null };
       }
-      if (!answer || answer.ok !== true || answer.status !== 'deleted') {
+      if (!answer || answer.ok !== true || answer.status !== 'deleted' || answer.revision !== doc.remoteRevision) {
         return { ok: false, status: 'refused', reason: 'invalid_server_confirmation' };
       }
+    }
+    // The confirmation applies to the snapshot at the start, not edits or
+    // conflicts that appeared while the network request was in flight.
+    const current = documents().find(item => item.id === documentId);
+    if (!current || current.revision !== doc.revision || current.html !== doc.html || current.title !== doc.title ||
+        current.contentHash !== doc.contentHash || current.remoteId !== doc.remoteId || current.remoteRevision !== doc.remoteRevision ||
+        JSON.stringify(current.conflict || null) !== JSON.stringify(doc.conflict || null)) {
+      return { ok: false, status: 'local_version_changed', reason: doc.remoteId ? 'server_deleted_local_changed' : 'local_version_changed' };
     }
     const local = docs.deleteDocument(documentId);
     if (!local.ok) return { ok: false, status: 'refused', reason: local.reason };

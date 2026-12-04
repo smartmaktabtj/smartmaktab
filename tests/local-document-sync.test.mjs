@@ -413,3 +413,27 @@ test('checked conflict resolution locks and verifies both exact versions and per
     await assert.rejects(checked(5),{code:'42501'});
   } finally { await db.close(); }
 });
+
+test('checked deletion refuses missing revisions and unresolved conflicts and safely retries', async () => {
+  const db=await boot();
+  try {
+    const {orgA}=await fixture(db);
+    const a='<p>first</p>',b='<p>other</p>';
+    const doc=await push(db,5,['checked-delete',orgA,'school-teacher','Title',a,hash(a),0,'check-delete-create']);
+    const checked=(n,revision)=>asUser(db,n,()=>rows(db,'select public.sync_local_document_delete_checked($1,$2) r',[doc.document_id,revision])).then(r=>r[0].r);
+    assert.equal((await checked(5,null)).status,'conflict');
+    assert.equal((await checked(5,2)).status,'conflict');
+    await push(db,5,['checked-delete',orgA,'school-teacher','Title',b,hash(b),0,'check-delete-conflict']);
+    assert.equal((await checked(5,1)).status,'conflict');
+    let row=(await list(db,5,orgA,'school-teacher',true)).documents[0];
+    assert.equal(row.deleted,false); assert.equal(row.conflict_html,b);
+    await assert.rejects(checked(6,1),{code:'42501'});
+    await resolve(db,5,doc.document_id,'server');
+    assert.equal((await checked(5,1)).status,'deleted');
+    assert.equal((await checked(5,1)).status,'deleted');
+    const history=await revisions(db,doc.document_id);
+    assert.equal(history.filter(r=>r.source==='delete').length,1);
+    row=(await list(db,5,orgA,'school-teacher',true)).documents[0];
+    assert.equal(row.deleted,true); assert.equal(row.html,a);
+  } finally { await db.close(); }
+});
