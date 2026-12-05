@@ -1,4 +1,4 @@
-name: SmartMaktab — Windows барои нашр (бе имзо)
+name: SmartMaktab — Windows
 on:
   workflow_dispatch:
     inputs:

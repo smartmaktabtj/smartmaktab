@@ -1,4 +1,4 @@
-name: SmartMaktab — нашри имзодор (Android APK/AAB)
+name: SmartMaktab — (Android APK/AAB)
 on:
   workflow_dispatch:
     inputs:
