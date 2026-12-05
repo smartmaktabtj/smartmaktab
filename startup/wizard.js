@@ -231,7 +231,7 @@ if(updMenu){
  async function downloadWindowsRelease(kind){
   downloadNotice.hidden=false;downloadNotice.textContent='Омодагӣ ба боргирӣ...';
   const result=await globalThis.SmartMaktabWindows.downloadRelease(kind).catch(()=>({status:'failed'}));
-  downloadNotice.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?'Бастаи офлайн санҷида ва захира шуд.':result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
+  downloadNotice.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?(result.exportFailed?'Баста санҷида шуд, аммо файлҳо захира нашуданд. Ҷузвдони дигарро интихоб кунед.':result.exported?'Баста санҷида шуд; ZIP ва SIG низ захира шуданд.':result.selected?'Баста санҷида ва интихоб шуд.':'Баста санҷида ва захира шуд, вале интихоб нашуд.'):result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
  }
  const menuBox=updMenu.querySelector(':scope > div');
  const positionMenu=()=>{

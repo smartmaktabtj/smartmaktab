@@ -116,7 +116,7 @@ export function setupUnifiedUpdateMenu(anchor){
  async function windowsDownload(kind){
   progress.hidden=false;progress.textContent='Омодагӣ ба боргирӣ...';
   const result=await win.downloadRelease(kind).catch(()=>({status:'failed'}));
-  progress.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?'Бастаи офлайн санҷида ва захира шуд.':result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
+  progress.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?(result.exportFailed?'Баста санҷида шуд, аммо файлҳо захира нашуданд. Ҷузвдони дигарро интихоб кунед.':result.exported?'Баста санҷида шуд; ZIP ва SIG низ захира шуданд.':result.selected?'Баста санҷида ва интихоб шуд.':'Баста санҷида ва захира шуд, вале интихоб нашуд.'):result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
  }
  downloadOffline.addEventListener('click',()=>{
   details.open=false;
@@ -133,7 +133,8 @@ export function setupUnifiedUpdateMenu(anchor){
   if(win?.checkAppRelease){
    const res=await win.checkAppRelease().catch(()=>({status:'network'}));
    if(res?.status==='available'&&res.downloadUrl){
-    await win.openAppDownload(res.downloadUrl).catch(()=>{});
+    if(win.downloadRelease) await windowsDownload('exe');
+    else await win.openAppDownload(res.downloadUrl).catch(()=>{});
     return;
    }
    status.hidden=false;

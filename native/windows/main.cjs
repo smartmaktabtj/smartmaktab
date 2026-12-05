@@ -8,7 +8,7 @@ const { openOfflinePreview } = require('./offline-preview.cjs');
 const { packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey } = require('./offline-trust.cjs');
 const { createOfflinePairingController } = require('./offline-pairing.cjs');
 const { discoverMountedDriveRoots } = require('./offline-usb-discovery.cjs');
-const { selectAsset, downloadAsset } = require('./release-download.cjs');
+const { selectAsset, downloadAsset, exportPair } = require('./release-download.cjs');
 const { stagePackage } = require('./offline-package-store.cjs');
 const { selectPackage } = require('./offline-package-selection.cjs');
 const os = require('node:os');
@@ -425,7 +425,16 @@ function startDesktopApp() {
           const result = await stagePackage(offlineStoreRoot(),archive,signature,offlinePublicKey);
           const activate = await dialog.showMessageBox(win,{type:'question',message:'Бастаи тасдиқшуда барои истифодаи ояндаи офлайн интихоб шавад?',detail:'Бе иҷозати шахсии амалкунанда кабинет дастрас намешавад.',buttons:['Ҳоло не','Интихоб кардан'],defaultId:0,cancelId:0});
           if (activate.response === 1) await selectPackage(offlineStoreRoot(),result.sha256,offlinePublicKey);
-          return {status:'staged',version:result.version,selected:activate.response===1};
+          const save = await dialog.showMessageBox(win,{type:'question',message:'Файлҳои ZIP ва SIG низ дар ҷузвдон захира шаванд?',detail:'Барои интиқол ба компютери дигар ҳар ду файл лозим аст. Файлҳои мавҷуда иваз карда намешаванд.',buttons:['Не','Интихоби ҷузвдон'],defaultId:0,cancelId:0});
+          let exported = false, exportFailed = false;
+          if (save.response === 1) {
+            const folder = await dialog.showOpenDialog(win,{title:'Ҷузвдон барои ZIP ва SIG',properties:['openDirectory','createDirectory']});
+            if (!folder.canceled && folder.filePaths.length === 1) {
+              try { await exportPair(folder.filePaths[0],[{name:zip.name,bytes:archive},{name:sig.name,bytes:signature}]); exported = true; }
+              catch { exportFailed = true; }
+            }
+          }
+          return {status:'staged',version:result.version,selected:activate.response===1,exported,exportFailed};
         } catch { return {status:'failed'}; }
         finally {
           if (tempDir) await fsSync.promises.rm(tempDir,{recursive:true,force:true}).catch(()=>{});

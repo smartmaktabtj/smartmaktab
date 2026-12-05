@@ -65,4 +65,25 @@ async function downloadAsset(asset, destination, onProgress = () => {}) {
     await fsp.rename(tmp,destination);
   } finally { await fsp.unlink(tmp).catch(()=>{}); }
 }
-module.exports = { selectAsset, downloadAsset, safeUrl };
+// Export only verified files. Never overwrite a user's existing files; if either
+// write fails, remove only files created by this invocation.
+async function exportPair(directory, files) {
+  const path = require('node:path');
+  if (!Array.isArray(files) || files.length !== 2 || files.some(file =>
+    !file || typeof file.name !== 'string' || path.basename(file.name) !== file.name ||
+    !/^SmartMaktab-(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})-Web\.(?:zip|sig)$/.test(file.name) || !Buffer.isBuffer(file.bytes))) throw new Error('Invalid export');
+  if (!files[0].name.endsWith('-Web.zip') || files[1].name !== files[0].name.slice(0,-3)+'sig') throw new Error('Mismatched export');
+  const created = [];
+  try {
+    for (const file of files) {
+      const dest = path.join(directory, file.name);
+      const handle = await fsp.open(dest, 'wx', 0o600);
+      created.push(dest);
+      try { await handle.writeFile(file.bytes); await handle.sync(); } finally { await handle.close(); }
+    }
+  } catch (error) {
+    await Promise.all(created.map(dest => fsp.unlink(dest).catch(() => {})));
+    throw error;
+  }
+}
+module.exports = { selectAsset, downloadAsset, safeUrl, exportPair };

@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
-const {selectAsset,safeUrl}=require('../native/windows/release-download.cjs');
+const {selectAsset,safeUrl,exportPair}=require('../native/windows/release-download.cjs');
+import { mkdtemp, readFile, writeFile, readdir, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 const digest='sha256:'+'a'.repeat(64);
 function release(version, kinds=['exe','zip','sig']) {
  const tag=`windows-unsigned-v${version}`;
@@ -28,4 +31,54 @@ test('selects newest exact GitHub asset with bounded size and trusted digest met
 test('rejects unsafe redirects and URLs',()=>{
  assert.equal(safeUrl('https://release-assets.githubusercontent.com/example').hostname,'release-assets.githubusercontent.com');
  for(const url of ['http://github.com/file','https://evil.example/file','https://github.com.evil.example/file','https://user@github.com/file','https://github.com:444/file']) assert.throws(()=>safeUrl(url));
+});
+test('exports both files without overwriting or leaving an incomplete pair on failure',async()=>{
+ const dir=await mkdtemp(path.join(os.tmpdir(),'sm-export-test-'));
+ const zip='SmartMaktab-1.0.0-Web.zip', sig='SmartMaktab-1.0.0-Web.sig';
+ const files=[{name:zip,bytes:Buffer.from('zip')},{name:sig,bytes:Buffer.from('sig')}];
+ try {
+  await writeFile(path.join(dir,sig),'existing');
+  await assert.rejects(exportPair(dir,files));
+  assert.deepEqual(await readdir(dir),[sig]);
+  assert.equal(await readFile(path.join(dir,sig),'utf8'),'existing');
+  await rm(path.join(dir,sig));
+  await exportPair(dir,files);
+  assert.equal(await readFile(path.join(dir,zip),'utf8'),'zip');
+  assert.equal(await readFile(path.join(dir,sig),'utf8'),'sig');
+  await assert.rejects(exportPair(dir,files));
+  await assert.rejects(exportPair(dir,[{name:'../bad.zip',bytes:Buffer.from('x')},files[1]]));
+ } finally { await rm(dir,{recursive:true,force:true}); }
+});
+test('downloads verify size and checksum before replacing a destination',async t=>{
+ const https=require('node:https');
+ const {Readable}=require('node:stream');
+ const {EventEmitter}=require('node:events');
+ const crypto=require('node:crypto');
+ const {downloadAsset}=require('../native/windows/release-download.cjs');
+ const dir=await mkdtemp(path.join(os.tmpdir(),'sm-download-test-'));
+ const dest=path.join(dir,'setup.exe');
+ let body=Buffer.from('download');
+ t.mock.method(https,'get',(_url,_opts,callback)=>{
+  const req=new EventEmitter();
+  req.destroy=error=>req.emit('error',error);
+  process.nextTick(()=>{const res=Readable.from([body]);res.statusCode=200;res.headers={};callback(res);});
+  return req;
+ });
+ const asset={url:'https://github.com/example',size:body.length,sha256:crypto.createHash('sha256').update(body).digest('hex')};
+ try {
+  await writeFile(dest,'original');
+  body=Buffer.from('bad-data');
+  await assert.rejects(downloadAsset(asset,dest));
+  assert.equal(await readFile(dest,'utf8'),'original');
+  assert.deepEqual(await readdir(dir),['setup.exe']);
+  body=Buffer.from('download');
+  const progress=[];
+  await downloadAsset(asset,dest,(n,total)=>progress.push([n,total]));
+  assert.equal(await readFile(dest,'utf8'),'download');
+  assert.deepEqual(progress,[[8,8]]);
+  body=Buffer.from('too much data');
+  await assert.rejects(downloadAsset(asset,dest));
+  assert.equal(await readFile(dest,'utf8'),'download');
+  assert.deepEqual(await readdir(dir),['setup.exe']);
+ } finally { await rm(dir,{recursive:true,force:true}); }
 });
