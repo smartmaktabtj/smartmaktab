@@ -8,6 +8,10 @@ const { openOfflinePreview } = require('./offline-preview.cjs');
 const { packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey } = require('./offline-trust.cjs');
 const { createOfflinePairingController } = require('./offline-pairing.cjs');
 const { discoverMountedDriveRoots } = require('./offline-usb-discovery.cjs');
+const { selectAsset, downloadAsset, exportPair } = require('./release-download.cjs');
+const { stagePackage } = require('./offline-package-store.cjs');
+const { selectPackage } = require('./offline-package-selection.cjs');
+const os = require('node:os');
 
 const LIVE_HOST = 'smartmaktabtj.github.io';
 const LIVE_ORIGIN = `https://${LIVE_HOST}`;
@@ -170,6 +174,7 @@ function create() {
       const pairingState = await offlinePairing?.status().catch(() => ({ configured: false, selectedPackage: false }));
       const actions = [{ id: 'retry', title: 'Боз кӯшиш кардан' }];
       if (importAvailable) actions.push({ id: 'stage', title: 'Қабули бастаи ZIP ва имзо' });
+      if (pairingState?.configured) actions.push({ id: 'request', title: 'Сохтани дархости ин компютер' });
       if (pairingState?.configured) actions.push({ id: 'pair', title: 'Ворид кардани grant ва маълумот' });
       if (pairingState?.selectedPackage) actions.push({ id: 'open', title: 'Кушодани бастаи захирашуда' });
       actions.push({ id: 'close', title: 'Пӯшидан' });
@@ -187,7 +192,18 @@ function create() {
       if (action === 'stage') {
         const result = await offlineImport.run(win);
         if (result.status === 'preview') { win.close(); return; }
-        if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Бастаи имзошуда захира шуд. Ҳоло иҷозати шахсии офлайнро ворид кунед ё баъдтар кушоед.' : 'Баста дастрас ё дуруст нест.' });
+        if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Бастаи имзошуда захира шуд, аммо интихоб нашуд. Барои кушодани он баста ва имзоро аз нав интихоб кунед.' : 'Баста дастрас ё дуруст нест.' });
+        return showLoadError();
+      }
+      if (action === 'request') {
+        try {
+          const result = await offlinePairing.createRequest(win);
+          if (result.status === 'request_saved') await dialog.showMessageBox(win, {
+            type: 'info', message: 'Дархости компютер захира шуд.',
+            detail: `Файлро ба телефон гузаронед. Рамзи тасдиқ: ${result.confirmationCode}. Дархост то ${result.expiresAt} амал мекунад.`,
+          });
+          else if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'error', message: 'Дархости компютер сохта нашуд.' });
+        } catch { await dialog.showMessageBox(win, { type: 'error', message: 'Дархости компютер сохта нашуд.' }); }
         return showLoadError();
       }
       if (action === 'pair') {
@@ -369,6 +385,61 @@ function startDesktopApp() {
           };
         } catch {
           return { status: 'network', currentVersion: String(app.getVersion?.() || '1.0.0') };
+        }
+      });
+
+      let releaseDownloadBusy = false;
+      ipcMain.handle('sm:app:downloadRelease', async (event, kind) => {
+        if (!isOwnMainFrame(event) || !['exe','offline'].includes(kind)) return {status:'denied'};
+        if (releaseDownloadBusy) return {status:'busy'};
+        releaseDownloadBusy = true;
+        const win = BrowserWindow.fromWebContents(event.sender);
+        let tempDir = null;
+        const progress = (bytes,total) => {
+          if (!win || win.isDestroyed()) return;
+          const percent = Math.min(100,Math.floor(bytes*100/total));
+          win.setProgressBar(percent/100);
+          if (!event.sender.isDestroyed() && own(event.sender.getURL())) event.sender.send('sm:app:downloadProgress',{kind,percent});
+        };
+        try {
+          const releases = await fetchGithubReleasesJson();
+          if (kind === 'exe') {
+            const asset = selectAsset(releases,'exe');
+            if (!asset) return {status:'unavailable'};
+            const choice = await dialog.showSaveDialog(win,{title:'Захира кардани насбкунандаи Windows (бе имзо)',defaultPath:asset.name,filters:[{name:'Windows installer',extensions:['exe']}]});
+            if (choice.canceled || !choice.filePath) return {status:'cancelled'};
+            await downloadAsset(asset,choice.filePath,progress);
+            return {status:'saved',name:asset.name};
+          }
+          const zip = selectAsset(releases,'zip');
+          const sig = zip && selectAsset(releases.filter(r=>r.tag_name===zip.tag),'sig');
+          if (!zip || !sig || !offlinePublicKey) return {status:'unavailable'};
+          const consent = await dialog.showMessageBox(win,{type:'question',message:'Бастаи офлайн боргирӣ ва санҷида шавад?',detail:'Баста бе иҷозати шахсӣ кабинети офлайнро фаъол намекунад.',buttons:['Бекор кардан','Боргирӣ'],defaultId:0,cancelId:0});
+          if (consent.response !== 1) return {status:'cancelled'};
+          tempDir = await fsSync.promises.mkdtemp(path.join(os.tmpdir(),'smartmaktab-download-'));
+          const zipPath=path.join(tempDir,zip.name), sigPath=path.join(tempDir,sig.name), total=zip.size+sig.size;
+          await downloadAsset(zip,zipPath,(n)=>progress(n,total));
+          await downloadAsset(sig,sigPath,(n)=>progress(zip.size+n,total));
+          const [archive,signature] = await Promise.all([fsSync.promises.readFile(zipPath),fsSync.promises.readFile(sigPath)]);
+          await fsSync.promises.mkdir(offlineStoreRoot(),{recursive:true,mode:0o700});
+          const result = await stagePackage(offlineStoreRoot(),archive,signature,offlinePublicKey);
+          const activate = await dialog.showMessageBox(win,{type:'question',message:'Бастаи тасдиқшуда барои истифодаи ояндаи офлайн интихоб шавад?',detail:'Бе иҷозати шахсии амалкунанда кабинет дастрас намешавад.',buttons:['Ҳоло не','Интихоб кардан'],defaultId:0,cancelId:0});
+          if (activate.response === 1) await selectPackage(offlineStoreRoot(),result.sha256,offlinePublicKey);
+          const save = await dialog.showMessageBox(win,{type:'question',message:'Файлҳои ZIP ва SIG низ дар ҷузвдон захира шаванд?',detail:'Барои интиқол ба компютери дигар ҳар ду файл лозим аст. Файлҳои мавҷуда иваз карда намешаванд.',buttons:['Не','Интихоби ҷузвдон'],defaultId:0,cancelId:0});
+          let exported = false, exportFailed = false;
+          if (save.response === 1) {
+            const folder = await dialog.showOpenDialog(win,{title:'Ҷузвдон барои ZIP ва SIG',properties:['openDirectory','createDirectory']});
+            if (!folder.canceled && folder.filePaths.length === 1) {
+              try { await exportPair(folder.filePaths[0],[{name:zip.name,bytes:archive},{name:sig.name,bytes:signature}]); exported = true; }
+              catch { exportFailed = true; }
+            }
+          }
+          return {status:'staged',version:result.version,selected:activate.response===1,exported,exportFailed};
+        } catch { return {status:'failed'}; }
+        finally {
+          if (tempDir) await fsSync.promises.rm(tempDir,{recursive:true,force:true}).catch(()=>{});
+          if (win && !win.isDestroyed()) win.setProgressBar(-1);
+          releaseDownloadBusy = false;
         }
       });
 

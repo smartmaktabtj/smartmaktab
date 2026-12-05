@@ -645,7 +645,7 @@ export function setupCloudWorkspace(article, group, school) {
       const member=activeOrg();
       const positions=[member?.primary_position,...(Array.isArray(member?.extra_positions)?member.extra_positions:[])].filter(Boolean);
       return {accessToken:client.session?.access_token||'',organizationId:selectedOrgId,cabinetId,
-        memberAllowed:Boolean(member?.kind==='school'&&member.account_active===true&&member.verification_status==='verified'&&positions.includes(cabinetId)),
+        memberAllowed:Boolean(['school','education_authority'].includes(member?.kind)&&member.account_active===true&&member.verification_status==='verified'&&positions.includes(cabinetId)),
         issue:async({request,confirmationCode})=>{await flushOfflineOwnershipWrites();return issueOfflineGrantAndBundle({pairRequest:request,confirmationCode,accessToken:client.session?.access_token,
           organizationId:selectedOrgId,cabinetId,entries:persistentStore.entries?.()||[],config:getCloudConfig(persistentStore),grantPublicKey:OFFLINE_GRANT_PUBLIC_KEY});},
         nativeSave,saveFile:saveOfflineFile};
@@ -1721,7 +1721,7 @@ export function setupCloudWorkspace(article, group, school) {
     status.textContent = panelFocusMode === 'payment' ? '' : statusMessage;
     const pairMember=activeOrg();
     const pairPositions=[pairMember?.primary_position,...(Array.isArray(pairMember?.extra_positions)?pairMember.extra_positions:[])].filter(Boolean);
-    const canPair=Boolean(client.session?.access_token&&pairMember?.kind==='school'&&pairMember.account_active===true&&pairMember.verification_status==='verified'&&pairPositions.includes(cabinetId));
+    const canPair=Boolean(client.session?.access_token&&['school','education_authority'].includes(pairMember?.kind)&&pairMember.account_active===true&&pairMember.verification_status==='verified'&&pairPositions.includes(cabinetId));
     offlinePairingBox.hidden=!canPair;
     offlinePairingTitle.textContent=tg()?'Пайвасти офлайн барои ҳамин компютер':'Офлайн-доступ для этого компьютера';
     offlinePairingInfo.textContent=tg()?'Дар Windows дархост созед. Дар телефон файли дархостро интихоб кунед, рамзи нишоншуда дар компютерро муқоиса намоед, сипас grant ва бастаи рамзгузоришудаи маълумотро ҷудогона захира кунед. Парол ё токени абрӣ ба USB намегузарад.':'Создайте запрос в Windows. На телефоне выберите файл, сверьте код с показанным на компьютере и сохраните grant и зашифрованные данные отдельными файлами. Пароль и облачный токен через USB не передаются.';

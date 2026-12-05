@@ -223,6 +223,16 @@ function removeStoreItem(k){
 // Top-bar Update icon menu (Windows + Android + Web)
 const updMenu=$('startupUpdateMenu'),updDot=$('startupUpdateDot'),updStatusLine=$('updStatusLine');
 if(updMenu){
+ const downloadNotice=document.createElement('div');
+ downloadNotice.hidden=true;downloadNotice.setAttribute('role','status');
+ Object.assign(downloadNotice.style,{position:'fixed',right:'12px',bottom:'12px',zIndex:'9999',padding:'10px',background:'#e8f5ed',color:'#18372c',border:'1px solid #86ae98',borderRadius:'8px'});
+ document.body.append(downloadNotice);
+ globalThis.SmartMaktabWindows?.onDownloadProgress?.(({percent})=>{downloadNotice.hidden=false;downloadNotice.textContent=`Боргирӣ: ${percent}%`;});
+ async function downloadWindowsRelease(kind){
+  downloadNotice.hidden=false;downloadNotice.textContent='Омодагӣ ба боргирӣ...';
+  const result=await globalThis.SmartMaktabWindows.downloadRelease(kind).catch(()=>({status:'failed'}));
+  downloadNotice.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?(result.exportFailed?'Баста санҷида шуд, аммо файлҳо захира нашуданд. Ҷузвдони дигарро интихоб кунед.':result.exported?'Баста санҷида шуд; ZIP ва SIG низ захира шуданд.':result.selected?'Баста санҷида ва интихоб шуд.':'Баста санҷида ва захира шуд, вале интихоб нашуд.'):result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
+ }
  const menuBox=updMenu.querySelector(':scope > div');
  const positionMenu=()=>{
   if(!updMenu.open||!menuBox)return;
@@ -269,6 +279,7 @@ if(updMenu){
    globalThis.SmartMaktabAndroid.postMessage(JSON.stringify({action:'downloadWindows',lang}));
    return;
   }
+  if(globalThis.SmartMaktabWindows?.downloadRelease){await downloadWindowsRelease('exe');return;}
   const relUrl='https://github.com/smartmaktabtj/smartmaktab/releases/latest';
   if(globalThis.SmartMaktabWindows?.openAppDownload){
    await globalThis.SmartMaktabWindows.openAppDownload('https://github.com/smartmaktabtj/smartmaktab/releases').catch(()=>{});
@@ -277,6 +288,10 @@ if(updMenu){
   }
  });
 
+ if(globalThis.SmartMaktabWindows?.downloadRelease){
+  const offlinePcBtn=$('updOfflinePcDownloadBtn');
+  if(offlinePcBtn){offlinePcBtn.hidden=false;offlinePcBtn.addEventListener('click',()=>{updMenu.open=false;void downloadWindowsRelease('offline');});}
+ }
  if(globalThis.SmartMaktabWindows?.offlinePackageStatus){
   const importBtn=$('updOfflineImportBtn');
   void globalThis.SmartMaktabWindows.offlinePackageStatus().then(status=>{
@@ -293,7 +308,7 @@ if(updMenu){
      :result?.status==='preview_failed'
      ?'Баста захира шуд, аммо равзанаи озмоишӣ кушода нашуд.'
      :result?.status==='staged'
-     ?`Бастаи ${result.version} санҷида ва захира шуд. Оғози офлайн ҳоло омода нест.`
+     ?`Бастаи ${result.version} санҷида ва захира шуд, вале ҳоло интихоб нашудааст. Барои кушодан онро аз нав интихоб кунед.`
      :'Баста захира нашуд. Файл ва имзои онро санҷед.';
    }catch{updStatusLine.hidden=false;updStatusLine.textContent='Қабули баста ноком шуд.';}
    finally{importBtn.disabled=false;}

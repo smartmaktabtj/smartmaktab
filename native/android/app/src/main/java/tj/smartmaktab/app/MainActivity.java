@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
  private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37, SAVE_PHONE_ANSWER=38;
  private static final long MAX_TRANSFER_FILE=12L*1024L*1024L;
  private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9_-]{1,32}(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.smphone(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.json");
- private WebView view;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
+ private WebView view;private FrameLayout contentRoot;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
  private File windowsFile;private Thread windowsWorker;private TransferDialog windowsProgress;private WindowsRelease.CancelHandle windowsCancel;private boolean windowsBusy;
  private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;
@@ -311,7 +311,7 @@ public final class MainActivity extends Activity {
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   if(Build.VERSION.SDK_INT>=26)getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("smartmaktab_updates","SmartMaktab",NotificationManager.IMPORTANCE_DEFAULT));
   smartDb=new SmartMaktabDb(this);
-  FrameLayout holder=new FrameLayout(this);holder.setBackgroundColor(Color.rgb(16,40,33));view=new WebView(this);holder.addView(view,new FrameLayout.LayoutParams(-1,-1));setContentView(holder);
+  FrameLayout holder=new FrameLayout(this);contentRoot=holder;holder.setBackgroundColor(Color.rgb(16,40,33));view=new WebView(this);holder.addView(view,new FrameLayout.LayoutParams(-1,-1));setContentView(holder);
   holder.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets areas=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(areas.left,areas.top,areas.right,areas.bottom);}return insets;});
   WebSettings settings=view.getSettings();
   settings.setJavaScriptEnabled(true);
@@ -759,7 +759,9 @@ public final class MainActivity extends Activity {
   final TextView status;
   final ProgressBar bar;
   final TextView detail;
-  TransferDialog(String title,String initialMessage,Runnable onCancel){
+  final LinearLayout compactView;
+  TransferDialog(String title,String initialMessage,Runnable onCancel){this(title,initialMessage,onCancel,false);}
+  TransferDialog(String title,String initialMessage,Runnable onCancel,boolean compact){
    LinearLayout layout=new LinearLayout(MainActivity.this);
    layout.setOrientation(LinearLayout.VERTICAL);
    layout.setPadding(dp(22),dp(16),dp(22),dp(8));
@@ -781,16 +783,28 @@ public final class MainActivity extends Activity {
    detail.setTextColor(Color.rgb(74,99,88));
    detail.setText("");
    layout.addView(status);layout.addView(bar);layout.addView(detail);
-   dialog=new AlertDialog.Builder(MainActivity.this)
-    .setTitle(title)
-    .setView(layout)
-    .setCancelable(false)
-    .setNegativeButton("Бекор кардан",(d,w)->onCancel.run())
-    .show();
+   if(compact){
+    compactView=layout;
+    layout.setBackgroundColor(Color.rgb(245,250,247));
+    layout.setElevation(dp(8));
+    Button cancel=new Button(MainActivity.this);cancel.setText("Бекор кардан");
+    cancel.setOnClickListener(v->onCancel.run());layout.addView(cancel);
+    FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(dp(240),ViewGroup.LayoutParams.WRAP_CONTENT,Gravity.BOTTOM|Gravity.END);
+    params.setMargins(dp(8),dp(8),dp(8),dp(8));contentRoot.addView(layout,params);
+    dialog=null;
+   }else{
+    compactView=null;
+    dialog=new AlertDialog.Builder(MainActivity.this)
+     .setTitle(title)
+     .setView(layout)
+     .setCancelable(false)
+     .setNegativeButton("Бекор кардан",(d,w)->onCancel.run())
+     .show();
+   }
   }
   void setProgress(String msg,int percent,String detailText){
    runOnUiThread(()->{
-    if(isDestroyed()||isFinishing()||!dialog.isShowing())return;
+    if(isDestroyed()||isFinishing()||(dialog!=null&&!dialog.isShowing())||(compactView!=null&&compactView.getParent()==null))return;
     bar.setIndeterminate(false);
     bar.setProgress(Math.max(0,Math.min(100,percent)));
     if(msg!=null)status.setText(msg);
@@ -798,7 +812,8 @@ public final class MainActivity extends Activity {
    });
   }
   void dismiss(){
-   if(dialog.isShowing())dialog.dismiss();
+   if(dialog!=null&&dialog.isShowing())dialog.dismiss();
+   if(compactView!=null&&compactView.getParent() instanceof ViewGroup)((ViewGroup)compactView.getParent()).removeView(compactView);
   }
  }
 
@@ -905,7 +920,7 @@ public final class MainActivity extends Activity {
  }
  private void downloadOffline(){
   final WindowsRelease.CancelHandle cancel=new WindowsRelease.CancelHandle();offlineCancel=cancel;
-  final TransferDialog dlg=new TransferDialog("Бастаи навсозӣ барои Windows","Ҷустуҷӯи баста дар GitHub...",()->{cancel.cancel();if(offlineWorker!=null)offlineWorker.interrupt();});
+  final TransferDialog dlg=new TransferDialog("Бастаи навсозӣ барои Windows","Ҷустуҷӯи баста дар GitHub...",()->{cancel.cancel();if(offlineWorker!=null)offlineWorker.interrupt();},true);
   offlineProgress=dlg;
   offlineWorker=new Thread(()->{
    OfflineWebRelease release=null;OfflineWebRelease.DownloadedFiles files=null;int outcome=0;
@@ -918,7 +933,7 @@ public final class MainActivity extends Activity {
      final long[] throttle={0,-1};
      files=release.fetchToCache(getCacheDir(),(bytes,total)->{
       int pct=(int)Math.min(100L,bytes*100L/total);long now=SystemClock.uptimeMillis();
-      if(pct!=throttle[1]||now-throttle[0]>=120L){throttle[0]=now;throttle[1]=pct;dlg.setProgress("Боргирӣ ва санҷиши файлҳо...",pct,formatBytes(bytes)+" / "+formatBytes(total));}
+      if(pct!=throttle[1]||now-throttle[0]>=120L){throttle[0]=now;throttle[1]=pct;dlg.setProgress("Боргирӣ ва санҷиши файлҳо...",pct,pct+"% · "+formatBytes(bytes)+" / "+formatBytes(total));}
      },cancel);
     }
    }catch(Exception error){outcome=cancel.isCancelled()?3:2;}

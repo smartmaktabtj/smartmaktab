@@ -20,7 +20,7 @@ Read-only verification against production Supabase project `waorfkkavzzpbrsvjjln
   6. `supabase/migrations/20261210000400_guard_document_deletion.sql` (`sync_local_document_delete_checked`)
   7. `supabase/migrations/20261211000100_local_document_conflict_titles_and_compat.sql` (`conflict_title`, server-confirmed `title` receipts, 9-arg `sync_local_document_resolve_checked` with `p_device_title default null`, decoupled `_checked` RPCs, and `smartmaktab_private.set_legacy_local_document_rpcs(boolean)` sunset toggle)
 - **Deliberately NOT applied**: historical `snapshot_author_from_server` remains excluded in accordance with repo migration history.
-- **Edge Function and secrets**: production metadata shows both `OFFLINE_GRANT_SIGNING_*` secret names are present; their correctness has not been verified. `offline-pair` is not deployed. The repository's `supabase/config.toml` currently specifies `verify_jwt = true`; the function also verifies the bearer token internally with `auth.getUser(jwt)`. Gateway behavior and deployment method must be validated before deployment; do not assume this document overrides the repository configuration.
+- **Edge Function and secrets**: production metadata confirmed `offline-pair` ACTIVE, version 1, with `verify_jwt = true`, and both `OFFLINE_GRANT_SIGNING_*` secret names present. An actual authenticated issuance has not yet been verified. The function also verifies the bearer token internally with `auth.getUser(jwt)`; do not change gateway verification without a separate security review.
 
 ---
 
@@ -88,6 +88,8 @@ select smartmaktab_private.set_legacy_local_document_rpcs(true);
 
 ## 4. Physical Device Acceptance Checklist
 
+Current limitations before acceptance: the Android ZIP/SIG download continues while the Activity remains alive (including while the app is merely backgrounded), but it is cancelled when the Activity is destroyed; it is not a persistent foreground-service download. Windows scans mounted drives when the user starts an import; it does not automatically prompt merely because a USB device was inserted, and MTP requires the manual picker. A Windows profile with an already selected signed package rejects a different package with the same version, including a rebuilt `1.0.0`; never delete the profile or its data as a workaround. A separately planned version/upgrade strategy is needed for such profiles. Device and real authenticated production tests remain outstanding.
+
  Automated CI (`npm test`, PGlite SQL tests, JVM `PcPhoneTransferTest`, and Playwright browser tests) verifies cryptographic envelopes, SQL guards, cache staging, and UI flows, **but cannot substitute for physical hardware testing** of Android WebView asset interception, USB OTG / MTP file transfer, Windows DPAPI (`safeStorage`), and real OS network transitions. Execute every check below on real hardware before signing off a production release:
 
 ### A. Standalone Offline Android APK (`MainActivity.java` + `assets/web`)
@@ -102,8 +104,8 @@ select smartmaktab_private.set_legacy_local_document_rpcs(true);
 ### B. Offline Windows PC Provisioning via Phone + USB (`SmartMaktab-X.Y.Z-Web.zip` + `.grant.json` + `.smdat`)
 - [ ] **B1. Pairing request on offline PC**: On an offline Windows PC (test Windows 10/11 x64 and Windows 7/8.1 x86/ia32 if targeted), click **Create Pairing Request**, save `SmartMaktab-<requestId>.pair.json` to USB, and keep the 8-character human confirmation code visible on the PC screen.
 - [ ] **B2. Phone verification & grant generation**: Connect USB to the online Android phone (or copy via cable), open `SmartMaktab-<requestId>.pair.json` in SmartMaktab, verify the 8-character PC code matches, confirm issuance via `offline-pair`, and save `.grant.json` + `.smdat` (plus `SmartMaktab-<ver>-Web.zip` + `.sig` downloaded from GitHub release) onto the USB stick.
-- [ ] **B3. Windows USB consent offer & manual fallback**: Insert the USB stick into the offline Windows PC:
-  - Verify Windows detects `SmartMaktab-<ver>-Web.zip` + `.sig` and prompts for explicit user consent before staging; test both **Accept from USB** and **Manual file picker** (for MTP cable connections without a drive letter).
+- [ ] **B3. Windows USB consent offer & manual fallback**: Insert the USB stick into the offline Windows PC and start package import:
+  - Verify the import flow detects `SmartMaktab-<ver>-Web.zip` + `.sig` on mounted drives and prompts for explicit user consent before staging; test both **Accept from USB** and **Manual file picker** (for MTP cable connections without a drive letter). Mere insertion does not currently trigger a prompt.
   - Import `.grant.json` + `.smdat`; verify offline cabinet window opens with user's `v2` scoped records, local documents (>2 MB tested), and `.docx` export working offline.
 - [ ] **B4. Expiry & clock-rollback fail-closed check**: Roll the Windows system clock backward by >10 minutes (verify offline launch fails closed), restore real time, and verify access stops strictly at `subscription_expires_at` (zero grace period for personal subscriptions).
 

@@ -91,6 +91,7 @@ export function setupUnifiedUpdateMenu(anchor){
  const menu=document.createElement('div');
  const appUpdate=document.createElement('button');
  const downloadWin=document.createElement('button');
+ const downloadOffline=document.createElement('button');
  const status=document.createElement('p');
  status.className='small';
  status.hidden=true;
@@ -101,7 +102,27 @@ export function setupUnifiedUpdateMenu(anchor){
  downloadWin.type='button';
  downloadWin.className='button alt';
  downloadWin.innerHTML=`${smIcon('download',15)}<span>Боргирӣ барои Windows (.exe)</span>`;
- menu.append(appUpdate,downloadWin,status);
+ downloadOffline.type='button';
+ downloadOffline.className='button alt';
+ downloadOffline.innerHTML=`${smIcon('download',15)}<span>Бастаи навсозӣ барои компютер</span>`;
+ downloadOffline.hidden=!bridge&&!win?.downloadRelease;
+ menu.append(appUpdate,downloadWin,downloadOffline,status);
+ const progress=document.createElement('div');
+ progress.hidden=true;
+ progress.setAttribute('role','status');
+ Object.assign(progress.style,{position:'fixed',right:'12px',bottom:'12px',zIndex:'9999',padding:'10px',background:'#e8f5ed',color:'#18372c',border:'1px solid #86ae98',borderRadius:'8px'});
+ document.body.append(progress);
+ win?.onDownloadProgress?.(({percent})=>{progress.hidden=false;progress.textContent=`Боргирӣ: ${percent}%`;});
+ async function windowsDownload(kind){
+  progress.hidden=false;progress.textContent='Омодагӣ ба боргирӣ...';
+  const result=await win.downloadRelease(kind).catch(()=>({status:'failed'}));
+  progress.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?(result.exportFailed?'Баста санҷида шуд, аммо файлҳо захира нашуданд. Ҷузвдони дигарро интихоб кунед.':result.exported?'Баста санҷида шуд; ZIP ва SIG низ захира шуданд.':result.selected?'Баста санҷида ва интихоб шуд.':'Баста санҷида ва захира шуд, вале интихоб нашуд.'):result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
+ }
+ downloadOffline.addEventListener('click',()=>{
+  details.open=false;
+  if(bridge)void send({action:'downloadOfflineWindows',lang:'tg'}).catch(()=>{});
+  else if(win?.downloadRelease)void windowsDownload('offline');
+ });
  details.append(summary,menu);
  if(anchor.classList?.contains('actions'))anchor.append(details);
  else anchor.before(details);
@@ -112,7 +133,8 @@ export function setupUnifiedUpdateMenu(anchor){
   if(win?.checkAppRelease){
    const res=await win.checkAppRelease().catch(()=>({status:'network'}));
    if(res?.status==='available'&&res.downloadUrl){
-    await win.openAppDownload(res.downloadUrl).catch(()=>{});
+    if(win.downloadRelease) await windowsDownload('exe');
+    else await win.openAppDownload(res.downloadUrl).catch(()=>{});
     return;
    }
    status.hidden=false;
@@ -135,6 +157,7 @@ export function setupUnifiedUpdateMenu(anchor){
  downloadWin.addEventListener('click',()=>{
   details.open=false;
   if(bridge){void send({action:'downloadWindows',lang:'tg'}).catch(()=>{});return;}
+  if(win?.downloadRelease){void windowsDownload('exe');return;}
   const url='https://github.com/smartmaktabtj/smartmaktab/releases/latest';
   if(win?.openAppDownload)void win.openAppDownload('https://github.com/smartmaktabtj/smartmaktab/releases').catch(()=>{});
   else window.open(url,'_blank','noopener');
