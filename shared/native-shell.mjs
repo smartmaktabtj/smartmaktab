@@ -105,11 +105,23 @@ export function setupUnifiedUpdateMenu(anchor){
  downloadOffline.type='button';
  downloadOffline.className='button alt';
  downloadOffline.innerHTML=`${smIcon('download',15)}<span>Бастаи навсозӣ барои компютер</span>`;
- downloadOffline.hidden=!bridge;
+ downloadOffline.hidden=!bridge&&!win?.downloadRelease;
  menu.append(appUpdate,downloadWin,downloadOffline,status);
+ const progress=document.createElement('div');
+ progress.hidden=true;
+ progress.setAttribute('role','status');
+ Object.assign(progress.style,{position:'fixed',right:'12px',bottom:'12px',zIndex:'9999',padding:'10px',background:'#e8f5ed',color:'#18372c',border:'1px solid #86ae98',borderRadius:'8px'});
+ document.body.append(progress);
+ win?.onDownloadProgress?.(({percent})=>{progress.hidden=false;progress.textContent=`Боргирӣ: ${percent}%`;});
+ async function windowsDownload(kind){
+  progress.hidden=false;progress.textContent='Омодагӣ ба боргирӣ...';
+  const result=await win.downloadRelease(kind).catch(()=>({status:'failed'}));
+  progress.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?'Бастаи офлайн санҷида ва захира шуд.':result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
+ }
  downloadOffline.addEventListener('click',()=>{
   details.open=false;
-  void send({action:'downloadOfflineWindows',lang:'tg'}).catch(()=>{});
+  if(bridge)void send({action:'downloadOfflineWindows',lang:'tg'}).catch(()=>{});
+  else if(win?.downloadRelease)void windowsDownload('offline');
  });
  details.append(summary,menu);
  if(anchor.classList?.contains('actions'))anchor.append(details);
@@ -144,6 +156,7 @@ export function setupUnifiedUpdateMenu(anchor){
  downloadWin.addEventListener('click',()=>{
   details.open=false;
   if(bridge){void send({action:'downloadWindows',lang:'tg'}).catch(()=>{});return;}
+  if(win?.downloadRelease){void windowsDownload('exe');return;}
   const url='https://github.com/smartmaktabtj/smartmaktab/releases/latest';
   if(win?.openAppDownload)void win.openAppDownload('https://github.com/smartmaktabtj/smartmaktab/releases').catch(()=>{});
   else window.open(url,'_blank','noopener');

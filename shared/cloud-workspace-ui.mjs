@@ -645,7 +645,7 @@ export function setupCloudWorkspace(article, group, school) {
       const member=activeOrg();
       const positions=[member?.primary_position,...(Array.isArray(member?.extra_positions)?member.extra_positions:[])].filter(Boolean);
       return {accessToken:client.session?.access_token||'',organizationId:selectedOrgId,cabinetId,
-        memberAllowed:Boolean(member?.kind==='school'&&member.account_active===true&&member.verification_status==='verified'&&positions.includes(cabinetId)),
+        memberAllowed:Boolean(['school','education_authority'].includes(member?.kind)&&member.account_active===true&&member.verification_status==='verified'&&positions.includes(cabinetId)),
         issue:async({request,confirmationCode})=>{await flushOfflineOwnershipWrites();return issueOfflineGrantAndBundle({pairRequest:request,confirmationCode,accessToken:client.session?.access_token,
           organizationId:selectedOrgId,cabinetId,entries:persistentStore.entries?.()||[],config:getCloudConfig(persistentStore),grantPublicKey:OFFLINE_GRANT_PUBLIC_KEY});},
         nativeSave,saveFile:saveOfflineFile};

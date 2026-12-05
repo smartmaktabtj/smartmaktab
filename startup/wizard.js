@@ -223,6 +223,16 @@ function removeStoreItem(k){
 // Top-bar Update icon menu (Windows + Android + Web)
 const updMenu=$('startupUpdateMenu'),updDot=$('startupUpdateDot'),updStatusLine=$('updStatusLine');
 if(updMenu){
+ const downloadNotice=document.createElement('div');
+ downloadNotice.hidden=true;downloadNotice.setAttribute('role','status');
+ Object.assign(downloadNotice.style,{position:'fixed',right:'12px',bottom:'12px',zIndex:'9999',padding:'10px',background:'#e8f5ed',color:'#18372c',border:'1px solid #86ae98',borderRadius:'8px'});
+ document.body.append(downloadNotice);
+ globalThis.SmartMaktabWindows?.onDownloadProgress?.(({percent})=>{downloadNotice.hidden=false;downloadNotice.textContent=`Боргирӣ: ${percent}%`;});
+ async function downloadWindowsRelease(kind){
+  downloadNotice.hidden=false;downloadNotice.textContent='Омодагӣ ба боргирӣ...';
+  const result=await globalThis.SmartMaktabWindows.downloadRelease(kind).catch(()=>({status:'failed'}));
+  downloadNotice.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?'Бастаи офлайн санҷида ва захира шуд.':result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
+ }
  const menuBox=updMenu.querySelector(':scope > div');
  const positionMenu=()=>{
   if(!updMenu.open||!menuBox)return;
@@ -269,6 +279,7 @@ if(updMenu){
    globalThis.SmartMaktabAndroid.postMessage(JSON.stringify({action:'downloadWindows',lang}));
    return;
   }
+  if(globalThis.SmartMaktabWindows?.downloadRelease){await downloadWindowsRelease('exe');return;}
   const relUrl='https://github.com/smartmaktabtj/smartmaktab/releases/latest';
   if(globalThis.SmartMaktabWindows?.openAppDownload){
    await globalThis.SmartMaktabWindows.openAppDownload('https://github.com/smartmaktabtj/smartmaktab/releases').catch(()=>{});
@@ -277,6 +288,10 @@ if(updMenu){
   }
  });
 
+ if(globalThis.SmartMaktabWindows?.downloadRelease){
+  const offlinePcBtn=$('updOfflinePcDownloadBtn');
+  if(offlinePcBtn){offlinePcBtn.hidden=false;offlinePcBtn.addEventListener('click',()=>{updMenu.open=false;void downloadWindowsRelease('offline');});}
+ }
  if(globalThis.SmartMaktabWindows?.offlinePackageStatus){
   const importBtn=$('updOfflineImportBtn');
   void globalThis.SmartMaktabWindows.offlinePackageStatus().then(status=>{
