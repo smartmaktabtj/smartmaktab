@@ -14,7 +14,7 @@ import javax.net.ssl.HttpsURLConnection;
 /** Read only the Windows distribution channel of the repository used to build this APK. */
 final class WindowsRelease {
  static final Pattern REPOSITORY=Pattern.compile("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}");
- private static final Pattern TAG=Pattern.compile("windows-unsigned-v((0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8}))");
+ private static final Pattern TAG=Pattern.compile("windows-unsigned-v((0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8}))");
  private static final long MAX_SIZE=400L*1024*1024;
  final String version,name,exe,checksums; final long size;
 
