@@ -32,7 +32,7 @@ begin
     'public.sync_local_document_resolve(uuid,text,text)'::regprocedure,
     'public.sync_local_document_delete(uuid,integer)'::regprocedure
   ] loop
-    definition := pg_get_functiondef(fn);
+    definition := replace(pg_get_functiondef(fn), chr(13), ''); -- SQL Editor may preserve CRLF in function bodies.
     if position(original in definition) = 0 or position('can_sync_local_documents' in definition) > 0 then
       raise exception 'unexpected document sync function definition: %', fn;
     end if;
