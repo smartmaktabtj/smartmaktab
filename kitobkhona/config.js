@@ -221,14 +221,19 @@
         }
         var etag = existingResp.headers.get('etag') || meta.etag || '';
         var lastMod = existingResp.headers.get('last-modified') || meta.lastModified || '';
+        var sameOrigin = false;
+        try {
+          sameOrigin = !window.location || !window.location.origin ||
+            (window.location.origin !== 'null' && new URL(key, window.location.href).origin === window.location.origin);
+        } catch (e) {}
         var reqHeaders = {};
-        if (etag) reqHeaders['If-None-Match'] = etag;
-        if (lastMod) reqHeaders['If-Modified-Since'] = lastMod;
-        var response = await fetch(key, {
-          cache: 'no-store',
-          headers: reqHeaders,
-          signal: opts.signal
-        });
+        if (sameOrigin) {
+          if (etag) reqHeaders['If-None-Match'] = etag;
+          if (lastMod) reqHeaders['If-Modified-Since'] = lastMod;
+        }
+        var fetchOpts = { cache: 'no-store', signal: opts.signal };
+        if (Object.keys(reqHeaders).length > 0) fetchOpts.headers = reqHeaders;
+        var response = await fetch(key, fetchOpts);
         if (response.status === 304) {
           try {
             var nextMap = JSON.parse(localStorage.getItem('kk_cached_books') || '{}') || {};

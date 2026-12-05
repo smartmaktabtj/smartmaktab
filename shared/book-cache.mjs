@@ -246,16 +246,28 @@ export async function saveBookOffline(
   return meta[book.id];
 }
 
+function isSameOriginBookUrl(targetUrl) {
+  try {
+    const locOrigin = globalThis.location?.origin;
+    if (!locOrigin || locOrigin === 'null') return false;
+    return new URL(targetUrl, globalThis.location?.href || locOrigin).origin === locOrigin;
+  } catch {
+    return false;
+  }
+}
+
 export async function updateCachedBookOnline(
   bookOrUrl,
-  {
-    fetcher = globalThis.fetch,
-    cachesApi = safeDefaultCaches(),
-    storage = safeDefaultStorage(),
-    signal = undefined,
-    onProgress = () => {},
-  } = {},
+  options = {},
 ) {
+  const hasCustomFetcher = typeof options?.fetcher === 'function';
+  const fetcher = hasCustomFetcher
+    ? options.fetcher
+    : (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
+  const cachesApi = options?.cachesApi !== undefined ? options.cachesApi : safeDefaultCaches();
+  const storage = options?.storage !== undefined ? options.storage : safeDefaultStorage();
+  const signal = options?.signal;
+  const onProgress = options?.onProgress || (() => {});
   const book = normalizeBookRef(bookOrUrl);
   if (!book.id || !book.url) return { ok: false, updated: false, status: 'invalid_book', reason: 'missing_url' };
   if (typeof fetcher !== 'function') return { ok: false, updated: false, status: 'kept_existing', reason: 'no_fetcher' };
@@ -291,8 +303,11 @@ export async function updateCachedBookOnline(
     }
 
     const conditionalHeaders = {};
-    if (existing?.etag) conditionalHeaders['If-None-Match'] = existing.etag;
-    if (existing?.lastModified) conditionalHeaders['If-Modified-Since'] = existing.lastModified;
+    const allowConditional = hasCustomFetcher || !globalThis.location?.origin || isSameOriginBookUrl(book.url);
+    if (allowConditional) {
+      if (existing?.etag) conditionalHeaders['If-None-Match'] = existing.etag;
+      if (existing?.lastModified) conditionalHeaders['If-Modified-Since'] = existing.lastModified;
+    }
 
     const recordCheckedOnly = (etagVal, lastModVal) => {
       const nowIso = new Date().toISOString();
@@ -339,7 +354,7 @@ export async function updateCachedBookOnline(
         const probeCloneFetcher = async () => probe;
         downloaded = await fetchBookFile(book, { signal, onProgress, fetcher: probeCloneFetcher });
       } else {
-        downloaded = await fetchBookFile(book, { signal, onProgress, fetcher });
+        downloaded = await fetchBookFile(book, { signal, onProgress, fetcher, cache: 'no-store' });
       }
 
       const bytes = new Uint8Array(await downloaded.arrayBuffer());

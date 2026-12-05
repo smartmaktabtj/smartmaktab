@@ -14,8 +14,10 @@ export function verifyCompletePdfBytes(bytes,{expectedLength=null,contentType=''
  if(!tailText.includes('%%EOF'))return {ok:false,reason:'incomplete_pdf'};
  return {ok:true,sizeBytes:data.byteLength};
 }
-export async function fetchBookFile(book,{signal,onProgress=()=>{},fetcher=fetch,headers=undefined}={}){
- const response=await fetcher(book.url,{signal,credentials:'omit',referrerPolicy:'no-referrer',...(headers?{headers}:{})});
+const safeDefaultFetch=()=>typeof globalThis.fetch==='function'?globalThis.fetch.bind(globalThis):null;
+export async function fetchBookFile(book,{signal,onProgress=()=>{},fetcher=safeDefaultFetch(),headers=undefined,cache=undefined}={}){
+ if(typeof fetcher!=='function')throw new Error('download_failed');
+ const response=await fetcher(book.url,{signal,credentials:'omit',referrerPolicy:'no-referrer',...(cache?{cache}:{}),...(headers?{headers}:{})});
  if(!response.ok||!response.body)throw new Error('download_failed');
  const contentType=response.headers?.get?.('Content-Type')||'';
  if(/text\/html|application\/json/i.test(contentType)){await response.body.cancel().catch(()=>{});throw new Error('not_pdf');}

@@ -1552,8 +1552,11 @@ async function revalidateCachedBook(value,opts={}){
       let prevSha=existingResp.headers.get('x-kitob-sha256')||existingResp.headers.get('x-smartmaktab-sha256')||meta.sha256||'';
       if(!prevSha){try{prevSha=await sha256Blob(await existingResp.clone().blob());}catch(e){}}
       const etag=existingResp.headers.get('etag')||meta.etag||'',lastMod=existingResp.headers.get('last-modified')||meta.lastModified||'';
-      const reqHeaders={};if(etag)reqHeaders['If-None-Match']=etag;if(lastMod)reqHeaders['If-Modified-Since']=lastMod;
-      const response=await fetch(key,{cache:'no-store',headers:reqHeaders,signal:opts.signal});
+      let sameOrigin=false;
+      try{sameOrigin=!window.location||!window.location.origin||(window.location.origin!=='null'&&new URL(key,window.location.href).origin===window.location.origin);}catch(e){}
+      const reqHeaders={};if(sameOrigin){if(etag)reqHeaders['If-None-Match']=etag;if(lastMod)reqHeaders['If-Modified-Since']=lastMod;}
+      const fetchOpts={cache:'no-store',signal:opts.signal};if(Object.keys(reqHeaders).length>0)fetchOpts.headers=reqHeaders;
+      const response=await fetch(key,fetchOpts);
       if(response.status===304)return {ok:true,updated:false,status:'not_modified'};
       if(!response.ok)return {ok:false,updated:false,status:'kept_existing'};
       const ct=response.headers.get('content-type')||'application/pdf',total=Number(response.headers.get('content-length')||0);

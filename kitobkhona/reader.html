@@ -583,8 +583,11 @@
     return null;
   }
 
+  let openedFromCacheUrl = '';
+
   async function loadPdfFast() {
     setLoadProgress(0);
+    openedFromCacheUrl = '';
     // v99: гонка ВСЕХ зеркал (jsdelivr×3 + raw) с мгновенным старом —
     // победил тот, кто первым отдал первый кусок файла.
     const buf = await fetchBookAnyCandidate();
@@ -617,6 +620,9 @@
       const qPage = parseInt(qs.get('page'), 10); // v159: «Ба саҳифа» аз ёддоштҳо ва бозгашт аз Алия
       page = qPage > 0 ? Math.min(qPage, pages) : (pr ? Math.min(pr.page, pages) : 1);
       await renderPage(page);
+      if (openedFromCacheUrl && typeof window.revalidateCachedBook === 'function' && navigator.onLine !== false) {
+        void window.revalidateCachedBook(openedFromCacheUrl).catch(function () {});
+      }
     } catch(e) {
       console.error('[Reader] Error:', e);
       $('currentSlot').innerHTML = '<div class="error">Хатогӣ ҳангоми кушодани PDF<br>' + String(e.message || e) + '</div>';
@@ -1360,9 +1366,7 @@
       try {
         const hit = await getCachedBookResponse(cu);
         if (hit) {
-          if (typeof window.revalidateCachedBook === 'function' && navigator.onLine !== false) {
-            void window.revalidateCachedBook(cu).catch(function () {});
-          }
+          openedFromCacheUrl = cu;
           setLoadProgress(100);
           return await hit.clone().arrayBuffer();
         }
