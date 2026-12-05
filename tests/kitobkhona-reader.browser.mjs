@@ -144,13 +144,13 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
    const body=mode==='v1'?v1:(mode==='v2'?v2:corrupt);
    await route.fulfill({status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(body.length),'Access-Control-Allow-Origin':'*','ETag':`"${mode}"`},body});
   });
-  await p.route('https://cdn.jsdelivr.net/gh/sharipovip/books**',route=>route.abort('failed'));
+  await p.route('https://*.jsdelivr.net/gh/sharipovip/books**',route=>route.abort('failed'));
 
   // --- Path A: Cabinet PDF reader (`shared/pdf-reader.mjs`) ---
   await p.addInitScript(()=>sessionStorage.setItem('smartmaktab.demo.teacher.v1.demo-a',JSON.stringify({language:'tg',teaching:[{classCode:'1А',subject:'mathematics'}]})));
   await p.goto(`${base}/cabinets/school/teacher.html?school=demo-a&lang=tg`);
   await homeView(p);await p.locator('[data-teacher-library]').click();
-  await p.locator('#teacherBooks [data-book-read]').first().click();
+  await p.locator('#teacherBooks [data-reader-launch]').first().click();
   const reader=p.locator('.pdf-reader[open]');
   await reader.locator('output').getByText('1 / 1').waitFor();
   // Wait briefly for saveBookOffline to finish writing CacheStorage
@@ -161,7 +161,7 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   mode='offline';
   await p.reload();
   await homeView(p);await p.locator('[data-teacher-library]').click();
-  await p.locator('#teacherBooks [data-book-read]').first().click();
+  await p.locator('#teacherBooks [data-reader-launch]').first().click();
   await reader.locator('output').getByText('1 / 1').waitFor();
   await p.keyboard.press('Escape');
 
@@ -169,7 +169,7 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   mode='corrupt';
   await p.reload();
   await homeView(p);await p.locator('[data-teacher-library]').click();
-  await p.locator('#teacherBooks [data-book-read]').first().click();
+  await p.locator('#teacherBooks [data-reader-launch]').first().click();
   await reader.locator('output').getByText('1 / 1').waitFor();
   await p.waitForTimeout(400);
   assert.equal(await reader.locator('output').innerText(),'1 / 1','corrupt update never breaks open or cached book');
@@ -179,7 +179,7 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   mode='v2';
   await p.reload();
   await homeView(p);await p.locator('[data-teacher-library]').click();
-  await p.locator('#teacherBooks [data-book-read]').first().click();
+  await p.locator('#teacherBooks [data-reader-launch]').first().click();
   await reader.locator('output').getByText('1 / 2').waitFor({timeout:8000});
   await p.keyboard.press('Escape');
 
@@ -188,6 +188,7 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   mode='v1';
   await p.goto(`${base}/kitobkhona/reader.html?url=${encodeURIComponent(kkBook)}&name=Санҷиш`);
   await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===1);
+  await p.waitForFunction(async u=>Boolean(await window.getCachedBookResponse(u)),kkBook);
 
   // Offline open in Kitobkhona reader works from cache
   mode='offline';
