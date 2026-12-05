@@ -25,13 +25,13 @@ function preamble() {
   return eval(source.slice(start, source.indexOf('`;', start) + 2).trim());
 }
 
-async function boot() {
+async function boot({ crlf = false } = {}) {
   const db = new PGlite();
   await db.exec(preamble());
   for (const file of readdirSync(MIGRATIONS_DIR).filter(f => f.endsWith('.sql')).sort()) {
     const sql = readFileSync(path.join(MIGRATIONS_DIR, file), 'utf8')
       .replace(/^create extension if not exists pgcrypto.*$/gim, '-- pgcrypto skipped in pglite');
-    await db.exec(sql);
+    await db.exec(crlf && /^(20261201120000|20261209000100|20261210000100|20261210000200|20261210000300|20261210000400|20261211000100)/.test(file) ? sql.replace(/\n/g, '\r\n') : sql);
   }
   return db;
 }
@@ -486,3 +486,18 @@ test('conflict_title preserves device title across conflicts and legacy RPC suns
   }
 });
 
+
+
+test('sync migrations apply when SQL editor preserves Windows CRLF line endings', async () => {
+  const db=await boot({crlf:true});
+  try {
+    const {orgA}=await fixture(db);
+    const first='<p>first</p>',second='<p>other</p>';
+    const doc=await push(db,5,['crlf-guard',orgA,'school-teacher','Title',first,hash(first),0,'crlf-create']);
+    assert.equal((await push(db,5,['crlf-guard',orgA,'school-teacher','Title',second,hash(second),0,'crlf-conflict'])).status,'conflict');
+    await assert.rejects(push(db,5,['crlf-guard',orgA,'school-teacher','Title','<p>third</p>',hash('<p>third</p>'),1,'crlf-third']),/document_conflict_pending/);
+    await db.query("update public.school_memberships set subscription_expires_at=now()-interval '1 second' where user_id=$1 and organization_id=$2",[uid(5),orgA]);
+    await assert.rejects(resolve(db,5,doc.document_id,'device'),{code:'42501'});
+    await assert.rejects(remove(db,5,doc.document_id,1),{code:'42501'});
+  } finally { await db.close(); }
+});

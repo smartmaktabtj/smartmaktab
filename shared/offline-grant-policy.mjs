@@ -5,7 +5,7 @@ function deny(code){throw new OfflineGrantPolicyError(code);}
 export function assertOfflineMemberScope({userId,context,organizationId,cabinetId}){
  if(!userId||!context||context.user_id!==userId||context.is_super_admin===true||context.is_admin_manager===true)deny('school_account_required');
  const membership=Array.isArray(context.memberships)?context.memberships.find(m=>m?.organization_id===organizationId):null;
- if(!membership||membership.kind!=='school'||membership.account_active!==true||membership.verification_status!=='verified')deny('verified_school_membership_required');
+ if(!membership||!['school','education_authority'].includes(membership.kind)||membership.account_active!==true||membership.verification_status!=='verified')deny('verified_school_membership_required');
  const positions=[membership.primary_position,...(Array.isArray(membership.extra_positions)?membership.extra_positions:[])].filter(x=>typeof x==='string');
  if(!membership.primary_position||!positions.includes(cabinetId))deny('position_not_allowed');
  return membership;

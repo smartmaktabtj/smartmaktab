@@ -9,7 +9,9 @@ This document specifies the exact production rollout sequence, cryptographic key
 Read-only verification against production Supabase project `waorfkkavzzpbrsvjjln` (`ACTIVE_HEALTHY`, PostgreSQL `17.12.0.000`) confirmed:
 
 - **Applied in production today**: 36 migrations through `20261201115821` (`public.get_license_status`, `smartmaktab_private.user_document_quota`, `public.school_memberships` subscription columns, `public.user_profiles`).
-- **Pending offline migrations (to apply in strict timestamp order)**:
+- **Offline migrations applied through SQL Editor**: the user ran the combined v2 SQL successfully. Production read-only checks confirmed both document tables, the private pairing replay table and sync configuration, the checked delete and resolve RPCs, and RLS on the three checked tables. These checks are not a complete verification of every migration statement.
+- **Migration history caveat**: SQL Editor did not add the seven version records to `supabase_migrations.schema_migrations`. Do not blindly run `supabase db push` or rerun these migrations. Reconcile the ledger with the actual schema using an approved migration-history procedure before any future automated deployment; the production ledger also differs from the repository's historical migration list.
+- **The seven applied offline migrations, in execution order**:
   1. `supabase/migrations/20261201120000_offline_pair_request_replay_guard.sql` (`offline_pair_requests` + `consume_offline_pair_request` atomic service-role replay guard)
   2. `supabase/migrations/20261209000100_local_document_sync.sql` (`user_local_documents` + `user_local_document_revisions` + base sync RPCs)
   3. `supabase/migrations/20261210000100_local_document_sync_access_guards.sql` (`can_sync_local_documents` personal subscription, held-position, active-account, and blacklist enforcement)
@@ -18,7 +20,7 @@ Read-only verification against production Supabase project `waorfkkavzzpbrsvjjln
   6. `supabase/migrations/20261210000400_guard_document_deletion.sql` (`sync_local_document_delete_checked`)
   7. `supabase/migrations/20261211000100_local_document_conflict_titles_and_compat.sql` (`conflict_title`, server-confirmed `title` receipts, 9-arg `sync_local_document_resolve_checked` with `p_device_title default null`, decoupled `_checked` RPCs, and `smartmaktab_private.set_legacy_local_document_rpcs(boolean)` sunset toggle)
 - **Deliberately NOT applied**: historical `snapshot_author_from_server` remains excluded in accordance with repo migration history.
-- **Pending Edge Function & secrets**: `supabase/functions/offline-pair/index.ts` (`verify_jwt = false` in `supabase/config.toml`; performs internal `auth.getUser(jwt)` verification) + `OFFLINE_GRANT_SIGNING_PRIVATE_KEY_BASE64` and `OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64`.
+- **Edge Function and secrets**: production metadata shows both `OFFLINE_GRANT_SIGNING_*` secret names are present; their correctness has not been verified. `offline-pair` is not deployed. The repository's `supabase/config.toml` currently specifies `verify_jwt = true`; the function also verifies the bearer token internally with `auth.getUser(jwt)`. Gateway behavior and deployment method must be validated before deployment; do not assume this document overrides the repository configuration.
 
 ---
 
@@ -59,7 +61,7 @@ Files created in `$HOME/.smartmaktab-offline-keys-prod` (`0600` permissions — 
 
 ### Phase 1 — Database Migrations, Secrets & Edge Function (Zero-Downtime Compatible)
 
-1. **Apply the 7 pending SQL migrations in exact timestamp order** (`20261201120000` through `20261211000100`).
+1. **Database migrations**: the combined v2 SQL for the 7 migrations (`20261201120000` through `20261211000100`) has been run in production. Reconcile the migration ledger before future automated migration deployment; do not rerun blindly.
    - During Phase 1, `smartmaktab_private.legacy_local_document_rpcs_enabled()` defaults to `true`, so both legacy (`8-arg` resolve / `2-arg` legacy) and new (`9-arg` `sync_local_document_resolve_checked`, standalone `sync_local_document_delete_checked`) clients work simultaneously without downtime.
 2. **Set Supabase secrets for `offline-pair`**:
    ```bash
@@ -67,10 +69,7 @@ Files created in `$HOME/.smartmaktab-offline-keys-prod` (`0600` permissions — 
      --env-file "$HOME/.smartmaktab-offline-keys-prod/deployment-secrets.env"
    ```
    *(Remove `OFFLINE_WEB_SIGNING_KEY_BASE64` from the env file passed to Supabase so Supabase receives only the two `OFFLINE_GRANT_SIGNING_*` variables.)*
-3. **Deploy `offline-pair` Edge Function**:
-   ```bash
-   supabase functions deploy offline-pair --project-ref waorfkkavzzpbrsvjjln --no-verify-jwt
-   ```
+3. **Deploy `offline-pair` Edge Function** only after validating the authentication gateway configuration and deployment method. The source imports shared modules outside its function directory; a single-file deployment must bundle those dependencies, not just upload `index.ts`. The current repository configuration specifies `verify_jwt = true`; do not override it without validating the project's JWT configuration and security implications.
 4. **Publish Web, Android (`signed-release.yml`), and Windows (`signed-release.yml` / `unsigned-windows-distribution.yml` with `include_offline=true`)** after committing the pinned public keys in `native/windows/offline-trust.cjs` and `shared/offline-trust.mjs`.
 
 ### Phase 2 — Legacy RPC Sunset & Instant Rollback
