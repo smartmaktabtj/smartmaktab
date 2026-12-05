@@ -96,9 +96,12 @@ function safeDefaultStorage() {
 }
 
 /**
- * Determines whether unstamped pre-upgrade records may remain visible in-place on screen
- * without disclosing them across account switches or corrupt/missing/incomplete histories.
- * Even when `{ allowed: true }`, ownership is NOT proven and assignment/export remain forbidden.
+ * Determines whether unstamped pre-upgrade records may be disclosed in-place to a signed-in
+ * account. Unstamped durable records (`!ownershipIndex[key]`) carry no cryptographic proof of
+ * who created them before account tracking existed — neither a missing account list, a corrupt
+ * list, a self-recorded first post-update sign-in, nor client/server payload author fields can
+ * prove initial ownership. Therefore signed-in views always fail closed while preserving the
+ * raw legacy bytes untouched on disk.
  */
 export function canViewLegacyUnownedInPlace({ storage = safeDefaultStorage(), userId = '' } = {}) {
   if (!storage || typeof storage.getItem !== 'function') {
@@ -126,11 +129,6 @@ export function canViewLegacyUnownedInPlace({ storage = safeDefaultStorage(), us
     return { allowed: false, reason: 'multi_account_or_switched_user', profileStatus: profileState.status };
   }
 
-  const rawPending = storage.getItem(OFFLINE_PENDING_OWNER_KEY);
-  if (!UUID_EXACT.test(rawPending || '') || rawPending.toLowerCase() !== normalizedUser) {
-    return { allowed: false, reason: 'incomplete_account_history', profileStatus: profileState.status };
-  }
-
   const rawDevice = storage.getItem(OFFLINE_DEVICE_ACCOUNT_KEY);
   if (rawDevice && (!UUID_EXACT.test(rawDevice) || rawDevice.toLowerCase() !== normalizedUser)) {
     return { allowed: false, reason: 'switched_user', profileStatus: profileState.status };
@@ -141,7 +139,12 @@ export function canViewLegacyUnownedInPlace({ storage = safeDefaultStorage(), us
     return { allowed: false, reason: otherEvidence.reason, profileStatus: profileState.status };
   }
 
-  return { allowed: true, reason: 'upgrade_continuity_unproven', profileStatus: profileState.status };
+  const rawPending = storage.getItem(OFFLINE_PENDING_OWNER_KEY);
+  if (!UUID_EXACT.test(rawPending || '') || rawPending.toLowerCase() !== normalizedUser) {
+    return { allowed: false, reason: 'incomplete_account_history', profileStatus: profileState.status };
+  }
+
+  return { allowed: false, reason: 'unproven_legacy_ownership', profileStatus: profileState.status };
 }
 
 export function assessLegacyRecords({ storage = safeDefaultStorage(), scope = null } = {}) {

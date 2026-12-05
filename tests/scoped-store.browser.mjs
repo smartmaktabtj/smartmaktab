@@ -324,7 +324,7 @@ test('a second account on the same Windows profile is told the rule and never ge
   }
 });
 
-test('a cabinet written by the previous build still opens after the update and is not claimed by anybody', async () => {
+test('unstamped records written by a previous build stay untouched on disk and are never disclosed or claimed by a signed-in account', async () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
@@ -333,7 +333,7 @@ test('a cabinet written by the previous build still opens after the update and i
     mockSupabase(page);
 
     // Exactly what an older build leaves behind: a record with no ownership stamp, no
-    // scoped copies, and a signed-in account.
+    // scoped copies, no account history, and then an account signs in after the update.
     const legacy = JSON.stringify({ teaching: [{ classCode: '7В', subject: 'informatics' }], language: 'tg' });
     await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
     await evaluateStable(page, ({ SCHOOL, OWNER, key, legacy }) => {
@@ -346,17 +346,24 @@ test('a cabinet written by the previous build still opens after the update and i
     await page.reload();
     await page.locator('#workspaceSettingsToggle').waitFor();
 
-    // The update does not take the cabinet away.
+    // Unstamped pre-upgrade data is NOT disclosed to the signed-in account (could belong to an earlier colleague).
     await page.locator('#workspaceSettingsToggle').click();
     await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
     await page.waitForTimeout(400);
-    assert.equal(await page.locator('#profileClasses').textContent(), '7В · Технологияи иттилоотӣ', 'the old cabinet still opens');
+    assert.ok(!String(await page.locator('#profileClasses').textContent().catch(() => '')).includes('7В'), 'unproven pre-upgrade classes are not disclosed');
 
     // Nothing was rewritten, claimed or copied into a scope.
-    assert.equal(await evaluateStable(page, key => localStorage.getItem(key), teacherKey), legacy, 'the bytes are untouched');
+    assert.equal(await evaluateStable(page, key => localStorage.getItem(key), teacherKey), legacy, 'the legacy bytes are untouched');
     assert.deepEqual(await scopedKeys(page), [], 'no scoped record was invented for old bytes');
-    const index = JSON.parse(await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.ownership.v1')));
+    const index = JSON.parse(await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}'));
     assert.deepEqual(index.records, {}, 'the old record was not assigned to the account that happens to be signed in');
+
+    // Saving new work writes only to the signed-in account's scoped v2 key and preserves the old legacy bytes untouched.
+    await saveTeacherClasses(page, '5', 'Б');
+    const ownerKey = scopedKeyFor({ cabinetId: 'school-teacher', organizationId: SCHOOL, userId: OWNER }, teacherKey);
+    const ownerScoped = await waitForScopedValue(page, ownerKey);
+    assert.ok(String(ownerScoped).includes('5Б'), 'new work is saved in the account scoped store');
+    assert.equal(await evaluateStable(page, key => localStorage.getItem(key), teacherKey), legacy, 'protected legacy bytes remain untouched');
   } finally {
     await browser.close();
   }

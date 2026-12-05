@@ -1347,17 +1347,28 @@
       const smCopy = buf.slice(0);
       const pdfCacheName = window.KITOB_PDF_CACHE || 'kitobkhona-pdf-cache-v1';
       const smCacheName = window.SM_BOOKS_CACHE || 'smartmaktab-books-v1';
-      saveCachedMeta(key, size);
-      return Promise.all([
-        caches.open(pdfCacheName).then(cache => cache.put(key, new Response(copy, {
-          status: 200,
-          headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) }
-        }))),
-        caches.open(smCacheName).then(sm => sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, {
-          status: 200,
-          headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size) }
-        })))
-      ]).catch(() => {});
+      const stageKey = 'https://staging-books.smartmaktab.local/__stage__/' + encodeURIComponent(String(key || '')) + '/stage.bin';
+      const headers = { 'Content-Type': 'application/pdf', 'Content-Length': String(size), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) };
+      return (async () => {
+        const cache = await caches.open(pdfCacheName);
+        try {
+          await cache.put(stageKey, new Response(copy.slice(0), { status: 200, headers }));
+          const stagedHit = await cache.match(stageKey);
+          const stagedBuf = stagedHit ? await stagedHit.arrayBuffer() : null;
+          if (!stagedBuf || stagedBuf.byteLength !== size) throw new Error('Stage failed');
+          await cache.put(key, new Response(copy, { status: 200, headers }));
+          saveCachedMeta(key, size);
+        } finally {
+          await cache.delete(stageKey).catch(() => {});
+        }
+        try {
+          const sm = await caches.open(smCacheName);
+          await sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, {
+            status: 200,
+            headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size) }
+          }));
+        } catch (mirrorErr) {}
+      })().catch(() => {});
     } catch (e) { return Promise.resolve(); }
   }
 

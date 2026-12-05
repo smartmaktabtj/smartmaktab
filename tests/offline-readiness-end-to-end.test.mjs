@@ -651,30 +651,50 @@ test('WS5B: real cabinet PDF reader (`makePdfReader`) opens cached book immediat
   }
 });
 
-test('WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/config.js`) opens cached books offline-first and safely revalidates online', async () => {
+test('WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/config.js`) opens cached books offline-first, survives mirror-write failures, and reopens updated books offline', async () => {
+  // Real browser CacheStorage ignores URL `#fragment`s when matching/storing/deleting requests.
+  const normalizeBrowserCacheKey = req => {
+    const raw = typeof req === 'string' ? req : req.url;
+    try {
+      const u = new URL(raw);
+      u.hash = '';
+      return u.href;
+    } catch {
+      return String(raw).split('#')[0];
+    }
+  };
+
   for (const relPath of ['kitobkhona/config.js', 'kitobkhona/portal/config.js']) {
     const code = await fs.readFile(path.join(ROOT, relPath), 'utf8');
     const storage = makeStorage();
     const buckets = new Map();
+    let failMirrorCache = false;
+    let failPrimaryStageWrite = false;
     const cachesApi = {
       async open(name) {
+        if (failMirrorCache && name === 'smartmaktab-books-v1') {
+          throw new Error('mirror_cache_quota_exceeded');
+        }
         if (!buckets.has(name)) buckets.set(name, new Map());
         const b = buckets.get(name);
         return {
           async put(req, res) {
-            const k = typeof req === 'string' ? req : req.url;
+            const k = normalizeBrowserCacheKey(req);
+            if (failPrimaryStageWrite && k.includes('/__stage__/')) {
+              throw new Error('primary_stage_quota_exceeded');
+            }
             b.set(k, {
               bytes: new Uint8Array(await res.clone().arrayBuffer()),
               headers: Object.fromEntries(res.headers.entries()),
             });
           },
           async match(req) {
-            const k = typeof req === 'string' ? req : req.url;
+            const k = normalizeBrowserCacheKey(req);
             const hit = b.get(k);
             return hit ? new Response(hit.bytes.slice(0), { status: 200, headers: hit.headers }) : null;
           },
           async delete(req) {
-            const k = typeof req === 'string' ? req : req.url;
+            const k = normalizeBrowserCacheKey(req);
             return b.delete(k);
           },
           async keys() { return [...b.keys()].map(url => ({ url })); },
@@ -685,6 +705,7 @@ test('WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/conf
     const bookUrl = 'https://raw.githubusercontent.com/sharipovip/books/main/chemistry-10.pdf';
     const v1 = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<< /Ver 1 >>\nendobj\n%%EOF\n');
     const v2 = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<< /Ver 2 /AdminUpdated true >>\nendobj\n%%EOF\n');
+    const v3 = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<< /Ver 3 /MirrorFailedStillCached true >>\nendobj\n%%EOF\n');
     const htmlErr = new TextEncoder().encode('<!doctype html><html><body>502 Bad Gateway</body></html>');
 
     let networkHandler = async () => new Response(v1, {
@@ -718,13 +739,14 @@ test('WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/conf
       querySelectorAll: () => [],
       createElement: () => dummyEl(),
     };
+    const sandboxNav = { onLine: true, language: 'tg' };
     const sandboxWin = {
       location: { href: 'https://smartmaktabtj.github.io/smartmaktab/kitobkhona/reader.html', hostname: 'smartmaktabtj.github.io', pathname: '/smartmaktab/kitobkhona/reader.html', search: '', protocol: 'https:' },
       document: sandboxDoc,
       caches: cachesApi,
       localStorage: storage,
       sessionStorage: makeStorage(),
-      navigator: { onLine: true, language: 'tg' },
+      navigator: sandboxNav,
       crypto: globalThis.crypto,
       Response,
       Request,
@@ -758,9 +780,19 @@ test('WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/conf
     sandboxWin.self = sandboxWin;
     vm.runInNewContext(code, sandboxWin, { filename: relPath });
 
-    // 1. Initial download caches v1 in both Kitobkhona and SmartMaktab caches
+    // 1. Initial download caches v1 in primary `kitobkhona-pdf-cache-v1` (NOT clobbered by fragment `#staging`!)
     const firstResp = await sandboxWin.getOrFetchBookResponse(bookUrl);
     assert.deepEqual(new Uint8Array(await firstResp.arrayBuffer()), v1, `${relPath}: initial download returns v1`);
+    assert.equal(
+      buckets.get('kitobkhona-pdf-cache-v1')?.has(bookUrl),
+      true,
+      `${relPath}: primary KITOB_PDF_CACHE retains canonical entry after staging cleanup`,
+    );
+    assert.equal(
+      [...(buckets.get('kitobkhona-pdf-cache-v1')?.keys() || [])].some(k => k.includes('__stage__')),
+      false,
+      `${relPath}: staging entry cleaned up cleanly`,
+    );
 
     // 2. Subsequent open returns cached v1 IMMEDIATELY without waiting for stalled network, while revalidating in background
     const makeGate = () => {
@@ -802,9 +834,48 @@ test('WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/conf
     const okReval = await sandboxWin.waitForKitobBookRevalidation(bookUrl);
     assert.equal(okReval.ok, true, `${relPath}: valid v2 revalidation succeeded`);
     assert.equal(okReval.updated, true);
-    const nowV2 = await sandboxWin.getCachedBookResponse(bookUrl);
-    assert.deepEqual(new Uint8Array(await nowV2.arrayBuffer()), v2, `${relPath}: cache now serves v2`);
     assert.ok(events.some(e => e?.type === 'kitob:book-cache-updated' && e.detail?.url === bookUrl), `${relPath}: update event dispatched`);
+
+    // 4. Reopen updated v2 completely OFFLINE (`navigator.onLine = false` + network throwing) -> serves v2 from primary cache!
+    sandboxNav.onLine = false;
+    let offlineNetworkCalls = 0;
+    networkHandler = async () => {
+      offlineNetworkCalls += 1;
+      throw new TypeError('Failed to fetch (offline)');
+    };
+    const reopenedOfflineV2 = await sandboxWin.getOrFetchBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await reopenedOfflineV2.arrayBuffer()), v2, `${relPath}: updated v2 reopens cleanly offline`);
+    assert.equal(offlineNetworkCalls, 0, `${relPath}: offline reopen makes zero network calls`);
+
+    // 5. Mirror-copy write failure (`SM_BOOKS_CACHE` throws) NEVER breaks primary `KITOB_PDF_CACHE` update or subsequent offline reopen!
+    sandboxNav.onLine = true;
+    failMirrorCache = true;
+    buckets.delete('smartmaktab-books-v1'); // ensure mirror cannot mask primary cache!
+    networkHandler = async () => new Response(v3, {
+      status: 200,
+      headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(v3.byteLength), ETag: '"kk-v3"' },
+    });
+    const mirrorFailReval = await sandboxWin.revalidateCachedBook(bookUrl);
+    assert.equal(mirrorFailReval.ok, true, `${relPath}: primary cache update succeeds even when SM_BOOKS_CACHE mirror throws`);
+    assert.equal(mirrorFailReval.updated, true);
+    sandboxNav.onLine = false;
+    networkHandler = async () => { throw new TypeError('Failed to fetch (offline)'); };
+    const offlineAfterMirrorFail = await sandboxWin.getOrFetchBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await offlineAfterMirrorFail.arrayBuffer()), v3, `${relPath}: v3 opens offline from primary KITOB_PDF_CACHE despite mirror failure`);
+
+    // 6. Primary staging write failure keeps existing v3 intact in `KITOB_PDF_CACHE` and reports `kept_existing`
+    sandboxNav.onLine = true;
+    failPrimaryStageWrite = true;
+    const v4 = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<< /Ver 4 >>\nendobj\n%%EOF\n');
+    networkHandler = async () => new Response(v4, {
+      status: 200,
+      headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(v4.byteLength), ETag: '"kk-v4"' },
+    });
+    const stageFailReval = await sandboxWin.revalidateCachedBook(bookUrl);
+    assert.equal(stageFailReval.ok, false, `${relPath}: failed primary stage does not claim update`);
+    assert.equal(stageFailReval.status, 'kept_existing');
+    const stillV3 = await sandboxWin.getCachedBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await stillV3.arrayBuffer()), v3, `${relPath}: existing v3 preserved when primary staging fails`);
   }
 });
 
@@ -905,39 +976,51 @@ test('WS6: unproven legacy records cannot be assigned or disclosed under missing
     'no v2 scoped record created for unproven legacy data',
   );
 
-  // 4. First-run upgrade (`userA`) -> User Switch (`userB`) -> Return (`userA`):
-  const switchStorage = makeStorage({ [teacherKey]: rawPayload });
+  // 4. CRITICAL SCENARIO: User A wrote pre-upgrade unstamped records -> NO account history exists -> User B signs in FIRST after update!
+  //    `reconcileLocalAccounts` runs for `userB`, yet `userB` MUST NOT become pending owner and MUST NOT see or assign User A's records!
+  const userALegacyThenUserBFirst = makeStorage({ [teacherKey]: rawPayload });
   reconcileLocalAccounts({
-    read: k => switchStorage.getItem(k),
-    write: (k, v) => switchStorage.setItem(k, v),
-    remove: k => switchStorage.removeItem(k),
-    keys: Object.keys(switchStorage.entries()),
-    userId: userA,
-  });
-  const forA = assessLegacyRecords({ storage: switchStorage, scope: scopeA });
-  assert.equal(forA.disclosed, true);
-  assert.equal(forA.canAssign, false);
-  assert.deepEqual(forA.records[0].fieldPreview, [], 'never leaks field previews');
-  assert.equal(forA.records[0].canRecreateScoped, false);
-  assert.equal(
-    (await recreateLegacyRecordAsScoped({ storage: switchStorage, key: teacherKey, scope: scopeA, confirmedByUser: true })).reason,
-    'unproven_ownership',
-    'even first-run userA cannot auto-assign unstamped bytes without cryptographic ownership stamp',
-  );
-
-  // Switch to `userB`: unstamped record is hidden from `userB` and original bytes stay intact!
-  reconcileLocalAccounts({
-    read: k => switchStorage.getItem(k),
-    write: (k, v) => switchStorage.setItem(k, v),
-    remove: k => switchStorage.removeItem(k),
-    keys: Object.keys(switchStorage.entries()),
+    read: k => userALegacyThenUserBFirst.getItem(k),
+    write: (k, v) => userALegacyThenUserBFirst.setItem(k, v),
+    remove: k => userALegacyThenUserBFirst.removeItem(k),
+    keys: Object.keys(userALegacyThenUserBFirst.entries()),
     userId: userB,
   });
-  assert.equal(canViewLegacyUnownedInPlace({ storage: switchStorage, userId: userB }).allowed, false);
-  const forB = assessLegacyRecords({ storage: switchStorage, scope: scopeB });
-  assert.equal(forB.disclosed, false);
-  assert.deepEqual(forB.records, [], 'nothing disclosed to switched-in userB');
-  assert.equal(switchStorage.getItem(teacherKey), rawPayload, 'original legacy bytes preserved untouched');
+  assert.equal(
+    userALegacyThenUserBFirst.getItem(OFFLINE_PENDING_OWNER_KEY),
+    null,
+    'User B signing in first after update with no account history never becomes pending owner',
+  );
+  const viewGateBFirst = canViewLegacyUnownedInPlace({ storage: userALegacyThenUserBFirst, userId: userB });
+  assert.equal(viewGateBFirst.allowed, false, 'User B cannot view User A unstamped records in place');
+  const forBFirst = assessLegacyRecords({ storage: userALegacyThenUserBFirst, scope: scopeB });
+  assert.equal(forBFirst.unownedCount, 1);
+  assert.equal(forBFirst.disclosed, false);
+  assert.equal(forBFirst.canAssign, false);
+  assert.deepEqual(forBFirst.records, [], 'neither record contents nor keys are disclosed to User B');
+  assert.equal(
+    (await recreateLegacyRecordAsScoped({ storage: userALegacyThenUserBFirst, key: teacherKey, scope: scopeB, confirmedByUser: true })).reason,
+    'unproven_ownership',
+  );
+  assert.equal(userALegacyThenUserBFirst.getItem(teacherKey), rawPayload, 'User A raw legacy bytes preserved untouched');
+
+  // 4b. Even if consistent single-account metadata + pending-owner marker exist, unstamped records STILL fail closed (`unproven_legacy_ownership`)!
+  const singleHistoryUnstamped = makeStorage({
+    [teacherKey]: rawPayload,
+    [OFFLINE_DEVICE_ACCOUNT_KEY]: userA,
+    [OFFLINE_PENDING_OWNER_KEY]: userA,
+    [OFFLINE_PROFILE_ACCOUNTS_KEY]: JSON.stringify({
+      version: 1,
+      first: userA,
+      accounts: [{ userId: userA, firstSeenAt: '2026-12-01T00:00:00Z' }],
+    }),
+  });
+  const singleGate = canViewLegacyUnownedInPlace({ storage: singleHistoryUnstamped, userId: userA });
+  assert.equal(singleGate.allowed, false);
+  assert.equal(singleGate.reason, 'unproven_legacy_ownership');
+  const forASingle = assessLegacyRecords({ storage: singleHistoryUnstamped, scope: scopeA });
+  assert.equal(forASingle.disclosed, false);
+  assert.deepEqual(forASingle.records, []);
 
   // 5. Contrast: a record that ALREADY possesses a verified SHA-256 ownership stamp for `scopeA` CAN be mirrored only for `scopeA` (never `scopeB`).
   const provenStorage = makeStorage({ [teacherKey]: rawPayload });

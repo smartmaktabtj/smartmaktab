@@ -1495,6 +1495,7 @@ async function getCachedBookResponse(value){
     const key=canonicalBookUrl(value),cache=await caches.open(KITOB_PDF_CACHE);let hit=await cache.match(key);
     if(hit)return hit;
     for(const req of await cache.keys()){
+      if(String(req.url||'').startsWith('https://staging-books.smartmaktab.local/'))continue;
       if(canonicalBookUrl(req.url)===key){
         hit=await cache.match(req);
         if(hit){
@@ -1512,29 +1513,41 @@ async function getCachedBookResponse(value){
   return null;
 }
 window.getCachedBookResponse=getCachedBookResponse;
-async function commitVerifiedBookBlob(key,blob,ct,looksPdfPath,etag,lastMod,sha256){
+function kitobStageReq(id){return 'https://staging-books.smartmaktab.local/__stage__/'+encodeURIComponent(String(id||''))+'/stage.bin';}
+async function commitVerifiedBookBlob(key,blob,ct,looksPdfPath,etag,lastMod,sha256,opts={}){
   const headers={'Content-Type':looksPdfPath?'application/pdf':ct,'Content-Length':String(blob.size),'X-Kitob-Canonical':encodeURIComponent(key),'X-Kitob-Cached-At':String(Date.now())};
   if(sha256)headers['X-Kitob-Sha256']=sha256;if(etag)headers['ETag']=etag;if(lastMod)headers['Last-Modified']=lastMod;
   const stored=new Response(blob,{status:200,headers});
   if('caches' in window){
-    const stageKey=key+'#staging';
+    const stageKey=kitobStageReq(key);
+    let primaryCommitted=false;
     try{
       const cache=await caches.open(KITOB_PDF_CACHE);
-      await cache.put(stageKey,stored.clone());
-      const stagedHit=await cache.match(stageKey);
-      const stagedBuf=stagedHit?await stagedHit.arrayBuffer():null;
-      if(!stagedBuf||stagedBuf.byteLength!==blob.size)throw new Error('Stage failed');
-      await cache.put(key,stored.clone());
-      await cache.delete(stageKey);
-      const smCache=await caches.open(SM_BOOKS_CACHE);
-      await smCache.put(smOfflineReq(key),stored.clone());
+      try{
+        await cache.put(stageKey,stored.clone());
+        const stagedHit=await cache.match(stageKey);
+        const stagedBuf=stagedHit?await stagedHit.arrayBuffer():null;
+        if(!stagedBuf||stagedBuf.byteLength!==blob.size)throw new Error('Stage failed');
+        await cache.put(key,stored.clone());
+        primaryCommitted=true;
+      }finally{
+        try{await cache.delete(stageKey);}catch(e2){}
+      }
+    }catch(e){
+      if(opts&&opts.strictCache)throw e;
+    }
+    if(primaryCommitted){
+      try{
+        const smCache=await caches.open(SM_BOOKS_CACHE);
+        await smCache.put(smOfflineReq(key),stored.clone());
+      }catch(e){}
       try{
         const kkMap=JSON.parse(localStorage.getItem('kk_cached_books')||'{}')||{};
         const prev=kkMap[key]||{};
         kkMap[key]=Object.assign({},prev,{url:key,ts:Date.now(),checkedAt:Date.now(),size:blob.size,sha256:sha256||prev.sha256||null,etag:etag||prev.etag||null,lastModified:lastMod||prev.lastModified||null});
         localStorage.setItem('kk_cached_books',JSON.stringify(kkMap));
       }catch(e){}
-    }catch(e){try{const cache=await caches.open(KITOB_PDF_CACHE);await cache.delete(stageKey);}catch(e2){}}
+    }
   }
   return stored;
 }
@@ -1568,7 +1581,7 @@ async function revalidateCachedBook(value,opts={}){
       const nextSha=await sha256Blob(blob);
       const respEtag=response.headers.get('etag')||etag||'',respLastMod=response.headers.get('last-modified')||lastMod||'';
       if(prevSha&&nextSha===prevSha)return {ok:true,updated:false,status:'unchanged',sha256:nextSha};
-      await commitVerifiedBookBlob(key,blob,ct,looksPdfPath,respEtag,respLastMod,nextSha);
+      await commitVerifiedBookBlob(key,blob,ct,looksPdfPath,respEtag,respLastMod,nextSha,{strictCache:true});
       try{window.dispatchEvent?.(new CustomEvent('kitob:book-cache-updated',{detail:{url:key,size:blob.size,sha256:nextSha}}));}catch(e){}
       return {ok:true,updated:true,status:'updated',size:blob.size,sha256:nextSha};
     }catch(err){return {ok:false,updated:false,status:'kept_existing',reason:String(err?.message||err)};}
@@ -2196,6 +2209,7 @@ async function dedupeCachedBookStorage(){
   try{
     const cache=await caches.open(KITOB_PDF_CACHE),groups=new Map();
     for(const req of await cache.keys()){
+      if(String(req.url||'').startsWith('https://staging-books.smartmaktab.local/'))continue;
       const key=canonicalBookUrl(req.url),group=groups.get(key)||[];group.push(req);groups.set(key,group);
     }
     for(const [key,requests] of groups){

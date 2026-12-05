@@ -131,7 +131,7 @@ function twoPagePdf(){
  return Buffer.from(text);
 }
 
-test('both cabinet PDF reader and Kitobkhona reader open cached books offline and atomically update when a newer valid PDF appears online',async()=>{
+test('both cabinet PDF reader and Kitobkhona reader open cached books offline, survive mirror-write failure, and reopen updated books offline',async()=>{
  const browser=await chromium.launch();
  try{
   const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
@@ -139,12 +139,12 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const v1=textPdf(),v2=twoPagePdf(),corrupt=Buffer.from('%PDF-1.4\ntruncated-without-eof');
   let mode='v1';
-  await p.route('https://raw.githubusercontent.com/sharipovip/books/**',async route=>{
+  await context.route('https://raw.githubusercontent.com/sharipovip/books/**',async route=>{
    if(mode==='offline')return route.abort('failed');
    const body=mode==='v1'?v1:(mode==='v2'?v2:corrupt);
    await route.fulfill({status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(body.length),'Access-Control-Allow-Origin':'*','ETag':`"${mode}"`},body});
   });
-  await p.route('https://*.jsdelivr.net/gh/sharipovip/books**',route=>route.abort('failed'));
+  await context.route('https://*.jsdelivr.net/gh/sharipovip/books**',route=>route.abort('failed'));
 
   // --- Path A: Cabinet PDF reader (`shared/pdf-reader.mjs`) ---
   await p.addInitScript(()=>sessionStorage.setItem('smartmaktab.demo.teacher.v1.demo-a',JSON.stringify({language:'tg',teaching:[{classCode:'1А',subject:'mathematics'}]})));
@@ -153,7 +153,6 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   await p.locator('#teacherBooks [data-reader-launch]').first().click();
   const reader=p.locator('.pdf-reader[open]');
   await reader.locator('output').getByText('1 / 1').waitFor();
-  // Wait briefly for saveBookOffline to finish writing CacheStorage
   await p.waitForFunction(()=>Boolean(localStorage.getItem('sm:offline-books-meta-v1')));
   await p.keyboard.press('Escape');
 
@@ -183,12 +182,24 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   await reader.locator('output').getByText('1 / 2').waitFor({timeout:8000});
   await p.keyboard.press('Escape');
 
+  // 4. Reopen updated 2-page v2 completely OFFLINE on cabinet reader path
+  mode='offline';
+  await p.reload();
+  await homeView(p);await p.locator('[data-teacher-library]').click();
+  await p.locator('#teacherBooks [data-reader-launch]').first().click();
+  await reader.locator('output').getByText('1 / 2').waitFor();
+  await p.keyboard.press('Escape');
+
   // --- Path B: Standalone Kitobkhona reader (`kitobkhona/reader.html`) ---
   const kkBook='https://raw.githubusercontent.com/sharipovip/books/main/kitob-reader-check.pdf';
   mode='v1';
   await p.goto(`${base}/kitobkhona/reader.html?url=${encodeURIComponent(kkBook)}&name=Санҷиш`);
   await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===1);
-  assert.equal(await p.evaluate(async u=>Boolean(await window.getCachedBookResponse(u)),kkBook),true,'standalone Kitobkhona reader populated CacheStorage');
+  assert.equal(
+   await p.evaluate(async u=>Boolean(await (await caches.open(window.KITOB_PDF_CACHE)).match(u)),kkBook),
+   true,
+   'primary KITOB_PDF_CACHE retains canonical entry directly (not deleted by fragment staging)',
+  );
 
   // Offline open in Kitobkhona reader works from cache
   mode='offline';
@@ -199,6 +210,33 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   mode='v2';
   await p.reload();
   await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===2,{timeout:8000});
+
+  // Reopen updated v2 completely OFFLINE in Kitobkhona reader
+  mode='offline';
+  await p.reload();
+  await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===2);
+
+  // --- Path C: Mirror-copy write failure (`SM_BOOKS_CACHE` rejecting) never breaks primary caching or offline reopen ---
+  const pMirror=await context.newPage();
+  pMirror.on('pageerror',e=>errors.push(e.message));
+  await pMirror.addInitScript(()=>{
+   const origOpen=caches.open.bind(caches);
+   caches.open=name=>name==='smartmaktab-books-v1'?Promise.reject(new Error('mirror_write_failed')):origOpen(name);
+  });
+  const kkMirrorBook='https://raw.githubusercontent.com/sharipovip/books/main/kitob-mirror-fail-check.pdf';
+  mode='v1';
+  await pMirror.goto(`${base}/kitobkhona/reader.html?url=${encodeURIComponent(kkMirrorBook)}&name=MirrorCheck`);
+  await pMirror.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===1);
+  await pMirror.waitForFunction(async u=>Boolean(await (await caches.open(window.KITOB_PDF_CACHE)).match(u)),kkMirrorBook);
+
+  mode='v2';
+  await pMirror.reload();
+  await pMirror.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===2,{timeout:8000});
+
+  mode='offline';
+  await pMirror.reload();
+  await pMirror.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===2);
+  await pMirror.close();
 
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}

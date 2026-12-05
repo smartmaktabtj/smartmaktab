@@ -74,24 +74,24 @@ test('records written by different accounts of the same cabinet stay separated p
 test('records without ownership evidence are kept in place and never adopted by anybody', () => {
   const legacy = JSON.stringify({ teaching: [{ classCode: '9А', subject: 'algebra' }], language: 'ru' });
   const store = memoryStore({ [teacherKey]: legacy, [OFFLINE_DEVICE_ACCOUNT_KEY]: USER_A });
-  // The same account that upgrades keeps its working record: the update hides nothing.
+  // Without a complete pre-existing profile-accounts history, the update neither moves
+  // nor deletes the record, nor invents a pending-owner marker.
   const kept = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
   assert.deepEqual(kept.moved, []);
   assert.deepEqual(kept.unprovenKept, [teacherKey]);
   assert.equal(store.read(teacherKey), legacy, 'the record stays exactly where it was');
   assert.equal(store.read(OFFLINE_FOREIGN_KEY), null, 'and nothing is parked on an ordinary update');
   assert.equal(JSON.parse(store.read(OFFLINE_ADOPTED_KEY)).items[0].key, teacherKey);
-  assert.equal(store.read(OFFLINE_PENDING_OWNER_KEY), USER_A, 'the person working here keeps seeing it');
+  assert.equal(store.read(OFFLINE_PENDING_OWNER_KEY), null, 'missing profile-accounts history never invents a pending owner');
   // It has no owner evidence, so no stamp is invented and nobody may export it.
   assert.deepEqual(JSON.parse(store.read(OFFLINE_OWNERSHIP_KEY)).records, {});
   assert.equal(offlineRecordState({ raw: store.read(OFFLINE_OWNERSHIP_KEY), key: teacherKey, userId: USER_A }), 'unstamped');
-  // A colleague signing in later does not inherit it: nothing is moved and nothing is
-  // stamped, and the interface only knows that the person who was here saw it.
+  // A colleague signing in later does not inherit it: nothing is moved and nothing is stamped.
   const forB = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
   assert.deepEqual(forB.moved, []);
   assert.equal(store.read(teacherKey), legacy, 'the bytes are still there');
   assert.equal(workedHereAtUpdate({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_B }), false);
-  assert.equal(workedHereAtUpdate({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_A }), true);
+  assert.equal(workedHereAtUpdate({ pendingOwner: store.read(OFFLINE_PENDING_OWNER_KEY), userId: USER_A }), false);
   // Coming back does not adopt it either.
   const forA = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
   assert.deepEqual(forA.restored, []);
@@ -108,26 +108,29 @@ test('a corrupt ownership index never widens access', () => {
   assert.equal(store.read(OFFLINE_OWNERSHIP_KEY), '{"version":1,"records":{"broken":1}}', 'the corrupt index is not rewritten');
 });
 
-test('the first run after an upgrade changes nothing but remembers who was working here', () => {
+test('the first run after an upgrade preserves all legacy bytes without inventing ownership or pending-owner markers', () => {
   const value = JSON.stringify({ teaching: [{ classCode: '5Б', subject: 'informatics' }], language: 'tg' });
   const store = memoryStore({
     [teacherKey]: value,
     'smartmaktab.demo.workspace.v1': '{"primary":"school-teacher"}',
     'smartmaktab.demo.teacher-school-names.v1': '{"org":"МТМУ № 1"}',
   });
-  const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
+  // Scenario: User A worked before the update (no account history exists), and User B signs in first after the update.
+  const result = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
   assert.equal(result.firstRun, true);
   assert.deepEqual(result.moved, [], 'an upgrade moves nothing');
-  assert.equal(store.read(teacherKey), value);
+  assert.equal(store.read(teacherKey), value, 'User A raw bytes remain intact');
   assert.equal(store.read('smartmaktab.demo.workspace.v1'), '{"primary":"school-teacher"}');
   assert.equal(store.read('smartmaktab.demo.teacher-school-names.v1'), '{"org":"МТМУ № 1"}');
-  assert.deepEqual(result.adopted, [teacherKey], 'the update only records that the record was already here');
-  assert.equal(store.read(OFFLINE_PENDING_OWNER_KEY), USER_A);
-  assert.equal(store.read(OFFLINE_DEVICE_ACCOUNT_KEY), USER_A);
-  // A second run is a no-op: no new adoption, no movement.
-  const again = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_A });
+  assert.deepEqual(result.adopted, [teacherKey], 'the update only records that an unowned pre-upgrade key exists');
+  assert.equal(store.read(OFFLINE_PENDING_OWNER_KEY), null, 'User B signing in first after update never becomes pending owner of User A old records');
+  assert.equal(store.read(OFFLINE_DEVICE_ACCOUNT_KEY), USER_B);
+  assert.deepEqual(JSON.parse(store.read(OFFLINE_OWNERSHIP_KEY)).records, {}, 'no ownership stamp invented for User B');
+  // A second run is a no-op: no new adoption, no movement, still no pending owner.
+  const again = reconcileLocalAccounts({ ...store, keys: store.keys(), userId: USER_B });
   assert.deepEqual(again.moved, []);
   assert.deepEqual(again.adopted, []);
+  assert.equal(store.read(OFFLINE_PENDING_OWNER_KEY), null);
   assert.equal(store.read(teacherKey), value);
 });
 

@@ -272,15 +272,17 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
   }
   write(ACCOUNT_OWNERSHIP_KEY, JSON.stringify({ version: 1, records }));
   if (restored.length) write(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items: parked }));
-  // Remember who was working here when such records were first seen, so the interface can
-  // say it plainly. Nothing is claimed and nothing is filtered by this value.
+  // Never invent or bootstrap a "pending owner" when account history was missing or
+  // corrupt before this run: an earlier colleague may have written unstamped records
+  // before account tracking existed, and signing in first after an update proves nothing.
   const rawProfile = read(OFFLINE_PROFILE_ACCOUNTS_KEY);
   const profileState = parseProfileAccountsStore(rawProfile);
-  const noPriorOtherAccount =
-    (!previousUserId || previousUserId.toLowerCase() === userId.toLowerCase()) &&
-    (profileState.status === 'missing' ||
-      (profileState.status === 'single_recorded' && profileState.first === userId.toLowerCase()));
-  if (newlyAdopted.length && !read(OFFLINE_PENDING_OWNER_KEY) && noPriorOtherAccount) {
+  const hadConsistentSingleHistory =
+    Boolean(previousUserId) &&
+    previousUserId.toLowerCase() === userId.toLowerCase() &&
+    profileState.status === 'single_recorded' &&
+    profileState.first === userId.toLowerCase();
+  if (newlyAdopted.length && !read(OFFLINE_PENDING_OWNER_KEY) && hadConsistentSingleHistory) {
     write(OFFLINE_PENDING_OWNER_KEY, userId);
   }
   if (newlyAdopted.length) {

@@ -88,6 +88,14 @@
     return 'https://offline-books.smartmaktab.local/' + encodeURIComponent(String(id || '')) + '.pdf';
   }
 
+  function kitobStageReq(id) {
+    return 'https://staging-books.smartmaktab.local/__stage__/' + encodeURIComponent(String(id || '')) + '/stage.bin';
+  }
+
+  function isKitobStageUrl(u) {
+    return String(u || '').indexOf('https://staging-books.smartmaktab.local/') === 0;
+  }
+
   async function getCachedBookResponse(value) {
     try {
       if (!('caches' in window)) return null;
@@ -98,6 +106,7 @@
       var reqs = await cache.keys();
       for (var i = 0; i < reqs.length; i++) {
         var req = reqs[i];
+        if (isKitobStageUrl(req.url)) continue;
         if (canonicalBookUrl(req.url) === key) {
           hit = await cache.match(req);
           if (hit) {
@@ -155,7 +164,8 @@
     return ('00000000' + h1.toString(16)).slice(-8) + ('00000000' + h2.toString(16)).slice(-8);
   }
 
-  async function commitVerifiedBookBlob(key, blob, ct, looksPdfPath, etag, lastMod, sha256) {
+  async function commitVerifiedBookBlob(key, blob, ct, looksPdfPath, etag, lastMod, sha256, opts) {
+    opts = opts || {};
     var headers = {
       'Content-Type': looksPdfPath ? 'application/pdf' : ct,
       'Content-Length': String(blob.size),
@@ -167,17 +177,28 @@
     if (lastMod) headers['Last-Modified'] = lastMod;
     var stored = new Response(blob, { status: 200, headers: headers });
     if ('caches' in window) {
-      var stageKey = key + '#staging';
+      var stageKey = kitobStageReq(key);
+      var primaryCommitted = false;
       try {
         var cache = await caches.open(KITOB_PDF_CACHE);
-        await cache.put(stageKey, stored.clone());
-        var stagedHit = await cache.match(stageKey);
-        var stagedBuf = stagedHit ? await stagedHit.arrayBuffer() : null;
-        if (!stagedBuf || stagedBuf.byteLength !== blob.size) throw new Error('Stage failed');
-        await cache.put(key, stored.clone());
-        await cache.delete(stageKey);
-        var smCache = await caches.open(SM_BOOKS_CACHE);
-        await smCache.put(smOfflineReq(key), stored.clone());
+        try {
+          await cache.put(stageKey, stored.clone());
+          var stagedHit = await cache.match(stageKey);
+          var stagedBuf = stagedHit ? await stagedHit.arrayBuffer() : null;
+          if (!stagedBuf || stagedBuf.byteLength !== blob.size) throw new Error('Stage failed');
+          await cache.put(key, stored.clone());
+          primaryCommitted = true;
+        } finally {
+          try { await cache.delete(stageKey); } catch (e2) {}
+        }
+      } catch (e) {
+        if (opts.strictCache) throw e;
+      }
+      if (primaryCommitted) {
+        try {
+          var smCache = await caches.open(SM_BOOKS_CACHE);
+          await smCache.put(smOfflineReq(key), stored.clone());
+        } catch (mirrorErr) {}
         try {
           var kkMap = JSON.parse(localStorage.getItem('kk_cached_books') || '{}') || {};
           var prev = kkMap[key] || {};
@@ -192,11 +213,6 @@
           });
           localStorage.setItem('kk_cached_books', JSON.stringify(kkMap));
         } catch (metaErr) {}
-      } catch (e) {
-        try {
-          var cache2 = await caches.open(KITOB_PDF_CACHE);
-          await cache2.delete(stageKey);
-        } catch (e2) {}
       }
     }
     return stored;
@@ -281,7 +297,7 @@
           } catch (e) {}
           return { ok: true, updated: false, status: 'unchanged', sha256: nextSha };
         }
-        await commitVerifiedBookBlob(key, blob, ct, looksPdfPath, respEtag, respLastMod, nextSha);
+        await commitVerifiedBookBlob(key, blob, ct, looksPdfPath, respEtag, respLastMod, nextSha, { strictCache: true });
         try {
           if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
             window.dispatchEvent(new CustomEvent('kitob:book-cache-updated', {

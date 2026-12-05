@@ -484,7 +484,7 @@ export async function listCachedBooks(arg = {}) {
 
   if (cachesApi?.open) {
     const cache = await cachesApi.open(CACHE_NAME);
-    const keys = await cache.keys();
+    const keys = (await cache.keys()).filter(r => !r.url.includes('.__staging__'));
     const present = new Set(keys.map(r => decodeURIComponent((r.url.split('/').pop() || '').replace(/\.pdf$/, ''))));
     const list = Object.values(meta).filter(item => present.has(item.id) || (item.url && present.has(item.url)));
     try {
@@ -493,8 +493,9 @@ export async function listCachedBooks(arg = {}) {
       const seen = new Set(list.map(it => canonicalBookUrl(it.url || it.id)));
       const kkMeta = JSON.parse(storage?.getItem?.(KK_META_KEY) || '{}') || {};
       for (const req of kkKeys) {
+        if (String(req.url || '').startsWith('https://staging-books.smartmaktab.local/')) continue;
         const cu = canonicalBookUrl(req.url);
-        if (!cu || cu.endsWith('#staging') || seen.has(cu)) continue;
+        if (!cu || cu.startsWith('https://staging-books.smartmaktab.local/') || cu.includes('.__staging__') || seen.has(cu)) continue;
         seen.add(cu);
         const m = kkMeta[cu] || {};
         list.push({
