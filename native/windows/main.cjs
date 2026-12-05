@@ -170,6 +170,7 @@ function create() {
       const pairingState = await offlinePairing?.status().catch(() => ({ configured: false, selectedPackage: false }));
       const actions = [{ id: 'retry', title: 'Боз кӯшиш кардан' }];
       if (importAvailable) actions.push({ id: 'stage', title: 'Қабули бастаи ZIP ва имзо' });
+      if (pairingState?.configured) actions.push({ id: 'request', title: 'Сохтани дархости ин компютер' });
       if (pairingState?.configured) actions.push({ id: 'pair', title: 'Ворид кардани grant ва маълумот' });
       if (pairingState?.selectedPackage) actions.push({ id: 'open', title: 'Кушодани бастаи захирашуда' });
       actions.push({ id: 'close', title: 'Пӯшидан' });
@@ -188,6 +189,17 @@ function create() {
         const result = await offlineImport.run(win);
         if (result.status === 'preview') { win.close(); return; }
         if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Бастаи имзошуда захира шуд. Ҳоло иҷозати шахсии офлайнро ворид кунед ё баъдтар кушоед.' : 'Баста дастрас ё дуруст нест.' });
+        return showLoadError();
+      }
+      if (action === 'request') {
+        try {
+          const result = await offlinePairing.createRequest(win);
+          if (result.status === 'request_saved') await dialog.showMessageBox(win, {
+            type: 'info', message: 'Дархости компютер захира шуд.',
+            detail: `Файлро ба телефон гузаронед. Рамзи тасдиқ: ${result.confirmationCode}. Дархост то ${result.expiresAt} амал мекунад.`,
+          });
+          else if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'error', message: 'Дархости компютер сохта нашуд.' });
+        } catch { await dialog.showMessageBox(win, { type: 'error', message: 'Дархости компютер сохта нашуд.' }); }
         return showLoadError();
       }
       if (action === 'pair') {

@@ -91,6 +91,7 @@ export function setupUnifiedUpdateMenu(anchor){
  const menu=document.createElement('div');
  const appUpdate=document.createElement('button');
  const downloadWin=document.createElement('button');
+ const downloadOffline=document.createElement('button');
  const status=document.createElement('p');
  status.className='small';
  status.hidden=true;
@@ -101,7 +102,15 @@ export function setupUnifiedUpdateMenu(anchor){
  downloadWin.type='button';
  downloadWin.className='button alt';
  downloadWin.innerHTML=`${smIcon('download',15)}<span>Боргирӣ барои Windows (.exe)</span>`;
- menu.append(appUpdate,downloadWin,status);
+ downloadOffline.type='button';
+ downloadOffline.className='button alt';
+ downloadOffline.innerHTML=`${smIcon('download',15)}<span>Бастаи навсозӣ барои компютер</span>`;
+ downloadOffline.hidden=!bridge;
+ menu.append(appUpdate,downloadWin,downloadOffline,status);
+ downloadOffline.addEventListener('click',()=>{
+  details.open=false;
+  void send({action:'downloadOfflineWindows',lang:'tg'}).catch(()=>{});
+ });
  details.append(summary,menu);
  if(anchor.classList?.contains('actions'))anchor.append(details);
  else anchor.before(details);
