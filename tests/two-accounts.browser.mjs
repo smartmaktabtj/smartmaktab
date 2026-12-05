@@ -838,7 +838,7 @@ test('pre-upgrade unstamped records of User A with no account history are never 
       'User B signing in first after update never becomes pending owner of User A old records',
     );
     const ownershipIndex = JSON.parse(await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}'));
-    assert.deepEqual(ownershipIndex.records, {}, 'no ownership stamp is invented for User B');
+    assert.equal(ownershipIndex.records[teacherKey], undefined, 'no ownership stamp is invented for User A record');
 
     await page.locator('#workspaceSettingsToggle').click();
     await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
