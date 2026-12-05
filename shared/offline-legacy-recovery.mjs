@@ -91,12 +91,16 @@ function hasOtherAccountEvidence(storage, normalizedUserId, parsedOwnership) {
   return { conflict: false, reason: '' };
 }
 
+function safeDefaultStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
 /**
  * Determines whether unstamped pre-upgrade records may remain visible in-place on screen
  * without disclosing them across account switches or corrupt/missing/incomplete histories.
  * Even when `{ allowed: true }`, ownership is NOT proven and assignment/export remain forbidden.
  */
-export function canViewLegacyUnownedInPlace({ storage = globalThis.localStorage, userId = '' } = {}) {
+export function canViewLegacyUnownedInPlace({ storage = safeDefaultStorage(), userId = '' } = {}) {
   if (!storage || typeof storage.getItem !== 'function') {
     return { allowed: false, reason: 'no_storage', profileStatus: 'missing' };
   }
@@ -140,7 +144,7 @@ export function canViewLegacyUnownedInPlace({ storage = globalThis.localStorage,
   return { allowed: true, reason: 'upgrade_continuity_unproven', profileStatus: profileState.status };
 }
 
-export function assessLegacyRecords({ storage = globalThis.localStorage, scope = null } = {}) {
+export function assessLegacyRecords({ storage = safeDefaultStorage(), scope = null } = {}) {
   if (!storage || typeof storage.getItem !== 'function') {
     return { unownedCount: 0, disclosed: false, canAssign: false, profileStatus: 'missing', reason: 'no_storage', records: [] };
   }
@@ -207,7 +211,7 @@ export function assessLegacyRecords({ storage = globalThis.localStorage, scope =
   };
 }
 
-export function inspectLegacyUnownedRecords({ storage = globalThis.localStorage, scope = null } = {}) {
+export function inspectLegacyUnownedRecords({ storage = safeDefaultStorage(), scope = null } = {}) {
   return assessLegacyRecords({ storage, scope }).records;
 }
 
@@ -219,7 +223,7 @@ export function inspectLegacyUnownedRecords({ storage = globalThis.localStorage,
  * `OFFLINE_OWNERSHIP_KEY` for this exact `(userId, organizationId, cabinetId)` may be mirrored.
  */
 export async function recreateLegacyRecordAsScoped({
-  storage = globalThis.localStorage,
+  storage = safeDefaultStorage(),
   key,
   scope,
   confirmedByUser = false,

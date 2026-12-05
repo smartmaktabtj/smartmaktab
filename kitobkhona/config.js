@@ -87,32 +87,34 @@
   }
 
   async function getCachedBookResponse(value) {
-    if (!('caches' in window)) return null;
-    var key = canonicalBookUrl(value);
-    var cache = await caches.open(KITOB_PDF_CACHE);
-    var hit = await cache.match(key);
-    if (hit) return hit;
-    var reqs = await cache.keys();
-    for (var i = 0; i < reqs.length; i++) {
-      var req = reqs[i];
-      if (canonicalBookUrl(req.url) === key) {
-        hit = await cache.match(req);
-        if (hit) {
-          try {
-            await cache.put(key, hit.clone());
-            if (req.url !== key) await cache.delete(req);
-          } catch (e) {}
-          return hit;
+    try {
+      if (!('caches' in window)) return null;
+      var key = canonicalBookUrl(value);
+      var cache = await caches.open(KITOB_PDF_CACHE);
+      var hit = await cache.match(key);
+      if (hit) return hit;
+      var reqs = await cache.keys();
+      for (var i = 0; i < reqs.length; i++) {
+        var req = reqs[i];
+        if (canonicalBookUrl(req.url) === key) {
+          hit = await cache.match(req);
+          if (hit) {
+            try {
+              await cache.put(key, hit.clone());
+              if (req.url !== key) await cache.delete(req);
+            } catch (e) {}
+            return hit;
+          }
         }
       }
-    }
-    try {
-      var smCache = await caches.open(SM_BOOKS_CACHE);
-      hit = (await smCache.match(smOfflineReq(key))) || (await smCache.match(smOfflineReq(value)));
-      if (hit) {
-        try { await cache.put(key, hit.clone()); } catch (e) {}
-        return hit;
-      }
+      try {
+        var smCache = await caches.open(SM_BOOKS_CACHE);
+        hit = (await smCache.match(smOfflineReq(key))) || (await smCache.match(smOfflineReq(value)));
+        if (hit) {
+          try { await cache.put(key, hit.clone()); } catch (e) {}
+          return hit;
+        }
+      } catch (e) {}
     } catch (e) {}
     return null;
   }

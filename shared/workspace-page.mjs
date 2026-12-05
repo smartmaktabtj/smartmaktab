@@ -970,7 +970,9 @@ export function setupWorkspace({configured,school}){
    return item;
   }));
   const scope=currentRecoveryScope();
-  const assessment=assessLegacyRecords({storage:localStorage,scope});
+  let rawStore=null;
+  try{rawStore=localStorage;}catch{}
+  const assessment=assessLegacyRecords({storage:rawStore,scope});
   if(!assessment.disclosed&&assessment.unownedCount>0){
    const guardNote=document.createElement('p');
    guardNote.className='small';

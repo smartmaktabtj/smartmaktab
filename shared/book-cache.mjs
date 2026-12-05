@@ -73,7 +73,15 @@ export function canonicalBookUrl(value) {
   }
 }
 
-function readMeta(storage = globalThis.localStorage) {
+function safeDefaultStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
+function safeDefaultCaches() {
+  try { return globalThis.caches ?? null; } catch { return null; }
+}
+
+function readMeta(storage = safeDefaultStorage()) {
   try {
     const raw = storage?.getItem?.(META_KEY);
     return raw ? JSON.parse(raw) || {} : {};
@@ -82,11 +90,11 @@ function readMeta(storage = globalThis.localStorage) {
   }
 }
 
-function writeMeta(meta, storage = globalThis.localStorage) {
+function writeMeta(meta, storage = safeDefaultStorage()) {
   try { storage?.setItem?.(META_KEY, JSON.stringify(meta)); } catch {}
 }
 
-function syncKitobMeta(canonical, title, sizeBytes, extra = {}, storage = globalThis.localStorage) {
+function syncKitobMeta(canonical, title, sizeBytes, extra = {}, storage = safeDefaultStorage()) {
   if (!storage || !canonical || !/^https?:\/\//i.test(canonical)) return;
   try {
     const map = JSON.parse(storage.getItem(KK_META_KEY) || '{}') || {};
@@ -141,8 +149,8 @@ export async function saveBookOffline(
   bookOrUrl,
   bytes,
   {
-    cachesApi = globalThis.caches,
-    storage = globalThis.localStorage,
+    cachesApi = safeDefaultCaches(),
+    storage = safeDefaultStorage(),
     etag = null,
     lastModified = null,
     requireCompletePdf = false,
@@ -242,8 +250,8 @@ export async function updateCachedBookOnline(
   bookOrUrl,
   {
     fetcher = globalThis.fetch,
-    cachesApi = globalThis.caches,
-    storage = globalThis.localStorage,
+    cachesApi = safeDefaultCaches(),
+    storage = safeDefaultStorage(),
     signal = undefined,
     onProgress = () => {},
   } = {},
@@ -372,7 +380,7 @@ export async function updateCachedBookOnline(
   return run;
 }
 
-export async function getCachedBook(bookIdOrObj, { cachesApi = globalThis.caches } = {}) {
+export async function getCachedBook(bookIdOrObj, { cachesApi = safeDefaultCaches() } = {}) {
   const id = typeof bookIdOrObj === 'object'
     ? String(bookIdOrObj?.id || bookIdOrObj?.url || '').trim()
     : String(bookIdOrObj || '').trim();
@@ -407,7 +415,7 @@ export async function isBookCached(bookIdOrObj, opts = {}) {
   return Boolean(bytes && bytes.byteLength > 0);
 }
 
-export async function deleteCachedBook(bookIdOrObj, { cachesApi = globalThis.caches, storage = globalThis.localStorage } = {}) {
+export async function deleteCachedBook(bookIdOrObj, { cachesApi = safeDefaultCaches(), storage = safeDefaultStorage() } = {}) {
   const id = typeof bookIdOrObj === 'object'
     ? String(bookIdOrObj?.id || bookIdOrObj?.url || '').trim()
     : String(bookIdOrObj || '').trim();
@@ -454,9 +462,9 @@ export async function deleteCachedBook(bookIdOrObj, { cachesApi = globalThis.cac
 
 export async function listCachedBooks(arg = {}) {
   const opts = (arg && typeof arg.getItem === 'function')
-    ? { storage: arg, cachesApi: globalThis.caches }
+    ? { storage: arg, cachesApi: safeDefaultCaches() }
     : (arg || {});
-  const { cachesApi = globalThis.caches, storage = globalThis.localStorage } = opts;
+  const { cachesApi = safeDefaultCaches(), storage = safeDefaultStorage() } = opts;
   const meta = readMeta(storage);
 
   if (cachesApi?.open) {

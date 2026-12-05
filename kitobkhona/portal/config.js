@@ -1490,22 +1490,24 @@ async function sha256Blob(blob){
   return h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0');
 }
 async function getCachedBookResponse(value){
-  if(!('caches' in window))return null;
-  const key=canonicalBookUrl(value),cache=await caches.open(KITOB_PDF_CACHE);let hit=await cache.match(key);
-  if(hit)return hit;
-  for(const req of await cache.keys()){
-    if(canonicalBookUrl(req.url)===key){
-      hit=await cache.match(req);
-      if(hit){
-        try{await cache.put(key,hit.clone());if(req.url!==key)await cache.delete(req)}catch(e){}
-        return hit;
+  try{
+    if(!('caches' in window))return null;
+    const key=canonicalBookUrl(value),cache=await caches.open(KITOB_PDF_CACHE);let hit=await cache.match(key);
+    if(hit)return hit;
+    for(const req of await cache.keys()){
+      if(canonicalBookUrl(req.url)===key){
+        hit=await cache.match(req);
+        if(hit){
+          try{await cache.put(key,hit.clone());if(req.url!==key)await cache.delete(req)}catch(e){}
+          return hit;
+        }
       }
     }
-  }
-  try{
-    const smCache=await caches.open(SM_BOOKS_CACHE);
-    hit=(await smCache.match(smOfflineReq(key)))||(await smCache.match(smOfflineReq(value)));
-    if(hit){try{await cache.put(key,hit.clone());}catch(e){}return hit;}
+    try{
+      const smCache=await caches.open(SM_BOOKS_CACHE);
+      hit=(await smCache.match(smOfflineReq(key)))||(await smCache.match(smOfflineReq(value)));
+      if(hit){try{await cache.put(key,hit.clone());}catch(e){}return hit;}
+    }catch(e){}
   }catch(e){}
   return null;
 }

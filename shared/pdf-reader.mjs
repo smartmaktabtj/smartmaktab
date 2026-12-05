@@ -73,10 +73,17 @@ const el = (tag, cls) => {
   return n;
 };
 
+const safeDefaultStorage = () => {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+};
+const safeDefaultCaches = () => {
+  try { return globalThis.caches ?? null; } catch { return null; }
+};
+
 export function makePdfReader(host, {
   fetcher = globalThis.fetch,
-  cachesApi = globalThis.caches,
-  storage = globalThis.localStorage,
+  cachesApi = safeDefaultCaches(),
+  storage = safeDefaultStorage(),
   loadPdfModule = null,
   useMemoryCache = true,
   revalidateMinIntervalMs = 30000,

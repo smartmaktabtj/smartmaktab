@@ -602,6 +602,21 @@ test('WS5B: real cabinet PDF reader (`makePdfReader`) opens cached book immediat
       assert.deepEqual(await getCachedBook(bookUrl, { cachesApi }), pdfV1, 'cached v1 untouched after corrupt update');
       reader.close();
 
+      // Opaque sandboxed iframe (`sandbox="allow-scripts"`) where `localStorage` & `caches` getters throw SecurityError:
+      // `makePdfReader(host)` with default options MUST NOT throw!
+      const prevLsDesc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+      const prevCachesDesc = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+      try {
+        Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new DOMException('Sandbox', 'SecurityError'); } });
+        Object.defineProperty(globalThis, 'caches', { configurable: true, get() { throw new DOMException('Sandbox', 'SecurityError'); } });
+        const sandboxReader = makePdfReader(new FakeNode('div'), { loadPdfModule });
+        assert.ok(sandboxReader, 'makePdfReader initializes safely inside opaque sandboxed iframes');
+        sandboxReader.close();
+      } finally {
+        if (prevLsDesc) Object.defineProperty(globalThis, 'localStorage', prevLsDesc); else delete globalThis.localStorage;
+        if (prevCachesDesc) Object.defineProperty(globalThis, 'caches', prevCachesDesc); else delete globalThis.caches;
+      }
+
       // 3. Admin publishes valid v2 PDF: cached v1 still opens immediately, then background update verifies & hot-swaps to v2!
       let updatedEvent = null;
       doc.addEventListener('sm:book-cache-updated', ev => { updatedEvent = ev.detail; });
