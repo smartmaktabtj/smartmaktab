@@ -37,7 +37,7 @@ def android_package():
     manifest = read('native/android/app/src/main/AndroidManifest.xml')
     activity = read('native/android/app/src/main/java/tj/smartmaktab/app/MainActivity.java')
     assets = (ROOT / 'native/android/app/src/main/assets')
-    home = re.search(r'LIVE_HOME=LIVE_ORIGIN\+"(/[^"]*)"', activity)
+    home = re.search(r'LIVE_HOME=LIVE_ORIGIN\+"(/[^\"]*)"', activity)
     return {
         'bundled_web_assets': sorted(p.name for p in assets.glob('*')) if assets.is_dir() else [],
         'live_home': home.group(1) if home else '',
@@ -128,6 +128,9 @@ def render(data):
         'offline-pairing.cjs': 'сопряжение с телефоном',
         'offline-preload.cjs': 'мост офлайн-режима',
         'offline-trust.cjs': 'закреплённый ключ доверия',
+        'release-download.cjs': 'скачивание обновлений и офлайн-пакетов',
+        'offline-usb-discovery.cjs': 'поиск USB-устройств и файлов',
+        'offline-usb-watch.cjs': 'мониторинг USB-устройств и импорт',
         'icon.png': 'значок',
     }
     for name in data['exe_files']:
