@@ -61,14 +61,21 @@ export function personalRecordState(key){
  return offlineRecordState({raw:rawDurableGet(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId(),
   organizationId:scope?.organizationId||'',cabinetId:scope?.cabinetId||''});
 }
+const pendingOwnedValues=new Map();
 function legacyBlockedForViewer(key){
  if(!isPersonalLocalKey(key))return false;
  if(ownerContextConflict())return true;
  const viewer=viewerUserId();
  if(!viewer)return false;
+ const pending=pendingOwnedValues.get(key);
+ if(pending){
+  const scope=currentOwnerScope();
+  return !(pending.userId===viewer&&(!scope?.organizationId||pending.organizationId===scope.organizationId)&&(!scope?.cabinetId||pending.cabinetId===scope.cabinetId));
+ }
  const state=personalRecordState(key);
  if(state==='own')return false;
  if(state==='foreign')return true;
+ if(rawDurableGet(key)===null)return false;
  return !canViewLegacyUnownedInPlace({storage:durableStorageFacade,userId:viewer}).allowed;
 }
 function blockedForViewer(key){
@@ -135,13 +142,17 @@ function enqueueOwnershipWork(work){
 function recordOfflineOwnership(key,previousValue,nextValue){
  if(offlineViewer||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.')))return;
  const scope=currentOwnerScope();if(!scope)return;
+ const entry={userId:scope.userId,organizationId:scope.organizationId,cabinetId:scope.cabinetId,value:nextValue};
+ pendingOwnedValues.set(key,entry);
  enqueueOwnershipWork(async()=>{
   const raw=rawSystemGet(OFFLINE_OWNERSHIP_KEY);
   const updated=await updateOfflineOwnershipIndex({raw,key,previousValue,nextValue,scope});
   if(typeof updated==='string'&&updated!==raw)persistOwnershipIndex(updated);
+  if(pendingOwnedValues.get(key)===entry)pendingOwnedValues.delete(key);
  });
 }
 function forgetOfflineOwnership(key,previousValue){
+ pendingOwnedValues.delete(key);
  if(offlineViewer||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.')))return;
  if(typeof previousValue!=='string')return;
  const scope=currentOwnerScope();if(!scope)return;
