@@ -1,17 +1,28 @@
 import { OFFLINE_OWNERSHIP_KEY } from './offline-data-ownership.mjs';
 import {
+  OFFLINE_DEVICE_ACCOUNT_KEY,
+  OFFLINE_FOREIGN_KEY,
+  OFFLINE_PENDING_OWNER_KEY,
   OFFLINE_PROFILE_ACCOUNTS_KEY,
   OFFLINE_RECOVERED_KEY,
   isPersonalLocalKey,
   markRecovered,
   parseAccountOwnershipIndex,
+  parseForeignStore,
+  parseProfileAccountsStore,
   parseRecoveredStore,
 } from './offline-device-accounts.mjs';
-import { commitScopedWrite, validScopedScope } from './offline-scope-store.mjs';
+import { commitScopedWrite, parseScopedKey, validScopedScope } from './offline-scope-store.mjs';
 
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
+const UUID_EXACT = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CABINET_RE = /\b((?:school|office|raesat)-[a-z0-9-]{2,80})\b/;
-const SENSITIVE_PREVIEW_KEY = /(?:token|secret|password|session|credential|license|private|api_?key)/i;
+
+async function sha256Hex(value) {
+  const bytes = new TextEncoder().encode(value);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return [...digest].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
 
 function inferCabinetFromLegacyKey(key) {
   if (typeof key !== 'string') return '';
@@ -23,45 +34,9 @@ function inferCabinetFromLegacyKey(key) {
   return '';
 }
 
-function inferOrganizationFromLegacy(key, value) {
+function inferOrganizationFromLegacyKeyOnly(key) {
   const fromKey = UUID_RE.exec(String(key || ''));
-  if (fromKey) return fromKey[0].toLowerCase();
-  if (/^smartmaktab\.demo\.(?:role-setup|saved-setup)\.v3\./.test(String(key || '')) && typeof value === 'string') {
-    try {
-      const school = JSON.parse(value)?.school;
-      if (typeof school === 'string' && UUID_RE.test(school)) return school.toLowerCase();
-    } catch {}
-  }
-  return '';
-}
-
-function buildSafeFieldPreview(value) {
-  if (typeof value !== 'string') return [];
-  try {
-    const parsed = JSON.parse(value);
-    if (Array.isArray(parsed)) return [`items:${parsed.length}`];
-    if (parsed && typeof parsed === 'object') {
-      return Object.keys(parsed)
-        .filter(k => !SENSITIVE_PREVIEW_KEY.test(k))
-        .slice(0, 6);
-    }
-  } catch {}
-  return [];
-}
-
-function isSingleAccountProfile(storage, userId) {
-  try {
-    const raw = storage?.getItem?.(OFFLINE_PROFILE_ACCOUNTS_KEY);
-    if (!raw) return true;
-    const parsed = JSON.parse(raw);
-    const seen = Array.isArray(parsed?.accounts)
-      ? parsed.accounts.map(a => String(a?.userId || '').toLowerCase()).filter(id => UUID_RE.test(id))
-      : [];
-    const others = seen.filter(id => id !== String(userId || '').toLowerCase());
-    return others.length === 0;
-  } catch {
-    return false;
-  }
+  return fromKey ? fromKey[0].toLowerCase() : '';
 }
 
 function listStorageKeys(storage) {
@@ -77,50 +52,172 @@ function listStorageKeys(storage) {
   return [];
 }
 
-export function inspectLegacyUnownedRecords({ storage = globalThis.localStorage, scope = null } = {}) {
-  if (!storage || typeof storage.getItem !== 'function') return [];
+/**
+ * Parses `OFFLINE_PROFILE_ACCOUNTS_KEY` strictly.
+ * Neither a missing list, a corrupt list, nor even a single recorded sign-in ever proves
+ * initial ownership of pre-existing unstamped records (an earlier user may have written
+ * those records before account tracking existed).
+ */
+export function parseProfileAccountsState(raw) {
+  const base = parseProfileAccountsStore(raw);
+  return {
+    ...base,
+    isSingleRecordedAccount: base.status === 'single_recorded',
+    provesLegacyOwnership: false,
+  };
+}
+
+function hasOtherAccountEvidence(storage, normalizedUserId, parsedOwnership) {
+  for (const stamp of Object.values(parsedOwnership?.records || {})) {
+    if (stamp?.userId && String(stamp.userId).toLowerCase() !== normalizedUserId) {
+      return { conflict: true, reason: 'other_account_evidence_present' };
+    }
+  }
+  const rawForeign = storage.getItem(OFFLINE_FOREIGN_KEY);
+  if (rawForeign !== null && rawForeign !== undefined && rawForeign !== '') {
+    const foreign = parseForeignStore(rawForeign);
+    if (!foreign) return { conflict: true, reason: 'corrupt_foreign_store' };
+    if (foreign.items.some(item => !item?.stamp?.userId || item.stamp.userId.toLowerCase() !== normalizedUserId)) {
+      return { conflict: true, reason: 'other_account_evidence_present' };
+    }
+  }
+  for (const key of listStorageKeys(storage)) {
+    if (!key.startsWith('smartmaktab.v2.') || key.startsWith('smartmaktab.v2.lock.')) continue;
+    const parsed = parseScopedKey(key);
+    if (!parsed || parsed.userId.toLowerCase() !== normalizedUserId) {
+      return { conflict: true, reason: 'other_account_evidence_present' };
+    }
+  }
+  return { conflict: false, reason: '' };
+}
+
+/**
+ * Determines whether unstamped pre-upgrade records may remain visible in-place on screen
+ * without disclosing them across account switches or corrupt/missing/incomplete histories.
+ * Even when `{ allowed: true }`, ownership is NOT proven and assignment/export remain forbidden.
+ */
+export function canViewLegacyUnownedInPlace({ storage = globalThis.localStorage, userId = '' } = {}) {
+  if (!storage || typeof storage.getItem !== 'function') {
+    return { allowed: false, reason: 'no_storage', profileStatus: 'missing' };
+  }
+  if (!UUID_EXACT.test(userId || '')) {
+    return { allowed: false, reason: 'sign_in_required', profileStatus: 'missing' };
+  }
+  const normalizedUser = userId.toLowerCase();
+
+  const rawIndex = storage.getItem(OFFLINE_OWNERSHIP_KEY);
+  const parsedIndex = rawIndex ? parseAccountOwnershipIndex(rawIndex) : { version: 1, records: Object.create(null) };
+  if (rawIndex && !parsedIndex) {
+    return { allowed: false, reason: 'corrupt_ownership_index', profileStatus: 'unknown' };
+  }
+
+  const profileState = parseProfileAccountsState(storage.getItem(OFFLINE_PROFILE_ACCOUNTS_KEY));
+  if (profileState.status === 'missing') {
+    return { allowed: false, reason: 'missing_profile_accounts', profileStatus: 'missing' };
+  }
+  if (profileState.status === 'corrupt') {
+    return { allowed: false, reason: 'corrupt_profile_accounts', profileStatus: 'corrupt' };
+  }
+  if (profileState.status !== 'single_recorded' || profileState.first !== normalizedUser) {
+    return { allowed: false, reason: 'multi_account_or_switched_user', profileStatus: profileState.status };
+  }
+
+  const rawPending = storage.getItem(OFFLINE_PENDING_OWNER_KEY);
+  if (!UUID_EXACT.test(rawPending || '') || rawPending.toLowerCase() !== normalizedUser) {
+    return { allowed: false, reason: 'incomplete_account_history', profileStatus: profileState.status };
+  }
+
+  const rawDevice = storage.getItem(OFFLINE_DEVICE_ACCOUNT_KEY);
+  if (rawDevice && (!UUID_EXACT.test(rawDevice) || rawDevice.toLowerCase() !== normalizedUser)) {
+    return { allowed: false, reason: 'switched_user', profileStatus: profileState.status };
+  }
+
+  const otherEvidence = hasOtherAccountEvidence(storage, normalizedUser, parsedIndex);
+  if (otherEvidence.conflict) {
+    return { allowed: false, reason: otherEvidence.reason, profileStatus: profileState.status };
+  }
+
+  return { allowed: true, reason: 'upgrade_continuity_unproven', profileStatus: profileState.status };
+}
+
+export function assessLegacyRecords({ storage = globalThis.localStorage, scope = null } = {}) {
+  if (!storage || typeof storage.getItem !== 'function') {
+    return { unownedCount: 0, disclosed: false, canAssign: false, profileStatus: 'missing', reason: 'no_storage', records: [] };
+  }
   const rawIndex = storage.getItem(OFFLINE_OWNERSHIP_KEY);
   const parsedIndex = rawIndex ? parseAccountOwnershipIndex(rawIndex) : { records: Object.create(null) };
-  if (rawIndex && !parsedIndex) return [];
+  if (rawIndex && !parsedIndex) {
+    return { unownedCount: 0, disclosed: false, canAssign: false, profileStatus: 'unknown', reason: 'corrupt_ownership_index', records: [] };
+  }
   const index = parsedIndex?.records || Object.create(null);
-  const recovered = parseRecoveredStore(storage.getItem(OFFLINE_RECOVERED_KEY))?.records || Object.create(null);
-  const hasScope = validScopedScope(scope);
-  const singleAccount = hasScope ? isSingleAccountProfile(storage, scope.userId) : false;
-
-  const keys = listStorageKeys(storage)
-    .filter(key => isPersonalLocalKey(key) && !index[key])
+  const allUnownedKeys = listStorageKeys(storage)
+    .filter(key => isPersonalLocalKey(key) && !index[key] && typeof storage.getItem(key) === 'string')
     .sort();
 
-  const items = [];
-  for (const key of keys) {
-    const value = storage.getItem(key);
-    if (typeof value !== 'string') continue;
-    const inferredOrganizationId = inferOrganizationFromLegacy(key, value);
-    const inferredCabinetId = inferCabinetFromLegacyKey(key);
-    const orgOk = !inferredOrganizationId || (hasScope && inferredOrganizationId === scope.organizationId.toLowerCase());
-    const cabOk = !inferredCabinetId || (hasScope && inferredCabinetId === scope.cabinetId);
-    const scopeCompatible = Boolean(hasScope && orgOk && cabOk);
-    let recreateBlockedReason = null;
-    if (!hasScope) recreateBlockedReason = 'sign_in_required';
-    else if (!singleAccount) recreateBlockedReason = 'shared_profile_manual_only';
-    else if (!scopeCompatible) recreateBlockedReason = 'scope_mismatch';
+  if (!validScopedScope(scope)) {
+    const profileState = parseProfileAccountsState(storage.getItem(OFFLINE_PROFILE_ACCOUNTS_KEY));
+    return {
+      unownedCount: allUnownedKeys.length,
+      disclosed: false,
+      canAssign: false,
+      profileStatus: profileState.status,
+      reason: 'sign_in_required',
+      records: [],
+    };
+  }
 
-    items.push({
+  const gate = canViewLegacyUnownedInPlace({ storage, userId: scope.userId });
+  if (!gate.allowed) {
+    return {
+      unownedCount: allUnownedKeys.length,
+      disclosed: false,
+      canAssign: false,
+      profileStatus: gate.profileStatus,
+      reason: gate.reason,
+      records: [],
+    };
+  }
+
+  const recovered = parseRecoveredStore(storage.getItem(OFFLINE_RECOVERED_KEY))?.records || Object.create(null);
+  const targetOrg = scope.organizationId.toLowerCase();
+  const records = [];
+  for (const key of allUnownedKeys) {
+    const inferredOrganizationId = inferOrganizationFromLegacyKeyOnly(key);
+    const inferredCabinetId = inferCabinetFromLegacyKey(key);
+    if (inferredOrganizationId && inferredOrganizationId !== targetOrg) continue;
+    if (inferredCabinetId && inferredCabinetId !== scope.cabinetId) continue;
+    records.push({
       key,
-      bytes: new TextEncoder().encode(value).byteLength,
       handled: Boolean(recovered[key]),
       inferredOrganizationId: inferredOrganizationId || null,
       inferredCabinetId: inferredCabinetId || null,
-      fieldPreview: buildSafeFieldPreview(value),
-      singleAccountProfile: singleAccount,
-      scopeCompatible,
-      canRecreateScoped: recreateBlockedReason === null,
-      recreateBlockedReason,
+      fieldPreview: [],
+      canRecreateScoped: false,
+      recreateBlockedReason: 'unproven_ownership_manual_reentry_only',
     });
   }
-  return items;
+
+  return {
+    unownedCount: allUnownedKeys.length,
+    disclosed: true,
+    canAssign: false,
+    profileStatus: gate.profileStatus,
+    reason: gate.reason,
+    records,
+  };
 }
 
+export function inspectLegacyUnownedRecords({ storage = globalThis.localStorage, scope = null } = {}) {
+  return assessLegacyRecords({ storage, scope }).records;
+}
+
+/**
+ * Never assigns or copies unstamped/unproven legacy records into an account's scoped store.
+ * Current session, profile account lists (missing, corrupt, single, or multi), client
+ * `saved_by`, and server `updated_by` / `snapshot_saved_by` are NEVER accepted as proof of
+ * initial ownership. Only a record that ALREADY has a verified SHA-256 stamp in
+ * `OFFLINE_OWNERSHIP_KEY` for this exact `(userId, organizationId, cabinetId)` may be mirrored.
+ */
 export async function recreateLegacyRecordAsScoped({
   storage = globalThis.localStorage,
   key,
@@ -133,25 +230,13 @@ export async function recreateLegacyRecordAsScoped({
   if (!validScopedScope(scope)) return { ok: false, reason: 'invalid_scope' };
   if (!isPersonalLocalKey(key)) return { ok: false, reason: 'invalid_key' };
 
-  const rawIndex = storage.getItem(OFFLINE_OWNERSHIP_KEY);
-  const parsedIndex = rawIndex ? parseAccountOwnershipIndex(rawIndex) : { records: Object.create(null) };
-  if (rawIndex && !parsedIndex) return { ok: false, reason: 'corrupt_ownership_index' };
-  if (parsedIndex?.records?.[key]) return { ok: false, reason: 'already_stamped' };
-
-  if (!isSingleAccountProfile(storage, scope.userId)) {
-    return { ok: false, reason: 'shared_profile_manual_only' };
-  }
-
   const value = storage.getItem(key);
   if (typeof value !== 'string') return { ok: false, reason: 'missing_record' };
 
-  const inferredOrganizationId = inferOrganizationFromLegacy(key, value);
-  const inferredCabinetId = inferCabinetFromLegacyKey(key);
-  if (
-    (inferredOrganizationId && inferredOrganizationId !== scope.organizationId.toLowerCase()) ||
-    (inferredCabinetId && inferredCabinetId !== scope.cabinetId)
-  ) {
-    return { ok: false, reason: 'scope_mismatch' };
+  const rawIndex = storage.getItem(OFFLINE_OWNERSHIP_KEY);
+  const parsedIndex = rawIndex ? parseAccountOwnershipIndex(rawIndex) : { records: Object.create(null) };
+  if (rawIndex && !parsedIndex) {
+    return { ok: false, reason: 'corrupt_ownership_index', legacyPreserved: storage.getItem(key) === value };
   }
 
   const normalizedScope = {
@@ -159,6 +244,39 @@ export async function recreateLegacyRecordAsScoped({
     organizationId: scope.organizationId.toLowerCase(),
     cabinetId: scope.cabinetId,
   };
+
+  const stamp = parsedIndex?.records?.[key] || null;
+  if (!stamp) {
+    const profileState = parseProfileAccountsState(storage.getItem(OFFLINE_PROFILE_ACCOUNTS_KEY));
+    return {
+      ok: false,
+      reason: 'unproven_ownership',
+      profileStatus: profileState.status,
+      legacyPreserved: storage.getItem(key) === value,
+    };
+  }
+
+  if (
+    String(stamp.userId || '').toLowerCase() !== normalizedScope.userId ||
+    String(stamp.organizationId || '').toLowerCase() !== normalizedScope.organizationId ||
+    stamp.cabinetId !== normalizedScope.cabinetId
+  ) {
+    return {
+      ok: false,
+      reason: 'scope_mismatch',
+      legacyPreserved: storage.getItem(key) === value,
+    };
+  }
+
+  const actualSha = await sha256Hex(value);
+  if (stamp.valueSha256 !== actualSha) {
+    return {
+      ok: false,
+      reason: 'stamp_hash_mismatch',
+      legacyPreserved: storage.getItem(key) === value,
+    };
+  }
+
   const written = await commitScopedWrite({
     storage,
     scope: normalizedScope,
@@ -168,7 +286,7 @@ export async function recreateLegacyRecordAsScoped({
     now,
     allowLegacy: false,
   });
-  if (!written.ok) return written;
+  if (!written.ok) return { ...written, legacyPreserved: storage.getItem(key) === value };
 
   const nextRecovered = markRecovered(storage.getItem(OFFLINE_RECOVERED_KEY), {
     keys: [key],

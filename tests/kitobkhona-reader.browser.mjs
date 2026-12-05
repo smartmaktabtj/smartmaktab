@@ -111,3 +111,94 @@ test('Kitobkhona reading mode never invokes browser fullscreen and Escape restor
   assert.equal(await p.locator('#readerFullscreenBtn').getAttribute('aria-pressed'),'false');
  }finally{await browser.close();}
 });
+
+function twoPagePdf(){
+ const s1='BT /F1 12 Tf 20 170 Td (Updated edition page one.) Tj ET\n';
+ const s2='BT /F1 12 Tf 20 170 Td (Updated edition page two.) Tj ET\n';
+ const objects=[
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 340 230] /Resources << /Font << /F1 7 0 R >> >> /Contents 5 0 R >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 340 230] /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>',
+  `<< /Length ${s1.length} >>\nstream\n${s1}endstream`,
+  `<< /Length ${s2.length} >>\nstream\n${s2}endstream`,
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+ ];
+ let text='%PDF-1.4\n';const offsets=[0];
+ for(const [i,item] of objects.entries()){offsets.push(text.length);text+=`${i+1} 0 obj\n${item}\nendobj\n`;}
+ const pos=text.length;
+ text+=`xref\n0 ${offsets.length}\n0000000000 65535 f \n`+offsets.slice(1).map(x=>`${String(x).padStart(10,'0')} 00000 n \n`).join('')+`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${pos}\n%%EOF\n`;
+ return Buffer.from(text);
+}
+
+test('both cabinet PDF reader and Kitobkhona reader open cached books offline and atomically update when a newer valid PDF appears online',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+  const p=await context.newPage();
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const v1=textPdf(),v2=twoPagePdf(),corrupt=Buffer.from('%PDF-1.4\ntruncated-without-eof');
+  let mode='v1';
+  await p.route('https://raw.githubusercontent.com/sharipovip/books/**',async route=>{
+   if(mode==='offline')return route.abort('failed');
+   const body=mode==='v1'?v1:(mode==='v2'?v2:corrupt);
+   await route.fulfill({status:200,headers:{'Content-Type':'application/pdf','Content-Length':String(body.length),'Access-Control-Allow-Origin':'*','ETag':`"${mode}"`},body});
+  });
+  await p.route('https://cdn.jsdelivr.net/gh/sharipovip/books**',route=>route.abort('failed'));
+
+  // --- Path A: Cabinet PDF reader (`shared/pdf-reader.mjs`) ---
+  await p.addInitScript(()=>sessionStorage.setItem('smartmaktab.demo.teacher.v1.demo-a',JSON.stringify({language:'tg',teaching:[{classCode:'1А',subject:'mathematics'}]})));
+  await p.goto(`${base}/cabinets/school/teacher.html?school=demo-a&lang=tg`);
+  await homeView(p);await p.locator('[data-teacher-library]').click();
+  await p.locator('#teacherBooks [data-book-read]').first().click();
+  const reader=p.locator('.pdf-reader[open]');
+  await reader.locator('output').getByText('1 / 1').waitFor();
+  // Wait briefly for saveBookOffline to finish writing CacheStorage
+  await p.waitForFunction(()=>Boolean(localStorage.getItem('sm:offline-books-meta-v1')));
+  await p.keyboard.press('Escape');
+
+  // 1. Offline reload: book opens immediately from CacheStorage with network aborted
+  mode='offline';
+  await p.reload();
+  await homeView(p);await p.locator('[data-teacher-library]').click();
+  await p.locator('#teacherBooks [data-book-read]').first().click();
+  await reader.locator('output').getByText('1 / 1').waitFor();
+  await p.keyboard.press('Escape');
+
+  // 2. Corrupt/truncated online response: cached v1 is NOT corrupted
+  mode='corrupt';
+  await p.reload();
+  await homeView(p);await p.locator('[data-teacher-library]').click();
+  await p.locator('#teacherBooks [data-book-read]').first().click();
+  await reader.locator('output').getByText('1 / 1').waitFor();
+  await p.waitForTimeout(400);
+  assert.equal(await reader.locator('output').innerText(),'1 / 1','corrupt update never breaks open or cached book');
+  await p.keyboard.press('Escape');
+
+  // 3. Valid 2-page PDF update online: cached v1 opens immediately and hot-swaps to 1 / 2
+  mode='v2';
+  await p.reload();
+  await homeView(p);await p.locator('[data-teacher-library]').click();
+  await p.locator('#teacherBooks [data-book-read]').first().click();
+  await reader.locator('output').getByText('1 / 2').waitFor({timeout:8000});
+  await p.keyboard.press('Escape');
+
+  // --- Path B: Standalone Kitobkhona reader (`kitobkhona/reader.html`) ---
+  const kkBook='https://raw.githubusercontent.com/sharipovip/books/main/kitob-reader-check.pdf';
+  mode='v1';
+  await p.goto(`${base}/kitobkhona/reader.html?url=${encodeURIComponent(kkBook)}&name=Санҷиш`);
+  await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===1);
+
+  // Offline open in Kitobkhona reader works from cache
+  mode='offline';
+  await p.reload();
+  await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===1);
+
+  // Valid v2 online update in Kitobkhona reader updates cache & open reader to 2 pages
+  mode='v2';
+  await p.reload();
+  await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===2,{timeout:8000});
+
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});

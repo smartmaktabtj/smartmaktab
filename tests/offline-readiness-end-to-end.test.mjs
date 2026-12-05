@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -14,8 +15,21 @@ import { commitScopedWrite } from '../shared/offline-scope-store.mjs';
 import { localDocsKey } from '../shared/local-docs.mjs';
 import { fetchBookFile, verifyCompletePdfBytes } from '../shared/book-transfer.mjs';
 import { saveBookOffline, getCachedBook, updateCachedBookOnline, listCachedBooks } from '../shared/book-cache.mjs';
-import { inspectLegacyUnownedRecords, recreateLegacyRecordAsScoped } from '../shared/offline-legacy-recovery.mjs';
-import { OFFLINE_PROFILE_ACCOUNTS_KEY, OFFLINE_RECOVERED_KEY } from '../shared/offline-device-accounts.mjs';
+import { OFFLINE_OWNERSHIP_KEY, updateOfflineOwnershipIndex } from '../shared/offline-data-ownership.mjs';
+import {
+  assessLegacyRecords,
+  canViewLegacyUnownedInPlace,
+  inspectLegacyUnownedRecords,
+  parseProfileAccountsState,
+  recreateLegacyRecordAsScoped,
+} from '../shared/offline-legacy-recovery.mjs';
+import {
+  OFFLINE_DEVICE_ACCOUNT_KEY,
+  OFFLINE_PENDING_OWNER_KEY,
+  OFFLINE_PROFILE_ACCOUNTS_KEY,
+  OFFLINE_RECOVERED_KEY,
+  reconcileLocalAccounts,
+} from '../shared/offline-device-accounts.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -305,54 +319,631 @@ test('WS5: book download & offline cache reject HTML/truncated PDFs and preserve
   assert.equal((await listCachedBooks({ cachesApi, storage })).length, 1);
 });
 
-test('WS6: legacy unowned data inspection & selective scoped recovery preserve original bytes and block shared-profile claims', async () => {
+function createFakeDomEnvironment() {
+  class FakeNode {
+    constructor(tagName = 'div') {
+      this.tagName = String(tagName).toUpperCase();
+      this.className = '';
+      this.id = '';
+      this.hidden = false;
+      this.disabled = false;
+      this.open = false;
+      this.textContent = '';
+      this.innerHTML = '';
+      this.value = '';
+      this.type = '';
+      this.min = '';
+      this.max = '';
+      this.step = '';
+      this.inputMode = '';
+      this.download = '';
+      this.href = '';
+      this.width = 320;
+      this.height = 480;
+      this.clientWidth = 360;
+      this.clientHeight = 520;
+      this.isConnected = true;
+      this.dataset = {};
+      this.style = { setProperty() {}, removeProperty() {} };
+      this.children = [];
+      this.listeners = new Map();
+      const classes = new Set();
+      this.classList = {
+        add: (...names) => names.forEach(n => classes.add(n)),
+        remove: (...names) => names.forEach(n => classes.delete(n)),
+        toggle: (n, force) => {
+          const next = force === undefined ? !classes.has(n) : Boolean(force);
+          if (next) classes.add(n); else classes.delete(n);
+          return next;
+        },
+        contains: n => classes.has(n),
+      };
+    }
+    append(...nodes) {
+      for (const raw of nodes) {
+        if (raw === null || raw === undefined) continue;
+        const n = typeof raw === 'object' ? raw : Object.assign(new FakeNode('#text'), { textContent: String(raw) });
+        n.parentElement = this;
+        this.children.push(n);
+      }
+    }
+    add(node) {
+      if (node && typeof node === 'object') { node.parentElement = this; this.children.push(node); }
+    }
+    get options() {
+      return this.children;
+    }
+    get firstChild() {
+      return this.children[0] ?? null;
+    }
+    get lastChild() {
+      return this.children[this.children.length - 1] ?? null;
+    }
+    prepend(...nodes) {
+      for (const raw of nodes.reverse()) {
+        if (raw === null || raw === undefined) continue;
+        const n = typeof raw === 'object' ? raw : Object.assign(new FakeNode('#text'), { textContent: String(raw) });
+        n.parentElement = this;
+        this.children.unshift(n);
+      }
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    }
+    remove() { this.isConnected = false; }
+    setAttribute(k, v) { this[k] = String(v); }
+    removeAttribute(k) { delete this[k]; }
+    getAttribute(k) { return this[k] ?? null; }
+    addEventListener(type, fn) {
+      const list = this.listeners.get(type) || [];
+      list.push(fn);
+      this.listeners.set(type, list);
+    }
+    removeEventListener(type, fn) {
+      const list = this.listeners.get(type) || [];
+      this.listeners.set(type, list.filter(x => x !== fn));
+    }
+    dispatchEvent(ev) {
+      const list = this.listeners.get(ev?.type) || [];
+      for (const fn of list) fn(ev);
+      return true;
+    }
+    focus() {}
+    blur() {}
+    click() {}
+    showModal() { this.open = true; }
+    close() { this.open = false; }
+    scrollTo() {}
+    contains() { return false; }
+    closest(sel) {
+      const target = String(sel || '').toUpperCase();
+      let cur = this;
+      while (cur) {
+        if (cur.tagName === target) return cur;
+        cur = cur.parentElement || null;
+      }
+      return null;
+    }
+    matches() { return false; }
+    querySelector() { return null; }
+    querySelectorAll() { return []; }
+    getBoundingClientRect() { return { left: 0, top: 0, width: 360, height: 520, bottom: 520, right: 360 }; }
+    getContext(kind) {
+      if (kind !== '2d') return null;
+      return {
+        setTransform() {},
+        clearRect() {},
+        drawImage() {},
+        fillRect() {},
+      };
+    }
+  }
+  const docEl = new FakeNode('html');
+  docEl.lang = 'tg';
+  const body = new FakeNode('body');
+  const docListeners = new Map();
+  const doc = {
+    baseURI: 'https://smartmaktabtj.github.io/smartmaktab/cabinets/school/teacher.html?lang=tg',
+    documentElement: docEl,
+    body,
+    activeElement: body,
+    fullscreenElement: null,
+    hidden: false,
+    createElement: tag => new FakeNode(tag),
+    createElementNS: (_ns, tag) => new FakeNode(tag),
+    createTextNode: text => { const n = new FakeNode('#text'); n.textContent = String(text ?? ''); return n; },
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (t, fn) => {
+      const list = docListeners.get(t) || [];
+      list.push(fn);
+      docListeners.set(t, list);
+    },
+    removeEventListener: () => {},
+    dispatchEvent: ev => {
+      for (const fn of (docListeners.get(ev?.type) || [])) fn(ev);
+      return true;
+    },
+  };
+  return { FakeNode, doc };
+}
+
+test('WS5B: real cabinet PDF reader (`makePdfReader`) opens cached book immediately without network wait and safely updates or preserves cache', async () => {
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevLoc = globalThis.location;
+  const prevDevPx = globalThis.devicePixelRatio;
+  const prevOpt = globalThis.Option;
+  const { FakeNode, doc } = createFakeDomEnvironment();
+  globalThis.Option = class FakeOption extends FakeNode {
+    constructor(text = '', value = '') {
+      super('option');
+      this.textContent = String(text);
+      this.value = String(value);
+    }
+  };
+  globalThis.location = new URL('https://smartmaktabtj.github.io/smartmaktab/cabinets/school/teacher.html?lang=tg');
+  globalThis.window = {
+    origin: 'https://smartmaktabtj.github.io',
+    location: globalThis.location,
+    addEventListener() {},
+    removeEventListener() {},
+    matchMedia: () => ({ matches: true }),
+  };
+  globalThis.document = doc;
+  globalThis.devicePixelRatio = 1;
+
+  try {
+    const { makePdfReader } = await import('../shared/pdf-reader.mjs');
+    const storage = makeStorage();
+    const cacheBuckets = new Map();
+    const cachesApi = {
+      async open(name) {
+        if (!cacheBuckets.has(name)) cacheBuckets.set(name, new Map());
+        const bucket = cacheBuckets.get(name);
+        const keyOf = req => (typeof req === 'string' ? req : req.url);
+        return {
+          async put(req, res) {
+            bucket.set(keyOf(req), {
+              bytes: new Uint8Array(await res.clone().arrayBuffer()),
+              headers: Object.fromEntries(res.headers.entries()),
+            });
+          },
+          async match(req) {
+            const hit = bucket.get(keyOf(req));
+            return hit ? new Response(hit.bytes.slice(0), { status: 200, headers: hit.headers }) : undefined;
+          },
+          async delete(req) { return bucket.delete(keyOf(req)); },
+          async keys() { return [...bucket.keys()].map(url => ({ url })); },
+        };
+      },
+    };
+
+    const bookUrl = 'https://raw.githubusercontent.com/sharipovip/books/main/history-8.pdf';
+    const pdfV1 = new TextEncoder().encode('%PDF-1.7\n%pages=1\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
+    const pdfV2 = new TextEncoder().encode('%PDF-1.7\n%pages=2\n1 0 obj\n<< /Updated true >>\nendobj\n%%EOF\n');
+    const truncated = new TextEncoder().encode('%PDF-1.7\n%pages=99\ntruncated-without-eof');
+
+    await saveBookOffline({ id: bookUrl, url: bookUrl, title: 'Таърих 8' }, pdfV1, {
+      cachesApi,
+      storage,
+      etag: '"hist-v1"',
+      requireCompletePdf: true,
+    });
+
+    const loadPdfModule = () => ({
+      GlobalWorkerOptions: {},
+      getDocument({ data }) {
+        const text = new TextDecoder().decode(data);
+        const pagesMatch = /%pages=(\d+)/.exec(text);
+        const numPages = pagesMatch ? Number(pagesMatch[1]) : 1;
+        return {
+          destroy: async () => {},
+          promise: Promise.resolve({
+            numPages,
+            destroy: async () => {},
+            getPage: async () => ({
+              getViewport: ({ scale }) => ({ width: 200 * scale, height: 280 * scale }),
+              render: () => ({ promise: Promise.resolve(), cancel() {} }),
+              getTextContent: async () => ({ items: [{ str: `page-count-${numPages}` }] }),
+            }),
+          }),
+        };
+      },
+    });
+
+    const makeGate = () => {
+      let release;
+      let startedResolve;
+      const wait = new Promise(resolve => { release = resolve; });
+      const started = new Promise(resolve => { startedResolve = resolve; });
+      return { wait, started, markStarted: () => startedResolve(), release: () => release() };
+    };
+    let gate = makeGate();
+    let nextNetworkResponse;
+    let fetchCount = 0;
+    const fetcher = async () => {
+      fetchCount += 1;
+      const currentGate = gate;
+      currentGate.markStarted();
+      await currentGate.wait;
+      return nextNetworkResponse();
+    };
+
+    const host = new FakeNode('div');
+    const reader = makePdfReader(host, {
+      fetcher,
+      cachesApi,
+      storage,
+      loadPdfModule,
+      useMemoryCache: false,
+      revalidateMinIntervalMs: 0,
+    });
+
+    try {
+      // 1. Open cached book while network is completely stalled: reader.open() MUST resolve immediately with v1!
+      nextNetworkResponse = () => new Response(truncated, {
+        status: 200,
+        headers: { 'Content-Type': 'application/pdf' },
+      });
+      await reader.open({ url: bookUrl, title: 'Таърих 8', size: pdfV1.byteLength });
+      assert.equal(reader.activeDocument()?.numPages, 1, 'cached book opened immediately before network responded');
+      await gate.started;
+      assert.equal(fetchCount, 1, 'background update check started non-blockingly');
+
+      // 2. Network returns a truncated PDF: cached v1 and open reader MUST remain intact!
+      gate.release();
+      const badUpdate = await reader.waitForBackgroundUpdate();
+      assert.equal(badUpdate.ok, false);
+      assert.equal(badUpdate.status, 'kept_existing');
+      assert.equal(reader.activeDocument()?.numPages, 1, 'open reader kept v1 after corrupt update');
+      assert.deepEqual(await getCachedBook(bookUrl, { cachesApi }), pdfV1, 'cached v1 untouched after corrupt update');
+      reader.close();
+
+      // 3. Admin publishes valid v2 PDF: cached v1 still opens immediately, then background update verifies & hot-swaps to v2!
+      let updatedEvent = null;
+      doc.addEventListener('sm:book-cache-updated', ev => { updatedEvent = ev.detail; });
+      gate = makeGate();
+      nextNetworkResponse = () => new Response(pdfV2, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Length': String(pdfV2.byteLength),
+          ETag: '"hist-v2"',
+        },
+      });
+      await reader.open({ url: bookUrl, title: 'Таърих 8', size: pdfV1.byteLength });
+      assert.equal(reader.activeDocument()?.numPages, 1, 'cached v1 still opens with zero network wait');
+      await gate.started;
+      gate.release();
+      const goodUpdate = await reader.waitForBackgroundUpdate();
+      assert.equal(goodUpdate.ok, true);
+      assert.equal(goodUpdate.updated, true);
+      assert.equal(reader.activeDocument()?.numPages, 2, 'open reader seamlessly updated to verified v2');
+      assert.deepEqual(await getCachedBook(bookUrl, { cachesApi }), pdfV2, 'cache atomically updated to v2');
+      assert.equal(updatedEvent?.url, bookUrl);
+    } finally {
+      reader.close();
+    }
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.location = prevLoc;
+    globalThis.devicePixelRatio = prevDevPx;
+    globalThis.Option = prevOpt;
+  }
+});
+
+test('WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/config.js`) opens cached books offline-first and safely revalidates online', async () => {
+  for (const relPath of ['kitobkhona/config.js', 'kitobkhona/portal/config.js']) {
+    const code = await fs.readFile(path.join(ROOT, relPath), 'utf8');
+    const storage = makeStorage();
+    const buckets = new Map();
+    const cachesApi = {
+      async open(name) {
+        if (!buckets.has(name)) buckets.set(name, new Map());
+        const b = buckets.get(name);
+        return {
+          async put(req, res) {
+            const k = typeof req === 'string' ? req : req.url;
+            b.set(k, {
+              bytes: new Uint8Array(await res.clone().arrayBuffer()),
+              headers: Object.fromEntries(res.headers.entries()),
+            });
+          },
+          async match(req) {
+            const k = typeof req === 'string' ? req : req.url;
+            const hit = b.get(k);
+            return hit ? new Response(hit.bytes.slice(0), { status: 200, headers: hit.headers }) : null;
+          },
+          async delete(req) {
+            const k = typeof req === 'string' ? req : req.url;
+            return b.delete(k);
+          },
+          async keys() { return [...b.keys()].map(url => ({ url })); },
+        };
+      },
+    };
+
+    const bookUrl = 'https://raw.githubusercontent.com/sharipovip/books/main/chemistry-10.pdf';
+    const v1 = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<< /Ver 1 >>\nendobj\n%%EOF\n');
+    const v2 = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<< /Ver 2 /AdminUpdated true >>\nendobj\n%%EOF\n');
+    const htmlErr = new TextEncoder().encode('<!doctype html><html><body>502 Bad Gateway</body></html>');
+
+    let networkHandler = async () => new Response(v1, {
+      status: 200,
+      headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(v1.byteLength), ETag: '"kk-v1"' },
+    });
+    const events = [];
+    const dummyEl = () => ({
+      style: {},
+      dataset: {},
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      setAttribute() {},
+      getAttribute: () => null,
+      appendChild() {},
+      remove() {},
+      addEventListener() {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    });
+    const sandboxDoc = {
+      readyState: 'loading',
+      title: '',
+      documentElement: dummyEl(),
+      head: dummyEl(),
+      body: dummyEl(),
+      addEventListener() {},
+      removeEventListener() {},
+      getElementById: () => null,
+      getElementsByTagName: () => [],
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      createElement: () => dummyEl(),
+    };
+    const sandboxWin = {
+      location: { href: 'https://smartmaktabtj.github.io/smartmaktab/kitobkhona/reader.html', hostname: 'smartmaktabtj.github.io', pathname: '/smartmaktab/kitobkhona/reader.html', search: '', protocol: 'https:' },
+      document: sandboxDoc,
+      caches: cachesApi,
+      localStorage: storage,
+      sessionStorage: makeStorage(),
+      navigator: { onLine: true, language: 'tg' },
+      crypto: globalThis.crypto,
+      Response,
+      Request,
+      Headers,
+      Blob,
+      URL,
+      URLSearchParams,
+      TextDecoder,
+      TextEncoder,
+      CustomEvent,
+      MutationObserver: class { observe() {} disconnect() {} },
+      requestAnimationFrame: () => 0,
+      Map,
+      Set,
+      Promise,
+      Math,
+      Date,
+      JSON,
+      encodeURIComponent,
+      decodeURIComponent,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      setInterval: () => 0,
+      clearInterval: () => {},
+      fetch: (...args) => networkHandler(...args),
+      addEventListener() {},
+      removeEventListener() {},
+      dispatchEvent(ev) { events.push(ev); return true; },
+    };
+    sandboxWin.window = sandboxWin;
+    sandboxWin.self = sandboxWin;
+    vm.runInNewContext(code, sandboxWin, { filename: relPath });
+
+    // 1. Initial download caches v1 in both Kitobkhona and SmartMaktab caches
+    const firstResp = await sandboxWin.getOrFetchBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await firstResp.arrayBuffer()), v1, `${relPath}: initial download returns v1`);
+
+    // 2. Subsequent open returns cached v1 IMMEDIATELY without waiting for stalled network, while revalidating in background
+    const makeGate = () => {
+      let release;
+      let startedResolve;
+      const wait = new Promise(resolve => { release = resolve; });
+      const started = new Promise(resolve => { startedResolve = resolve; });
+      return { wait, started, markStarted: () => startedResolve(), release: () => release() };
+    };
+    let gate = makeGate();
+    let revalidateOutcome = () => new Response(htmlErr, { status: 200, headers: { 'Content-Type': 'text/html' } });
+    networkHandler = async () => {
+      const currentGate = gate;
+      currentGate.markStarted();
+      await currentGate.wait;
+      return revalidateOutcome();
+    };
+    const cachedOpen = await sandboxWin.getOrFetchBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await cachedOpen.arrayBuffer()), v1, `${relPath}: cached open resolved before network`);
+    await gate.started;
+
+    // HTML gateway page during revalidation is rejected; v1 stays intact!
+    gate.release();
+    const failedReval = await sandboxWin.waitForKitobBookRevalidation(bookUrl);
+    assert.equal(failedReval.ok, false, `${relPath}: HTML response rejected`);
+    const stillV1 = await sandboxWin.getCachedBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await stillV1.arrayBuffer()), v1, `${relPath}: v1 preserved after HTML error`);
+
+    // 3. Valid v2 PDF replaces v1 atomically in background and notifies reader
+    gate = makeGate();
+    revalidateOutcome = () => new Response(v2, {
+      status: 200,
+      headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(v2.byteLength), ETag: '"kk-v2"' },
+    });
+    const immediateV1Again = await sandboxWin.getOrFetchBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await immediateV1Again.arrayBuffer()), v1, `${relPath}: still non-blocking`);
+    await gate.started;
+    gate.release();
+    const okReval = await sandboxWin.waitForKitobBookRevalidation(bookUrl);
+    assert.equal(okReval.ok, true, `${relPath}: valid v2 revalidation succeeded`);
+    assert.equal(okReval.updated, true);
+    const nowV2 = await sandboxWin.getCachedBookResponse(bookUrl);
+    assert.deepEqual(new Uint8Array(await nowV2.arrayBuffer()), v2, `${relPath}: cache now serves v2`);
+    assert.ok(events.some(e => e?.type === 'kitob:book-cache-updated' && e.detail?.url === bookUrl), `${relPath}: update event dispatched`);
+  }
+});
+
+test('WS6: unproven legacy records cannot be assigned or disclosed under missing, corrupt, or incomplete account lists or user switching', async () => {
   const userA = '10000000-0000-4000-8000-000000000001';
   const userB = '10000000-0000-4000-8000-000000000002';
   const orgA = '20000000-0000-4000-8000-000000000001';
-  const orgB = '20000000-0000-4000-8000-000000000002';
   const teacherKey = `smartmaktab.demo.teacher.v1.${orgA}`;
-  const otherSchoolKey = `smartmaktab.demo.teacher.v1.${orgB}`;
-  const rawPayload = JSON.stringify({ classes: ['7А', '8Б'], journal: [1, 2, 3], secret_token: 'never-preview' });
-
-  const storage = makeStorage({
-    [teacherKey]: rawPayload,
-    [otherSchoolKey]: JSON.stringify({ classes: ['9А'] }),
-    [OFFLINE_PROFILE_ACCOUNTS_KEY]: JSON.stringify({ version: 1, first: userA, accounts: [{ userId: userA, firstSeenAt: '2026-12-01T00:00:00Z' }] }),
+  // Includes forged/untrusted author claims (`saved_by`, `updated_by`, `snapshot_saved_by`) that MUST NOT prove ownership.
+  const rawPayload = JSON.stringify({
+    classes: ['7А', '8Б'],
+    saved_by: userB,
+    updated_by: userB,
+    snapshot_saved_by: userB,
   });
   const scopeA = { userId: userA, organizationId: orgA, cabinetId: 'school-teacher' };
+  const scopeB = { userId: userB, organizationId: orgA, cabinetId: 'school-teacher' };
 
-  const inspected = inspectLegacyUnownedRecords({ storage, scope: scopeA });
-  assert.equal(inspected.length, 2);
-  const ownSchoolEntry = inspected.find(x => x.key === teacherKey);
-  const otherSchoolEntry = inspected.find(x => x.key === otherSchoolKey);
-  assert.equal(ownSchoolEntry.canRecreateScoped, true);
-  assert.deepEqual(ownSchoolEntry.fieldPreview, ['classes', 'journal'], 'sensitive keys omitted from preview');
-  assert.equal(otherSchoolEntry.canRecreateScoped, false);
-  assert.equal(otherSchoolEntry.recreateBlockedReason, 'scope_mismatch');
+  // 1. Missing `OFFLINE_PROFILE_ACCOUNTS_KEY` is NEVER treated as single-user profile and NEVER allows disclosure or assignment!
+  const missingListStorage = makeStorage({ [teacherKey]: rawPayload });
+  const missingState = parseProfileAccountsState(missingListStorage.getItem(OFFLINE_PROFILE_ACCOUNTS_KEY));
+  assert.equal(missingState.status, 'missing');
+  assert.equal(missingState.isSingleRecordedAccount, false);
+  assert.equal(missingState.provesLegacyOwnership, false);
+  assert.equal(canViewLegacyUnownedInPlace({ storage: missingListStorage, userId: userB }).allowed, false);
+  assert.deepEqual(inspectLegacyUnownedRecords({ storage: missingListStorage, scope: scopeB }), []);
+  const missingAssign = await recreateLegacyRecordAsScoped({
+    storage: missingListStorage,
+    key: teacherKey,
+    scope: scopeB,
+    confirmedByUser: true,
+  });
+  assert.equal(missingAssign.ok, false);
+  assert.equal(missingAssign.reason, 'unproven_ownership');
+  assert.equal(missingListStorage.getItem(teacherKey), rawPayload, 'original bytes untouched');
 
-  // Without explicit user confirmation, nothing is created
-  assert.equal((await recreateLegacyRecordAsScoped({ storage, key: teacherKey, scope: scopeA, confirmedByUser: false })).reason, 'confirmation_required');
-  // Wrong school is refused
-  assert.equal((await recreateLegacyRecordAsScoped({ storage, key: otherSchoolKey, scope: scopeA, confirmedByUser: true })).reason, 'scope_mismatch');
+  // 2. Corrupt `OFFLINE_PROFILE_ACCOUNTS_KEY` is preserved untouched by reconcileLocalAccounts and blocks disclosure & assignment!
+  for (const corruptRaw of [
+    '{not-json',
+    JSON.stringify({ version: 1, first: userB, accounts: 'corrupt' }),
+    JSON.stringify({ version: 1, first: userA, accounts: [{ userId: userB, firstSeenAt: '2026-12-01T00:00:00Z' }] }),
+    JSON.stringify({ version: 1, first: userB, accounts: [{ userId: userB }, { userId: userB }] }),
+  ]) {
+    const corruptStorage = makeStorage({
+      [teacherKey]: rawPayload,
+      [OFFLINE_PENDING_OWNER_KEY]: userB,
+      [OFFLINE_DEVICE_ACCOUNT_KEY]: userB,
+      [OFFLINE_PROFILE_ACCOUNTS_KEY]: corruptRaw,
+    });
+    assert.equal(parseProfileAccountsState(corruptRaw).status, 'corrupt');
+    reconcileLocalAccounts({
+      read: k => corruptStorage.getItem(k),
+      write: (k, v) => corruptStorage.setItem(k, v),
+      remove: k => corruptStorage.removeItem(k),
+      keys: Object.keys(corruptStorage.entries()),
+      userId: userB,
+    });
+    assert.equal(corruptStorage.getItem(OFFLINE_PROFILE_ACCOUNTS_KEY), corruptRaw, 'corrupt account list is never rewritten into clean single-user list');
+    const assessed = assessLegacyRecords({ storage: corruptStorage, scope: scopeB });
+    assert.equal(assessed.disclosed, false);
+    assert.deepEqual(assessed.records, []);
+    const attempt = await recreateLegacyRecordAsScoped({
+      storage: corruptStorage,
+      key: teacherKey,
+      scope: scopeB,
+      confirmedByUser: true,
+    });
+    assert.equal(attempt.ok, false);
+    assert.equal(attempt.reason, 'unproven_ownership');
+    assert.equal(corruptStorage.getItem(teacherKey), rawPayload);
+  }
 
-  // Confirmed single-account recovery creates verified v2 scoped copy while preserving original legacy bytes untouched!
-  const recreated = await recreateLegacyRecordAsScoped({ storage, key: teacherKey, scope: scopeA, confirmedByUser: true });
-  assert.equal(recreated.ok, true);
-  assert.equal(recreated.legacyPreserved, true);
-  assert.equal(storage.getItem(teacherKey), rawPayload, 'legacy record was NOT deleted or altered');
-  assert.ok(storage.getItem(recreated.scopedKey)?.includes('"smartmaktab.scoped-record.v1"'));
-  assert.ok(storage.getItem(OFFLINE_RECOVERED_KEY)?.includes(teacherKey));
+  // 3. Incomplete account list (lists ONLY `userB`, e.g. `userA` worked before tracking existed, plus `saved_by`/`updated_by` = `userB`):
+  //    Even a single recorded account does NOT prove ownership of pre-existing unstamped records!
+  const incompleteStorage = makeStorage({
+    [teacherKey]: rawPayload,
+    [OFFLINE_PROFILE_ACCOUNTS_KEY]: JSON.stringify({
+      version: 1,
+      first: userB,
+      accounts: [{ userId: userB, firstSeenAt: '2026-12-01T00:00:00Z' }],
+    }),
+  });
+  assert.equal(parseProfileAccountsState(incompleteStorage.getItem(OFFLINE_PROFILE_ACCOUNTS_KEY)).provesLegacyOwnership, false);
+  // Missing `OFFLINE_PENDING_OWNER_KEY` means `userB` is not even confirmed as the upgrade session -> disclosed is false!
+  assert.equal(assessLegacyRecords({ storage: incompleteStorage, scope: scopeB }).disclosed, false);
+  assert.deepEqual(inspectLegacyUnownedRecords({ storage: incompleteStorage, scope: scopeB }), []);
+  const incompleteAssign = await recreateLegacyRecordAsScoped({
+    storage: incompleteStorage,
+    key: teacherKey,
+    scope: scopeB,
+    confirmedByUser: true,
+  });
+  assert.equal(incompleteAssign.ok, false);
+  assert.equal(incompleteAssign.reason, 'unproven_ownership');
+  assert.equal(
+    Object.keys(incompleteStorage.entries()).some(k => k.startsWith('smartmaktab.v2.')),
+    false,
+    'no v2 scoped record created for unproven legacy data',
+  );
 
-  // Once a second account has used the profile, one-click re-creation is blocked (`shared_profile_manual_only`)!
-  storage.setItem(OFFLINE_PROFILE_ACCOUNTS_KEY, JSON.stringify({
-    version: 1,
-    first: userA,
-    accounts: [
-      { userId: userA, firstSeenAt: '2026-12-01T00:00:00Z' },
-      { userId: userB, firstSeenAt: '2026-12-02T00:00:00Z' },
-    ],
-  }));
-  const sharedAttempt = await recreateLegacyRecordAsScoped({ storage, key: teacherKey, scope: scopeA, confirmedByUser: true });
-  assert.equal(sharedAttempt.ok, false);
-  assert.equal(sharedAttempt.reason, 'shared_profile_manual_only');
+  // 4. First-run upgrade (`userA`) -> User Switch (`userB`) -> Return (`userA`):
+  const switchStorage = makeStorage({ [teacherKey]: rawPayload });
+  reconcileLocalAccounts({
+    read: k => switchStorage.getItem(k),
+    write: (k, v) => switchStorage.setItem(k, v),
+    remove: k => switchStorage.removeItem(k),
+    keys: Object.keys(switchStorage.entries()),
+    userId: userA,
+  });
+  const forA = assessLegacyRecords({ storage: switchStorage, scope: scopeA });
+  assert.equal(forA.disclosed, true);
+  assert.equal(forA.canAssign, false);
+  assert.deepEqual(forA.records[0].fieldPreview, [], 'never leaks field previews');
+  assert.equal(forA.records[0].canRecreateScoped, false);
+  assert.equal(
+    (await recreateLegacyRecordAsScoped({ storage: switchStorage, key: teacherKey, scope: scopeA, confirmedByUser: true })).reason,
+    'unproven_ownership',
+    'even first-run userA cannot auto-assign unstamped bytes without cryptographic ownership stamp',
+  );
+
+  // Switch to `userB`: unstamped record is hidden from `userB` and original bytes stay intact!
+  reconcileLocalAccounts({
+    read: k => switchStorage.getItem(k),
+    write: (k, v) => switchStorage.setItem(k, v),
+    remove: k => switchStorage.removeItem(k),
+    keys: Object.keys(switchStorage.entries()),
+    userId: userB,
+  });
+  assert.equal(canViewLegacyUnownedInPlace({ storage: switchStorage, userId: userB }).allowed, false);
+  const forB = assessLegacyRecords({ storage: switchStorage, scope: scopeB });
+  assert.equal(forB.disclosed, false);
+  assert.deepEqual(forB.records, [], 'nothing disclosed to switched-in userB');
+  assert.equal(switchStorage.getItem(teacherKey), rawPayload, 'original legacy bytes preserved untouched');
+
+  // 5. Contrast: a record that ALREADY possesses a verified SHA-256 ownership stamp for `scopeA` CAN be mirrored only for `scopeA` (never `scopeB`).
+  const provenStorage = makeStorage({ [teacherKey]: rawPayload });
+  const validStampIndex = await updateOfflineOwnershipIndex({
+    raw: null,
+    key: teacherKey,
+    previousValue: null,
+    nextValue: rawPayload,
+    scope: scopeA,
+  });
+  provenStorage.setItem(OFFLINE_OWNERSHIP_KEY, validStampIndex);
+  assert.equal(
+    (await recreateLegacyRecordAsScoped({ storage: provenStorage, key: teacherKey, scope: scopeB, confirmedByUser: true })).reason,
+    'scope_mismatch',
+  );
+  const provenMirror = await recreateLegacyRecordAsScoped({
+    storage: provenStorage,
+    key: teacherKey,
+    scope: scopeA,
+    confirmedByUser: true,
+  });
+  assert.equal(provenMirror.ok, true);
+  assert.equal(provenStorage.getItem(teacherKey), rawPayload);
 });

@@ -30,7 +30,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 public final class MainActivity extends Activity {
- private static final String LIVE_HOST="smartmaktabtj.github.io", LIVE_ORIGIN="https://"+LIVE_HOST, LIVE_HOME=LIVE_ORIGIN+"/smartmaktab/", SUPABASE_HOST="waorfkkavzzpbrsvjjln.supabase.co";
+ private static final String LIVE_HOST="smartmaktabtj.github.io", LIVE_ORIGIN="https://"+LIVE_HOST, LIVE_HOME=LIVE_ORIGIN+"/smartmaktab/", LIVE_MANIFEST=LIVE_HOME+"manifest.webmanifest", SUPABASE_HOST="waorfkkavzzpbrsvjjln.supabase.co";
  private static final long LIMIT=150L*1024*1024;
  private static final int PHONE_TRANSFER_PICK=39;
  private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37, SAVE_PHONE_ANSWER=38;
@@ -46,7 +46,12 @@ public final class MainActivity extends Activity {
  private UriReader pendingTransferRead;
  private File pendingAnswerFile;private String pendingAnswerName;
  private volatile boolean trustedOrigin = true;
- private volatile boolean offlineBundleMode = false;
+ private volatile WebAssetRouting webRouting;
+ private ConnectivityManager.NetworkCallback networkCallback;
+ private final Handler uiHandler = new Handler(Looper.getMainLooper());
+ private volatile boolean activityResumed = false;
+ private final Runnable scheduledProbeTask = this::runLiveReachabilityProbe;
+ private final Runnable deferredReloadCheckTask = this::checkDeferredReloadToLive;
  private volatile Map<String,BundledAsset> bundledWebManifest = null;
  private volatile String pendingSharedReceiptJson = null;
  private long lastBackPressMs = 0L;
@@ -65,6 +70,121 @@ public final class MainActivity extends Activity {
    NetworkCapabilities caps=cm.getNetworkCapabilities(active);
    return caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
   }catch(Exception ignored){return true;}
+ }
+
+ private void registerConnectivityCallback(){
+  try{
+   ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+   if(cm==null||networkCallback!=null)return;
+   networkCallback=new ConnectivityManager.NetworkCallback(){
+    @Override public void onAvailable(Network network){
+     uiHandler.post(()->handleConnectivityUpdate(hasNetwork()));
+    }
+    @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps){
+     boolean ok=caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+     uiHandler.post(()->handleConnectivityUpdate(ok));
+    }
+    @Override public void onLost(Network network){
+     uiHandler.post(()->handleConnectivityUpdate(hasNetwork()));
+    }
+   };
+   cm.registerDefaultNetworkCallback(networkCallback);
+  }catch(Exception ignored){}
+ }
+
+ private void unregisterConnectivityCallback(){
+  if(networkCallback==null)return;
+  try{
+   ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+   if(cm!=null)cm.unregisterNetworkCallback(networkCallback);
+  }catch(Exception ignored){}
+  networkCallback=null;
+ }
+
+ private void handleConnectivityUpdate(boolean hasInternetCapability){
+  if(isDestroyed()||isFinishing()||webRouting==null)return;
+  uiHandler.removeCallbacks(scheduledProbeTask);
+  uiHandler.removeCallbacks(deferredReloadCheckTask);
+  boolean shouldProbe=webRouting.onNetworkStateChanged(hasInternetCapability);
+  if(shouldProbe){
+   runLiveReachabilityProbe();
+  }
+ }
+
+ private void scheduleReachabilityRetry(){
+  if(isDestroyed()||isFinishing()||!activityResumed||webRouting==null)return;
+  if(!hasNetwork())return;
+  uiHandler.removeCallbacks(scheduledProbeTask);
+  uiHandler.postDelayed(scheduledProbeTask, webRouting.nextRetryDelayMs());
+ }
+
+ private void runLiveReachabilityProbe(){
+  uiHandler.removeCallbacks(scheduledProbeTask);
+  if(isDestroyed()||isFinishing()||webRouting==null)return;
+  boolean net=hasNetwork();
+  if(!net){
+   webRouting.onNetworkStateChanged(false);
+   return;
+  }
+  if(!webRouting.isNetworkReported()){
+   webRouting.onNetworkStateChanged(true);
+  }
+  if(!webRouting.shouldProbeLiveOrigin())return;
+  final int epoch=webRouting.beginReachabilityProbe();
+  if(epoch<=0)return;
+  new Thread(()->{
+   final boolean reachable=WebAssetRouting.probeLiveManifest(LIVE_MANIFEST,4000);
+   uiHandler.post(()->{
+    if(isDestroyed()||isFinishing()||view==null||webRouting==null)return;
+    if(!reachable){
+     WebAssetRouting.TransitionDecision decision=webRouting.onProbeCompleted(epoch,false,false);
+     if(decision==WebAssetRouting.TransitionDecision.STAY_OFFLINE_RETRY_LATER){
+      scheduleReachabilityRetry();
+     }
+     return;
+    }
+    view.evaluateJavascript(WebAssetRouting.SAFE_TO_RELOAD_JS,raw->{
+     if(isDestroyed()||isFinishing()||view==null||webRouting==null)return;
+     boolean safeNow=!windowsBusy&&!offlineBusy&&picker==null&&WebAssetRouting.parseSafeToReloadJsResult(raw);
+     WebAssetRouting.TransitionDecision decision=webRouting.onProbeCompleted(epoch,true,safeNow);
+     view.evaluateJavascript("window.dispatchEvent(new CustomEvent('sm:android-online-available'))",null);
+     if(decision==WebAssetRouting.TransitionDecision.RELOAD_TO_LIVE_NOW){
+      reloadCurrentRouteInLiveMode();
+     }else if(decision==WebAssetRouting.TransitionDecision.DEFER_UNTIL_NEXT_NAVIGATION&&activityResumed){
+      uiHandler.removeCallbacks(deferredReloadCheckTask);
+      uiHandler.postDelayed(deferredReloadCheckTask,15000L);
+     }
+    });
+   });
+  },"smartmaktab-live-probe").start();
+ }
+
+ private void checkDeferredReloadToLive(){
+  uiHandler.removeCallbacks(deferredReloadCheckTask);
+  if(isDestroyed()||isFinishing()||!activityResumed||view==null||webRouting==null)return;
+  if(webRouting.desiredSource()!=WebAssetRouting.Source.LIVE||webRouting.activePageSource()!=WebAssetRouting.Source.BUNDLED)return;
+  if(!hasNetwork()){
+   webRouting.onNetworkStateChanged(false);
+   return;
+  }
+  view.evaluateJavascript(WebAssetRouting.SAFE_TO_RELOAD_JS,raw->{
+   if(isDestroyed()||isFinishing()||view==null||webRouting==null)return;
+   if(webRouting.desiredSource()!=WebAssetRouting.Source.LIVE||webRouting.activePageSource()!=WebAssetRouting.Source.BUNDLED)return;
+   boolean safeNow=!windowsBusy&&!offlineBusy&&picker==null&&WebAssetRouting.parseSafeToReloadJsResult(raw);
+   if(safeNow){
+    reloadCurrentRouteInLiveMode();
+   }else if(activityResumed){
+    uiHandler.postDelayed(deferredReloadCheckTask,15000L);
+   }
+  });
+ }
+
+ private void reloadCurrentRouteInLiveMode(){
+  if(view==null||webRouting==null)return;
+  String currentUrl=view.getUrl();
+  String target=(currentUrl!=null&&own(Uri.parse(currentUrl)))?currentUrl:LIVE_HOME;
+  webRouting.prepareMainFrameNavigation();
+  view.loadUrl(target);
  }
 
  private Map<String,BundledAsset> loadBundledWebManifest(){
@@ -205,11 +325,13 @@ public final class MainActivity extends Activity {
   view.clearCache(true);
   WebView.setWebContentsDebuggingEnabled(false);
 
-  offlineBundleMode=!hasNetwork()&&hasBundledWeb();
+  webRouting=new WebAssetRouting(hasBundledWeb(),hasNetwork());
+  registerConnectivityCallback();
 
   view.setWebViewClient(new WebViewClient(){
    @Override public void onPageStarted(WebView w,String url,Bitmap favicon){trustedOrigin=url!=null&&own(Uri.parse(url));}
    @Override public void onPageFinished(WebView w,String url){
+    if(webRouting!=null)webRouting.onMainFrameFinished(url,url!=null&&own(Uri.parse(url)));
     if(w!=null&&url!=null&&url.contains("/cabinets/")){
      w.clearHistory();
     }
@@ -217,15 +339,23 @@ public final class MainActivity extends Activity {
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
     Uri u=r.getUrl();
     if(own(u)){
-     if(offlineBundleMode)return serveBundledWebAsset(u);
-     return null;
+     WebAssetRouting.InterceptAction action=webRouting.onInterceptRequest(r.isForMainFrame(),true,false);
+     return action==WebAssetRouting.InterceptAction.SERVE_BUNDLED?serveBundledWebAsset(u):null;
     }
     if(r.isForMainFrame())return missing();
-    return (book(u)||cloud(u)||kitobOrNews(u))?null:missing();
+    WebAssetRouting.InterceptAction ext=webRouting.onInterceptRequest(false,false,book(u)||cloud(u)||kitobOrNews(u));
+    return ext==WebAssetRouting.InterceptAction.USE_NETWORK?null:missing();
    }
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return false;if(!r.isForMainFrame()&&(book(u)||kitobOrNews(u)))return false;if(r.isForMainFrame()&&r.hasGesture()&&book(u)){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException ignored){}}return true;}
    @Override public void onReceivedHttpError(WebView w,WebResourceRequest r,WebResourceResponse err){
-    if(r!=null&&r.isForMainFrame()&&err!=null&&err.getStatusCode()==404){
+    if(r==null||!r.isForMainFrame()||err==null||isDestroyed()||isFinishing())return;
+    int code=err.getStatusCode();
+    if(code>=500&&webRouting!=null&&webRouting.onMainFrameFailure(r.getUrl().toString(),own(r.getUrl()))){
+     w.loadUrl(r.getUrl().toString());
+     scheduleReachabilityRetry();
+     return;
+    }
+    if(code==404){
      if(smartDb!=null)smartDb.clearResumeRoute();
      w.loadUrl(LIVE_HOME);
     }
@@ -233,15 +363,21 @@ public final class MainActivity extends Activity {
    @Override public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError err){
     if(r==null||!r.isForMainFrame()||isDestroyed()||isFinishing())return;
     if(err!=null&&err.getErrorCode()==ERROR_UNKNOWN)return;
-    if(!offlineBundleMode&&own(r.getUrl())&&hasBundledWeb()){
-     offlineBundleMode=true;
+    if(webRouting!=null&&webRouting.onMainFrameFailure(r.getUrl().toString(),own(r.getUrl()))){
      w.loadUrl(r.getUrl().toString());
+     scheduleReachabilityRetry();
      return;
     }
     new AlertDialog.Builder(MainActivity.this)
      .setTitle("Пайвасти интернет нест")
      .setMessage("Барои кушодани SmartMaktab пайвасти интернетро санҷед.")
-     .setPositiveButton("Боз кӯшиш кардан",(d,which)->{offlineBundleMode=!hasNetwork()&&hasBundledWeb();w.loadUrl(LIVE_HOME);})
+     .setPositiveButton("Боз кӯшиш кардан",(d,which)->{
+      if(webRouting!=null){
+       webRouting.onNetworkStateChanged(hasNetwork());
+       webRouting.prepareMainFrameNavigation();
+      }
+      w.loadUrl(LIVE_HOME);
+     })
      .setNegativeButton("Пӯшидан",(d,which)->finish())
      .show();
    }
@@ -861,7 +997,23 @@ public final class MainActivity extends Activity {
   if(!needed.isEmpty())requestPermissions(needed.toArray(new String[0]),100);
  }
 
+ @Override protected void onResume(){
+  super.onResume();
+  activityResumed=true;
+  handleConnectivityUpdate(hasNetwork());
+ }
+
+ @Override protected void onPause(){
+  activityResumed=false;
+  uiHandler.removeCallbacks(scheduledProbeTask);
+  uiHandler.removeCallbacks(deferredReloadCheckTask);
+  super.onPause();
+ }
+
  @Override protected void onDestroy(){
+  activityResumed=false;
+  uiHandler.removeCallbacksAndMessages(null);
+  unregisterConnectivityCallback();
   if(offlineCancel!=null)offlineCancel.cancel();
   if(offlineWorker!=null)offlineWorker.interrupt();
   if(offlineProgress!=null)offlineProgress.dismiss();

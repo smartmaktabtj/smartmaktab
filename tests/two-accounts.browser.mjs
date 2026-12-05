@@ -730,3 +730,74 @@ test('a signed-in owner is not offered an offline copy either while the transfer
     await browser.close();
   }
 });
+
+test('switching accounts or encountering corrupt/incomplete account lists never discloses or overwrites unproven legacy records', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+
+    const legacyBytes = JSON.stringify({
+      teaching: [{ classCode: '9А', subject: 'informatics' }],
+      language: 'tg',
+      saved_by: SECOND,
+      updated_by: SECOND,
+      snapshot_saved_by: SECOND,
+    });
+
+    // 1. Pre-upgrade legacy record exists on device; `ownera` signs in first.
+    await page.goto(`${base}/?setup=1&lang=tg`);
+    await evaluateStable(page, ({ key, legacyBytes }) => {
+      localStorage.clear();
+      localStorage.setItem(key, legacyBytes);
+    }, { key: teacherKey, legacyBytes });
+    await signIn(page, 'ownera');
+
+    // 2. Now `secondb` signs in on the same profile: `9А` MUST NOT be disclosed to `secondb`,
+    //    even though the JSON payload claims `saved_by: SECOND` and `updated_by: SECOND`!
+    await signedOut(page);
+    await signIn(page, 'secondb');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(350);
+    const secondClassesBefore = await page.locator('#profileClasses').textContent().catch(() => '');
+    assert.ok(!String(secondClassesBefore).includes('9А'), 'switched-in account never sees unstamped legacy classes');
+
+    await page.locator('#smParkedRecoveryBtn').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('#smRecoveryRecords .recovery-record-item').count(), 0, 'legacy record keys/fields hidden from switched-in account');
+    assert.match(await page.locator('#smRecoveryRecords').innerText(), /пинҳон аст|скрыто/i);
+
+    // 3. `secondb` saves `secondb`'s own classes (`6Б`): `secondb` gets a scoped v2 record while
+    //    the original unstamped `9А` bytes in `localStorage[teacherKey]` remain untouched!
+    await saveTeacherClasses(page, '6', 'Б');
+    await page.waitForTimeout(500);
+    assert.equal(
+      await evaluateStable(page, key => localStorage.getItem(key), teacherKey),
+      legacyBytes,
+      'original unstamped legacy bytes were never overwritten by second account',
+    );
+    const secondScopedKey = `smartmaktab.v2.school-teacher.${SCHOOL}.${SECOND}.${teacherKey}`;
+    assert.ok(
+      String(await evaluateStable(page, key => localStorage.getItem(key), secondScopedKey)).includes('6Б'),
+      'second account work saved cleanly in its own scoped v2 key',
+    );
+
+    // 4. Corrupt `smartmaktab.offline.profile-accounts.v1` also fails closed (never discloses unstamped legacy record).
+    await evaluateStable(page, ({ secondScopedKey }) => {
+      localStorage.removeItem(secondScopedKey);
+      localStorage.setItem('smartmaktab.offline.profile-accounts.v1', '{corrupt-json');
+    }, { secondScopedKey });
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').waitFor();
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(350);
+    assert.ok(!String(await page.locator('#profileClasses').textContent().catch(() => '')).includes('9А'), 'corrupt account list fails closed');
+    assert.equal(await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.profile-accounts.v1')), '{corrupt-json', 'corrupt account list preserved untouched');
+  } finally {
+    await browser.close();
+  }
+});

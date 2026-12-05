@@ -1467,9 +1467,28 @@ function canonicalBookUrl(value) {
 }
 window.canonicalBookUrl=canonicalBookUrl;
 const KITOB_PDF_CACHE = 'kitobkhona-pdf-cache-v1';
+const SM_BOOKS_CACHE = 'smartmaktab-books-v1';
 const KITOB_BOOK_RETENTION_KEY = 'kk_cached_books_retention_days';
 const KITOB_BOOK_RETENTION_OPTIONS = [0, 7, 10, 14, 20, 30, 90];
 const kitobPdfInflight = new Map();
+const kitobRevalidateInflight = new Map();
+function smOfflineReq(id){return 'https://offline-books.smartmaktab.local/'+encodeURIComponent(String(id||''))+'.pdf';}
+async function isCompletePdfBlob(blob,expectedLength,contentType){
+  const ct=String(contentType||'').toLowerCase();
+  if(ct.includes('text/html')||ct.includes('application/json')||!blob||blob.size<14)return false;
+  if(expectedLength>0&&blob.size!==expectedLength)return false;
+  const head=await blob.slice(0,Math.min(1024,blob.size)).text();
+  if(!/^(?:.|\n|\r){0,1020}%PDF-/.test(head))return false;
+  const tail=await blob.slice(Math.max(0,blob.size-2048)).text();
+  return tail.includes('%%EOF');
+}
+async function sha256Blob(blob){
+  const ab=await blob.arrayBuffer();
+  try{if(window.crypto?.subtle){const d=await window.crypto.subtle.digest('SHA-256',ab);return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('');}}catch(e){}
+  const bytes=new Uint8Array(ab);let h1=0x811c9dc5,h2=0x01000193;
+  for(let j=0;j<bytes.byteLength;j++){h1=Math.imul(h1^bytes[j],0x01000193)>>>0;h2=Math.imul(h2+bytes[j]*31,0x85ebca6b)>>>0;}
+  return h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0');
+}
 async function getCachedBookResponse(value){
   if(!('caches' in window))return null;
   const key=canonicalBookUrl(value),cache=await caches.open(KITOB_PDF_CACHE);let hit=await cache.match(key);
@@ -1483,24 +1502,95 @@ async function getCachedBookResponse(value){
       }
     }
   }
+  try{
+    const smCache=await caches.open(SM_BOOKS_CACHE);
+    hit=(await smCache.match(smOfflineReq(key)))||(await smCache.match(smOfflineReq(value)));
+    if(hit){try{await cache.put(key,hit.clone());}catch(e){}return hit;}
+  }catch(e){}
   return null;
 }
 window.getCachedBookResponse=getCachedBookResponse;
-async function getOrFetchBookResponse(value,{onProgress}={}){
+async function commitVerifiedBookBlob(key,blob,ct,looksPdfPath,etag,lastMod,sha256){
+  const headers={'Content-Type':looksPdfPath?'application/pdf':ct,'Content-Length':String(blob.size),'X-Kitob-Canonical':encodeURIComponent(key),'X-Kitob-Cached-At':String(Date.now())};
+  if(sha256)headers['X-Kitob-Sha256']=sha256;if(etag)headers['ETag']=etag;if(lastMod)headers['Last-Modified']=lastMod;
+  const stored=new Response(blob,{status:200,headers});
+  if('caches' in window){
+    const stageKey=key+'#staging';
+    try{
+      const cache=await caches.open(KITOB_PDF_CACHE);
+      await cache.put(stageKey,stored.clone());
+      const stagedHit=await cache.match(stageKey);
+      const stagedBuf=stagedHit?await stagedHit.arrayBuffer():null;
+      if(!stagedBuf||stagedBuf.byteLength!==blob.size)throw new Error('Stage failed');
+      await cache.put(key,stored.clone());
+      await cache.delete(stageKey);
+      const smCache=await caches.open(SM_BOOKS_CACHE);
+      await smCache.put(smOfflineReq(key),stored.clone());
+      try{
+        const kkMap=JSON.parse(localStorage.getItem('kk_cached_books')||'{}')||{};
+        const prev=kkMap[key]||{};
+        kkMap[key]=Object.assign({},prev,{url:key,ts:Date.now(),checkedAt:Date.now(),size:blob.size,sha256:sha256||prev.sha256||null,etag:etag||prev.etag||null,lastModified:lastMod||prev.lastModified||null});
+        localStorage.setItem('kk_cached_books',JSON.stringify(kkMap));
+      }catch(e){}
+    }catch(e){try{const cache=await caches.open(KITOB_PDF_CACHE);await cache.delete(stageKey);}catch(e2){}}
+  }
+  return stored;
+}
+async function revalidateCachedBook(value,opts={}){
+  const key=canonicalBookUrl(value);
+  if(!key||!('caches' in window))return {ok:false,updated:false,status:'unavailable'};
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)return {ok:false,updated:false,status:'offline'};
+  if(kitobRevalidateInflight.has(key))return kitobRevalidateInflight.get(key);
+  const task=(async()=>{
+    try{
+      const existingResp=await getCachedBookResponse(key);
+      if(!existingResp)return {ok:false,updated:false,status:'not_cached'};
+      let kkMap={};try{kkMap=JSON.parse(localStorage.getItem('kk_cached_books')||'{}')||{};}catch(e){}
+      const meta=kkMap[key]||{};
+      let prevSha=existingResp.headers.get('x-kitob-sha256')||existingResp.headers.get('x-smartmaktab-sha256')||meta.sha256||'';
+      if(!prevSha){try{prevSha=await sha256Blob(await existingResp.clone().blob());}catch(e){}}
+      const etag=existingResp.headers.get('etag')||meta.etag||'',lastMod=existingResp.headers.get('last-modified')||meta.lastModified||'';
+      const reqHeaders={};if(etag)reqHeaders['If-None-Match']=etag;if(lastMod)reqHeaders['If-Modified-Since']=lastMod;
+      const response=await fetch(key,{cache:'no-store',headers:reqHeaders,signal:opts.signal});
+      if(response.status===304)return {ok:true,updated:false,status:'not_modified'};
+      if(!response.ok)return {ok:false,updated:false,status:'kept_existing'};
+      const ct=response.headers.get('content-type')||'application/pdf',total=Number(response.headers.get('content-length')||0);
+      let blob;
+      if(response.body?.getReader){const reader=response.body.getReader(),chunks=[];while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);}blob=new Blob(chunks,{type:ct});}
+      else{blob=await response.blob();}
+      const looksPdfPath=/\.pdf(?:\?|#|$)/i.test(key)||ct.toLowerCase().includes('pdf');
+      if(looksPdfPath&&!(await isCompletePdfBlob(blob,total,ct)))return {ok:false,updated:false,status:'kept_existing',reason:'incomplete_or_invalid_pdf'};
+      const nextSha=await sha256Blob(blob);
+      const respEtag=response.headers.get('etag')||etag||'',respLastMod=response.headers.get('last-modified')||lastMod||'';
+      if(prevSha&&nextSha===prevSha)return {ok:true,updated:false,status:'unchanged',sha256:nextSha};
+      await commitVerifiedBookBlob(key,blob,ct,looksPdfPath,respEtag,respLastMod,nextSha);
+      try{window.dispatchEvent?.(new CustomEvent('kitob:book-cache-updated',{detail:{url:key,size:blob.size,sha256:nextSha}}));}catch(e){}
+      return {ok:true,updated:true,status:'updated',size:blob.size,sha256:nextSha};
+    }catch(err){return {ok:false,updated:false,status:'kept_existing',reason:String(err?.message||err)};}
+  })();
+  kitobRevalidateInflight.set(key,task);
+  task.finally(()=>{if(kitobRevalidateInflight.get(key)===task)kitobRevalidateInflight.delete(key);});
+  return task;
+}
+window.revalidateCachedBook=revalidateCachedBook;
+window.waitForKitobBookRevalidation=value=>kitobRevalidateInflight.get(canonicalBookUrl(value))||Promise.resolve(null);
+async function getOrFetchBookResponse(value,{onProgress,forceRefresh,skipRevalidate}={}){
   const key=canonicalBookUrl(value);if(!key)throw new Error('PDF URL required');
-  const cached=await getCachedBookResponse(key);if(cached)return cached.clone();
+  const cached=await getCachedBookResponse(key);
+  if(cached&&!forceRefresh){
+    if(!skipRevalidate&&(typeof navigator==='undefined'||navigator.onLine!==false))void revalidateCachedBook(key).catch(()=>{});
+    return cached.clone();
+  }
   if(kitobPdfInflight.has(key))return (await kitobPdfInflight.get(key)).clone();
   const task=(async()=>{
     const response=await fetch(key,{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
-    const total=Number(response.headers.get('content-length')||0);let loaded=0,blob;
-    if(response.body&&response.body.getReader){const reader=response.body.getReader(),chunks=[];while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);loaded+=value.byteLength;if(onProgress)onProgress(loaded,total)}blob=new Blob(chunks,{type:response.headers.get('content-type')||'application/pdf'});}
+    const ct=response.headers.get('content-type')||'application/pdf',total=Number(response.headers.get('content-length')||0);let loaded=0,blob;
+    if(response.body&&response.body.getReader){const reader=response.body.getReader(),chunks=[];while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);loaded+=value.byteLength;if(onProgress)onProgress(loaded,total)}blob=new Blob(chunks,{type:ct});}
     else{blob=await response.blob();loaded=blob.size;if(onProgress)onProgress(loaded,total||loaded)}
-    const stored=new Response(blob,{status:200,headers:{'Content-Type':response.headers.get('content-type')||'application/pdf','Content-Length':String(blob.size),'X-Kitob-Canonical':encodeURIComponent(key),'X-Kitob-Cached-At':String(Date.now())}});
-    // Ҳифз дар кэш ХАТОР НАМЕДИҲАД корро: агар ҳаҷми кэш пур бошад (китобҳои калон),
-    // китоб БОЗ ҲАМ кор мекунад — танҳо кэш навишта намешавад (пеш ин хато тамоми
-    // боркуниро бекор мекард ва ридер дар «100%» меистод).
-    if('caches' in window){try{const cache=await caches.open(KITOB_PDF_CACHE);await cache.put(key,stored.clone())}catch(e){try{const cache=await caches.open(KITOB_PDF_CACHE);await cache.delete(key)}catch(e2){}}}
-    return stored;
+    const looksPdfPath=/\.pdf(?:\?|#|$)/i.test(key)||ct.toLowerCase().includes('pdf');
+    if(looksPdfPath&&!(await isCompletePdfBlob(blob,total,ct)))throw new Error('Invalid or incomplete PDF download');
+    const etag=response.headers.get('etag')||'',lastMod=response.headers.get('last-modified')||'',sha256=await sha256Blob(blob);
+    return commitVerifiedBookBlob(key,blob,ct,looksPdfPath,etag,lastMod,sha256);
   })();
   kitobPdfInflight.set(key,task);try{return (await task).clone()}finally{kitobPdfInflight.delete(key)}
 }

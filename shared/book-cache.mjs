@@ -5,6 +5,7 @@ const KITOB_PDF_CACHE = 'kitobkhona-pdf-cache-v1';
 const META_KEY = 'sm:offline-books-meta-v1';
 const KK_META_KEY = 'kk_cached_books';
 const memoryCache = new Map();
+const inFlightBookUpdates = new Map();
 
 function cacheRequestUrl(bookId) {
   return `https://offline-books.smartmaktab.local/${encodeURIComponent(String(bookId || ''))}.pdf`;
@@ -231,6 +232,7 @@ export async function saveBookOffline(
     lastModified: lastModified ?? prev.lastModified ?? null,
     savedAt: nowIso,
     cachedAt: nowIso,
+    checkedAt: nowIso,
   };
   writeMeta(meta, storage);
   return meta[book.id];
@@ -239,7 +241,7 @@ export async function saveBookOffline(
 export async function updateCachedBookOnline(
   bookOrUrl,
   {
-    fetcher = fetch,
+    fetcher = globalThis.fetch,
     cachesApi = globalThis.caches,
     storage = globalThis.localStorage,
     signal = undefined,
@@ -247,30 +249,105 @@ export async function updateCachedBookOnline(
   } = {},
 ) {
   const book = normalizeBookRef(bookOrUrl);
-  if (!book.id || !book.url) return { ok: false, status: 'invalid_book', reason: 'missing_url' };
-  const meta = readMeta(storage);
-  const existing = meta[book.id] || meta[canonicalBookUrl(book.url)] || null;
-  const conditionalHeaders = {};
-  if (existing?.etag) conditionalHeaders['If-None-Match'] = existing.etag;
-  if (existing?.lastModified) conditionalHeaders['If-Modified-Since'] = existing.lastModified;
+  if (!book.id || !book.url) return { ok: false, updated: false, status: 'invalid_book', reason: 'missing_url' };
+  if (typeof fetcher !== 'function') return { ok: false, updated: false, status: 'kept_existing', reason: 'no_fetcher' };
 
-  try {
-    if (Object.keys(conditionalHeaders).length > 0) {
-      const probe = await fetcher(book.url, {
-        signal,
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-        headers: conditionalHeaders,
-      });
-      if (probe.status === 304) {
-        return { ok: true, status: 'not_modified', meta: existing };
+  const canonical = canonicalBookUrl(book.url);
+  const inflightKey = canonical || book.id;
+  if (!signal && inFlightBookUpdates.has(inflightKey)) {
+    return inFlightBookUpdates.get(inflightKey);
+  }
+
+  const run = (async () => {
+    const meta = readMeta(storage);
+    let kkExisting = null;
+    try {
+      const kkMap = JSON.parse(storage?.getItem?.(KK_META_KEY) || '{}') || {};
+      kkExisting = kkMap[canonical] || kkMap[book.url] || null;
+    } catch {}
+    const existing = meta[book.id] || meta[canonical] || (kkExisting ? {
+      id: book.id,
+      url: canonical,
+      title: book.title || kkExisting.name || book.id,
+      etag: kkExisting.etag || null,
+      lastModified: kkExisting.lastModified || null,
+      sha256: kkExisting.sha256 || null,
+    } : null);
+
+    let prevSha256 = existing?.sha256 || null;
+    if (!prevSha256) {
+      try {
+        const currentBytes = await getCachedBook(book, { cachesApi });
+        if (currentBytes?.byteLength) prevSha256 = await sha256Hex(currentBytes);
+      } catch {}
+    }
+
+    const conditionalHeaders = {};
+    if (existing?.etag) conditionalHeaders['If-None-Match'] = existing.etag;
+    if (existing?.lastModified) conditionalHeaders['If-Modified-Since'] = existing.lastModified;
+
+    const recordCheckedOnly = (etagVal, lastModVal) => {
+      const nowIso = new Date().toISOString();
+      const latestMeta = readMeta(storage);
+      const base = latestMeta[book.id] || existing || { id: book.id, url: canonical, title: book.title };
+      latestMeta[book.id] = {
+        ...base,
+        sha256: prevSha256 || base.sha256 || null,
+        etag: etagVal || base.etag || null,
+        lastModified: lastModVal || base.lastModified || null,
+        checkedAt: nowIso,
+      };
+      writeMeta(latestMeta, storage);
+      if (canonical && /^https?:\/\//i.test(canonical)) {
+        syncKitobMeta(canonical, base.title, base.bytes || base.sizeBytes || 0, {
+          sha256: latestMeta[book.id].sha256,
+          etag: latestMeta[book.id].etag,
+          lastModified: latestMeta[book.id].lastModified,
+        }, storage);
       }
-      if (!probe.ok || !probe.body) {
-        return { ok: false, status: 'kept_existing', reason: `http_${probe.status || 0}` };
+      return latestMeta[book.id];
+    };
+
+    try {
+      let downloaded;
+      if (Object.keys(conditionalHeaders).length > 0) {
+        const probe = await fetcher(book.url, {
+          signal,
+          cache: 'no-store',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+          headers: conditionalHeaders,
+        });
+        if (probe.status === 304) {
+          const refreshed = recordCheckedOnly(
+            probe.headers?.get?.('etag') || existing?.etag || null,
+            probe.headers?.get?.('last-modified') || existing?.lastModified || null,
+          );
+          return { ok: true, updated: false, status: 'not_modified', meta: refreshed };
+        }
+        if (!probe.ok || !probe.body) {
+          return { ok: false, updated: false, status: 'kept_existing', reason: `http_${probe.status || 0}` };
+        }
+        const probeCloneFetcher = async () => probe;
+        downloaded = await fetchBookFile(book, { signal, onProgress, fetcher: probeCloneFetcher });
+      } else {
+        downloaded = await fetchBookFile(book, { signal, onProgress, fetcher });
       }
-      const probeCloneFetcher = async () => probe;
-      const downloaded = await fetchBookFile(book, { signal, onProgress, fetcher: probeCloneFetcher });
+
       const bytes = new Uint8Array(await downloaded.arrayBuffer());
+      const checked = verifyCompletePdfBytes(bytes);
+      if (!checked.ok) {
+        return { ok: false, updated: false, status: 'kept_existing', reason: checked.reason };
+      }
+      const nextSha256 = await sha256Hex(bytes);
+      if (prevSha256 && nextSha256 === prevSha256) {
+        const refreshed = recordCheckedOnly(
+          downloaded.bookMeta?.etag || null,
+          downloaded.bookMeta?.lastModified || null,
+        );
+        return { ok: true, updated: false, status: 'unchanged', meta: refreshed };
+      }
+
       const saved = await saveBookOffline(book, bytes, {
         cachesApi,
         storage,
@@ -278,22 +355,21 @@ export async function updateCachedBookOnline(
         lastModified: downloaded.bookMeta?.lastModified || null,
         requireCompletePdf: true,
       });
-      return { ok: true, status: 'updated', meta: saved };
+      return { ok: true, updated: true, status: 'updated', bytes, meta: saved };
+    } catch (error) {
+      return { ok: false, updated: false, status: 'kept_existing', reason: error?.message || 'download_failed' };
     }
+  })();
 
-    const downloaded = await fetchBookFile(book, { signal, onProgress, fetcher });
-    const bytes = new Uint8Array(await downloaded.arrayBuffer());
-    const saved = await saveBookOffline(book, bytes, {
-      cachesApi,
-      storage,
-      etag: downloaded.bookMeta?.etag || null,
-      lastModified: downloaded.bookMeta?.lastModified || null,
-      requireCompletePdf: true,
+  if (!signal) {
+    inFlightBookUpdates.set(inflightKey, run);
+    run.finally(() => {
+      if (inFlightBookUpdates.get(inflightKey) === run) {
+        inFlightBookUpdates.delete(inflightKey);
+      }
     });
-    return { ok: true, status: 'updated', meta: saved };
-  } catch (error) {
-    return { ok: false, status: 'kept_existing', reason: error?.message || 'download_failed' };
   }
+  return run;
 }
 
 export async function getCachedBook(bookIdOrObj, { cachesApi = globalThis.caches } = {}) {

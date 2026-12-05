@@ -625,6 +625,24 @@
     }
   }
 
+  window.addEventListener('kitob:book-cache-updated', async (ev) => {
+    try {
+      const updatedUrl = ev && ev.detail && ev.detail.url;
+      if (!updatedUrl || !url || updatedUrl !== canonicalBookUrl(url) || window.__kkTextMode !== 'pdf' || !pdf) return;
+      const fresh = await getCachedBookResponse(updatedUrl);
+      if (!fresh) return;
+      const nextDoc = await openPdfDocumentWithTimeout(await fresh.clone().arrayBuffer());
+      if (!nextDoc || window.__kkTextMode !== 'pdf') return;
+      const prevPdf = pdf;
+      pdf = nextDoc;
+      pages = pdf.numPages;
+      window.__kkReaderDoc = { doc: pdf, url: canonicalBookUrl(url) };
+      page = Math.min(Math.max(1, page), pages);
+      await renderPage(page);
+      try { if (prevPdf && typeof prevPdf.destroy === 'function') prevPdf.destroy(); } catch (e) {}
+    } catch (e) {}
+  });
+
   function getProgress() {
     try { return JSON.parse(localStorage.getItem('kk_reader_progress') || '{}')[url] } catch(e) { return null }
   }
@@ -1341,7 +1359,13 @@
     for (const cu of cands) {
       try {
         const hit = await getCachedBookResponse(cu);
-        if (hit) { setLoadProgress(100); return await hit.clone().arrayBuffer(); }
+        if (hit) {
+          if (typeof window.revalidateCachedBook === 'function' && navigator.onLine !== false) {
+            void window.revalidateCachedBook(cu).catch(function () {});
+          }
+          setLoadProgress(100);
+          return await hit.clone().arrayBuffer();
+        }
       } catch (e) {}
     }
     if (cands.length === 1) return fetchBookArrayBuffer(cands[0]);

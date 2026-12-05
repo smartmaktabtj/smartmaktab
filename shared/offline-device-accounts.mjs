@@ -138,6 +138,53 @@ export function parseAdoptedStore(raw) {
   return { version: 1, items };
 }
 
+export function parseProfileAccountsStore(raw) {
+  if (raw === null || raw === undefined || raw === '') {
+    return { status: 'missing', valid: false, first: '', accounts: [] };
+  }
+  if (typeof raw !== 'string' || raw.length > 65536) {
+    return { status: 'corrupt', valid: false, first: '', accounts: [] };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { status: 'corrupt', valid: false, first: '', accounts: [] };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.version !== 1) {
+    return { status: 'corrupt', valid: false, first: '', accounts: [] };
+  }
+  if (!ACCOUNT_UUID.test(parsed.first || '') || !Array.isArray(parsed.accounts) || parsed.accounts.length === 0 || parsed.accounts.length > 128) {
+    return { status: 'corrupt', valid: false, first: '', accounts: [] };
+  }
+  const seenIds = new Set();
+  const normalized = [];
+  for (const item of parsed.accounts) {
+    if (!item || typeof item !== 'object' || Array.isArray(item) || !ACCOUNT_UUID.test(item.userId || '')) {
+      return { status: 'corrupt', valid: false, first: '', accounts: [] };
+    }
+    const id = item.userId.toLowerCase();
+    if (seenIds.has(id)) {
+      return { status: 'corrupt', valid: false, first: '', accounts: [] };
+    }
+    const firstSeenAt = typeof item.firstSeenAt === 'string' && !Number.isNaN(Date.parse(item.firstSeenAt))
+      ? item.firstSeenAt
+      : '1970-01-01T00:00:00.000Z';
+    seenIds.add(id);
+    normalized.push({ userId: id, firstSeenAt });
+  }
+  const first = parsed.first.toLowerCase();
+  if (normalized[0].userId !== first) {
+    return { status: 'corrupt', valid: false, first: '', accounts: [] };
+  }
+  return {
+    status: normalized.length === 1 ? 'single_recorded' : 'multi_account',
+    valid: true,
+    first,
+    accounts: normalized,
+  };
+}
+
 // Before this build, records are never moved just because an update happened. What the
 // update does instead:
 //   1. leaves every record it found on the device exactly where it is, so the person
@@ -227,7 +274,15 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
   if (restored.length) write(OFFLINE_FOREIGN_KEY, JSON.stringify({ version: 1, items: parked }));
   // Remember who was working here when such records were first seen, so the interface can
   // say it plainly. Nothing is claimed and nothing is filtered by this value.
-  if (newlyAdopted.length && !read(OFFLINE_PENDING_OWNER_KEY)) write(OFFLINE_PENDING_OWNER_KEY, userId);
+  const rawProfile = read(OFFLINE_PROFILE_ACCOUNTS_KEY);
+  const profileState = parseProfileAccountsStore(rawProfile);
+  const noPriorOtherAccount =
+    (!previousUserId || previousUserId.toLowerCase() === userId.toLowerCase()) &&
+    (profileState.status === 'missing' ||
+      (profileState.status === 'single_recorded' && profileState.first === userId.toLowerCase()));
+  if (newlyAdopted.length && !read(OFFLINE_PENDING_OWNER_KEY) && noPriorOtherAccount) {
+    write(OFFLINE_PENDING_OWNER_KEY, userId);
+  }
   if (newlyAdopted.length) {
     const next = { version: 1, items: [...adopted].sort().map(key => ({ key, adoptedAt: new Date(now).toISOString() })) };
     write(OFFLINE_ADOPTED_KEY, JSON.stringify(next));
@@ -235,13 +290,18 @@ export function reconcileLocalAccounts({ read, write, remove, keys, userId, now 
   write(OFFLINE_DEVICE_ACCOUNT_KEY, userId);
   // Remember every account that has used this Windows profile, with the first one kept.
   // A record of this list is a fact about a sign-in, not a claim about anybody's data.
+  // A corrupted profile-accounts store is preserved untouched (never silently rewritten
+  // into a clean single-user list).
   try {
-    const rawProfile = read(OFFLINE_PROFILE_ACCOUNTS_KEY);
-    const parsedProfile = rawProfile ? JSON.parse(rawProfile) : null;
-    const seen = Array.isArray(parsedProfile?.accounts) ? parsedProfile.accounts.filter(item => ACCOUNT_UUID.test(item?.userId || '')) : [];
-    if (!seen.some(item => item.userId === userId)) {
-      seen.push({ userId, firstSeenAt: new Date(now).toISOString() });
-      write(OFFLINE_PROFILE_ACCOUNTS_KEY, JSON.stringify({ version: 1, first: parsedProfile?.first || userId, accounts: seen }));
+    if (profileState.status === 'missing') {
+      write(OFFLINE_PROFILE_ACCOUNTS_KEY, JSON.stringify({
+        version: 1,
+        first: userId.toLowerCase(),
+        accounts: [{ userId: userId.toLowerCase(), firstSeenAt: new Date(now).toISOString() }],
+      }));
+    } else if (profileState.valid && !profileState.accounts.some(item => item.userId === userId.toLowerCase())) {
+      const seen = [...profileState.accounts, { userId: userId.toLowerCase(), firstSeenAt: new Date(now).toISOString() }];
+      write(OFFLINE_PROFILE_ACCOUNTS_KEY, JSON.stringify({ version: 1, first: profileState.first, accounts: seen }));
     }
   } catch { /* the list is informative only: a failure must not stop the reconciliation */ }
   return {
@@ -286,6 +346,16 @@ export function reconcileBrowserAccounts(userId, { storage = null, sqlite = null
   } catch {}
   const result = reconcileLocalAccounts({ read, write, remove, keys, userId });
   if (tab && result?.moved?.length) for (const key of result.moved) { try { tab.removeItem(key); } catch {} }
+  if (tab && (result?.invalidIndex || (result?.previousUserId && result.previousUserId.toLowerCase() !== userId.toLowerCase()))) {
+    try {
+      const tabKeys = [];
+      for (let i = 0; i < tab.length; i += 1) {
+        const k = tab.key(i);
+        if (k && isPersonalLocalKey(k)) tabKeys.push(k);
+      }
+      for (const k of tabKeys) tab.removeItem(k);
+    } catch {}
+  }
   return result;
 }
 
