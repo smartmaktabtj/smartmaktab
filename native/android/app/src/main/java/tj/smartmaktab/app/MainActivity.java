@@ -32,15 +32,16 @@ import java.util.concurrent.TimeUnit;
 public final class MainActivity extends Activity {
  private static final String LIVE_HOST="smartmaktabtj.github.io", LIVE_ORIGIN="https://"+LIVE_HOST, LIVE_HOME=LIVE_ORIGIN+"/smartmaktab/", LIVE_MANIFEST=LIVE_HOME+"manifest.webmanifest", SUPABASE_HOST="waorfkkavzzpbrsvjjln.supabase.co";
  private static final long LIMIT=150L*1024*1024;
- private static final int PHONE_TRANSFER_PICK=39;
+ private static final int PHONE_TRANSFER_PICK=39, SAVE_OFFLINE_TREE=40;
  private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37, SAVE_PHONE_ANSWER=38;
  private static final long MAX_TRANSFER_FILE=12L*1024L*1024L;
  private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9_-]{1,32}(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.smphone(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.json");
  private WebView view;private FrameLayout contentRoot;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
- private File windowsFile;private Thread windowsWorker;private TransferDialog windowsProgress;private WindowsRelease.CancelHandle windowsCancel;private boolean windowsBusy;
- private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;
- private WindowsRelease.CancelHandle offlineCancel;private Thread offlineWorker;private TransferDialog offlineProgress;private boolean offlineBusy;
+ private File windowsFile;private boolean windowsBusy;
+ private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;private boolean offlineBusy;
+ private TransferDialog activeDownloadBanner;
+ private final ReleaseDownloadService.Listener downloadListener = this::onDownloadServiceSnapshot;
  private SmartMaktabDb smartDb;
  private interface UriReader{void result(Uri uri,Exception error);}
  private UriReader pendingTransferRead;
@@ -684,6 +685,7 @@ public final class MainActivity extends Activity {
    if(reader!=null)reader.result(uri,null);
    return;
   }
+  if(id==SAVE_OFFLINE_TREE){saveOfflinePairToTree(uri);return;}
   if(id==SAVE_OFFLINE_ZIP||id==SAVE_OFFLINE_SIG){saveOfflinePart(uri,id);return;}
   if(id==SAVE){JavaScriptReplyProxy reply=finalReply;finalReply=null;File file=draft;draft=null;
    if(uri==null||file==null){if(file!=null)file.delete();if(reply!=null)reply.postMessage("cancel");return;}
@@ -817,77 +819,84 @@ public final class MainActivity extends Activity {
   }
  }
 
- private void confirmWindows(){
-  if(windowsBusy||offlineBusy)return;
-  windowsBusy=true;
-  AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Боргирӣ барои Windows")
-   .setMessage("Насбкунандаи универсалии .exe бе имзои рақамӣ ба телефон боргирӣ мешавад. Ҳангоми насб он худаш нусхаи 32- ё 64-битиро барои Windows-и шумо интихоб мекунад. Windows метавонад огоҳ кунад ё насбро манъ кунад. Пас аз боргирӣ ҷузвдони телефонро интихоб кунед, то файлро тавассути USB ба компютер гузаронед.")
-   .setPositiveButton("Боргирӣ",(d,w)->downloadWindows())
-   .setNegativeButton("Бекор кардан",(d,w)->windowsBusy=false).create();
-  prompt.setOnCancelListener(d->windowsBusy=false);prompt.show();
+ private void publishDownloadProgressToWeb(String state,String kind,int percent,String detail){
+  if(isDestroyed()||isFinishing()||view==null||!trustedOrigin)return;
+  try{
+   JSONObject payload=new JSONObject()
+    .put("state",state)
+    .put("kind",kind==null?"":kind)
+    .put("percent",Math.max(0,Math.min(100,percent)))
+    .put("detail",detail==null?"":detail);
+   view.evaluateJavascript("window.dispatchEvent(new CustomEvent('sm:android-download-progress',{detail:"+payload.toString()+"}))",null);
+  }catch(Exception ignored){}
  }
 
- private void downloadWindows(){
-  final WindowsRelease.CancelHandle cancel=new WindowsRelease.CancelHandle();
-  windowsCancel=cancel;
-  final TransferDialog dlg=new TransferDialog(
-   "Боргирии SmartMaktab барои Windows",
-   "Ҷустуҷӯи файл барои Windows дар GitHub...\nБарномаро кушода нигоҳ доред.",
-   ()->{cancel.cancel();if(windowsWorker!=null)windowsWorker.interrupt();}
-  );
-  windowsProgress=dlg;
-  windowsWorker=new Thread(()->{
-   File dest=null;WindowsRelease release=null;int outcome=0;
-   final long[] throttle={0L,-1L};
-   try(BufferedReader input=new BufferedReader(new InputStreamReader(getAssets().open("windows-release-repository.txt"),java.nio.charset.StandardCharsets.US_ASCII))){
-    String repo=input.readLine();if(repo==null)throw new IOException("repository");
-    release=WindowsRelease.find(repo,cancel);
-    if(release==null)outcome=1;
-    else{
-     if(getCacheDir().getUsableSpace()<release.size+16L*1024*1024)throw new IOException("space");
-     final String foundName=release.name;
-     final long foundSize=release.size;
-     dlg.setProgress(
-      "Файл ёфт шуд: "+foundName+" ("+formatBytes(foundSize)+").\nОмодагӣ ба боргирӣ... Барномаро кушода нигоҳ доред.",
-      0,
-      "0% · 0 Б / "+formatBytes(foundSize)
-     );
-     dest=File.createTempFile("smartmaktab-windows-",".part",getCacheDir());
-     final String dlMsg="Файл ёфт шуд: "+foundName+" ("+formatBytes(foundSize)+").\nБоргирӣ мешавад... Барномаро кушода нигоҳ доред.";
-     release.fetchWithProgress(dest,(bytes,total)->{
-      long effectiveTotal=total>0?total:foundSize;
-      int pct=effectiveTotal>0?(int)Math.min(100L,(bytes*100L)/effectiveTotal):0;
-      long now=SystemClock.uptimeMillis();
-      if(bytes==0||bytes>=effectiveTotal||pct!=throttle[1]||(now-throttle[0])>=120L){
-       throttle[0]=now;throttle[1]=pct;
-       String msg=bytes>=effectiveTotal
-        ?"Санҷиши файл (SHA-256)...\nБарномаро кушода нигоҳ доред."
-        :dlMsg;
-       dlg.setProgress(msg,pct,pct+"% · "+formatBytes(bytes)+" / "+formatBytes(effectiveTotal));
-      }
-     },cancel);
-    }
-   }catch(Exception error){outcome=cancel.isCancelled()?3:2;}
-   if(cancel.isCancelled())outcome=3;
-   final File result=dest;final WindowsRelease selected=release;final int status=outcome;
-   runOnUiThread(()->{
-    if(this.isDestroyed()){if(result!=null)result.delete();return;}
-    boolean cancelled=cancel.cancelled;
-    if(windowsCancel==cancel){windowsWorker=null;windowsCancel=null;}
-    if(windowsProgress==dlg)windowsProgress=null;
-    dlg.dismiss();
-    if(cancelled||status!=0||result==null||selected==null){
-     if(result!=null)result.delete();windowsBusy=false;
-     if(!cancelled&&status==1)windowsToast("Нусхаи Windows ҳанӯз нашр нашудааст.");
-     else if(!cancelled&&status!=3)windowsToast("Боргирӣ ё санҷиши файл ноком шуд. Интернет ва ҷойи холиро санҷед.");
-     else if(cancelled)windowsToast("Боргирӣ бекор карда шуд.");
-     return;
-    }
-    windowsFile=result;
-    Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,selected.name);
-    try{startActivityForResult(save,SAVE_WINDOWS);}catch(ActivityNotFoundException error){saveWindows(null);windowsToast("Интихоби ҷузвдон кушода нашуд.");}
-   });
-  },"smartmaktab-windows-download");windowsWorker.start();
+ private void onDownloadServiceSnapshot(ReleaseDownloadService.Snapshot snap){
+  if(snap==null||isDestroyed()||isFinishing())return;
+  if(snap.state==ReleaseDownloadService.STATE_RUNNING){
+   if(activeDownloadBanner==null){
+    activeDownloadBanner=new TransferDialog(
+     snap.title,
+     snap.message,
+     ()->ReleaseDownloadService.cancelActive(MainActivity.this),
+     true
+    );
+   }
+   if(snap.percent>=0){
+    activeDownloadBanner.setProgress(snap.message,snap.percent,snap.detail);
+    publishDownloadProgressToWeb("running",snap.kind,snap.percent,snap.detail);
+   }else{
+    publishDownloadProgressToWeb("preparing",snap.kind,0,snap.detail);
+   }
+   return;
+  }
+  if(activeDownloadBanner!=null){
+   activeDownloadBanner.dismiss();
+   activeDownloadBanner=null;
+  }
+  if(snap.state==ReleaseDownloadService.STATE_READY_TO_SAVE){
+   if(!activityResumed)return;
+   ReleaseDownloadService.Snapshot ready=ReleaseDownloadService.consumeReadyForSave();
+   if(ready==null)return;
+   ReleaseDownloadService.acknowledgeTerminalState(this);
+   publishDownloadProgressToWeb("ready",ready.kind,100,ready.detail);
+   if(ReleaseDownloadService.KIND_EXE.equals(ready.kind)&&ready.windowsFile!=null&&ready.windowsRelease!=null){
+    windowsBusy=true;
+    windowsFile=ready.windowsFile;
+    Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT)
+     .addCategory(Intent.CATEGORY_OPENABLE)
+     .setType("application/octet-stream")
+     .putExtra(Intent.EXTRA_TITLE,ready.windowsRelease.name);
+    try{startActivityForResult(save,SAVE_WINDOWS);}
+    catch(ActivityNotFoundException error){saveWindows(null);windowsToast("Интихоби ҷузвдон кушода нашуд.");}
+   }else if(ReleaseDownloadService.KIND_OFFLINE.equals(ready.kind)&&ready.offlineFiles!=null&&ready.offlineRelease!=null){
+    offlineBusy=true;
+    offlineRelease=ready.offlineRelease;
+    offlineFiles=ready.offlineFiles;
+    promptOfflineFolderOrFallback();
+   }
+   return;
+  }
+  if(snap.state==ReleaseDownloadService.STATE_FAILED||snap.state==ReleaseDownloadService.STATE_CANCELLED){
+   ReleaseDownloadService.acknowledgeTerminalState(this);
+   windowsBusy=false;
+   offlineBusy=false;
+   publishDownloadProgressToWeb(snap.state==ReleaseDownloadService.STATE_CANCELLED?"cancelled":"failed",snap.kind,0,snap.message);
+   if(snap.message!=null&&!snap.message.isEmpty())windowsToast(snap.message);
+  }
+ }
+
+ private void confirmWindows(){
+  if(windowsBusy||offlineBusy||ReleaseDownloadService.isBusy()){
+   windowsToast("Боргирӣ аллакай дар ҷараён аст.");
+   return;
+  }
+  windowsBusy=true;
+  AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Боргирӣ барои Windows")
+   .setMessage("Насбкунандаи универсалии .exe дар замина боргирӣ мешавад (фоизи боргирӣ дар огоҳнома ва экран нишон дода мешавад, ҳатто агар барномаро пӯшед). Пас аз анҷом ҷузвдонро интихоб кунед, то файлро тавассути USB ба компютер гузаронед.")
+   .setPositiveButton("Боргирӣ",(d,w)->{windowsBusy=false;ReleaseDownloadService.startDownload(this,ReleaseDownloadService.KIND_EXE);})
+   .setNegativeButton("Бекор кардан",(d,w)->windowsBusy=false).create();
+  prompt.setOnCancelListener(d->windowsBusy=false);prompt.show();
  }
 
  private void saveWindows(Uri uri){
@@ -910,46 +919,91 @@ public final class MainActivity extends Activity {
  }
 
  private void confirmOfflineDownload(){
-  if(offlineBusy||windowsBusy)return;
+  if(offlineBusy||windowsBusy||ReleaseDownloadService.isBusy()){
+   windowsToast("Боргирӣ аллакай дар ҷараён аст.");
+   return;
+  }
   offlineBusy=true;
   AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Бастаи навсозӣ барои Windows")
-   .setMessage("Телефон ду файлро аз нашри GitHub боргирӣ мекунад: бастаи ZIP ва имзои он. Ҳар ду файлро захира карда, тавассути USB ба компютер гузаронед. Имзо дар компютер санҷида мешавад. Ин файлҳо ҳоло барномаро худкор насб намекунанд.")
-   .setPositiveButton("Боргирӣ",(d,w)->downloadOffline())
+   .setMessage("Телефон бастаи ZIP ва имзои SIG-ро дар замина бо нишон додани фоиз боргирӣ мекунад. Пас аз анҷом як ҷузвдонро интихоб кунед — ҳар ду файл якҷоя бе ивазкунии файлҳои мавҷуда захира мешаванд, то тавассути USB ба компютер гузаронед.")
+   .setPositiveButton("Боргирӣ",(d,w)->{offlineBusy=false;ReleaseDownloadService.startDownload(this,ReleaseDownloadService.KIND_OFFLINE);})
    .setNegativeButton("Бекор кардан",(d,w)->offlineBusy=false).create();
   prompt.setOnCancelListener(d->offlineBusy=false);prompt.show();
  }
- private void downloadOffline(){
-  final WindowsRelease.CancelHandle cancel=new WindowsRelease.CancelHandle();offlineCancel=cancel;
-  final TransferDialog dlg=new TransferDialog("Бастаи навсозӣ барои Windows","Ҷустуҷӯи баста дар GitHub...",()->{cancel.cancel();if(offlineWorker!=null)offlineWorker.interrupt();},true);
-  offlineProgress=dlg;
-  offlineWorker=new Thread(()->{
-   OfflineWebRelease release=null;OfflineWebRelease.DownloadedFiles files=null;int outcome=0;
-   try(BufferedReader input=new BufferedReader(new InputStreamReader(getAssets().open("windows-release-repository.txt"),java.nio.charset.StandardCharsets.US_ASCII))){
-    String repo=input.readLine();if(repo==null)throw new IOException("repository");
-    release=OfflineWebRelease.find(repo,cancel);
-    if(release==null)outcome=1;
-    else{
-     if(getCacheDir().getUsableSpace()<release.archiveSize+release.signatureSize+16L*1024*1024)throw new IOException("space");
-     final long[] throttle={0,-1};
-     files=release.fetchToCache(getCacheDir(),(bytes,total)->{
-      int pct=(int)Math.min(100L,bytes*100L/total);long now=SystemClock.uptimeMillis();
-      if(pct!=throttle[1]||now-throttle[0]>=120L){throttle[0]=now;throttle[1]=pct;dlg.setProgress("Боргирӣ ва санҷиши файлҳо...",pct,pct+"% · "+formatBytes(bytes)+" / "+formatBytes(total));}
-     },cancel);
-    }
-   }catch(Exception error){outcome=cancel.isCancelled()?3:2;}
-   if(cancel.isCancelled())outcome=3;
-   final OfflineWebRelease selected=release;final OfflineWebRelease.DownloadedFiles result=files;final int status=outcome;
-   runOnUiThread(()->{
-    if(isDestroyed()||isFinishing()){if(result!=null)result.delete();return;}
-    offlineWorker=null;offlineCancel=null;offlineProgress=null;dlg.dismiss();
-    if(status!=0||result==null||selected==null){
-     if(result!=null)result.delete();offlineBusy=false;
-     windowsToast(status==1?"Бастаи офлайн ҳанӯз нашр нашудааст.":status==3?"Боргирӣ бекор карда шуд.":"Боргирӣ ё санҷиш ноком шуд. Интернет ва ҷойи холиро санҷед.");return;
-    }
-    offlineRelease=selected;offlineFiles=result;promptOfflineSave(SAVE_OFFLINE_ZIP);
-   });
-  },"smartmaktab-offline-download");offlineWorker.start();
+
+ private void promptOfflineFolderOrFallback(){
+  if(offlineRelease==null||offlineFiles==null){clearOfflineDownload();return;}
+  Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+   .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+  try{
+   windowsToast("Ҷузвдонро барои захира кардани ZIP ва SIG интихоб кунед.");
+   startActivityForResult(tree,SAVE_OFFLINE_TREE);
+  }catch(ActivityNotFoundException error){
+   promptOfflineSave(SAVE_OFFLINE_ZIP);
+  }
  }
+
+ private boolean treeHasChildNamed(ContentResolver resolver,Uri treeUri,Uri parentDocUri,String wantedName){
+  Uri childrenUri=DocumentsContract.buildChildDocumentsUriUsingTree(treeUri,DocumentsContract.getDocumentId(parentDocUri));
+  try(Cursor c=resolver.query(childrenUri,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
+   if(c==null)return false;
+   while(c.moveToNext()){
+    String existing=c.getString(0);
+    if(wantedName.equalsIgnoreCase(existing))return true;
+   }
+  }catch(Exception ignored){}
+  return false;
+ }
+
+ private void copyFileToNewDocument(ContentResolver resolver,Uri parentDocUri,String exactName,File src) throws IOException {
+  Uri created=DocumentsContract.createDocument(resolver,parentDocUri,"application/octet-stream",exactName);
+  if(created==null)throw new IOException("create_failed");
+  try(InputStream in=new FileInputStream(src);OutputStream out=resolver.openOutputStream(created,"w")){
+   if(out==null)throw new IOException("stream_failed");
+   byte[] buf=new byte[65536];
+   for(int n;(n=in.read(buf))!=-1;)out.write(buf,0,n);
+  }catch(IOException|RuntimeException err){
+   try{DocumentsContract.deleteDocument(resolver,created);}catch(Exception ignored){}
+   throw err instanceof IOException?(IOException)err:new IOException(err);
+  }
+ }
+
+ private void saveOfflinePairToTree(Uri treeUri){
+  final OfflineWebRelease rel=offlineRelease;
+  final OfflineWebRelease.DownloadedFiles files=offlineFiles;
+  if(treeUri==null||rel==null||files==null){
+   clearOfflineDownload();
+   windowsToast("Захира бекор шуд.");
+   return;
+  }
+  new Thread(()->{
+   boolean ok=false;
+   try{
+    ContentResolver resolver=getContentResolver();
+    Uri targetParent=DocumentsContract.buildDocumentUriUsingTree(treeUri,DocumentsContract.getTreeDocumentId(treeUri));
+    if(treeHasChildNamed(resolver,treeUri,targetParent,rel.archiveName)||treeHasChildNamed(resolver,treeUri,targetParent,rel.signatureName)){
+     String folderName="SmartMaktab-Web-"+rel.version+"-"+(System.currentTimeMillis()/1000L);
+     Uri subDir=DocumentsContract.createDocument(resolver,targetParent,DocumentsContract.Document.MIME_TYPE_DIR,folderName);
+     if(subDir==null)throw new IOException("mkdir_failed");
+     targetParent=subDir;
+    }
+    copyFileToNewDocument(resolver,targetParent,rel.archiveName,files.archive);
+    copyFileToNewDocument(resolver,targetParent,rel.signatureName,files.signature);
+    ok=true;
+   }catch(Exception ignored){ok=false;}
+   final boolean saved=ok;
+   runOnUiThread(()->{
+    if(isDestroyed()||isFinishing()){files.delete();return;}
+    if(saved){
+     clearOfflineDownload();
+     windowsToast("Ҳар ду файл (ZIP ва SIG) якҷоя захира шуданд. Онҳоро тавассути USB ба компютер гузаронед.");
+    }else{
+     promptOfflineSave(SAVE_OFFLINE_ZIP);
+    }
+   });
+  },"smartmaktab-offline-tree-save").start();
+ }
+
  private void promptOfflineSave(int part){
   if(offlineRelease==null||offlineFiles==null){clearOfflineDownload();return;}
   String name=part==SAVE_OFFLINE_ZIP?offlineRelease.archiveName:offlineRelease.signatureName;
@@ -1015,6 +1069,7 @@ public final class MainActivity extends Activity {
  @Override protected void onResume(){
   super.onResume();
   activityResumed=true;
+  ReleaseDownloadService.setListener(downloadListener);
   handleConnectivityUpdate(hasNetwork());
  }
 
@@ -1027,16 +1082,14 @@ public final class MainActivity extends Activity {
 
  @Override protected void onDestroy(){
   activityResumed=false;
+  ReleaseDownloadService.clearListener(downloadListener);
+  if(activeDownloadBanner!=null){activeDownloadBanner.dismiss();activeDownloadBanner=null;}
   uiHandler.removeCallbacksAndMessages(null);
   unregisterConnectivityCallback();
-  if(offlineCancel!=null)offlineCancel.cancel();
-  if(offlineWorker!=null)offlineWorker.interrupt();
-  if(offlineProgress!=null)offlineProgress.dismiss();
+  // Background downloads in ReleaseDownloadService intentionally survive Activity destruction;
+  // only clean up files already handed off to a cancelled local save dialog.
   clearOfflineDownload();
-  if(windowsCancel!=null)windowsCancel.cancel();
-  if(windowsWorker!=null)windowsWorker.interrupt();
-  if(windowsProgress!=null)windowsProgress.dismiss();
-  if(windowsFile!=null)windowsFile.delete();
+  if(windowsFile!=null){windowsFile.delete();windowsFile=null;}
   clearDraft();if(picker!=null)picker.onReceiveValue(null);if(media!=null)media.deny();if(smartDb!=null)smartDb.close();view.destroy();super.onDestroy();
  }
 }

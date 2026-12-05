@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('SmartMaktabWindows', {
   offlinePairingStatus: () => ipcRenderer.invoke('sm:offline:pairingStatus'),
   createOfflinePairingRequest: () => ipcRenderer.invoke('sm:offline:createPairingRequest'),
   importOfflineGrant: () => ipcRenderer.invoke('sm:offline:importGrant'),
+  openOfflineCabinet: () => ipcRenderer.invoke('sm:offline:openCabinet'),
+  usbWatchStatus: () => ipcRenderer.invoke('sm:offline:usbWatchStatus'),
+  setUsbWatchConsent: enabled => ipcRenderer.invoke('sm:offline:setUsbWatchConsent', Boolean(enabled)),
 });
 
 contextBridge.exposeInMainWorld('smartmaktabDesktop', {

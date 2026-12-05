@@ -56,6 +56,15 @@ function compareVersions(a, b) {
   return 0;
 }
 
+function comparePackageOrder(candidateInfo, currentInfo) {
+  const verCmp = compareVersions(candidateInfo.version, currentInfo.version);
+  if (verCmp !== 0) return verCmp;
+  const candBuild = Number.isSafeInteger(candidateInfo.build) && candidateInfo.build >= 0 ? candidateInfo.build : 0;
+  const currBuild = Number.isSafeInteger(currentInfo.build) && currentInfo.build >= 0 ? currentInfo.build : 0;
+  if (candBuild !== currBuild) return candBuild < currBuild ? -1 : 1;
+  return 0;
+}
+
 async function selectPackage(root, digest, trustedKey) {
   await ensureRoot(root);
   const lock = path.join(root, '.selection-lock');
@@ -67,7 +76,7 @@ async function selectPackage(root, digest, trustedKey) {
     const candidate = await readStoredPackage(root, digest, trustedKey);
     const current = await readSelection(root, trustedKey);
     if (current) {
-      const comparison = compareVersions(candidate.info.version, current.info.version);
+      const comparison = comparePackageOrder(candidate.info, current.info);
       if (comparison < 0) throw new Error('Older version rejected');
       if (comparison === 0 && candidate.info.sha256 !== current.info.sha256) throw new Error('Different package with same version rejected');
       if (candidate.info.sha256 === current.info.sha256) return { ...current.info, alreadySelected: true };

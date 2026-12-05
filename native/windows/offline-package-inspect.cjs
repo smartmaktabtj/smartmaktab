@@ -25,6 +25,8 @@ function validateManifest(manifest, actual) {
     manifest.format !== 'smartmaktab-web-prototype-v1' || typeof manifest.version !== 'string' || !VERSION.test(manifest.version) ||
     typeof manifest.revision !== 'string' || !/^[a-f0-9]{40}$/.test(manifest.revision) ||
     !Array.isArray(manifest.files) || manifest.files.length < 1 || manifest.files.length > MAX_FILES) throw new Error('Invalid manifest');
+  const build = manifest.build === undefined ? 0 : manifest.build;
+  if (!Number.isSafeInteger(build) || build < 0) throw new Error('Invalid manifest build');
   const seen = new Set();
   for (const item of manifest.files) {
     if (!item || typeof item !== 'object' || !validPath(item.path) || seen.has(item.path.toLowerCase()) ||
@@ -34,7 +36,7 @@ function validateManifest(manifest, actual) {
     if (!found || found.size !== item.size || found.sha256 !== item.sha256) throw new Error('Asset mismatch');
   }
   if (!actual.has('index.html') || seen.size !== actual.size) throw new Error('Missing or unexpected asset');
-  return { version: manifest.version, revision: manifest.revision, files: actual.size };
+  return { version: manifest.version, build, revision: manifest.revision, files: actual.size };
 }
 
 function inspectZip(bytes, collectAssets = false) {

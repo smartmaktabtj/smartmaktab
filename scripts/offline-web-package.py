@@ -34,9 +34,20 @@ def hash_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def build(output, version):
+def default_build_number():
+    ts = int(subprocess.check_output(['git', 'log', '-1', '--format=%ct', 'HEAD'], cwd=ROOT, text=True).strip())
+    if ts < 0 or ts > 900_000_000_000:
+        raise ValueError('Invalid commit timestamp for build sequence')
+    return ts * 10000
+
+
+def build(output, version, build_number=None):
     if not SEMVER.fullmatch(version):
         raise ValueError('Version must be X.Y.Z')
+    if build_number is None:
+        build_number = default_build_number()
+    if type(build_number) is not int or build_number < 0 or build_number > 9007199254740991:
+        raise ValueError('Build number must be a safe non-negative integer')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     paths = sorted(ROOT_FILES | DIRS)
     if subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', *paths], cwd=ROOT).returncode != 0:
@@ -55,7 +66,7 @@ def build(output, version):
         if len(data) > MAX_FILE or total > MAX_TOTAL:
             raise ValueError('Package size limit exceeded')
         entries.append((name, data))
-    manifest = {'format': 'smartmaktab-web-prototype-v1', 'version': version, 'revision': revision,
+    manifest = {'format': 'smartmaktab-web-prototype-v1', 'version': version, 'build': build_number, 'revision': revision,
                 'files': [{'path': name, 'size': len(data), 'sha256': hash_bytes(data)} for name, data in entries]}
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -89,6 +100,9 @@ def verify(path):
         manifest = json.loads(z.read(info))
         if not isinstance(manifest, dict) or manifest.get('format') != 'smartmaktab-web-prototype-v1' or not SEMVER.fullmatch(str(manifest.get('version', ''))) or not REVISION.fullmatch(str(manifest.get('revision', ''))):
             raise ValueError('Invalid manifest metadata')
+        build_num = manifest.get('build', 0)
+        if type(build_num) is not int or build_num < 0 or build_num > 9007199254740991:
+            raise ValueError('Invalid manifest build sequence')
         files = manifest.get('files')
         if not isinstance(files, list) or not files or len(files) > MAX_COUNT:
             raise ValueError('Invalid file list')
@@ -119,11 +133,12 @@ def main():
     create = sub.add_parser('build')
     create.add_argument('--version', required=True)
     create.add_argument('--output', required=True)
+    create.add_argument('--build', type=int, default=None)
     check = sub.add_parser('verify')
     check.add_argument('package')
     args = parser.parse_args()
     try:
-        manifest = build(args.output, args.version) if args.command == 'build' else verify(args.package)
+        manifest = build(args.output, args.version, args.build) if args.command == 'build' else verify(args.package)
         print(f"Prototype integrity OK: {manifest['version']}, {len(manifest['files'])} files. NOT SIGNED OR TRUSTED.")
     except (ValueError, OSError, KeyError, zipfile.BadZipFile, subprocess.SubprocessError, UnicodeError) as exc:
         print(f'Package error: {exc}', file=sys.stderr)

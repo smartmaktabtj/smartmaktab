@@ -8,6 +8,7 @@ const { openOfflinePreview } = require('./offline-preview.cjs');
 const { packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey } = require('./offline-trust.cjs');
 const { createOfflinePairingController } = require('./offline-pairing.cjs');
 const { discoverMountedDriveRoots } = require('./offline-usb-discovery.cjs');
+const { createOfflineUsbWatcher } = require('./offline-usb-watch.cjs');
 const { selectAsset, downloadAsset, exportPair } = require('./release-download.cjs');
 const { stagePackage } = require('./offline-package-store.cjs');
 const { selectPackage } = require('./offline-package-selection.cjs');
@@ -114,17 +115,41 @@ function fetchGithubReleasesJson() {
 }
 
 let mainWindow = null;
+let authorizedOfflineWindow = null;
 let offlineImport = null;
 let offlinePairing = null;
+let offlineUsbWatch = null;
+let applyOnlineSessionPermissions = () => {};
 const offlinePreviewContents = new Set();
 const offlinePreviewContexts = new WeakMap();
 const offlineStoreRoot = () => path.join(app.getPath('userData'), 'offline-web-packages');
 const offlinePairingRoot = () => path.join(app.getPath('userData'), 'offline-private');
+const offlineUsbWatchFile = () => path.join(app.getPath('userData'), 'offline-usb-watch.json');
 const launchOfflinePreview = async digest => {
   const offlineContext = await offlinePairing?.context().catch(() => null);
-  return openOfflinePreview({ BrowserWindow, session, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey, digest,
+  const authorized = offlineContext?.personal === true;
+  if (authorized && authorizedOfflineWindow && !authorizedOfflineWindow.isDestroyed()) {
+    if (authorizedOfflineWindow.isMinimized()) authorizedOfflineWindow.restore();
+    authorizedOfflineWindow.focus();
+    return { win: authorizedOfflineWindow, authorized: true };
+  }
+  if (authorized && mainWindow && !mainWindow.isDestroyed()) {
+    const prev = mainWindow;
+    mainWindow = null;
+    prev.destroy();
+  }
+  const opened = await openOfflinePreview({ BrowserWindow, session, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey, digest,
     offlineContext, preloadPath: path.join(__dirname, 'offline-preload.cjs'),
+    targetSession: authorized ? session.defaultSession : null,
     onWebContents: (contents, context) => { offlinePreviewContents.add(contents); if (context) offlinePreviewContexts.set(contents, context); contents.once('destroyed', () => offlinePreviewContents.delete(contents)); } });
+  if (authorized && opened?.win) {
+    authorizedOfflineWindow = opened.win;
+    opened.win.once('closed', () => {
+      if (authorizedOfflineWindow === opened.win) authorizedOfflineWindow = null;
+      try { applyOnlineSessionPermissions(session.defaultSession); } catch {}
+    });
+  }
+  return opened;
 };
 
 function create() {
@@ -172,11 +197,13 @@ function create() {
       const importState = await offlineImport?.status().catch(() => ({ available: false }));
       const importAvailable = importState?.available === true;
       const pairingState = await offlinePairing?.status().catch(() => ({ configured: false, selectedPackage: false }));
+      const usbWatchState = await offlineUsbWatch?.status().catch(() => ({ enabled: false }));
       const actions = [{ id: 'retry', title: 'Боз кӯшиш кардан' }];
       if (importAvailable) actions.push({ id: 'stage', title: 'Қабули бастаи ZIP ва имзо' });
       if (pairingState?.configured) actions.push({ id: 'request', title: 'Сохтани дархости ин компютер' });
       if (pairingState?.configured) actions.push({ id: 'pair', title: 'Ворид кардани grant ва маълумот' });
       if (pairingState?.selectedPackage) actions.push({ id: 'open', title: 'Кушодани бастаи захирашуда' });
+      if (offlineUsbWatch) actions.push({ id: 'usb-watch', title: usbWatchState?.enabled ? 'Худкор пешниҳод кардани USB: Фаъол (хомӯш кардан)' : 'Худкор пешниҳод кардани USB: Хомӯш (фаъол кардан)' });
       actions.push({ id: 'close', title: 'Пӯшидан' });
       const pick = await dialog.showMessageBox(win, {
         type: 'error', title: 'SmartMaktab', buttons: actions.map(x => x.title),
@@ -191,8 +218,12 @@ function create() {
       if (action === 'retry') { void win.loadURL(LIVE_HOME); return; }
       if (action === 'stage') {
         const result = await offlineImport.run(win);
-        if (result.status === 'preview') { win.close(); return; }
-        if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Бастаи имзошуда захира шуд, аммо интихоб нашуд. Барои кушодани он баста ва имзоро аз нав интихоб кунед.' : 'Баста дастрас ё дуруст нест.' });
+        if (result.status === 'preview') { if (!win.isDestroyed()) win.close(); return; }
+        if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'selected' ? `Бастаи имзошуда (${result.version}) санҷида ва барои реҷаи офлайн интихоб шуд.` : result.status === 'staged' ? 'Бастаи имзошуда захира шуд, аммо интихоб нашуд. Барои кушодани он баста ва имзоро аз нав интихоб кунед.' : 'Баста дастрас ё дуруст нест.' });
+        return showLoadError();
+      }
+      if (action === 'usb-watch') {
+        await offlineUsbWatch.setConsent(win, !usbWatchState?.enabled);
         return showLoadError();
       }
       if (action === 'request') {
@@ -211,8 +242,8 @@ function create() {
         if (result.status === 'authorized') {
           const state = await offlinePairing.status();
           if (state.selectedPackage) {
-            try { await launchOfflinePreview(); win.close(); return; }
-            catch { await dialog.showMessageBox(win, { type: 'error', message: 'Иҷозат сабт шуд, аммо бастаи барномаи тасдиқшуда кушода нашуд. ZIP ва имзоро санҷед.' }); }
+            try { await launchOfflinePreview(); if (!win.isDestroyed()) win.close(); return; }
+            catch { if (!win.isDestroyed()) await dialog.showMessageBox(win, { type: 'error', message: 'Иҷозат сабт шуд, аммо бастаи барномаи тасдиқшуда кушода нашуд. ZIP ва имзоро санҷед.' }); }
           } else await dialog.showMessageBox(win, { type: 'info', message: `Иҷозати шахсӣ то ${result.expiresAt} сабт шуд. Барои оғози кабинет бастаи ZIP ва имзои алоҳидаи Windows низ лозим аст.` });
         } else if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'error', message: 'Grant ё бастаи маълумот нодуруст, барои компютери дигар ё гузаштааст.' });
         return showLoadError();
@@ -224,8 +255,8 @@ function create() {
           buttons: ['Не', 'Кушодан'], defaultId: 0, cancelId: 0,
         });
         if (confirm.response === 1) {
-          try { await launchOfflinePreview(); win.close(); return; }
-          catch { await dialog.showMessageBox(win, { type: 'error', message: 'Бастаи тасдиқшуда ёфт нашуд ё кушода нашуд. Аввал онро қабул кунед.' }); }
+          try { await launchOfflinePreview(); if (!win.isDestroyed()) win.close(); return; }
+          catch { if (!win.isDestroyed()) await dialog.showMessageBox(win, { type: 'error', message: 'Бастаи тасдиқшуда ёфт нашуд ё кушода нашуд. Аввал онро қабул кунед.' }); }
         }
         return showLoadError();
       }
@@ -263,31 +294,34 @@ function startDesktopApp() {
     try {
       app.setAppUserModelId('tj.smartmaktab.app');
       const ses = session.defaultSession;
-      ses.setPermissionCheckHandler((_wc, perm, url, detail) =>
-        ownOrigin(url) && ownOrigin(detail?.embeddingOrigin || url) && ['media', 'fullscreen', 'clipboard-sanitized-write'].includes(perm),
-      );
-      ses.setPermissionRequestHandler((wc, permission, respond, details) => {
-        if (!ownOrigin(details.requestingUrl) || !own(wc.getURL()) || details.isMainFrame === false) {
-          respond(false);
-          return;
-        }
-        if (['fullscreen', 'clipboard-sanitized-write'].includes(permission)) {
-          respond(true);
-          return;
-        }
-        if (permission !== 'media') {
-          respond(false);
-          return;
-        }
-        const kinds = details.mediaTypes || [];
-        dialog.showMessageBox(BrowserWindow.fromWebContents(wc), {
-          type: 'question',
-          buttons: ['Не', 'Як маротиба иҷозат додан'],
-          defaultId: 0,
-          cancelId: 0,
-          message: `SmartMaktab дастрасӣ мепурсад: ${kinds.map(x => (x === 'audio' ? 'микрофон' : x === 'video' ? 'камера' : 'медиа')).join(', ')}.`,
-        }).then(r => respond(r.response === 1), () => respond(false));
-      });
+      applyOnlineSessionPermissions = targetSes => {
+        targetSes.setPermissionCheckHandler((_wc, perm, url, detail) =>
+          ownOrigin(url) && ownOrigin(detail?.embeddingOrigin || url) && ['media', 'fullscreen', 'clipboard-sanitized-write'].includes(perm),
+        );
+        targetSes.setPermissionRequestHandler((wc, permission, respond, details) => {
+          if (!ownOrigin(details.requestingUrl) || !own(wc.getURL()) || details.isMainFrame === false) {
+            respond(false);
+            return;
+          }
+          if (['fullscreen', 'clipboard-sanitized-write'].includes(permission)) {
+            respond(true);
+            return;
+          }
+          if (permission !== 'media') {
+            respond(false);
+            return;
+          }
+          const kinds = details.mediaTypes || [];
+          dialog.showMessageBox(BrowserWindow.fromWebContents(wc), {
+            type: 'question',
+            buttons: ['Не', 'Як маротиба иҷозат додан'],
+            defaultId: 0,
+            cancelId: 0,
+            message: `SmartMaktab дастрасӣ мепурсад: ${kinds.map(x => (x === 'audio' ? 'микрофон' : x === 'video' ? 'камера' : 'медиа')).join(', ')}.`,
+          }).then(r => respond(r.response === 1), () => respond(false));
+        });
+      };
+      applyOnlineSessionPermissions(ses);
 
       ipcMain.handle('sm:open-file', async event => {
         if (!own(event.senderFrame?.url) || !own(event.sender.getURL())) return false;
@@ -308,6 +342,51 @@ function startDesktopApp() {
       offlinePairing = createOfflinePairingController({ dialog, safeStorage, storeRoot: offlinePairingRoot(), packageStoreRoot: offlineStoreRoot(),
         packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey,
         discoverRoots: () => discoverMountedDriveRoots() });
+      offlineUsbWatch = createOfflineUsbWatcher({
+        settingsFile: offlineUsbWatchFile(),
+        discoverRoots: () => discoverMountedDriveRoots(),
+        dialog,
+        getWindow: () => BrowserWindow.getFocusedWindow() || mainWindow || authorizedOfflineWindow,
+        importProgramFromUsb: (_win, { packagePath, signaturePath }) => offlineImport.stageFromPaths(packagePath, signaturePath, { select: true }),
+        importGrantFromUsb: (win, { grantPath, dataPath }) => offlinePairing.importGrant(win, { grantPath, dataPath }),
+        getExpectedRequestId: () => offlinePairing.expectedRequestId(),
+        onImported: async (win, { programResult, grantResult }) => {
+          const msgs = [];
+          if (programResult) {
+            msgs.push(programResult.status === 'selected'
+              ? `Бастаи веб (${programResult.version}) санҷида ва барои офлайн интихоб шуд.`
+              : 'Бастаи веб қабул нашуд (имзо ё версияро санҷед).');
+          }
+          if (grantResult) {
+            msgs.push(grantResult.status === 'authorized'
+              ? `Иҷозати шахсӣ то ${grantResult.expiresAt} фаъол шуд.`
+              : grantResult.status === 'pair_request_required'
+                ? 'Аввал дар ин компютер дархости пайвастшавӣ (.pair.json) созед.'
+                : 'Grant ё бастаи маълумот қабул нашуд.');
+          }
+          const pairingState = await offlinePairing.status().catch(() => ({ authorized: false, selectedPackage: false }));
+          if (pairingState.authorized && pairingState.selectedPackage) {
+            const openAsk = await dialog.showMessageBox(win || undefined, {
+              type: 'question',
+              title: 'SmartMaktab — Офлайн омода аст',
+              message: msgs.join('\n') || 'Файлҳои офлайн қабул шуданд.',
+              detail: 'Кабинети офлайн ҳозир кушода шавад?',
+              buttons: ['Баъдтар', 'Кушодани кабинети офлайн'],
+              defaultId: 1,
+              cancelId: 0,
+            });
+            if (openAsk.response === 1) await launchOfflinePreview().catch(() => {});
+          } else if (msgs.length) {
+            await dialog.showMessageBox(win || undefined, {
+              type: 'info',
+              title: 'SmartMaktab — Натиҷаи USB',
+              message: msgs.join('\n'),
+            });
+          }
+        },
+      });
+      void offlineUsbWatch.start().catch(() => {});
+      app.on('will-quit', () => { offlineUsbWatch?.stop(); });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());
       ipcMain.handle('sm:offline:status', async event => isOwnMainFrame(event) ? offlineImport.status() : { available: false });
@@ -320,6 +399,20 @@ function startDesktopApp() {
         ? offlinePairing.createRequest(BrowserWindow.fromWebContents(event.sender)) : { status: 'denied' });
       ipcMain.handle('sm:offline:importGrant', async event => isOwnMainFrame(event)
         ? offlinePairing.importGrant(BrowserWindow.fromWebContents(event.sender)) : { status: 'denied' });
+      ipcMain.handle('sm:offline:openCabinet', async event => {
+        if (!isOwnMainFrame(event)) return { status: 'denied' };
+        const state = await offlinePairing.status().catch(() => ({ authorized: false, selectedPackage: false }));
+        if (!state.selectedPackage) return { status: 'no_package' };
+        try {
+          const opened = await launchOfflinePreview();
+          return { status: opened?.authorized ? 'opened_authorized' : 'opened_preview', version: opened?.version || null };
+        } catch {
+          return { status: 'failed' };
+        }
+      });
+      ipcMain.handle('sm:offline:usbWatchStatus', async event => isOwnMainFrame(event) ? offlineUsbWatch.status() : { enabled: false });
+      ipcMain.handle('sm:offline:setUsbWatchConsent', async (event, enabled) => isOwnMainFrame(event)
+        ? offlineUsbWatch.setConsent(BrowserWindow.fromWebContents(event.sender), Boolean(enabled)) : { status: 'denied', enabled: false });
       const isOfflineMainFrame = event => offlinePreviewContents.has(event.sender) && !!event.senderFrame && event.senderFrame === event.sender.mainFrame;
       ipcMain.on('sm:offline:contextSync', event => { event.returnValue = isOfflineMainFrame(event) ? offlinePreviewContexts.get(event.sender) || null : null; });
       ipcMain.handle('sm:offline:context', async event => isOfflineMainFrame(event) ? offlinePairing.context() : null);
@@ -374,7 +467,15 @@ function startDesktopApp() {
             }
             return 0;
           };
-          const hasUpdate = cmp(latestVersion, currentVersion) > 0;
+          let buildCommit = '';
+          try {
+            const pkgMeta = JSON.parse(fsSync.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+            buildCommit = String(pkgMeta?.smCommit || '').trim().toLowerCase();
+          } catch {}
+          const relCommit = String(winRel.target_commitish || '').trim().toLowerCase();
+          const versionCmp = cmp(latestVersion, currentVersion);
+          const sameVerRebuilt = versionCmp === 0 && /^[0-9a-f]{40}$/.test(buildCommit) && /^[0-9a-f]{40}$/.test(relCommit) && buildCommit !== relCommit;
+          const hasUpdate = versionCmp > 0 || sameVerRebuilt;
           return {
             status: hasUpdate ? 'available' : 'up-to-date',
             currentVersion,

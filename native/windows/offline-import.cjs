@@ -3,7 +3,7 @@
 const fs = require('node:fs/promises');
 const crypto = require('node:crypto');
 const { stagePackage, readBounded } = require('./offline-package-store.cjs');
-const { readSelection } = require('./offline-package-selection.cjs');
+const { readSelection, selectPackage } = require('./offline-package-selection.cjs');
 const { MAX_PACKAGE_BYTES, MAX_SIGNATURE_BYTES } = require('./offline-package-signature.cjs');
 const { findTransferFiles, groupTransfer } = require('./offline-usb-discovery.cjs');
 
@@ -84,11 +84,15 @@ function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, pr
           type: 'question', title: authorized ? 'SmartMaktab — режими офлайн' : 'SmartMaktab — озмоиши офлайн',
           message: authorized ? 'Баста санҷида шуд. Иҷозати шахсии офлайн амал мекунад; барномаи маҳаллӣ кушода шавад?' : 'Баста санҷида шуд. Равзанаи озмоишии бе интернет кушода шавад?',
           detail: authorized ? 'Дастрасӣ танҳо то вақти анҷоми обунаи шахсӣ ва танҳо барои ҳисоб, мактаб ва вазифаи тасдиқшуда амал мекунад.' : 'Иҷозати офлайн фаъол нест: воридшавӣ ва маълумоти шахсӣ дастрас нестанд. Ин танҳо пешнамоиши санҷишӣ мебошад.',
-          buttons: ['Не', authorized ? 'Кушодани офлайн' : 'Кушодани озмоиш'], defaultId: 0, cancelId: 0,
+          buttons: ['Не', authorized ? 'Кушодани офлайн' : 'Кушодани озмоиш', 'Танҳо интихоб кардан'], defaultId: 0, cancelId: 0,
         });
         if (choice.response === 1) {
           try { await preview(info.sha256); return { status: 'preview', version: info.version, activated: false }; }
           catch { return { status: 'preview_failed', version: info.version, activated: false }; }
+        }
+        if (choice.response === 2) {
+          await selectPackage(storeRoot, info.sha256, key);
+          return { status: 'selected', version: info.version, activated: false };
         }
       }
       return { status: 'staged', version: info.version, alreadyPresent: info.alreadyPresent, activated: false };
@@ -97,6 +101,23 @@ function createOfflineImportController({ dialog, storeRoot, trustedPublicKey, pr
       return { status: 'invalid_or_unavailable' };
     } finally { busy = false; }
   }
-  return Object.freeze({ status, run });
+  async function stageFromPaths(packagePath, signaturePath, { select = true } = {}) {
+    if (!key) return { status: 'not_configured' };
+    if (busy) return { status: 'busy' };
+    busy = true;
+    try {
+      const [archive, signature] = await Promise.all([
+        readBounded(packagePath, MAX_PACKAGE_BYTES),
+        readBounded(signaturePath, MAX_SIGNATURE_BYTES),
+      ]);
+      await fs.mkdir(storeRoot, { recursive: true, mode: 0o700 });
+      const info = await stagePackage(storeRoot, archive, signature, key);
+      if (select) await selectPackage(storeRoot, info.sha256, key);
+      return { status: select ? 'selected' : 'staged', version: info.version, build: info.build ?? 0, sha256: info.sha256, activated: false };
+    } catch {
+      return { status: 'invalid_or_unavailable' };
+    } finally { busy = false; }
+  }
+  return Object.freeze({ status, run, stageFromPaths });
 }
 module.exports = { createOfflineImportController };

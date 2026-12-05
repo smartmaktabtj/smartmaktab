@@ -6,15 +6,17 @@ const { selectPackage } = require('./offline-package-selection.cjs');
 const { attachOfflineHttps } = require('./offline-protocol.cjs');
 const HOME = 'https://smartmaktabtj.github.io/smartmaktab/';
 
-async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPublicKey, digest, preloadPath = null, offlineContext = null, onWebContents = null }) {
+async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPublicKey, digest, preloadPath = null, offlineContext = null, onWebContents = null, targetSession = null }) {
   // Selection and attachment both re-authenticate stored bytes. Never load a
-  // renderer or touch the ordinary online session if either step fails.
+  // renderer or touch the ordinary online session unless explicitly authorized and handed off.
   if (digest) await selectPackage(storeRoot, digest, trustedPublicKey);
-  const ses = session.fromPartition(`sm-offline-preview-${crypto.randomBytes(16).toString('hex')}`, { cache: false });
+  const authorizedContext = offlineContext?.personal === true ? offlineContext : null;
+  const ses = (authorizedContext && targetSession)
+    ? targetSession
+    : session.fromPartition(`sm-offline-preview-${crypto.randomBytes(16).toString('hex')}`, { cache: false });
   ses.setPermissionCheckHandler(() => false);
   ses.setPermissionRequestHandler((_wc, _permission, respond) => respond(false));
-  const authorizedContext = offlineContext || null;
-  ses.on('will-download', (event, item) => {
+  const onWillDownload = (event, item) => {
     if (!authorizedContext || !item) { event.preventDefault(); return; }
     const url = String(item.getURL?.() || '');
     const name = String(item.getFilename?.() || '');
@@ -25,15 +27,31 @@ async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPu
       event.preventDefault();
       return;
     }
-  });
-  const runtime = await attachOfflineHttps({ session: ses, storeRoot, trustedPublicKey });
-  const expiresAt = offlineContext?.personal === true ? Date.parse(offlineContext.expiresAt) : NaN;
-  if (offlineContext && (offlineContext.personal !== true || !Number.isFinite(expiresAt) || Date.now() >= expiresAt)) throw new Error('Offline authorization expired or invalid');
+  };
+  ses.on('will-download', onWillDownload);
+  let runtime;
+  try {
+    runtime = await attachOfflineHttps({ session: ses, storeRoot, trustedPublicKey });
+  } catch (err) {
+    ses.removeListener?.('will-download', onWillDownload);
+    throw err;
+  }
+  const expiresAt = authorizedContext ? Date.parse(authorizedContext.expiresAt) : NaN;
+  if (offlineContext && (!authorizedContext || !Number.isFinite(expiresAt) || Date.now() >= expiresAt)) {
+    ses.removeListener?.('will-download', onWillDownload);
+    try { runtime.detach(); } catch {}
+    throw new Error('Offline authorization expired or invalid');
+  }
   let win, expiryTimer = null;
+  const cleanupSession = () => {
+    if (expiryTimer) { clearTimeout(expiryTimer); expiryTimer = null; }
+    ses.removeListener?.('will-download', onWillDownload);
+    try { runtime.detach(); } catch {}
+  };
   try {
     win = new BrowserWindow({
       width: 1280, height: 820, minWidth: 360, minHeight: 540,
-      autoHideMenuBar: true, title: 'SmartMaktab — озмоиши офлайн',
+      autoHideMenuBar: true,
       webPreferences: { session: ses, contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, ...(authorizedContext && preloadPath ? { preload: preloadPath } : {}) },
       title: authorizedContext ? 'SmartMaktab — режими офлайн' : 'SmartMaktab — озмоиши офлайн',
     });
@@ -53,7 +71,7 @@ async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPu
       expiryTimer = setTimeout(enforceExpiry, Math.min(remaining, 2147483647));
     };
     enforceExpiry();
-    win.once('closed', () => { if (expiryTimer) clearTimeout(expiryTimer); try { runtime.detach(); } catch {} });
+    win.once('closed', cleanupSession);
     const startUrl = authorizedContext
       ? new URL(`${authorizedContext.path}?school=${encodeURIComponent(authorizedContext.organizationId)}&lang=tg`, HOME).href
       : HOME;
@@ -61,7 +79,7 @@ async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPu
     return { win, version: runtime.info.version, authorized: Boolean(authorizedContext) };
   } catch (err) {
     if (win && !win.isDestroyed()) win.destroy();
-    else runtime.detach();
+    else cleanupSession();
     throw err;
   }
 }

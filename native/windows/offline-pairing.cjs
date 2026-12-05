@@ -170,25 +170,32 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
     } catch {}
     return null;
   }
-  async function performImportGrant(win) {
+  async function performImportGrant(win, directPaths = null) {
     if (!configured) return { status: 'not_configured' };
     try {
       const id = await identity();
       if (!id) return { status: 'pair_request_required' };
       let grantBytes = null;
       let dataBytes = null;
-      const usbOffer = await offerUsbGrant(win, id.request?.requestId);
-      if (usbOffer?.cancelled) return { status: 'cancelled' };
-      if (usbOffer?.grantPath && usbOffer?.dataPath) {
+      if (directPaths?.grantPath && directPaths?.dataPath) {
         [grantBytes, dataBytes] = await Promise.all([
-          readBoundedPath(usbOffer.grantPath, 32 * 1024),
-          readBoundedPath(usbOffer.dataPath, MAX_FILE),
+          readBoundedPath(directPaths.grantPath, 32 * 1024),
+          readBoundedPath(directPaths.dataPath, MAX_FILE),
         ]);
       } else {
-        grantBytes = await readUserFile(win, 'Имзои иҷозати офлайн', ['json','grant'], 32 * 1024);
-        if (!grantBytes) return { status: 'cancelled' };
-        dataBytes = await readUserFile(win, 'Маълумоти рамзгузоришудаи SmartMaktab', ['json','smdat'], MAX_FILE);
-        if (!dataBytes) return { status: 'cancelled' };
+        const usbOffer = await offerUsbGrant(win, id.request?.requestId);
+        if (usbOffer?.cancelled) return { status: 'cancelled' };
+        if (usbOffer?.grantPath && usbOffer?.dataPath) {
+          [grantBytes, dataBytes] = await Promise.all([
+            readBoundedPath(usbOffer.grantPath, 32 * 1024),
+            readBoundedPath(usbOffer.dataPath, MAX_FILE),
+          ]);
+        } else {
+          grantBytes = await readUserFile(win, 'Имзои иҷозати офлайн', ['json','grant'], 32 * 1024);
+          if (!grantBytes) return { status: 'cancelled' };
+          dataBytes = await readUserFile(win, 'Маълумоти рамзгузоришудаи SmartMaktab', ['json','smdat'], MAX_FILE);
+          if (!dataBytes) return { status: 'cancelled' };
+        }
       }
       const envelope = parseJson(grantBytes), dataEnvelope = parseJson(dataBytes);
       const now = Date.now();
@@ -250,10 +257,15 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       return { status: 'authorized', expiresAt: grant.expiresAt, conflictCount: merge.conflicts.length, restoredOwnRecords: Boolean(archivedForThisGrant) };
     } catch { return { status: 'invalid_or_expired' }; }
   }
-  function importGrant(win) {
-    const operation = importQueue.then(() => performImportGrant(win));
+  function importGrant(win, directPaths = null) {
+    const operation = importQueue.then(() => performImportGrant(win, directPaths));
     importQueue = operation.catch(() => {});
     return operation;
+  }
+  async function expectedRequestId() {
+    if (!configured) return null;
+    const id = await identity().catch(() => null);
+    return id?.request?.requestId || null;
   }
   async function context() {
     const access = await authorization();
@@ -268,6 +280,6 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       cabinetId: access.grant.cabinetId, primaryPosition: access.grant.primaryPosition, expiresAt: access.grant.expiresAt, path: pathName, school: access.grant.organizationId,
       personal: true, store, conflictArchive: data.conflictArchive || [] };
   }
-  return Object.freeze({ status, createRequest, importGrant, context, authorization, getItem, setItem: (key, value) => mutateItem(key, String(value)), removeItem: key => mutateItem(key, '', true) });
+  return Object.freeze({ status, createRequest, importGrant, expectedRequestId, context, authorization, getItem, setItem: (key, value) => mutateItem(key, String(value)), removeItem: key => mutateItem(key, '', true) });
 }
 module.exports = { createOfflinePairingController };

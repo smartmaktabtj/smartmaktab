@@ -142,7 +142,8 @@ jobs:
           node -e 'const k=require("./native/windows/offline-trust.cjs").packagePublicKey;if(!k)throw Error("Offline package public key is not pinned in Windows");require("node:fs").writeFileSync(process.argv[1],k)' "$pub"
           zip="release-files/SmartMaktab-$VERSION-Web.zip"
           sig="release-files/SmartMaktab-$VERSION-Web.sig"
-          python3 scripts/offline-web-package.py build --version "$VERSION" --output "$zip"
+          build_seq=$(( $(git log -1 --format=%ct HEAD) * 10000 + (${GITHUB_RUN_NUMBER:-0} % 10000) ))
+          python3 scripts/offline-web-package.py build --version "$VERSION" --build "$build_seq" --output "$zip"
           node scripts/offline-package-sign.cjs sign "$zip" "$key" "$sig"
           node scripts/offline-package-sign.cjs verify "$zip" "$pub" "$sig"
           (cd release-files && sha256sum "SmartMaktab-$VERSION-Web.zip" "SmartMaktab-$VERSION-Web.sig" >> SHA256SUMS.txt)
