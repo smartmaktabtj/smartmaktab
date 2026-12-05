@@ -4,10 +4,11 @@
 const crypto = require('node:crypto');
 const { validatePairingRequest } = require('./offline-authorization.cjs');
 const FORMAT = 'smartmaktab-offline-data-v1';
-const MAX_DATA_BYTES = 32 * 1024 * 1024;
+const MAX_DATA_BYTES = 64 * 1024 * 1024;
+const MAX_ITEM_BYTES = 10 * 1024 * 1024;
 const MAX_ITEMS = 5000;
 const BLOCKED_KEY = /(?:session|token|password|secret|credential|license|active-cabinet|device\.id|cloud\.)/i;
-const SENSITIVE_FIELD = /(?:session|token|password|secret|credential|license|auth|service.?role|private.?key|api.?key)/i;
+const SENSITIVE_FIELD = /(?:^|_|-)(?:session|access_?token|refresh_?token|provider_?token|id_?token|auth_?token|bearer_?token|csrf_?token|password|passwd|secret|credential|license|authorization|auth_header|service[_.-]?role|private[_.-]?key|api[_.-]?key)(?:$|_|-)|^(?:accessToken|refreshToken|providerToken|idToken|authToken|bearerToken|csrfToken|serviceRole|serviceRoleKey|privateKey|apiKey|secretKey|sessionToken|passwordHash)$/i;
 const TOKEN_LIKE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|\bsb_(?:publishable|secret)_[A-Za-z0-9_-]{16,}\b/;
 const PROFILE_FIELDS = new Set(['userId','organizationId','organizationName','fullName','full_name','primaryPosition','teacherTeaching','teacherClasses','teacherLanguage','teacherSubjects','customMethodName','person']);
 const GLOBAL_ALLOWED = new Set(['smartmaktab.profile.v1']);
@@ -56,9 +57,32 @@ function roleSetupMatches(key, scope, value) {
   if (!matches || typeof value !== 'string') return false;
   try { return JSON.parse(value)?.school === scope.organizationId; } catch { return false; }
 }
+function jsonScopeMatches(value, scope) {
+  if (typeof value !== 'string') return false;
+  try {
+    const parsed = JSON.parse(value);
+    const s = parsed?.scope;
+    return Boolean(s && s.userId === scope.userId && s.organizationId === scope.organizationId && s.cabinetId === scope.cabinetId);
+  } catch {
+    return false;
+  }
+}
 function scopeMatches(key, scope, value) {
   if (BLOCKED_KEY.test(key)) return false;
   if (GLOBAL_ALLOWED.has(key)) return safeProfile(value, scope) !== null;
+  if (key === `smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`) return true;
+  const docsV1 = `smartmaktab.offline.docs.v1.${scope.cabinetId}.${scope.organizationId}.${scope.userId}`;
+  const docsQueueV1 = `smartmaktab.offline.docs.queue.v1.${scope.cabinetId}.${scope.organizationId}.${scope.userId}`;
+  const docsSyncV1 = `smartmaktab.offline.docs.sync.v1.${scope.cabinetId}.${scope.organizationId}.${scope.userId}`;
+  const docsLegacy1 = `smartmaktab.offline.docs.1.${scope.organizationId}.${scope.cabinetId}.${scope.userId}`;
+  if (key === docsV1 || key === docsLegacy1) return jsonScopeMatches(value, scope);
+  if (key === docsQueueV1 || key === docsSyncV1 || key === `${docsLegacy1}.sync`) {
+    if (typeof value !== 'string') return false;
+    try { const parsed = JSON.parse(value); return Boolean(parsed && typeof parsed === 'object'); } catch { return false; }
+  }
+  const v2DotPrefix = `smartmaktab.v2.${scope.cabinetId}.${scope.organizationId}.${scope.userId}.smartmaktab.`;
+  const v2SepPrefix = `smartmaktab.v2.${scope.cabinetId}.${scope.organizationId}.${scope.userId}__`;
+  if ((key.startsWith(v2DotPrefix) || key.startsWith(v2SepPrefix)) && key.length <= 512) return jsonScopeMatches(value, scope);
   const prefix = 'smartmaktab.demo.';
   if (!key.startsWith(prefix) || key === `${prefix}workspace.v1` || key === `${prefix}teacher-workplaces.v1` || key === `${prefix}teacher-school-names.v1`) return false;
   const local = key.slice(prefix.length);
@@ -69,8 +93,7 @@ function scopeMatches(key, scope, value) {
   const selectedPositionData = false; // Position labels are not organization-scoped; do not export them.
   const schoolDraft = ['ops-draft.v1.', 'form-draft.v1.'].some(token => local.startsWith(token) && local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
   const roleDraft = rolePrefixes.some(token => local.startsWith(token) && local.includes(`.${scope.organizationId}.${scope.cabinetId}.`));
-  const workload = key === `smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`;
-  return schoolRoleData || selectedPositionData || roleSetupMatches(key, scope, value) || schoolDraft || roleDraft || workload;
+  return schoolRoleData || selectedPositionData || roleSetupMatches(key, scope, value) || schoolDraft || roleDraft;
 }
 function validateScope(scope) {
   if (!scope || typeof scope.userId !== 'string' || !/^[0-9a-f-]{36}$/i.test(scope.userId) ||
@@ -83,18 +106,34 @@ function isScopedItem(key, value, scope) {
   if (typeof key !== 'string' || typeof value !== 'string' || !scopeMatches(key, scope, value) || hasSensitiveContent(value)) return false;
   return key !== 'smartmaktab.profile.v1' || safeProfile(value, scope) === value;
 }
-function collectScopedItems(storageEntries, scope) {
+function redundantV2Mirror(key, value, entryMap, scope) {
+  const v2DotPrefix = `smartmaktab.v2.${scope.cabinetId}.${scope.organizationId}.${scope.userId}.`;
+  if (!key.startsWith(v2DotPrefix)) return false;
+  const innerKey = key.slice(v2DotPrefix.length);
+  if (!innerKey.startsWith('smartmaktab.') || !entryMap.has(innerKey)) return false;
+  try {
+    const parsed = JSON.parse(value);
+    const mirror = entryMap.get(innerKey);
+    return parsed?.format === 'smartmaktab.scoped-record.v1' && typeof parsed.data === 'string' &&
+      parsed.data === mirror && scopeMatches(innerKey, scope, mirror);
+  } catch {
+    return false;
+  }
+}
+function collectScopedItems(storageEntries, scope, { keepRedundantV2 = false } = {}) {
   validateScope(scope);
   const entries = storageEntries instanceof Map ? [...storageEntries.entries()] : Object.entries(storageEntries || {});
   if (entries.length > MAX_ITEMS * 4) throw new Error('Too many source storage entries');
+  const entryMap = new Map(entries);
   const profileEntry = entries.find(([key]) => key === 'smartmaktab.profile.v1');
   if (!profileEntry || safeProfile(profileEntry[1], scope) === null) throw new Error('Cannot export cabinet data without a matching user and school profile');
   const items = [];
   for (const [key, value] of entries) {
     if (typeof key !== 'string' || typeof value !== 'string' || !scopeMatches(key, scope, value)) continue;
+    if (!keepRedundantV2 && redundantV2Mirror(key, value, entryMap, scope)) continue;
     const safeValue = key === 'smartmaktab.profile.v1' ? safeProfile(value, scope) : (hasSensitiveContent(value) ? null : value);
     if (typeof safeValue !== 'string') continue;
-    if (Buffer.byteLength(safeValue, 'utf8') > 2 * 1024 * 1024) throw new Error('A stored data item is too large');
+    if (Buffer.byteLength(safeValue, 'utf8') > MAX_ITEM_BYTES) throw new Error('A stored data item is too large');
     items.push({ key, value: safeValue, sha256: sha256(safeValue) });
   }
   if (items.length > MAX_ITEMS || Buffer.byteLength(JSON.stringify(items), 'utf8') > MAX_DATA_BYTES) throw new Error('User data export exceeds limits');
@@ -114,7 +153,7 @@ function validateBundle(bundle, grant) {
   const seen = new Set();
   for (const item of bundle.items) {
     if (!item || typeof item !== 'object' || Object.keys(item).sort().join(',') !== 'key,sha256,value' || typeof item.key !== 'string' || !scopeMatches(item.key, grant, item.value) || seen.has(item.key) ||
-        typeof item.value !== 'string' || Buffer.byteLength(item.value, 'utf8') > 2 * 1024 * 1024 || hasSensitiveContent(item.value) ||
+        typeof item.value !== 'string' || Buffer.byteLength(item.value, 'utf8') > MAX_ITEM_BYTES || hasSensitiveContent(item.value) ||
         item.key === 'smartmaktab.profile.v1' && safeProfile(item.value, grant) !== item.value || typeof item.sha256 !== 'string' || sha256(item.value) !== item.sha256) throw new Error('Invalid or out-of-scope user data item');
     seen.add(item.key);
   }

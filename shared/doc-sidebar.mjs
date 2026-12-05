@@ -1,3 +1,4 @@
+import { viewerContext } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
 import {
@@ -9,7 +10,7 @@ import {
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
 import { createLocalDocs } from './local-docs.mjs';
 import { createLocalDocsSync } from './local-docs-sync.mjs';
-import { createPhoneTransfer, createPhoneAnswerLoader } from './pc-to-phone.mjs';
+import { createPhoneTransfer, createPhoneAnswerLoader, exportableDocuments } from './pc-to-phone.mjs';
 import { canReceivePhoneTransfer, mountPhoneTransferScreen } from './phone-transfer-ui.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
@@ -201,6 +202,7 @@ const SIDEBAR_CSS = `
 .sm-doc-local-meta[data-state="local"]{background:#fef3c7;color:#92400e}
 .sm-doc-local-meta[data-state="synced"]{background:#dcfce7;color:#166534}
 .sm-doc-local-meta[data-state="conflict"]{background:#fee2e2;color:#991b1b}
+.sm-doc-local-meta[data-state="deleted"]{background:#ffedd5;color:#9a3412}
 .sm-doc-local-choice{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 8px 4px}
 .sm-doc-local-choice-note{flex:1 1 100%;margin:0;font-size:11.5px;color:#7f1d1d}
 .sm-doc-local-pending{margin:0 0 8px;font-size:11.5px;color:#92400e;background:#fef3c7;border-radius:8px;padding:5px 9px}
@@ -292,7 +294,7 @@ function getTexts(lang = 'tg') {
       localOpenFolder: 'Открыть папку',
       localConflict: 'Есть две версии — нужно выбрать',
       localDelete: 'Удалить',
-      localDeleteConfirm: 'Удалить документ с этого компьютера? Предыдущая версия останется в истории.',
+      localDeleteConfirm: 'Удалить документ с этого компьютера? Если он синхронизирован и есть соединение, он также будет удалён из облака. Предыдущая версия останется в истории.',
       localVersions: 'Версии',
       localKeepLocal: 'Оставить версию с компьютера',
       localKeepRemote: 'Взять версию из системы',
@@ -328,6 +330,14 @@ function getTexts(lang = 'tg') {
       localPhoneReceive: 'Принять файл с ПК',
       localPhoneReceiveHint: 'Открыть файл передачи с компьютера по коду и отправить в облако',
       localPhoneReceiveClose: 'Закрыть',
+      localDeletedEdited: 'Документ удалён из облака, но на этом компьютере сохранились новые правки. Выберите: восстановить его как новый документ в системе или удалить локальную копию.',
+      localServerDeletedBadge: 'Удалён в облаке — есть правки',
+      localServerDeletedNote: 'Облачная копия была удалена, но локальные изменения сохранены на этом компьютере. Восстановить как новый документ или удалить локальную копию?',
+      localRecoverAsNew: 'Восстановить как новый документ',
+      localRecoverDone: 'Документ восстановлен как новый и сохранён.',
+      localRecoverSavedOffline: 'Документ подготовлен как новый на этом компьютере и отправится при подключении.',
+      localDiscardDeleted: 'Удалить локальную копию',
+      localDiscardDeletedConfirm: 'Удалить локальную копию с несохранёнными в облаке правками? Предыдущая версия останется только в локальной истории этого компьютера.',
       localDeleteConflict: 'В системе есть более новая версия этого документа. Удаление отменено — сначала откройте документ и выберите нужную версию.',
     };
   }
@@ -380,7 +390,7 @@ function getTexts(lang = 'tg') {
     localOpenFolder: 'Кушодани папка',
     localConflict: 'Ду нусха ҳаст — интихоб лозим аст',
     localDelete: 'Нест кардан',
-    localDeleteConfirm: 'Ҳуҷҷатро аз ин компютер нест мекунед? Нусхаи қаблӣ дар таърих мемонад.',
+    localDeleteConfirm: 'Ҳуҷҷатро аз ин компютер нест мекунед? Агар он ҳамоҳанг шуда бошад ва пайвастшавӣ дастрас бошад, аз абр ҳам нест мешавад. Нусхаи қаблӣ дар таърих мемонад.',
     localVersions: 'Нусхаҳо',
     localKeepLocal: 'Нусхаи компютерро нигоҳ доред',
     localKeepRemote: 'Нусхаи системаро гиред',
@@ -416,6 +426,14 @@ function getTexts(lang = 'tg') {
     localPhoneReceive: 'Қабули файл аз компютер',
     localPhoneReceiveHint: 'Файли интиқолро бо рамз кушодан ва ба абр фиристодан',
     localPhoneReceiveClose: 'Пӯшидан',
+    localDeletedEdited: 'Ҳуҷҷат аз абр нест шуд, вале дар ин компютер тағйироти нав нигоҳ дошта шуданд. Интихоб кунед: онро ҳамчун ҳуҷҷати нав дар система барқарор кунед ё нусхаи маҳаллиро нест намоед.',
+    localServerDeletedBadge: 'Дар абр нест шуд — тағйирот ҳаст',
+    localServerDeletedNote: 'Нусхаи абрӣ нест карда шуд, вале тағйироти маҳаллӣ дар ин компютер нигоҳ дошта шуданд. Ҳамчун ҳуҷҷати нав барқарор кунем ё нусхаи маҳаллиро нест кунем?',
+    localRecoverAsNew: 'Барқарор кардан ҳамчун ҳуҷҷати нав',
+    localRecoverDone: 'Ҳуҷҷат ҳамчун ҳуҷҷати нав барқарор ва захира шуд.',
+    localRecoverSavedOffline: 'Ҳуҷҷат дар ин компютер ҳамчун нав омода шуд ва ҳангоми пайваст шудан фиристода мешавад.',
+    localDiscardDeleted: 'Нест кардани нусхаи маҳаллӣ',
+    localDiscardDeletedConfirm: 'Нусхаи маҳаллиро бо тағйироти ба абр нафиристода нест мекунед? Нусхаи қаблӣ танҳо дар таърихи ҳамин компютер мемонад.',
     localDeleteConflict: 'Дар система нусхаи навтари ин ҳуҷҷат ҳаст. Нест кардан бекор шуд — аввал ҳуҷҷатро кушоед ва нусхаи лозимиро интихоб кунед.',
   };
 }
@@ -451,6 +469,10 @@ export function setupDocumentSidebar({
   let localError = '';
   let activeLocalFolder = '';
   function localScope() {
+    if (viewerContext?.personal === true && /^[0-9a-f-]{36}$/i.test(viewerContext.userId || '') &&
+        /^[0-9a-f-]{36}$/i.test(viewerContext.organizationId || '') && viewerContext.cabinetId === cabinetId) {
+      return { userId: viewerContext.userId, organizationId: viewerContext.organizationId, cabinetId };
+    }
     const profile = (() => { try { return JSON.parse(persistentStore?.getItem?.('smartmaktab.profile.v1') || 'null'); } catch { return null; } })();
     const session = (() => { try { return JSON.parse(persistentStore?.getItem?.('smartmaktab.cloud.session.v1') || 'null'); } catch { return null; } })();
     const userId = profile?.userId || session?.user?.id || '';
@@ -1455,16 +1477,21 @@ export function setupDocumentSidebar({
     const t = getTexts(lang);
     const docs = getLocalDocs();
     if (!docs) return;
+    const doc = docs.documents().find(item => item.id === documentId);
+    if (doc?.serverDeleted && !doc.serverDeleted.resolvedAt) {
+      await discardLocalDeletedDocument(documentId);
+      return;
+    }
     const ok = await smConfirm({ title: t.localDelete, message: t.localDeleteConfirm, confirmLabel: t.localDelete, cancelLabel: t.cancel, danger: true });
     if (!ok) return;
     const sync = getLocalSync();
-    const doc = docs.documents().find(item => item.id === documentId);
     // A document that already exists in the account is deleted there too, and only then here:
     // if the server holds a newer version the deletion is refused instead of destroying it.
     if (sync && doc?.remoteId) {
       const remote = await sync.deleteEverywhere(documentId);
       if (!remote.ok) {
-        await smAlert({ title: t.errorTitle, message: remote.status === 'conflict' ? t.localDeleteConflict : localSaveError(lang, remote.reason || remote.status) });
+        render();
+        await smAlert({ title: t.errorTitle, message: remote.reason === 'server_deleted_local_changed' ? t.localDeletedEdited : remote.status === 'conflict' ? t.localDeleteConflict : localSaveError(lang, remote.reason || remote.status) });
         return;
       }
       refreshLocalQueue();
@@ -1544,19 +1571,27 @@ export function setupDocumentSidebar({
       render();
       return built;
     }
-    // The file is offered as a download; where the browser cannot save it, the text is shown in
-    // a dialog so the person can still copy it out instead of losing the work.
+    // The file is offered as a download; in the isolated Windows offline window, the preload
+    // saves through a native dialog so `will-download` never blocks PC -> phone export.
     try {
-      const blob = new Blob([built.bytes], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = built.fileName;
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      if (typeof globalThis.SmartMaktabOffline?.saveTransferFile === 'function') {
+        const saved = await globalThis.SmartMaktabOffline.saveTransferFile(built.fileName, built.bytes);
+        if (!saved?.ok) {
+          if (saved?.cancelled) return { ok: false, status: 'cancelled' };
+          throw new Error(saved?.reason || 'save_failed');
+        }
+      } else {
+        const blob = new Blob([built.bytes], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = built.fileName;
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
     } catch (error) {
       localSyncNote = `${t.localPhoneFailed}${error?.message || ''}`;
       render();
@@ -1761,6 +1796,70 @@ export function setupDocumentSidebar({
     render();
   }
 
+  async function recoverLocalDeletedDocument(documentId) {
+    const docs = getLocalDocs();
+    const lang = getLang();
+    const t = getTexts(lang);
+    if (!docs) return;
+    const sync = getLocalSync();
+    if (sync) {
+      const result = await sync.recoverDeletedDocument(documentId);
+      if (!result.ok && result.localRecovered) {
+        localSyncNote = `${t.localRecoverSavedOffline} (${result.reason || ''})`;
+        refreshLocalQueue();
+        render();
+        return;
+      }
+      if (!result.ok) {
+        await smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason || result.status) });
+        return;
+      }
+      localSyncNote = t.localRecoverDone;
+      refreshLocalQueue();
+      render();
+      return;
+    }
+    const localResult = docs.reidentifyDeletedDocument({ documentId });
+    if (!localResult.ok) {
+      await smAlert({ title: t.errorTitle, message: localSaveError(lang, localResult.reason) });
+      return;
+    }
+    localSyncNote = t.localRecoverSavedOffline;
+    refreshLocalQueue();
+    render();
+  }
+
+  async function discardLocalDeletedDocument(documentId) {
+    const docs = getLocalDocs();
+    const lang = getLang();
+    const t = getTexts(lang);
+    if (!docs) return;
+    const doc = docs.documents().find(item => item.id === documentId);
+    if (!doc) return;
+    const ok = await smConfirm({
+      title: t.localDiscardDeleted,
+      message: t.localDiscardDeletedConfirm,
+      confirmLabel: t.localDiscardDeleted,
+      cancelLabel: t.cancel,
+      danger: true,
+    });
+    if (!ok) return;
+    const sync = getLocalSync();
+    const result = sync
+      ? sync.discardDeletedDocument(documentId, { expectedRevision: doc.revision })
+      : docs.deleteDocument(documentId);
+    if (!result.ok) {
+      await smAlert({
+        title: t.errorTitle,
+        message: result.reason === 'local_version_changed' ? t.localDeletedEdited : localSaveError(lang, result.reason || result.status),
+      });
+      render();
+      return;
+    }
+    refreshLocalQueue();
+    render();
+  }
+
   // What still has to go to the cloud, counted from the local store only. Nothing is sent
   // here: the plan is a statement, not an action.
   // What the pane counts as waiting. It is the same list the sender uses, so the counter and
@@ -1769,20 +1868,22 @@ export function setupDocumentSidebar({
   // separately — it is not sent until a person chooses, so it must not inflate the queue.
   function localSyncState() {
     const docs = getLocalDocs();
-    if (!docs) return { pending: 0, conflicts: 0 };
+    if (!docs) return { pending: 0, conflicts: 0, deletedOnServer: 0 };
     try {
       const sync = getLocalSync();
       if (sync) return sync.status();
       const state = docs.read();
-      if (!state.ok) return { pending: 0, conflicts: 0 };
+      if (!state.ok) return { pending: 0, conflicts: 0, deletedOnServer: 0 };
       const documents = state.store.documents;
       const conflicts = documents.filter(doc => doc.conflict && !doc.conflict.resolvedAt).length;
+      const deletedOnServer = documents.filter(doc => doc.serverDeleted && !doc.serverDeleted.resolvedAt).length;
       const pending = documents
         .filter(doc => !(doc.conflict && !doc.conflict.resolvedAt))
-        .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash).length;
-      return { pending, conflicts };
+        .filter(doc => !(doc.serverDeleted && !doc.serverDeleted.resolvedAt))
+        .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash || typeof doc.remoteTitle !== 'string' || doc.title !== doc.remoteTitle).length;
+      return { pending, conflicts, deletedOnServer };
     } catch {
-      return { pending: 0, conflicts: 0 };
+      return { pending: 0, conflicts: 0, deletedOnServer: 0 };
     }
   }
 
@@ -1849,9 +1950,7 @@ export function setupDocumentSidebar({
     // PC → phone: offered only when there is something a phone could carry, and it says what it
     // does — the PC writes a file, the phone is what sends it on.
     const localState = docs.read();
-    const phoneDocs = localState.ok
-      ? localState.store.documents.filter(doc => !doc.remoteId && !(doc.conflict && !doc.conflict.resolvedAt)).length
-      : 0;
+    const phoneDocs = localState.ok ? exportableDocuments(localState.store).length : 0;
     if (phoneDocs > 0) {
       const phone = document.createElement('button');
       phone.type = 'button';
@@ -1955,8 +2054,16 @@ export function setupDocumentSidebar({
       const meta = document.createElement('span');
       meta.className = 'sm-doc-local-meta';
       // The truth about this document, in one word: only here, or already sent.
-      meta.textContent = item.hasConflict ? t.localConflict : (item.localOnly ? t.localOnly : t.localSaved);
-      meta.dataset.state = item.hasConflict ? 'conflict' : (item.localOnly ? 'local' : 'synced');
+      meta.textContent = item.hasConflict
+        ? t.localConflict
+        : item.hasServerDeleted
+          ? t.localServerDeletedBadge
+          : (item.localOnly ? t.localOnly : t.localSaved);
+      meta.dataset.state = item.hasConflict
+        ? 'conflict'
+        : item.hasServerDeleted
+          ? 'deleted'
+          : (item.localOnly ? 'local' : 'synced');
       const del = document.createElement('button');
       del.type = 'button';
       del.className = 'sm-doc-local-delete';
@@ -1989,6 +2096,27 @@ export function setupDocumentSidebar({
         keepRemote.addEventListener('click', () => resolveLocalConflict(item.id, 'remote'));
         choiceBox.append(note, keepLocal, keepRemote);
         list.appendChild(choiceBox);
+      } else if (item.hasServerDeleted) {
+        const deletedBox = document.createElement('div');
+        deletedBox.className = 'sm-doc-local-choice';
+        deletedBox.dataset.serverDeletedFor = item.id;
+        const note = document.createElement('p');
+        note.className = 'sm-doc-local-choice-note';
+        note.textContent = t.localServerDeletedNote;
+        const recoverBtn = document.createElement('button');
+        recoverBtn.type = 'button';
+        recoverBtn.className = 'sm-doc-local-new';
+        recoverBtn.dataset.recoverDeleted = 'new';
+        recoverBtn.textContent = t.localRecoverAsNew;
+        recoverBtn.addEventListener('click', () => { void recoverLocalDeletedDocument(item.id); });
+        const discardBtn = document.createElement('button');
+        discardBtn.type = 'button';
+        discardBtn.className = 'sm-doc-local-new ghost';
+        discardBtn.dataset.recoverDeleted = 'discard';
+        discardBtn.textContent = t.localDiscardDeleted;
+        discardBtn.addEventListener('click', () => { void discardLocalDeletedDocument(item.id); });
+        deletedBox.append(note, recoverBtn, discardBtn);
+        list.appendChild(deletedBox);
       }
     }
     host.appendChild(list);

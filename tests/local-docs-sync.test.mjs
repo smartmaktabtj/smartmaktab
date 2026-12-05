@@ -58,6 +58,7 @@ function fakeServer() {
           return { ok: true, duplicate: true, status: 'unchanged', document_id: `srv-${key(args)}`, revision: row.revision, content_hash: row.content_hash };
         }
         let row = rows.get(key(args));
+        if (row?.deleted) throw new Error('document_deleted');
         if (!row) {
           row = { title: args.p_title, html: args.p_html, content_hash: args.p_content_hash, revision: 1, conflict_html: null };
           rows.set(key(args), row);
@@ -94,13 +95,15 @@ function fakeServer() {
         row.conflict_html=null; row.conflict_hash=null;
         return {ok:true,status:args.p_choice === 'device' ? 'kept_device' : 'kept_server',revision:row.revision,content_hash:row.content_hash};
       }
-      if (name === 'sync_local_document_list') return {ok:true,documents:[...rows.entries()].filter(([k])=>k.startsWith(`${args.p_org_id}|${args.p_cabinet_id}|`)).map(([k,row])=>({document_id:`srv-${k}`,client_doc_id:k.split('|')[2],title:row.title,revision:row.revision,content_hash:row.content_hash,html:row.html,conflict_html:row.conflict_html,has_conflict:row.conflict_html!==null,deleted:false}))};
-      if (name === 'sync_local_document_delete') {
+      if (name === 'sync_local_document_list') return {ok:true,documents:[...rows.entries()].filter(([k])=>k.startsWith(`${args.p_org_id}|${args.p_cabinet_id}|`)).map(([k,row])=>({document_id:`srv-${k}`,client_doc_id:k.split('|')[2],title:row.title,revision:row.revision,content_hash:row.content_hash,html:row.html,conflict_html:row.conflict_html,has_conflict:row.conflict_html!==null,deleted:Boolean(row.deleted)}))};
+      if (name === 'sync_local_document_delete_checked') {
         const row = [...rows.values()].find(item => `srv-${[...rows.keys()].find(k => rows.get(k) === item)}` === args.p_document_id);
-        if (row && args.p_base_revision !== null && args.p_base_revision !== row.revision) {
+        const expectedRev = args.p_revision ?? args.p_expected_revision;
+        if (row && expectedRev !== row.revision) {
           return { ok: false, status: 'conflict', revision: row.revision };
         }
-        return { ok: true, status: 'deleted' };
+        if (row) row.deleted = true;
+        return { ok: true, status: 'deleted', revision: row?.revision };
       }
       throw new Error(`unexpected rpc ${name}`);
     },
@@ -592,3 +595,62 @@ test('a different resolution or newer edit is never accepted as a lost response'
     if(mode==='edit-during-call') assert.equal(docs.documents()[0].html,'<p>new local edit</p>');
   }
 });
+
+test('an edit during a confirmed remote delete remains on the computer', async () => {
+  const {docs,sync,server}=setup();
+  const doc=makeDocument(docs);
+  await sync.sendPending();
+  const original=server.rpc.bind(server);
+  server.rpc=async(name,args)=>{
+    const result=await original(name,args);
+    if(name==='sync_local_document_delete_checked') docs.saveDocument({documentId:doc.id,html:'<p>new edit</p>',title:'New title'});
+    return result;
+  };
+  const result=await sync.deleteEverywhere(doc.id);
+  assert.equal(result.ok,false);
+  assert.equal(result.reason,'server_deleted_local_changed');
+  assert.equal(docs.documents()[0].html,'<p>new edit</p>');
+  assert.equal(docs.documents()[0].title,'New title');
+});
+
+test('deletion cannot discard an unresolved local conflict or an unverified revision', async () => {
+  const {docs,sync}=setup();
+  const doc=makeDocument(docs);
+  await sync.sendPending();
+  docs.startConflict({documentId:doc.id,remoteHtml:'<p>other</p>'});
+  assert.equal((await sync.deleteEverywhere(doc.id)).reason,'conflict_pending');
+  assert.equal(docs.documents().length,1);
+});
+
+test('server-deleted document preserves local copy as serverDeleted until user recovers as new copy or discards', async () => {
+  const {docs,sync,server}=setup();
+  const doc=makeDocument(docs,{title:'Барномаи солона',html:'<p>муҳим</p>'});
+  await sync.sendPending();
+  const remoteId=docs.documents()[0].remoteId;
+
+  // Another device deletes the document on the server while this computer edits locally.
+  await server.rpc('sync_local_document_delete_checked',{p_document_id:remoteId,p_expected_revision:1});
+  docs.saveDocument({documentId:doc.id,html:'<p>муҳим + таҳрири нав</p>',title:'Барномаи солона'});
+  await sync.sendPending();
+  assert.equal(docs.documents().length,1,'local copy is NOT silently deleted');
+  assert.ok(docs.documents()[0].serverDeleted,'marked serverDeleted');
+  assert.equal(sync.status().deletedOnServer,1);
+
+  // User chooses to recover it as a new copy -> fresh UUID re-identified & pushed cleanly.
+  const recovered=await sync.recoverDeletedDocument(doc.id);
+  assert.equal(recovered.ok,true);
+  assert.notEqual(recovered.documentId,doc.id);
+  assert.equal(docs.documents().length,1);
+  assert.equal(sync.status().deletedOnServer,0);
+
+  // Explicit user discard path removes a serverDeleted copy cleanly when requested.
+  const curId=docs.documents()[0].id;
+  await server.rpc('sync_local_document_delete_checked',{p_document_id:docs.documents()[0].remoteId,p_expected_revision:1});
+  docs.saveDocument({documentId:curId,html:'<p>боз таҳрир</p>',title:'Барномаи солона'});
+  await sync.sendPending();
+  assert.equal(sync.status().deletedOnServer,1);
+  const discarded=sync.discardDeletedDocument(curId);
+  assert.equal(discarded.ok,true);
+  assert.equal(docs.documents().length,0);
+});
+

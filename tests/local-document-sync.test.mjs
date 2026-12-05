@@ -413,3 +413,76 @@ test('checked conflict resolution locks and verifies both exact versions and per
     await assert.rejects(checked(5),{code:'42501'});
   } finally { await db.close(); }
 });
+
+test('checked deletion refuses missing revisions and unresolved conflicts and safely retries', async () => {
+  const db=await boot();
+  try {
+    const {orgA}=await fixture(db);
+    const a='<p>first</p>',b='<p>other</p>';
+    const doc=await push(db,5,['checked-delete',orgA,'school-teacher','Title',a,hash(a),0,'check-delete-create']);
+    const checked=(n,revision)=>asUser(db,n,()=>rows(db,'select public.sync_local_document_delete_checked($1,$2) r',[doc.document_id,revision])).then(r=>r[0].r);
+    assert.equal((await checked(5,null)).status,'conflict');
+    assert.equal((await checked(5,2)).status,'conflict');
+    await push(db,5,['checked-delete',orgA,'school-teacher','Title',b,hash(b),0,'check-delete-conflict']);
+    assert.equal((await checked(5,1)).status,'conflict');
+    let row=(await list(db,5,orgA,'school-teacher',true)).documents[0];
+    assert.equal(row.deleted,false); assert.equal(row.conflict_html,b);
+    await assert.rejects(checked(6,1),{code:'42501'});
+    await resolve(db,5,doc.document_id,'server');
+    assert.equal((await checked(5,1)).status,'deleted');
+    assert.equal((await checked(5,1)).status,'deleted');
+    const history=await revisions(db,doc.document_id);
+    assert.equal(history.filter(r=>r.source==='delete').length,1);
+    row=(await list(db,5,orgA,'school-teacher',true)).documents[0];
+    assert.equal(row.deleted,true); assert.equal(row.html,a);
+  } finally { await db.close(); }
+});
+
+test('conflict_title preserves device title across conflicts and legacy RPC sunset switch works with instant rollback', async () => {
+  const db = await boot();
+  try {
+    const { orgA } = await fixture(db);
+    const serverHtml = '<p>server text</p>';
+    const deviceHtml = '<p>device text</p>';
+    const created = await push(db, 5, ['title-conflict-doc', orgA, 'school-teacher', 'Server Title', serverHtml, hash(serverHtml), 0, 'tok-title-1']);
+    assert.equal(created.title, 'Server Title');
+
+    const conflict = await push(db, 5, ['title-conflict-doc', orgA, 'school-teacher', 'Device Renamed Title', deviceHtml, hash(deviceHtml), 0, 'tok-title-2']);
+    assert.equal(conflict.status, 'conflict');
+    assert.equal(conflict.title, 'Server Title');
+    assert.equal(conflict.conflict_title, 'Device Renamed Title');
+
+    const listed = (await list(db, 5, orgA, 'school-teacher', true)).documents[0];
+    assert.equal(listed.title, 'Server Title');
+    assert.equal(listed.conflict_title, 'Device Renamed Title');
+
+    // Legacy 2-arg resolve refuses when conflict_title differs from server title so device title cannot be silently lost.
+    await assert.rejects(resolve(db, 5, created.document_id, 'device'), /conflict_title_requires_checked_rpc/);
+
+    // 9-arg checked resolve applies p_device_title on keep_device and clears conflict_title.
+    const resolved = await asUser(db, 5, () =>
+      rows(db, 'select public.sync_local_document_resolve_checked($1,$2,$3,$4,$5,$6,$7,$8,$9) r', [
+        created.document_id, 'device', 1, serverHtml, hash(serverHtml), 'Server Title', deviceHtml, hash(deviceHtml), 'Device Renamed Title',
+      ]),
+    ).then(r => r[0].r);
+    assert.equal(resolved.status, 'kept_device');
+    assert.equal(resolved.title, 'Device Renamed Title');
+    const afterResolve = (await list(db, 5, orgA, 'school-teacher', true)).documents[0];
+    assert.equal(afterResolve.title, 'Device Renamed Title');
+    assert.equal(afterResolve.conflict_title, null);
+    assert.equal(afterResolve.has_conflict, false);
+
+    // Phase 2 legacy RPC switchover disables legacy RPCs while _checked RPCs keep working, and rolls back cleanly.
+    await db.query('select smartmaktab_private.set_legacy_local_document_rpcs(false)');
+    await assert.rejects(remove(db, 5, created.document_id, 2), /legacy_rpc_deprecated_use_checked/);
+    const checkedDel = await asUser(db, 5, () =>
+      rows(db, 'select public.sync_local_document_delete_checked($1,$2) r', [created.document_id, 2]),
+    ).then(r => r[0].r);
+    assert.equal(checkedDel.status, 'deleted');
+    await db.query('select smartmaktab_private.set_legacy_local_document_rpcs(true)');
+    assert.equal((await remove(db, 5, created.document_id, 2)).status, 'deleted');
+  } finally {
+    await db.close();
+  }
+});
+

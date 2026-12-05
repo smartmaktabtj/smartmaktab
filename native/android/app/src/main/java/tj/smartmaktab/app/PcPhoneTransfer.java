@@ -73,7 +73,7 @@ final class PcPhoneTransfer {
  static final long MAX_ANSWER_BYTES = 4L * 1024L * 1024L;
 
  private static final Pattern UUID = Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$");
- private static final Pattern CABINET = Pattern.compile("^(school|office|raeset)-[a-z0-9-]{2,80}$");
+ private static final Pattern CABINET = Pattern.compile("^(school|office|raesat)-[a-z0-9-]{2,80}$");
  // The same shape the server accepts (lower-case hex), so a file that cannot be sent is refused
  // when it is read rather than after the person waited for a network round trip.
  private static final Pattern HASH = Pattern.compile("^[a-f0-9]{16,64}$");
@@ -97,17 +97,22 @@ final class PcPhoneTransfer {
 
  /** One document read out of a file. The text stays in the queue until the server confirms it. */
  static final class IncomingDocument {
-  final String clientDocId, title, html, contentHash; final int revision;
+  final String clientDocId, title, html, contentHash; final int revision, baseRevision;
   IncomingDocument(String clientDocId, String title, String html, String contentHash, int revision) {
-   this.clientDocId = clientDocId; this.title = title; this.html = html; this.contentHash = contentHash; this.revision = revision;
+   this(clientDocId, title, html, contentHash, revision, 0);
+  }
+  IncomingDocument(String clientDocId, String title, String html, String contentHash, int revision, int baseRevision) {
+   this.clientDocId = clientDocId; this.title = title; this.html = html; this.contentHash = contentHash;
+   this.revision = revision; this.baseRevision = Math.max(0, baseRevision);
   }
   JSONObject toJson() throws Exception {
    return new JSONObject().put("clientDocId", clientDocId).put("title", title).put("html", html)
-     .put("contentHash", contentHash).put("revision", revision);
+     .put("contentHash", contentHash).put("revision", revision).put("baseRevision", baseRevision);
   }
   static IncomingDocument from(JSONObject value) {
    return new IncomingDocument(value.optString("clientDocId"), value.optString("title", ""),
-     value.optString("html", ""), value.optString("contentHash", ""), value.optInt("revision", 0));
+     value.optString("html", ""), value.optString("contentHash", ""), value.optInt("revision", 0),
+     Math.max(0, value.optInt("baseRevision", 0)));
   }
  }
 
@@ -221,7 +226,8 @@ final class PcPhoneTransfer {
    if (!seen.add(clientDocId)) return Acceptance.fail("duplicate_document_id");
    totalChars += html.length();
    if (totalChars > 4 * MAX_DOCUMENT_CHARS) return Acceptance.fail("too_large");
-   accepted.add(new IncomingDocument(clientDocId, trim(doc.optString("title", ""), 180), html, hash, doc.optInt("revision", 0)));
+   accepted.add(new IncomingDocument(clientDocId, trim(doc.optString("title", ""), 180), html, hash,
+     doc.optInt("revision", 0), Math.max(0, doc.optInt("baseRevision", 0))));
   }
 
   try {
@@ -353,15 +359,39 @@ final class PcPhoneTransfer {
  /** What the server said about one document, as far as it can be trusted. */
  static final class PushOutcome {
   // The statuses the server answers with, named where they are used.
-  static final String CREATED = "created", UPDATED = "updated", UNCHANGED = "unchanged", CONFLICT = "conflict";
+  static final String CREATED = "created", UPDATED = "updated", UNCHANGED = "unchanged", CONFLICT = "conflict", DELETED = "deleted";
   final boolean ok; final String status; final String reason; final String serverDocumentId; final String contentHash; final int revision; final boolean duplicate;
   PushOutcome(boolean ok, String status, String reason, String serverDocumentId, String contentHash, int revision, boolean duplicate) {
    this.ok = ok; this.status = status; this.reason = reason; this.serverDocumentId = serverDocumentId;
    this.contentHash = contentHash; this.revision = revision; this.duplicate = duplicate;
   }
   /** A confirmed document: the server holds this exact text. */
-  boolean confirmed() { return ok && contentHash != null && (CREATED.equals(status) || UPDATED.equals(status) || UNCHANGED.equals(status)); }
+  boolean confirmed() { return ok && contentHash != null && serverDocumentId != null && !serverDocumentId.isEmpty() && revision >= 1 && (CREATED.equals(status) || UPDATED.equals(status) || UNCHANGED.equals(status)); }
   boolean conflicted() { return ok && CONFLICT.equals(status); }
+  boolean deleted() { return ok && DELETED.equals(status); }
+ }
+
+ private static PushOutcome recoverLostConflict(Transport transport, String clientDocId, String contentHash, String title, String organizationId, String cabinetId) {
+  try {
+   JSONObject listArgs = new JSONObject().put("p_org_id", organizationId).put("p_cabinet_id", cabinetId).put("p_include_html", false);
+   JSONObject listed = transport.rpc("sync_local_document_list", listArgs);
+   JSONArray docs = listed == null || !listed.optBoolean("ok", false) ? null : listed.optJSONArray("documents");
+   if (docs != null) {
+    for (int i = 0; i < docs.length(); i++) {
+     JSONObject row = docs.optJSONObject(i);
+     if (row == null || !clientDocId.equals(row.optString("client_doc_id", ""))) continue;
+     String cHash = row.optString("conflict_hash", "");
+     boolean titleMatches = !row.has("conflict_title") || row.isNull("conflict_title")
+       ? title.equals(row.optString("title", ""))
+       : title.equals(row.optString("conflict_title", ""));
+     if (!cHash.isEmpty() && cHash.equalsIgnoreCase(contentHash) && titleMatches) {
+      return new PushOutcome(true, PushOutcome.CONFLICT, "conflict", row.optString("document_id", null), row.optString("content_hash", null), row.optInt("revision", 0), false);
+     }
+    }
+   }
+  } catch (Exception ignored) {
+  }
+  return new PushOutcome(false, "conflict_pending", "document_conflict_pending", null, null, 0, false);
  }
 
  /**
@@ -371,17 +401,18 @@ final class PcPhoneTransfer {
  static PushOutcome push(Transport transport, JSONObject item, String organizationId, String cabinetId) {
   String clientDocId = item.optString("clientDocId");
   String contentHash = item.optString("contentHash");
-  int base = item.optInt("baseRevision", 0);
+  String title = item.optString("title", "");
+  int base = Math.max(0, item.optInt("baseRevision", 0));
   JSONObject args = new JSONObject();
   try {
    args.put("p_client_doc_id", clientDocId)
      .put("p_org_id", organizationId)
      .put("p_cabinet_id", cabinetId)
-     .put("p_title", item.optString("title", ""))
+     .put("p_title", title)
      .put("p_html", item.optString("html", ""))
      .put("p_content_hash", contentHash)
      .put("p_base_revision", base)
-     .put("p_client_token", token(clientDocId, contentHash, base));
+     .put("p_client_token", token(clientDocId, contentHash, base, title));
   } catch (Exception error) {
    return new PushOutcome(false, "error", "bad_request", null, null, 0, false);
   }
@@ -389,12 +420,26 @@ final class PcPhoneTransfer {
   try {
    answer = transport.rpc("sync_local_document_push", args);
   } catch (Exception error) {
+   String errMsg = reasonOf(error);
+   if (errMsg.contains("document_conflict_pending")) {
+    return recoverLostConflict(transport, clientDocId, contentHash, title, organizationId, cabinetId);
+   }
+   if (errMsg.contains("document_deleted")) {
+    return new PushOutcome(true, PushOutcome.DELETED, "document_deleted", null, null, 0, false);
+   }
    // No answer is a failure. The document stays in the queue and is tried again later.
-   return new PushOutcome(false, "network_error", reasonOf(error), null, null, 0, false);
+   return new PushOutcome(false, "network_error", errMsg, null, null, 0, false);
   }
   if (answer == null || !answer.optBoolean("ok", false)) {
+   String msg = answer == null ? "refused" : answer.optString("message", answer.optString("status", "refused"));
+   if (msg.contains("document_conflict_pending")) {
+    return recoverLostConflict(transport, clientDocId, contentHash, title, organizationId, cabinetId);
+   }
+   if (msg.contains("document_deleted")) {
+    return new PushOutcome(true, PushOutcome.DELETED, "document_deleted", null, null, 0, false);
+   }
    return new PushOutcome(false, answer == null ? "refused" : answer.optString("status", "refused"),
-     answer == null ? "refused" : answer.optString("message", answer.optString("status", "refused")), null, null, 0, false);
+     msg, null, null, 0, false);
   }
   String status = answer.optString("status", "");
   String serverHash = answer.optString("content_hash", null);
@@ -404,22 +449,34 @@ final class PcPhoneTransfer {
    return new PushOutcome(true, PushOutcome.CONFLICT, "conflict", answer.optString("document_id", null), serverHash, answer.optInt("revision", 0), false);
   }
   if (PushOutcome.CREATED.equals(status) || PushOutcome.UPDATED.equals(status) || PushOutcome.UNCHANGED.equals(status)) {
+   String serverDocId = answer.optString("document_id", null);
+   int serverRevision = answer.optInt("revision", 0);
+   if (serverDocId == null || serverDocId.isEmpty() || serverRevision < 1) {
+    return new PushOutcome(false, "invalid_receipt", "invalid_server_receipt", serverDocId, serverHash, serverRevision, answer.optBoolean("duplicate", false));
+   }
    // The hash is the check that the confirmed text is the text that was queued.
    if (serverHash == null || !serverHash.equalsIgnoreCase(contentHash)) {
-    return new PushOutcome(false, "hash_mismatch", "server_hash_differs", answer.optString("document_id", null), serverHash, answer.optInt("revision", 0), answer.optBoolean("duplicate", false));
+    return new PushOutcome(false, "hash_mismatch", "server_hash_differs", serverDocId, serverHash, serverRevision, answer.optBoolean("duplicate", false));
    }
-   return new PushOutcome(true, status, null, answer.optString("document_id", null), serverHash, answer.optInt("revision", 0), answer.optBoolean("duplicate", false));
+   if (answer.has("title") && !answer.isNull("title") && !title.equals(answer.optString("title", ""))) {
+    return new PushOutcome(false, "title_mismatch", "server_title_differs", serverDocId, serverHash, serverRevision, answer.optBoolean("duplicate", false));
+   }
+   return new PushOutcome(true, status, null, serverDocId, serverHash, serverRevision, answer.optBoolean("duplicate", false));
   }
   return new PushOutcome(false, status.isEmpty() ? "refused" : status, "unexpected_status", null, null, 0, false);
  }
 
  /**
-  * The token that makes a retry idempotent: the document, the text and the revision it is based
-  * on. The same text sent again carries the same token, so the server answers `duplicate`
-  * instead of creating a second document. It is the same formula the PC uses.
+  * The token that makes a retry idempotent: the document, the text, the base revision, and
+  * (when non-empty) the title. Matches `syncTokenFor` on the PC.
   */
  static String token(String clientDocId, String contentHash, int baseRevision) {
-  String seed = clientDocId + "|" + contentHash + "|" + baseRevision;
+  return token(clientDocId, contentHash, baseRevision, "");
+ }
+
+ static String token(String clientDocId, String contentHash, int baseRevision, String title) {
+  String titlePart = (title == null || title.isEmpty()) ? "" : "|" + title;
+  String seed = clientDocId + "|" + contentHash + "|" + baseRevision + titlePart;
   long h1 = 0x811c9dc5L, h2 = 0x01000193L;
   for (int i = 0; i < seed.length(); i++) {
    // The seed is UTF-16 in Java and UTF-16 in JavaScript, so one code point here is one char
@@ -456,10 +513,23 @@ final class PcPhoneTransfer {
    // The same file was already received. Nothing is queued twice, and the answer says so.
    return new JSONObject().put("ok", true).put("duplicate", true).put("queued", 0).put("transferId", transferId);
   }
+  for (IncomingDocument document : documents) {
+   String slot = slot(userId, organizationId, cabinetId, document.clientDocId);
+   String priorRaw = db.getItem(slot);
+   if (priorRaw != null) {
+    try {
+     JSONObject prior = new JSONObject(priorRaw);
+     if (prior.optBoolean("conflict", false) || prior.optBoolean("serverDeleted", false)) {
+      return new JSONObject().put("ok", false).put("reason", "conflict_pending").put("clientDocId", document.clientDocId);
+     }
+    } catch (Exception ignored) {
+    }
+   }
+  }
   int queued = 0;
   for (IncomingDocument document : documents) {
    String slot = slot(userId, organizationId, cabinetId, document.clientDocId);
-   JSONObject item = document.toJson().put("baseRevision", 0).put("transferId", transferId).put("confirmed", false).put("attempts", 0);
+   JSONObject item = document.toJson().put("baseRevision", document.baseRevision).put("transferId", transferId).put("confirmed", false).put("attempts", 0);
    db.setItem(slot, item.toString());
    queued++;
   }
@@ -501,10 +571,20 @@ final class PcPhoneTransfer {
   int attempt = 0;
   for (int i = 0; i < waiting.length() && attempt < Math.max(1, limit); i++) {
    JSONObject item = waiting.getJSONObject(i);
-   attempt++;
    if ((transferId == null || transferId.isEmpty()) && !item.optString("transferId").isEmpty()) {
     transferId = item.optString("transferId");
    }
+   if (item.optBoolean("conflict", false)) {
+    refusals.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "conflict"));
+    conflicts++;
+    continue;
+   }
+   if (item.optBoolean("serverDeleted", false)) {
+    refusals.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "document_deleted"));
+    failed++;
+    continue;
+   }
+   attempt++;
    PushOutcome outcome = push(transport, item, organizationId, cabinetId);
    JSONObject row = new JSONObject().put("clientDocId", item.optString("clientDocId")).put("status", outcome.status);
    if (outcome.confirmed()) {
@@ -515,7 +595,8 @@ final class PcPhoneTransfer {
       .put("clientDocId", item.optString("clientDocId"))
       .put("serverDocumentId", outcome.serverDocumentId)
       .put("revision", outcome.revision)
-      .put("contentHash", outcome.contentHash);
+      .put("contentHash", outcome.contentHash)
+      .put("title", item.optString("title", ""));
     db.setItem(sentSlot(userId, organizationId, cabinetId, item.optString("transferId"), item.optString("clientDocId")), confirmed.toString());
     receipts.put(confirmed);
     if (transferId == null) transferId = item.optString("transferId");
@@ -531,6 +612,16 @@ final class PcPhoneTransfer {
     refusals.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "conflict"));
     conflicts++;
     row.put("ok", false).put("reason", "conflict");
+   } else if (outcome.deleted()) {
+    item.put("serverDeleted", true).put("deletedAt", System.currentTimeMillis());
+    String slot = item.getString("slot");
+    item.remove("slot");
+    db.setItem(slot, item.toString());
+    if (transferId == null) transferId = item.optString("transferId");
+    refusals.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "document_deleted"));
+    failed++;
+    lastError = "document_deleted";
+    row.put("ok", false).put("reason", "document_deleted");
    } else {
     item.put("attempts", item.optInt("attempts", 0) + 1).put("lastError", outcome.reason == null ? outcome.status : outcome.reason)
       .put("lastTriedAt", System.currentTimeMillis());
@@ -582,6 +673,7 @@ final class PcPhoneTransfer {
    JSONObject entry = new JSONObject().put("clientDocId", item.optString("clientDocId"))
      .put("serverDocumentId", item.optString("serverDocumentId")).put("revision", item.optInt("revision", 0))
      .put("contentHash", item.optString("contentHash"));
+   if (item.has("title") && !item.isNull("title")) entry.put("title", item.optString("title", ""));
    accepted.put(entry);
    if (accepted.length() >= 500) break;
   }
@@ -589,8 +681,11 @@ final class PcPhoneTransfer {
    String raw = db.getItem(key);
    if (raw == null) continue;
    JSONObject item = new JSONObject(raw);
-   if (!item.optBoolean("conflict", false)) continue;
-   refused.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "conflict"));
+   if (item.optBoolean("conflict", false)) {
+    refused.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "conflict"));
+   } else if (item.optBoolean("serverDeleted", false)) {
+    refused.put(new JSONObject().put("clientDocId", item.optString("clientDocId")).put("reason", "document_deleted"));
+   }
   }
   return new JSONObject().put("transferId", transferId == null ? "" : transferId).put("accepted", accepted).put("refused", refused)
     .put("answeredAt", System.currentTimeMillis());

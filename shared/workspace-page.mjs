@@ -12,6 +12,7 @@ import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
 import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
 import {OFFLINE_FOREIGN_KEY,OFFLINE_RECOVERED_KEY,OFFLINE_RECOVERY_STEPS,buildLocalDataCopy,buildParkedCopy,markRecovered,parseRecoveredStore,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
+import {inspectLegacyUnownedRecords,recreateLegacyRecordAsScoped} from './offline-legacy-recovery.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -929,6 +930,9 @@ export function setupWorkspace({configured,school}){
  const recoveryList=document.createElement('ol');
  recoveryList.className='small';
  recoveryList.id='smRecoverySteps';
+ const recoveryRecords=document.createElement('div');
+ recoveryRecords.className='small';
+ recoveryRecords.id='smRecoveryRecords';
  const recoveryStatus=document.createElement('p');
  recoveryStatus.className='notice';
  recoveryStatus.id='smRecoveryStatus';
@@ -937,8 +941,18 @@ export function setupWorkspace({configured,school}){
  recoveryDone.type='button';
  recoveryDone.className='button alt';
  recoveryDone.id='smRecoveryDone';
- recoveryPanel.append(recoveryList,recoveryDone,recoveryStatus);
+ recoveryPanel.append(recoveryList,recoveryRecords,recoveryDone,recoveryStatus);
  parkedHost.append(recoveryPanel);
+ function currentRecoveryScope(){
+  try{
+   const userId=currentAccountId();
+   const prof=JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null');
+   const organizationId=typeof prof?.organizationId==='string'?prof.organizationId:'';
+   const cab=document.querySelector('[data-cabinet-id]')?.dataset.cabinetId||'';
+   if(userId&&organizationId&&cab)return {userId,organizationId,cabinetId:cab};
+  }catch{}
+  return null;
+ }
  function recoveredKeys(){
   try{return parseRecoveredStore(persistentStore.getItem(OFFLINE_RECOVERED_KEY))?.records||{};}catch{return {};}
  }
@@ -954,6 +968,65 @@ export function setupWorkspace({configured,school}){
    risk.textContent=' '+label('Риск: '+step.risk.ru,'Хатар: '+step.risk.tg);
    item.append(title,detail,risk);
    return item;
+  }));
+  const scope=currentRecoveryScope();
+  const inspected=inspectLegacyUnownedRecords({storage:localStorage,scope});
+  recoveryRecords.replaceChildren(...inspected.map(entry=>{
+   const row=document.createElement('div');
+   row.className='recovery-record-item';
+   row.dataset.legacyKey=entry.key;
+   const info=document.createElement('div');
+   const shortKey=entry.key.replace(/^smartmaktab\.(?:demo|rw)\./,'');
+   const fields=entry.fieldPreview.length?` (${entry.fieldPreview.join(', ')})`:'';
+   const statusTag=entry.handled?label(' [обработано]',' [коркардшуда]'):'';
+   info.textContent=`${shortKey} — ${entry.bytes} B${fields}${statusTag}`;
+   const actions=document.createElement('div');
+   actions.className='control';
+   if(entry.canRecreateScoped&&!entry.handled){
+    const recreateBtn=document.createElement('button');
+    recreateBtn.type='button';
+    recreateBtn.className='button';
+    recreateBtn.textContent=label('Сохранить новую копию в моём аккаунте','Нусхаи навро дар ҳисоби ман сабт кардан');
+    recreateBtn.addEventListener('click',async()=>{
+     const ok=window.confirm(label(
+      'Создать новую защищённую копию этой записи в вашем аккаунте? Старая запись останется нетронутой на этом компьютере.',
+      'Нусхаи нави ҳифзшудаи ин сабт дар ҳисоби шумо сохта шавад? Сабти кӯҳна дар ҳамин компютер дастнохӯрда мемонад.'
+     ));
+     if(!ok)return;
+     const res=await recreateLegacyRecordAsScoped({storage:localStorage,key:entry.key,scope:currentRecoveryScope(),confirmedByUser:true});
+     if(res.ok){
+      try{const recRaw=localStorage.getItem(OFFLINE_RECOVERED_KEY);if(recRaw)persistentStore.setItem(OFFLINE_RECOVERED_KEY,recRaw);}catch{}
+      renderRecovery();
+      refreshParkedRecords();
+      recoveryStatus.textContent=label('Новая защищённая копия сохранена в вашем аккаунте. Старая запись не удалена.','Нусхаи нави ҳифзшуда дар ҳисоби шумо сабт шуд. Сабти кӯҳна нест нашудааст.');
+     }else{
+      recoveryStatus.textContent=label('Копия не создана: проверьте вход в аккаунт, школу и должность.','Нусха сохта нашуд: воридшавӣ ба ҳисоб, мактаб ва вазифаро санҷед.');
+     }
+    });
+    actions.append(recreateBtn);
+   }else if(!entry.handled&&entry.recreateBlockedReason==='shared_profile_manual_only'){
+    const note=document.createElement('span');
+    note.textContent=label('Общий профиль: только ручной перенос (шаг 3).','Профили умумӣ: танҳо воридкунии дастӣ (қадами 3).');
+    actions.append(note);
+   }
+   if(!entry.handled){
+    const markOne=document.createElement('button');
+    markOne.type='button';
+    markOne.className='button alt';
+    markOne.textContent=label('Отметить обработанной','Коркардшуда қайд кардан');
+    markOne.addEventListener('click',async()=>{
+     await flushOwnershipWrites();
+     const account=currentAccountId();
+     if(!account){recoveryStatus.textContent=label('Сначала войдите под своим аккаунтом.','Аввал бо ҳисоби худ ворид шавед.');return;}
+     const next=markRecovered(persistentStore.getItem(OFFLINE_RECOVERED_KEY),{keys:[entry.key],userId:account});
+     if(next){try{persistentStore.setItem(OFFLINE_RECOVERED_KEY,next);localStorage.setItem(OFFLINE_RECOVERED_KEY,next);}catch{}}
+     renderRecovery();
+     refreshParkedRecords();
+    });
+    actions.append(markOne);
+   }
+   row.append(info,actions);
+   return row;
   }));
   recoveryDone.textContent=label('Отметить старые записи как обработанные','Сабтҳои кӯҳнаро ҳамчун коркардшуда қайд кардан');
   recoveryDone.hidden=Object.keys(done).length>0&&unprovenKeptKeys().every(key=>done[key]);

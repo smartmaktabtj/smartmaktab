@@ -139,10 +139,17 @@ export function envelopeDigest(text) {
   return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}${text.length.toString(16)}`;
 }
 
-// Documents that may leave this computer at all: not already in the account, and without an open
-// conflict that only a person can settle.
+// Documents that may leave this computer: either not yet in the account or modified offline
+// since the last confirmed sync, and without an open conflict or pending deletion recovery.
 export function exportableDocuments(store) {
-  return (store?.documents || []).filter(doc => !doc.remoteId && !(doc.conflict && !doc.conflict.resolvedAt));
+  return (store?.documents || []).filter(doc => {
+    if (doc.conflict && !doc.conflict.resolvedAt) return false;
+    if (doc.serverDeleted && !doc.serverDeleted.resolvedAt) return false;
+    if (!doc.remoteId) return true;
+    if (doc.contentHash !== doc.remoteHash) return true;
+    if (typeof doc.remoteTitle === 'string' && doc.title !== doc.remoteTitle) return true;
+    return false;
+  });
 }
 
 // Encrypt one transfer. Returns the file contents AND the code — the code is shown on the screen
@@ -160,6 +167,7 @@ export async function buildEnvelope({ store, scope, documentIds = null, now = ()
     html: doc.html,
     contentHash: doc.contentHash,
     revision: doc.revision,
+    baseRevision: doc.remoteId && Number.isInteger(doc.remoteRevision) && doc.remoteRevision > 0 ? doc.remoteRevision : 0,
     updatedAt: doc.updatedAt,
   }));
   const inner = JSON.stringify({
@@ -183,7 +191,7 @@ export async function buildEnvelope({ store, scope, documentIds = null, now = ()
     kdf: 'PBKDF2-HMAC-SHA256',
     iterations: KDF_ITERATIONS,
     salt: toBase64(salt),
-    transferId: transferId || toBase64(randomBytes(16)).replace(/[+/=]/g, '').slice(0, 22),
+    transferId: transferId || toBase64(randomBytes(24)).replace(/[+/=]/g, '').slice(0, 22),
     createdAt,
     scope: { userId: scope.userId, organizationId: scope.organizationId, cabinetId: scope.cabinetId },
     documents: documents.length,
@@ -293,6 +301,7 @@ export async function readEnvelope(raw, { scope = null, code = '' } = {}) {
       html: doc.html,
       contentHash: doc.contentHash,
       revision: Number.isInteger(doc.revision) ? doc.revision : 0,
+      baseRevision: Number.isInteger(doc.baseRevision) && doc.baseRevision >= 0 ? doc.baseRevision : 0,
       updatedAt: typeof doc.updatedAt === 'string' ? doc.updatedAt : null,
     });
   }
@@ -333,7 +342,21 @@ export function applyPhoneAnswer(store, { answer, now = Date.now() } = {}) {
     if (!hit) {
       const denied = refusedMap.get(doc.id);
       if (!denied) return doc;
-      return { ...doc, phoneTransfer: { at: stamp, status: String(denied.reason || 'refused') } };
+      const reason = String(denied.reason || 'refused');
+      const next = { ...doc, phoneTransfer: { at: stamp, status: reason } };
+      if (reason === 'document_deleted') {
+        next.serverDeleted = doc.serverDeleted && !doc.serverDeleted.resolvedAt
+          ? doc.serverDeleted
+          : {
+              detectedAt: stamp,
+              reason: 'document_deleted',
+              remoteId: doc.remoteId || null,
+              remoteRevision: doc.remoteRevision ?? null,
+              resolvedAt: null,
+              resolution: null,
+            };
+      }
+      return next;
     }
     // The phone only sends the text the PC gave it, so the hash has to match the current document.
     // If it is missing or different (edited on PC or changed on phone), keep "not sent".
@@ -349,8 +372,8 @@ export function applyPhoneAnswer(store, { answer, now = Date.now() } = {}) {
       remoteId: hit.serverDocumentId || doc.remoteId,
       remoteRevision: Number.isInteger(hit.revision) ? hit.revision : doc.remoteRevision,
       remoteHash: answeredHash,
-      // Older receipts confirm only content, not the title that was transferred.
-      remoteTitle: null,
+      // Older receipts confirm only content, not the title; newer receipts carry the confirmed title.
+      remoteTitle: typeof hit.title === 'string' ? hit.title : null,
       remoteUpdatedAt: stamp,
       syncedAt: stamp,
       via: 'phone',
@@ -442,6 +465,7 @@ export function buildPhoneAnswer({ scope, transferId, accepted = [], refused = [
       serverDocumentId: typeof item.serverDocumentId === 'string' ? item.serverDocumentId : null,
       revision: Number.isInteger(item.revision) ? item.revision : 0,
       contentHash: item.contentHash.toLowerCase(),
+      ...(typeof item.title === 'string' ? { title: item.title.slice(0, 180) } : {}),
     });
   }
   const refusedRows = Array.isArray(refused)

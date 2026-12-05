@@ -21,12 +21,14 @@ final class KeyRules {
  // The transfer queue is one flat family of rows, named by account, school, position and
  // document, so a receipt for one transfer can never be read as a receipt for another.
  private static final Pattern QUEUE = Pattern.compile("smartmaktab\\.phone\\.queue\\.1\\.[A-Za-z0-9._:-]{1,480}");
+ private static final Pattern OFFLINE_DOCS = Pattern.compile("smartmaktab\\.offline\\.docs\\.(?:v1|queue\\.v1|sync\\.v1|1)\\.[A-Za-z0-9._:-]{1,420}");
  private static final Pattern ROUTE = Pattern.compile("cabinets/(?:[a-z-]+/)*[a-z-]+\\.html\\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)");
 
  static boolean valid(String key) {
   if (key == null) return false;
   if (key.startsWith("smartmaktab.v2.")) return SCOPED.matcher(key).matches();
   if (key.startsWith("smartmaktab.phone.queue.")) return QUEUE.matcher(key).matches();
+  if (key.startsWith("smartmaktab.offline.docs.")) return OFFLINE_DOCS.matcher(key).matches();
   return LEGACY.matcher(key).matches();
  }
 

@@ -106,6 +106,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
   function pending() {
     return documents()
       .filter(doc => !(doc.conflict && !doc.conflict.resolvedAt))
+      .filter(doc => !(doc.serverDeleted && !doc.serverDeleted.resolvedAt))
       .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash || typeof doc.remoteTitle !== 'string' || doc.title !== doc.remoteTitle)
       .map(doc => {
         const entry = entryFor(doc.id);
@@ -122,18 +123,67 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
   }
 
   function status() {
-    const plan = docs.planSync();
+    docs.planSync();
+    const allDocs = documents();
     const waiting = pending();
     const failed = waiting.filter(item => item.lastError);
-    const unresolved = documents().filter(doc => doc.conflict && !doc.conflict.resolvedAt).length;
+    const unresolved = allDocs.filter(doc => doc.conflict && !doc.conflict.resolvedAt).length;
+    const deletedOnServer = allDocs.filter(doc => doc.serverDeleted && !doc.serverDeleted.resolvedAt).length;
     return Object.freeze({
       pending: waiting.length,
       conflicts: unresolved,
-      inSync: documents().length - waiting.length - unresolved,
+      deletedOnServer,
+      inSync: Math.max(0, allDocs.length - waiting.length - unresolved - deletedOnServer),
       failed: failed.length,
       lastError: failed[0]?.lastError || null,
       items: Object.freeze(waiting),
     });
+  }
+
+  async function verifyAndMarkServerDeleted(doc, token, baseRevision, knownAttempts) {
+    try {
+      const listing = await rpc('sync_local_document_list', {
+        p_org_id: scope.organizationId,
+        p_cabinet_id: scope.cabinetId,
+        p_include_html: false,
+      });
+      const row = Array.isArray(listing?.documents)
+        ? listing.documents.find(item => item.client_doc_id === doc.id)
+        : null;
+      if (!listing?.ok || !row || row.deleted !== true || (doc.remoteId && row.document_id !== doc.remoteId)) {
+        throw new Error('deleted_not_verified');
+      }
+      const marked = docs.markServerDeleted?.({
+        documentId: doc.id,
+        remoteId: row.document_id || doc.remoteId || null,
+        remoteRevision: Number.isInteger(row.revision) ? row.revision : doc.remoteRevision,
+        reason: 'server_deleted_local_changed',
+      });
+      if (!marked || !marked.ok) {
+        return { ok: false, status: 'record_failed', reason: marked?.reason || 'write_failed', documentId: doc.id };
+      }
+      putEntry(doc.id, {
+        token,
+        contentHash: doc.contentHash,
+        title: doc.title,
+        baseRevision,
+        attempts: knownAttempts + 1,
+        lastTriedAt: new Date(now()).toISOString(),
+        lastError: 'server_deleted_local_changed',
+      });
+      return { ok: false, status: 'server_deleted', reason: 'server_deleted_local_changed', documentId: doc.id };
+    } catch {
+      putEntry(doc.id, {
+        token,
+        contentHash: doc.contentHash,
+        title: doc.title,
+        baseRevision,
+        attempts: knownAttempts + 1,
+        lastTriedAt: new Date(now()).toISOString(),
+        lastError: 'document_deleted_unverified',
+      });
+      return { ok: false, status: 'document_deleted_unverified', reason: 'document_deleted_unverified', documentId: doc.id, token };
+    }
   }
 
   // One document. Returns the server's answer — never a guess.
@@ -141,6 +191,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     const doc = documents().find(item => item.id === documentId);
     if (!doc) return { ok: false, status: 'not_found', documentId };
     if (doc.conflict && !doc.conflict.resolvedAt) return { ok: false, status: 'conflict_pending', documentId };
+    if (doc.serverDeleted && !doc.serverDeleted.resolvedAt) return { ok: false, status: 'server_deleted_pending', reason: 'server_deleted_local_changed', documentId };
     const baseRevision = Number.isInteger(doc.remoteRevision) && doc.remoteRevision > 0 ? doc.remoteRevision : 0;
     // The token belongs to this text and this base revision. Retrying the same text keeps it;
     // editing the text produces a new one, which is a genuinely new send.
@@ -164,21 +215,38 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     } catch (error) {
       const reason = error?.message || 'network_error';
       // A previous push may have created a conflict even though its response was lost.
-      // Recover only if the stored conflict is byte-for-byte this send, and the server
-      // title also matches (the RPC does not store a separate conflict title).
+      // Recover only if the stored conflict is byte-for-byte this send (and conflict_title,
+      // or server title on pre-migration servers, matches).
       if (reason === 'document_conflict_pending') {
         try {
           const listing = await rpc('sync_local_document_list', { p_org_id: scope.organizationId, p_cabinet_id: scope.cabinetId, p_include_html: true });
           const row = Array.isArray(listing?.documents) ? listing.documents.find(item => item.client_doc_id === doc.id) : null;
+          const conflictTitleMatches = row && typeof row.conflict_title === 'string'
+            ? row.conflict_title === doc.title
+            : row?.title === doc.title;
           if (!listing?.ok || !row || row.deleted !== false || row.has_conflict !== true ||
               typeof row.document_id !== 'string' || !row.document_id || (doc.remoteId && row.document_id !== doc.remoteId) ||
               !Number.isInteger(row.revision) || row.revision < 1 || typeof row.content_hash !== 'string' || !row.content_hash ||
-              typeof row.html !== 'string' || row.conflict_html !== doc.html || row.title !== doc.title) throw new Error('conflict_not_verified');
-          answer = { ok: true, status: 'conflict', document_id: row.document_id, revision: row.revision, stored_hash: row.content_hash, stored_html: row.html, recovered: true };
+              typeof row.html !== 'string' || typeof row.title !== 'string' || row.conflict_html !== doc.html || !conflictTitleMatches) {
+            throw new Error('conflict_not_verified');
+          }
+          answer = {
+            ok: true,
+            status: 'conflict',
+            document_id: row.document_id,
+            revision: row.revision,
+            stored_hash: row.content_hash,
+            stored_html: row.html,
+            stored_title: row.title,
+            conflict_title: typeof row.conflict_title === 'string' ? row.conflict_title : row.title,
+            recovered: true,
+          };
         } catch {
           putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'conflict_not_verified' });
           return { ok: false, status: 'conflict_not_verified', documentId };
         }
+      } else if (reason === 'document_deleted') {
+        return verifyAndMarkServerDeleted(doc, token, baseRevision, known?.attempts || 0);
       } else {
         putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
         return { ok: false, status: 'network_error', reason, documentId, token };
@@ -186,6 +254,9 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     }
     if (!answer || answer.ok !== true) {
       const reason = answer?.message || answer?.status || 'refused';
+      if (reason === 'document_deleted') {
+        return verifyAndMarkServerDeleted(doc, token, baseRevision, known?.attempts || 0);
+      }
       putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: reason });
       return { ok: false, status: answer?.status || 'refused', reason, documentId, token };
     }
@@ -194,6 +265,9 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
       // The server did NOT take this text; it kept its own and kept ours beside it. Locally the
       // same thing happens: our text becomes a version, the server text is stored beside it.
       let remoteHtml = answer.stored_html;
+      let remoteTitle = typeof answer.stored_title === 'string'
+        ? answer.stored_title
+        : (typeof answer.title === 'string' ? answer.title : undefined);
       if (typeof remoteHtml !== 'string') {
         // The production RPC returns hashes only on conflict. Retrieve the
         // actual remote version before offering either choice; a hash is not a document.
@@ -202,6 +276,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
           const remote = Array.isArray(listing?.documents) ? listing.documents.find(item => item.document_id === answer.document_id && item.client_doc_id === doc.id) : null;
           if (!listing?.ok || !remote || remote.content_hash !== answer.stored_hash || typeof remote.html !== 'string') throw new Error('remote_version_unavailable');
           remoteHtml = remote.html;
+          if (typeof remote.title === 'string') remoteTitle = remote.title;
         } catch (error) {
           putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'remote_version_unavailable' });
           return { ok: false, status: 'remote_version_unavailable', documentId };
@@ -213,12 +288,13 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
         putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'local_version_changed' });
         return { ok: false, status: 'local_version_changed', documentId };
       }
-      const conflict = docs.startConflict({ documentId, remoteHtml, remoteHash: answer.stored_hash || null });
+      const conflict = docs.startConflict({ documentId, remoteHtml, remoteHash: answer.stored_hash || null, remoteTitle });
       if (!conflict.ok) return { ok: false, status: 'record_failed', reason: conflict.reason, documentId };
       docs.noteRemoteCopy({
         documentId,
         remoteId: answer.document_id || doc.remoteId || null,
         remoteHash: answer.stored_hash || null,
+        remoteTitle: typeof remoteTitle === 'string' ? remoteTitle : doc.title,
         remoteRevision: answer.revision ?? null,
       });
       putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'conflict' });
@@ -229,6 +305,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     // edit as sent just because an endpoint returned an arbitrary {ok:true}.
     if (!['created', 'updated', 'unchanged'].includes(answer.status) ||
         typeof answer.content_hash !== 'string' || answer.content_hash.toLowerCase() !== doc.contentHash.toLowerCase() ||
+        (typeof answer.title === 'string' && answer.title !== doc.title) ||
         typeof answer.document_id !== 'string' || !answer.document_id ||
         !Number.isInteger(answer.revision) || answer.revision < 1) {
       putEntry(documentId, { token, contentHash: doc.contentHash, title: doc.title, baseRevision, attempts: (known?.attempts || 0) + 1, lastTriedAt: new Date(now()).toISOString(), lastError: 'invalid_server_confirmation' });
@@ -281,7 +358,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     const unchanged = current => current && current.html === localVersion?.html && current.title === localVersion?.title &&
       current.contentHash === localVersion?.contentHash && current.conflict?.localVersionId === doc.conflict.localVersionId &&
       current.conflict?.remoteVersionId === doc.conflict.remoteVersionId && !current.conflict?.resolvedAt;
-    if (!localVersion || !remoteVersion || !unchanged(doc) || localVersion.title !== remoteVersion.title) return { ok: false, status: 'local_version_changed' };
+    if (!localVersion || !remoteVersion || !unchanged(doc)) return { ok: false, status: 'local_version_changed' };
     let confirmed = null;
     if (doc.remoteId) {
       if (!Number.isInteger(doc.remoteRevision) || doc.remoteRevision < 1) return { ok: false, status: 'refused', reason: 'invalid_server_revision' };
@@ -291,7 +368,7 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
           p_choice: choice === 'local' ? 'device' : 'server',
           p_revision: doc.remoteRevision,
           p_server_html: remoteVersion.html, p_server_hash: remoteVersion.contentHash, p_title: remoteVersion.title,
-          p_device_html: localVersion.html, p_device_hash: localVersion.contentHash,
+          p_device_html: localVersion.html, p_device_hash: localVersion.contentHash, p_device_title: localVersion.title,
         });
         const expected = choice === 'local' ? 'kept_device' : 'kept_server';
         if (!answer || answer.ok !== true || ![expected, 'no_conflict'].includes(answer.status)) {
@@ -331,24 +408,130 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
   async function deleteEverywhere(documentId) {
     const doc = documents().find(item => item.id === documentId);
     if (!doc) return { ok: false, status: 'not_found' };
+    if (doc.conflict && !doc.conflict.resolvedAt) return { ok: false, status: 'conflict', reason: 'conflict_pending' };
+    if (doc.serverDeleted && !doc.serverDeleted.resolvedAt) {
+      return { ok: false, status: 'server_deleted', reason: 'server_deleted_local_changed' };
+    }
+    let alreadyDeletedOnServer = false;
     if (doc.remoteId) {
+      if (!Number.isInteger(doc.remoteRevision) || doc.remoteRevision < 1) return { ok: false, status: 'refused', reason: 'invalid_server_revision' };
       let answer = null;
       try {
-        answer = await rpc('sync_local_document_delete', { p_document_id: doc.remoteId, p_base_revision: doc.remoteRevision ?? null });
+        answer = await rpc('sync_local_document_delete_checked', { p_document_id: doc.remoteId, p_revision: doc.remoteRevision });
       } catch (error) {
         return { ok: false, status: 'network_error', reason: error?.message || 'network_error' };
       }
       if (answer && answer.ok === false && answer.status === 'conflict') {
         return { ok: false, status: 'conflict', reason: 'newer_version_exists', revision: answer.revision ?? null };
       }
-      if (!answer || answer.ok !== true || answer.status !== 'deleted') {
+      if (!answer || answer.ok !== true || answer.status !== 'deleted' || answer.revision !== doc.remoteRevision) {
         return { ok: false, status: 'refused', reason: 'invalid_server_confirmation' };
       }
+      alreadyDeletedOnServer = answer.already_deleted === true;
+    }
+    // The confirmation applies to the snapshot at the start, not edits or
+    // conflicts that appeared while the network request was in flight, nor unacknowledged
+    // local edits discovered when a lost delete response is retried (`already_deleted`).
+    const current = documents().find(item => item.id === documentId);
+    const changedInFlight = !current || current.revision !== doc.revision || current.html !== doc.html || current.title !== doc.title ||
+      current.contentHash !== doc.contentHash || current.remoteId !== doc.remoteId || current.remoteRevision !== doc.remoteRevision ||
+      JSON.stringify(current.conflict || null) !== JSON.stringify(doc.conflict || null);
+    const hadUnsyncedEdits = Boolean(
+      alreadyDeletedOnServer && current &&
+      (current.contentHash !== current.remoteHash || typeof current.remoteTitle !== 'string' || current.title !== current.remoteTitle),
+    );
+    if (changedInFlight || hadUnsyncedEdits) {
+      if (doc.remoteId && current) {
+        docs.markServerDeleted?.({
+          documentId,
+          remoteId: doc.remoteId,
+          remoteRevision: doc.remoteRevision,
+          reason: 'server_deleted_local_changed',
+        });
+      }
+      return { ok: false, status: 'local_version_changed', reason: doc.remoteId ? 'server_deleted_local_changed' : 'local_version_changed' };
     }
     const local = docs.deleteDocument(documentId);
     if (!local.ok) return { ok: false, status: 'refused', reason: local.reason };
     dropEntry(documentId);
     return { ok: true, status: 'deleted' };
+  }
+
+  // Explicit user-driven recovery when the server copy was confirmed deleted while local edits
+  // exist. Re-identifies the local copy under a deterministic crash-safe ID before touching the
+  // network so a dropped connection or restart never creates duplicate cloud documents.
+  async function recoverDeletedDocument(documentId, { syncNow = true } = {}) {
+    const doc = documents().find(item => item.id === documentId);
+    if (!doc) return { ok: false, status: 'not_found', documentId };
+    if (doc.conflict && !doc.conflict.resolvedAt) return { ok: false, status: 'conflict_pending', documentId };
+    if (!doc.serverDeleted || doc.serverDeleted.resolvedAt) return { ok: false, status: 'not_server_deleted', documentId };
+
+    const reidentified = docs.reidentifyDeletedDocument?.({ documentId });
+    if (!reidentified || !reidentified.ok) {
+      return { ok: false, status: 'record_failed', reason: reidentified?.reason || 'write_failed', documentId };
+    }
+    const recoveredDoc = reidentified.document;
+    const recoveryToken = syncTokenFor({
+      documentId: recoveredDoc.id,
+      contentHash: recoveredDoc.contentHash,
+      baseRevision: 0,
+      title: recoveredDoc.title,
+    });
+    const nextJournal = entries()
+      .filter(item => item.documentId !== documentId && item.documentId !== recoveredDoc.id)
+      .concat([{
+        documentId: recoveredDoc.id,
+        token: recoveryToken,
+        contentHash: recoveredDoc.contentHash,
+        title: recoveredDoc.title,
+        baseRevision: 0,
+        attempts: 0,
+        lastTriedAt: null,
+        lastError: null,
+      }]);
+    const journalSaved = saveEntries(nextJournal);
+    if (!journalSaved.ok) {
+      return { ok: false, status: 'journal_failed', reason: journalSaved.reason, previousDocumentId: documentId, documentId: recoveredDoc.id };
+    }
+    if (!syncNow) {
+      return { ok: true, status: 'recovered_local', previousDocumentId: documentId, documentId: recoveredDoc.id, token: recoveryToken };
+    }
+    const pushed = await pushOne(recoveredDoc.id);
+    if (!pushed.ok) {
+      return {
+        ok: false,
+        status: pushed.status,
+        reason: pushed.reason || pushed.status,
+        previousDocumentId: documentId,
+        documentId: recoveredDoc.id,
+        token: recoveryToken,
+        localRecovered: true,
+      };
+    }
+    return {
+      ok: true,
+      status: 'recovered',
+      duplicate: pushed.duplicate === true,
+      previousDocumentId: documentId,
+      documentId: recoveredDoc.id,
+      serverDocumentId: pushed.answer?.document_id || null,
+      revision: pushed.answer?.revision ?? 1,
+    };
+  }
+
+  // Explicit user-confirmed removal of the local copy after the cloud copy was already deleted.
+  function discardDeletedDocument(documentId, { expectedRevision = null } = {}) {
+    const doc = documents().find(item => item.id === documentId);
+    if (!doc) return { ok: false, status: 'not_found' };
+    if (doc.conflict && !doc.conflict.resolvedAt) return { ok: false, status: 'conflict_pending' };
+    if (!doc.serverDeleted || doc.serverDeleted.resolvedAt) return { ok: false, status: 'not_server_deleted' };
+    if (expectedRevision !== null && doc.revision !== expectedRevision) {
+      return { ok: false, status: 'local_version_changed', reason: 'local_version_changed' };
+    }
+    const deleted = docs.deleteDocument(documentId);
+    if (!deleted.ok) return { ok: false, status: 'record_failed', reason: deleted.reason };
+    dropEntry(documentId);
+    return { ok: true, status: 'discarded' };
   }
 
   // After a restart the same work must be resumed, not repeated: `pending()` is rebuilt from
@@ -361,6 +544,8 @@ export function createLocalDocsSync({ docs, storage, scope, rpc, now = () => Dat
     sendPending,
     resolveConflict,
     deleteEverywhere,
+    recoverDeletedDocument,
+    discardDeletedDocument,
     journal: entries,
   });
 }

@@ -56,16 +56,17 @@ function server() {
         }
         let row = rows.get(key(args));
         if (!row) {
-          row = { html: args.p_html, content_hash: args.p_content_hash, revision: 1, conflict_html: null };
+          row = { title: args.p_title, html: args.p_html, content_hash: args.p_content_hash, revision: 1, conflict_html: null };
           rows.set(key(args), row);
           if (args.p_client_token) tokens.set(args.p_client_token, key(args));
           return { ok: true, duplicate: false, status: 'created', document_id: id(key(args)), revision: 1, content_hash: args.p_content_hash };
         }
-        if (row.html === args.p_html) {
+        if (row.html === args.p_html && row.title === args.p_title) {
           return { ok: true, duplicate: false, status: 'unchanged', document_id: id(key(args)), revision: row.revision, content_hash: row.content_hash };
         }
         if (args.p_base_revision !== row.revision) {
           row.conflict_html = args.p_html;
+          row.conflict_hash = args.p_content_hash;
           return {
             ok: true, duplicate: false, status: 'conflict', document_id: id(key(args)),
             revision: row.revision, content_hash: row.content_hash, stored_hash: row.content_hash,
@@ -73,12 +74,28 @@ function server() {
           };
         }
         row.html = args.p_html;
+        row.title = args.p_title;
         row.content_hash = args.p_content_hash;
         row.revision += 1;
         if (args.p_client_token) tokens.set(args.p_client_token, key(args));
         return { ok: true, duplicate: false, status: 'updated', document_id: id(key(args)), revision: row.revision, content_hash: args.p_content_hash };
       }
-      if (fn === 'sync_local_document_resolve') return { ok: true, status: args.p_choice === 'device' ? 'kept_device' : 'kept_server' };
+      if (fn === 'sync_local_document_resolve_checked') {
+        const row = [...rows.entries()].find(([k]) => id(k) === args.p_document_id)?.[1];
+        if (!row) throw new Error('document not found');
+        if (row.conflict_html === null) return {ok:true,status:'no_conflict',revision:row.revision};
+        if (row.revision !== args.p_revision || row.title !== args.p_title || row.html !== args.p_server_html || row.content_hash !== args.p_server_hash || row.conflict_html !== args.p_device_html || row.conflict_hash !== args.p_device_hash) throw new Error('conflict_version_changed');
+        if (args.p_choice === 'device') {
+          row.html = row.conflict_html;
+          row.content_hash = row.conflict_hash;
+          if (typeof args.p_device_title === 'string' && args.p_device_title) row.title = args.p_device_title;
+          row.revision += 1;
+        }
+        row.conflict_html=null; row.conflict_hash=null;
+        return {ok:true,status:args.p_choice === 'device' ? 'kept_device' : 'kept_server',revision:row.revision,content_hash:row.content_hash};
+      }
+      if (fn === 'sync_local_document_list') return {ok:true,documents:[...rows.entries()].filter(([k])=>k.startsWith(`${args.p_org_id}|${args.p_cabinet_id}|`)).map(([k,row])=>({document_id:id(k),client_doc_id:k.split('|')[2],title:row.title,revision:row.revision,content_hash:row.content_hash,html:row.html,conflict_html:row.conflict_html,has_conflict:row.conflict_html!==null,deleted:false}))};
+      if (fn === 'sync_local_document_delete_checked') return { ok: true, status: 'deleted', revision: args.p_revision };
       if (fn === 'sync_local_document_delete') return { ok: true, status: 'deleted' };
       throw new Error(`unexpected rpc ${fn}`);
     },
@@ -295,7 +312,7 @@ test('a conflict keeps both versions and asks the person; choosing the computer 
     const after = [...run.fake.rows.values()][0];
     assert.match(after.html, /версия се/, 'the chosen text is now the current one in the account');
     assert.equal(after.revision, 3);
-    assert.ok(run.fake.calls.some(call => call.fn === 'sync_local_document_resolve' && call.args.p_choice === 'device'));
+    assert.ok(run.fake.calls.some(call => call.fn === 'sync_local_document_resolve_checked' && call.args.p_choice === 'device'));
     assert.equal(await run.page.locator('[data-conflict-for]').count(), 0, 'the question is answered');
   } finally {
     if (run) await run.context.close().catch(() => {});

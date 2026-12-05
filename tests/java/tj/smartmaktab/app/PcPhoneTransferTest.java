@@ -235,6 +235,29 @@ public final class PcPhoneTransferTest {
 
   check(!parsed.isNull("payload"), "the file this test read is the v2 one");
 
+  // --- raesat-* cabinet validation, KeyRules local-docs key, strict receipt checks, and document_deleted handling ---
+  check(KeyRules.valid("smartmaktab.offline.docs.v1.raesat-head." + ORG + "." + USER), "KeyRules accepts >128-char local-docs key for raesat-head");
+  check(KeyRules.valid("smartmaktab.offline.docs.sync.v1.raesat-head." + ORG + "." + USER), "KeyRules accepts local-docs sync key");
+
+  MemoryDb strictDb = new MemoryDb();
+  strictDb.rows.putAll(db.rows);
+  // Malformed server receipt missing document_id or revision<=0 must NOT mark sent!
+  JSONObject badReceipt = PcPhoneTransfer.sendPending(strictDb, (function, arguments) -> new JSONObject()
+    .put("ok", true).put("status", "created").put("document_id", "").put("revision", 0)
+    .put("content_hash", arguments.getString("p_content_hash")), USER, ORG, CABINET, 10);
+  check(badReceipt.getInt("sent") == 0, "empty document_id or zero revision receipt is rejected");
+
+  // document_deleted from server marks document_deleted (not conflict) and preserves item in phone queue!
+  MemoryDb deletedDb = new MemoryDb();
+  PcPhoneTransfer.enqueue(deletedDb, PcPhoneTransfer.open(raw, code, USER, ORG, CABINET), USER, ORG, CABINET);
+  JSONObject delRun = PcPhoneTransfer.sendPending(deletedDb, (function, arguments) -> {
+   throw new RuntimeException("document_deleted");
+  }, USER, ORG, CABINET, 10);
+  check(delRun.getInt("sent") == 0 && delRun.getInt("conflicts") == 0, "document_deleted is not counted as sent or conflict");
+  JSONObject delAns = PcPhoneTransfer.answer(deletedDb, USER, ORG, CABINET, transferId);
+  check(delAns.getJSONArray("refused").getJSONObject(0).getString("reason").equals("document_deleted"), "answer reports document_deleted");
+  check(PcPhoneTransfer.pending(deletedDb, USER, ORG, CABINET).getJSONObject(0).getBoolean("serverDeleted"), "phone queue preserves serverDeleted document");
+
   System.out.println("PcPhoneTransferTest: ok");
  }
 }

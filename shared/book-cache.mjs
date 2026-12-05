@@ -1,3 +1,5 @@
+import { fetchBookFile, verifyCompletePdfBytes } from './book-transfer.mjs';
+
 const CACHE_NAME = 'smartmaktab-books-v1';
 const KITOB_PDF_CACHE = 'kitobkhona-pdf-cache-v1';
 const META_KEY = 'sm:offline-books-meta-v1';
@@ -6,6 +8,21 @@ const memoryCache = new Map();
 
 function cacheRequestUrl(bookId) {
   return `https://offline-books.smartmaktab.local/${encodeURIComponent(String(bookId || ''))}.pdf`;
+}
+
+async function sha256Hex(bytes) {
+  try {
+    if (globalThis.crypto?.subtle) {
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+      return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch {}
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < bytes.byteLength; i += 1) {
+    h1 = Math.imul(h1 ^ bytes[i], 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + bytes[i] * 31, 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }
 
 export function canonicalBookUrl(value) {
@@ -68,7 +85,7 @@ function writeMeta(meta, storage = globalThis.localStorage) {
   try { storage?.setItem?.(META_KEY, JSON.stringify(meta)); } catch {}
 }
 
-function syncKitobMeta(canonical, title, sizeBytes, storage = globalThis.localStorage) {
+function syncKitobMeta(canonical, title, sizeBytes, extra = {}, storage = globalThis.localStorage) {
   if (!storage || !canonical || !/^https?:\/\//i.test(canonical)) return;
   try {
     const map = JSON.parse(storage.getItem(KK_META_KEY) || '{}') || {};
@@ -79,6 +96,9 @@ function syncKitobMeta(canonical, title, sizeBytes, storage = globalThis.localSt
       name: title || prev.name || '',
       ts: Date.now(),
       size: Number(sizeBytes) || prev.size || 0,
+      sha256: extra.sha256 || prev.sha256 || null,
+      etag: extra.etag ?? prev.etag ?? null,
+      lastModified: extra.lastModified ?? prev.lastModified ?? null,
     };
     storage.setItem(KK_META_KEY, JSON.stringify(map));
   } catch {}
@@ -97,6 +117,12 @@ function normalizeBookRef(bookOrUrl) {
   return { id: '', url: '', title: '', grade: null };
 }
 
+function hasPdfHeader(data) {
+  if (!data || data.byteLength < 5) return false;
+  const head = new TextDecoder('latin1').decode(data.subarray(0, Math.min(1024, data.byteLength)));
+  return /^(?:.|\n|\r){0,1020}%PDF-/.test(head);
+}
+
 export async function estimateStorageSpace(nav = globalThis.navigator) {
   if (!nav?.storage?.estimate) return null;
   try {
@@ -110,7 +136,17 @@ export async function estimateStorageSpace(nav = globalThis.navigator) {
   }
 }
 
-export async function saveBookOffline(bookOrUrl, bytes, { cachesApi = globalThis.caches, storage = globalThis.localStorage } = {}) {
+export async function saveBookOffline(
+  bookOrUrl,
+  bytes,
+  {
+    cachesApi = globalThis.caches,
+    storage = globalThis.localStorage,
+    etag = null,
+    lastModified = null,
+    requireCompletePdf = false,
+  } = {},
+) {
   const book = normalizeBookRef(bookOrUrl);
   if (!book.id) throw new Error('Missing book id');
 
@@ -122,31 +158,52 @@ export async function saveBookOffline(bookOrUrl, bytes, { cachesApi = globalThis
         ? new Uint8Array(await bytes.arrayBuffer())
         : new Uint8Array(bytes);
 
+  if (!hasPdfHeader(data)) throw new Error('not_pdf');
+  if (requireCompletePdf) {
+    const checked = verifyCompletePdfBytes(data);
+    if (!checked.ok) throw new Error(checked.reason);
+  }
+
+  const sha256 = await sha256Hex(data);
   const canonical = canonicalBookUrl(book.url || book.id);
   const reqUrl = cacheRequestUrl(book.id);
+  const stageUrl = cacheRequestUrl(`${book.id}.__staging__`);
 
   if (cachesApi?.open) {
     const cache = await cachesApi.open(CACHE_NAME);
     const headers = {
       'Content-Type': 'application/pdf',
       'Content-Length': String(data.byteLength),
+      'X-SmartMaktab-Sha256': sha256,
+      ...(etag ? { ETag: String(etag) } : {}),
+      ...(lastModified ? { 'Last-Modified': String(lastModified) } : {}),
     };
-    await cache.put(reqUrl, new Response(data, { status: 200, headers }));
-    if (canonical && /^https?:\/\//i.test(canonical)) {
-      if (canonical !== book.id) {
-        await cache.put(cacheRequestUrl(canonical), new Response(data.slice(0), { status: 200, headers }));
+    try {
+      await cache.put(stageUrl, new Response(data.slice(0), { status: 200, headers }));
+      const verifiedStage = await cache.match(stageUrl);
+      const stagedBuf = verifiedStage ? await verifiedStage.arrayBuffer() : null;
+      if (!stagedBuf || stagedBuf.byteLength !== data.byteLength) {
+        throw new Error('cache_stage_verification_failed');
       }
-      try {
-        const kkCache = await cachesApi.open(KITOB_PDF_CACHE);
-        await kkCache.put(canonical, new Response(data.slice(0), {
-          status: 200,
-          headers: {
-            ...headers,
-            'X-Kitob-Canonical': encodeURIComponent(canonical),
-            'X-Kitob-Cached-At': String(Date.now()),
-          },
-        }));
-      } catch {}
+      await cache.put(reqUrl, new Response(data, { status: 200, headers }));
+      if (canonical && /^https?:\/\//i.test(canonical)) {
+        if (canonical !== book.id) {
+          await cache.put(cacheRequestUrl(canonical), new Response(data.slice(0), { status: 200, headers }));
+        }
+        try {
+          const kkCache = await cachesApi.open(KITOB_PDF_CACHE);
+          await kkCache.put(canonical, new Response(data.slice(0), {
+            status: 200,
+            headers: {
+              ...headers,
+              'X-Kitob-Canonical': encodeURIComponent(canonical),
+              'X-Kitob-Cached-At': String(Date.now()),
+            },
+          }));
+        } catch {}
+      }
+    } finally {
+      await cache.delete(stageUrl).catch(() => {});
     }
   } else {
     memoryCache.set(book.id, new Uint8Array(data));
@@ -155,22 +212,88 @@ export async function saveBookOffline(bookOrUrl, bytes, { cachesApi = globalThis
     }
   }
 
+  const nowIso = new Date().toISOString();
   if (canonical && /^https?:\/\//i.test(canonical)) {
-    syncKitobMeta(canonical, book.title, data.byteLength, storage);
+    syncKitobMeta(canonical, book.title, data.byteLength, { sha256, etag, lastModified }, storage);
   }
 
   const meta = readMeta(storage);
+  const prev = meta[book.id] || {};
   meta[book.id] = {
     id: book.id,
     url: canonical || book.url || '',
-    title: book.title || book.id,
-    grade: book.grade,
+    title: book.title || prev.title || book.id,
+    grade: book.grade ?? prev.grade ?? null,
     bytes: data.byteLength,
     sizeBytes: data.byteLength,
-    savedAt: new Date().toISOString(),
+    sha256,
+    etag: etag ?? prev.etag ?? null,
+    lastModified: lastModified ?? prev.lastModified ?? null,
+    savedAt: nowIso,
+    cachedAt: nowIso,
   };
   writeMeta(meta, storage);
   return meta[book.id];
+}
+
+export async function updateCachedBookOnline(
+  bookOrUrl,
+  {
+    fetcher = fetch,
+    cachesApi = globalThis.caches,
+    storage = globalThis.localStorage,
+    signal = undefined,
+    onProgress = () => {},
+  } = {},
+) {
+  const book = normalizeBookRef(bookOrUrl);
+  if (!book.id || !book.url) return { ok: false, status: 'invalid_book', reason: 'missing_url' };
+  const meta = readMeta(storage);
+  const existing = meta[book.id] || meta[canonicalBookUrl(book.url)] || null;
+  const conditionalHeaders = {};
+  if (existing?.etag) conditionalHeaders['If-None-Match'] = existing.etag;
+  if (existing?.lastModified) conditionalHeaders['If-Modified-Since'] = existing.lastModified;
+
+  try {
+    if (Object.keys(conditionalHeaders).length > 0) {
+      const probe = await fetcher(book.url, {
+        signal,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        headers: conditionalHeaders,
+      });
+      if (probe.status === 304) {
+        return { ok: true, status: 'not_modified', meta: existing };
+      }
+      if (!probe.ok || !probe.body) {
+        return { ok: false, status: 'kept_existing', reason: `http_${probe.status || 0}` };
+      }
+      const probeCloneFetcher = async () => probe;
+      const downloaded = await fetchBookFile(book, { signal, onProgress, fetcher: probeCloneFetcher });
+      const bytes = new Uint8Array(await downloaded.arrayBuffer());
+      const saved = await saveBookOffline(book, bytes, {
+        cachesApi,
+        storage,
+        etag: downloaded.bookMeta?.etag || null,
+        lastModified: downloaded.bookMeta?.lastModified || null,
+        requireCompletePdf: true,
+      });
+      return { ok: true, status: 'updated', meta: saved };
+    }
+
+    const downloaded = await fetchBookFile(book, { signal, onProgress, fetcher });
+    const bytes = new Uint8Array(await downloaded.arrayBuffer());
+    const saved = await saveBookOffline(book, bytes, {
+      cachesApi,
+      storage,
+      etag: downloaded.bookMeta?.etag || null,
+      lastModified: downloaded.bookMeta?.lastModified || null,
+      requireCompletePdf: true,
+    });
+    return { ok: true, status: 'updated', meta: saved };
+  } catch (error) {
+    return { ok: false, status: 'kept_existing', reason: error?.message || 'download_failed' };
+  }
 }
 
 export async function getCachedBook(bookIdOrObj, { cachesApi = globalThis.caches } = {}) {
@@ -192,11 +315,15 @@ export async function getCachedBook(bookIdOrObj, { cachesApi = globalThis.caches
         match = (await kkCache.match(canonical)) || (await kkCache.match(id));
       } catch {}
     }
-    if (match) return new Uint8Array(await match.arrayBuffer());
+    if (match) {
+      const bytes = new Uint8Array(await match.arrayBuffer());
+      if (hasPdfHeader(bytes)) return bytes;
+      return null;
+    }
   }
 
   const mem = memoryCache.get(id) || (canonical !== id ? memoryCache.get(canonical) : null);
-  return mem ? new Uint8Array(mem) : null;
+  return mem && hasPdfHeader(mem) ? new Uint8Array(mem) : null;
 }
 
 export async function isBookCached(bookIdOrObj, opts = {}) {
@@ -268,7 +395,7 @@ export async function listCachedBooks(arg = {}) {
       const kkMeta = JSON.parse(storage?.getItem?.(KK_META_KEY) || '{}') || {};
       for (const req of kkKeys) {
         const cu = canonicalBookUrl(req.url);
-        if (!cu || seen.has(cu)) continue;
+        if (!cu || cu.endsWith('#staging') || seen.has(cu)) continue;
         seen.add(cu);
         const m = kkMeta[cu] || {};
         list.push({
@@ -277,6 +404,9 @@ export async function listCachedBooks(arg = {}) {
           title: String(m.name || cu.split('/').pop() || cu),
           bytes: Number(m.size) || 0,
           sizeBytes: Number(m.size) || 0,
+          sha256: m.sha256 || null,
+          etag: m.etag || null,
+          lastModified: m.lastModified || null,
           savedAt: m.ts ? new Date(m.ts).toISOString() : new Date().toISOString(),
         });
       }
@@ -286,3 +416,5 @@ export async function listCachedBooks(arg = {}) {
 
   return Object.values(meta).filter(item => memoryCache.has(item.id) || (item.url && memoryCache.has(item.url)));
 }
+
+export { verifyCompletePdfBytes };

@@ -1314,7 +1314,11 @@
     // то он вақт pdf.js буферро ба worker гузаронида буд (буфер холӣ) ва китоб дар кэш сабт намешуд,
     // бинобар ин Алия китобро аз нав зеркашӣ мекард.
     try {
-      if (!('caches' in window) || !buf || !buf.byteLength) return Promise.resolve();
+      if (!('caches' in window) || !buf || buf.byteLength < 14) return Promise.resolve();
+      const bytes = new Uint8Array(buf);
+      const head = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(1024, bytes.byteLength)));
+      const tail = new TextDecoder('latin1').decode(bytes.subarray(Math.max(0, bytes.byteLength - 2048)));
+      if (!/^(?:.|\n|\r){0,1020}%PDF-/.test(head) || tail.indexOf('%%EOF') < 0) return Promise.resolve();
       const key = canonicalBookUrl(cu), copy = buf.slice(0), size = copy.byteLength;
       const smCopy = buf.slice(0);
       saveCachedMeta(key, size);

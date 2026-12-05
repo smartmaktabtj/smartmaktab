@@ -7,6 +7,9 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.*;
 import android.print.*;
@@ -21,6 +24,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -31,7 +35,7 @@ public final class MainActivity extends Activity {
  private static final int PHONE_TRANSFER_PICK=39;
  private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37, SAVE_PHONE_ANSWER=38;
  private static final long MAX_TRANSFER_FILE=12L*1024L*1024L;
- private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9]{8}(?: \\([0-9]{1,3}\\))?\\.smphone(?: \\([0-9]{1,3}\\))?\\.json");
+ private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9_-]{1,32}(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.smphone(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.json");
  private WebView view;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
  private File windowsFile;private Thread windowsWorker;private TransferDialog windowsProgress;private WindowsRelease.CancelHandle windowsCancel;private boolean windowsBusy;
@@ -42,8 +46,120 @@ public final class MainActivity extends Activity {
  private UriReader pendingTransferRead;
  private File pendingAnswerFile;private String pendingAnswerName;
  private volatile boolean trustedOrigin = true;
+ private volatile boolean offlineBundleMode = false;
+ private volatile Map<String,BundledAsset> bundledWebManifest = null;
  private volatile String pendingSharedReceiptJson = null;
  private long lastBackPressMs = 0L;
+
+ private static final class BundledAsset {
+  final int size; final String sha256;
+  BundledAsset(int size, String sha256){this.size=size;this.sha256=sha256;}
+ }
+
+ private boolean hasNetwork(){
+  try{
+   ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+   if(cm==null)return true;
+   Network active=cm.getActiveNetwork();
+   if(active==null)return false;
+   NetworkCapabilities caps=cm.getNetworkCapabilities(active);
+   return caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+  }catch(Exception ignored){return true;}
+ }
+
+ private Map<String,BundledAsset> loadBundledWebManifest(){
+  Map<String,BundledAsset> current=bundledWebManifest;
+  if(current!=null)return current;
+  synchronized(this){
+   if(bundledWebManifest!=null)return bundledWebManifest;
+   Map<String,BundledAsset> loaded=new HashMap<>();
+   try(InputStream in=getAssets().open("web-manifest.json")){
+    ByteArrayOutputStream out=new ByteArrayOutputStream();
+    byte[] buf=new byte[16384];int total=0;
+    for(int n;(n=in.read(buf))!=-1;){total+=n;if(total>2*1024*1024)throw new IOException("manifest_limit");out.write(buf,0,n);}
+    JSONObject root=new JSONObject(out.toString("UTF-8"));
+    if("smartmaktab-android-web-v1".equals(root.optString("format",""))){
+     JSONObject files=root.optJSONObject("files");
+     if(files!=null){
+      Iterator<String> keys=files.keys();
+      while(keys.hasNext()){
+       String path=keys.next();
+       JSONObject entry=files.optJSONObject(path);
+       if(entry==null)continue;
+       int size=entry.optInt("size",-1);
+       String sha=entry.optString("sha256","");
+       if(size>=0&&sha.matches("[0-9a-f]{64}"))loaded.put(path,new BundledAsset(size,sha));
+      }
+     }
+    }
+   }catch(Exception ignored){}
+   bundledWebManifest=Collections.unmodifiableMap(loaded);
+   return bundledWebManifest;
+  }
+ }
+
+ private boolean hasBundledWeb(){
+  return loadBundledWebManifest().containsKey("index.html");
+ }
+
+ private static String assetMime(String path){
+  String lower=path.toLowerCase(Locale.ROOT);
+  if(lower.endsWith(".html"))return "text/html";
+  if(lower.endsWith(".mjs")||lower.endsWith(".js"))return "text/javascript";
+  if(lower.endsWith(".css"))return "text/css";
+  if(lower.endsWith(".json"))return "application/json";
+  if(lower.endsWith(".webmanifest"))return "application/manifest+json";
+  if(lower.endsWith(".svg"))return "image/svg+xml";
+  if(lower.endsWith(".png"))return "image/png";
+  if(lower.endsWith(".jpg")||lower.endsWith(".jpeg"))return "image/jpeg";
+  if(lower.endsWith(".ico"))return "image/x-icon";
+  if(lower.endsWith(".ttf"))return "font/ttf";
+  if(lower.endsWith(".mp3"))return "audio/mpeg";
+  if(lower.endsWith(".ogg"))return "audio/ogg";
+  return "application/octet-stream";
+ }
+
+ private static String assetCharset(String mime){
+  return (mime.startsWith("text/")||"application/json".equals(mime)||"application/manifest+json".equals(mime)||"image/svg+xml".equals(mime))?"UTF-8":null;
+ }
+
+ private WebResourceResponse serveBundledWebAsset(Uri u){
+  if(u==null)return missing();
+  String rawPath=u.getPath();
+  if(rawPath==null)return missing();
+  String rel;
+  if("/smartmaktab".equals(rawPath)||"/smartmaktab/".equals(rawPath))rel="index.html";
+  else if(rawPath.startsWith("/smartmaktab/"))rel=rawPath.substring("/smartmaktab/".length());
+  else return missing();
+  if(rel.endsWith("/"))rel=rel+"index.html";
+  if(rel.isEmpty()||rel.contains("..")||rel.contains("\\")||rel.startsWith("/"))return missing();
+  BundledAsset expectedAsset=loadBundledWebManifest().get(rel);
+  if(expectedAsset==null)return missing();
+  try(InputStream in=getAssets().open("web/"+rel)){
+   ByteArrayOutputStream out=new ByteArrayOutputStream(Math.max(256,Math.min(expectedAsset.size,65536)));
+   MessageDigest digest=MessageDigest.getInstance("SHA-256");
+   byte[] buf=new byte[16384];int total=0;
+   for(int n;(n=in.read(buf))!=-1;){
+    total+=n;
+    if(total>expectedAsset.size)return missing();
+    digest.update(buf,0,n);
+    out.write(buf,0,n);
+   }
+   if(total!=expectedAsset.size)return missing();
+   byte[] hashBytes=digest.digest();
+   StringBuilder hex=new StringBuilder(64);
+   for(byte b:hashBytes)hex.append(String.format(Locale.US,"%02x",b&0xff));
+   if(!expectedAsset.sha256.equals(hex.toString()))return missing();
+   String mime=assetMime(rel);
+   Map<String,String> headers=new HashMap<>();
+   headers.put("Cache-Control","no-store");
+   headers.put("Access-Control-Allow-Origin",LIVE_ORIGIN);
+   headers.put("X-SmartMaktab-Source","bundled-verified");
+   return new WebResourceResponse(mime,assetCharset(mime),200,"OK",headers,new ByteArrayInputStream(out.toByteArray()));
+  }catch(Exception ignored){
+   return missing();
+  }
+ }
 
  private boolean own(Uri u){
   if(u==null||!"https".equals(u.getScheme())||!LIVE_HOST.equals(u.getHost()))return false;
@@ -89,6 +205,8 @@ public final class MainActivity extends Activity {
   view.clearCache(true);
   WebView.setWebContentsDebuggingEnabled(false);
 
+  offlineBundleMode=!hasNetwork()&&hasBundledWeb();
+
   view.setWebViewClient(new WebViewClient(){
    @Override public void onPageStarted(WebView w,String url,Bitmap favicon){trustedOrigin=url!=null&&own(Uri.parse(url));}
    @Override public void onPageFinished(WebView w,String url){
@@ -96,7 +214,15 @@ public final class MainActivity extends Activity {
      w.clearHistory();
     }
    }
-   @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return null;if(r.isForMainFrame())return missing();return (book(u)||cloud(u)||kitobOrNews(u))?null:missing();}
+   @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+    Uri u=r.getUrl();
+    if(own(u)){
+     if(offlineBundleMode)return serveBundledWebAsset(u);
+     return null;
+    }
+    if(r.isForMainFrame())return missing();
+    return (book(u)||cloud(u)||kitobOrNews(u))?null:missing();
+   }
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){Uri u=r.getUrl();if(own(u))return false;if(!r.isForMainFrame()&&(book(u)||kitobOrNews(u)))return false;if(r.isForMainFrame()&&r.hasGesture()&&book(u)){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(ActivityNotFoundException ignored){}}return true;}
    @Override public void onReceivedHttpError(WebView w,WebResourceRequest r,WebResourceResponse err){
     if(r!=null&&r.isForMainFrame()&&err!=null&&err.getStatusCode()==404){
@@ -107,10 +233,15 @@ public final class MainActivity extends Activity {
    @Override public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError err){
     if(r==null||!r.isForMainFrame()||isDestroyed()||isFinishing())return;
     if(err!=null&&err.getErrorCode()==ERROR_UNKNOWN)return;
+    if(!offlineBundleMode&&own(r.getUrl())&&hasBundledWeb()){
+     offlineBundleMode=true;
+     w.loadUrl(r.getUrl().toString());
+     return;
+    }
     new AlertDialog.Builder(MainActivity.this)
      .setTitle("Пайвасти интернет нест")
      .setMessage("Барои кушодани SmartMaktab пайвасти интернетро санҷед.")
-     .setPositiveButton("Боз кӯшиш кардан",(d,which)->w.loadUrl(LIVE_HOME))
+     .setPositiveButton("Боз кӯшиш кардан",(d,which)->{offlineBundleMode=!hasNetwork()&&hasBundledWeb();w.loadUrl(LIVE_HOME);})
      .setNegativeButton("Пӯшидан",(d,which)->finish())
      .show();
    }

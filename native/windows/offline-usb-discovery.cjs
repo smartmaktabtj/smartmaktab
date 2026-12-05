@@ -5,15 +5,18 @@
 //
 // What this module deliberately does not do:
 //  - it does not enumerate the whole file system, only the roots it is given;
-//  - it reads directory listings one level deep and stops;
+//  - it reads directory listings at most MAX_DEPTH levels deep and stops;
 //  - it never opens a file, never copies and never installs anything;
 //  - it treats anything it does not fully understand as "not found" and leaves the decision
 //    to the person in front of the screen.
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
 const path = require('node:path');
 
-const PACKAGE = /^SmartMaktab-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:zip)$/i;
-const SIGNATURE = /^SmartMaktab-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:sig|json)$/i;
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const WEB_VER_RE = /^SmartMaktab-((?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8}))-Web\.(?:zip|sig|json)$/i;
+const PACKAGE = /^SmartMaktab-(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})-Web)\.zip$/i;
+const SIGNATURE = /^SmartMaktab-(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})-Web)\.(?:sig|json)$/i;
 const DATA = /^SmartMaktab-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.smdat$/i;
 const GRANT = /^SmartMaktab-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.grant\.json$/i;
 const MAX_ENTRIES = 200;
@@ -65,7 +68,12 @@ async function findTransferFiles({ roots = [], maxEntries = MAX_ENTRIES } = {}) 
 // as incomplete rather than half-offered.
 function groupTransfer(files = []) {
   const byId = new Map();
-  const idOf = name => (name.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [''])[0].toLowerCase();
+  const idOf = name => {
+    const uuid = (String(name || '').match(UUID_RE) || [''])[0].toLowerCase();
+    if (uuid) return uuid;
+    const webVer = WEB_VER_RE.exec(String(name || ''));
+    return webVer ? `web-${webVer[1]}` : '';
+  };
   for (const file of files) {
     const id = idOf(file.name);
     if (!id) continue;
@@ -77,7 +85,24 @@ function groupTransfer(files = []) {
     ...group,
     completeProgram: Boolean(group.package && group.signature),
     completeData: Boolean(group.data && group.grant),
-  })).sort((a, b) => Number(b.completeProgram) - Number(a.completeProgram) || a.id.localeCompare(b.id));
+  })).sort((a, b) => Number(b.completeProgram) - Number(a.completeProgram) || Number(b.completeData) - Number(a.completeData) || a.id.localeCompare(b.id));
 }
 
-module.exports = { findTransferFiles, groupTransfer, kindOf, MAX_ENTRIES, MAX_DEPTH };
+//Mounted non-system drive roots on Windows (D:\ .. Z:\), bounded and side-effect-free.
+function discoverMountedDriveRoots({ platform = process.platform, systemDrive = process.env.SystemDrive || 'C:' } = {}) {
+  if (platform !== 'win32') return [];
+  const sysLetter = String(systemDrive || 'C:').trim().slice(0, 1).toUpperCase();
+  const roots = [];
+  for (let code = 68; code <= 90; code += 1) {
+    const letter = String.fromCharCode(code);
+    if (letter === sysLetter) continue;
+    const candidate = `${letter}:\\`;
+    try {
+      const stat = fsSync.statSync(candidate);
+      if (stat.isDirectory()) roots.push(candidate);
+    } catch {}
+  }
+  return roots;
+}
+
+module.exports = { findTransferFiles, groupTransfer, kindOf, discoverMountedDriveRoots, MAX_ENTRIES, MAX_DEPTH };

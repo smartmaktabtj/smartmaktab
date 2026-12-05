@@ -7,6 +7,7 @@ const { createOfflineImportController } = require('./offline-import.cjs');
 const { openOfflinePreview } = require('./offline-preview.cjs');
 const { packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey } = require('./offline-trust.cjs');
 const { createOfflinePairingController } = require('./offline-pairing.cjs');
+const { discoverMountedDriveRoots } = require('./offline-usb-discovery.cjs');
 
 const LIVE_HOST = 'smartmaktabtj.github.io';
 const LIVE_ORIGIN = `https://${LIVE_HOST}`;
@@ -281,14 +282,16 @@ function startDesktopApp() {
         return !result.canceled && /[.](pdf|docx|png|jpg|mp3|mp4|wav|txt)$/i.test(result.filePaths[0]) && !(await shell.openPath(result.filePaths[0]));
       });
 
-      // No import is enabled until a public key is pinned in the release build.
+      // No import is enabled until distinct Ed25519 public keys are pinned in the release build.
       offlineImport = createOfflineImportController({
         dialog, storeRoot: offlineStoreRoot(), trustedPublicKey: offlinePublicKey,
         preview: launchOfflinePreview,
         isAuthorized: async () => Boolean(await offlinePairing?.context()),
+        discoverRoots: () => discoverMountedDriveRoots(),
       });
       offlinePairing = createOfflinePairingController({ dialog, safeStorage, storeRoot: offlinePairingRoot(), packageStoreRoot: offlineStoreRoot(),
-        packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey });
+        packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey,
+        discoverRoots: () => discoverMountedDriveRoots() });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());
       ipcMain.handle('sm:offline:status', async event => isOwnMainFrame(event) ? offlineImport.status() : { available: false });
@@ -304,9 +307,36 @@ function startDesktopApp() {
       const isOfflineMainFrame = event => offlinePreviewContents.has(event.sender) && !!event.senderFrame && event.senderFrame === event.sender.mainFrame;
       ipcMain.on('sm:offline:contextSync', event => { event.returnValue = isOfflineMainFrame(event) ? offlinePreviewContexts.get(event.sender) || null : null; });
       ipcMain.handle('sm:offline:context', async event => isOfflineMainFrame(event) ? offlinePairing.context() : null);
-      ipcMain.handle('sm:offline:getItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 ? offlinePairing.getItem(key) : null);
-      ipcMain.handle('sm:offline:setItem', async (event, key, value) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 && typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= 2 * 1024 * 1024 ? offlinePairing.setItem(key, value) : false);
-      ipcMain.handle('sm:offline:removeItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 256 ? offlinePairing.removeItem(key) : false);
+      ipcMain.handle('sm:offline:getItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 512 ? offlinePairing.getItem(key) : null);
+      ipcMain.handle('sm:offline:setItem', async (event, key, value) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 512 && typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= 10 * 1024 * 1024 ? offlinePairing.setItem(key, value) : false);
+      ipcMain.handle('sm:offline:removeItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 512 ? offlinePairing.removeItem(key) : false);
+      ipcMain.handle('sm:offline:saveTransferFile', async (event, fileName, content) => {
+        if (!isOfflineMainFrame(event)) return { ok: false, reason: 'denied' };
+        if (!offlinePreviewContexts.get(event.sender)?.personal) return { ok: false, reason: 'not_authorized' };
+        const safeName = String(fileName || '').trim();
+        if (!/^smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9_-]{1,32}\.smphone\.json$/.test(safeName)) {
+          return { ok: false, reason: 'invalid_filename' };
+        }
+        if (typeof content !== 'string' || content.length < 2 || Buffer.byteLength(content, 'utf8') > 12 * 1024 * 1024) {
+          return { ok: false, reason: 'invalid_size' };
+        }
+        const hostWin = BrowserWindow.fromWebContents(event.sender);
+        const picked = await dialog.showSaveDialog(hostWin, {
+          title: 'Захира кардани файли интиқол ба телефон',
+          defaultPath: safeName,
+          filters: [{ name: 'SmartMaktab Transfer', extensions: ['json'] }],
+        });
+        if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
+        const tmp = `${picked.filePath}.${process.pid}.${Date.now()}.part`;
+        try {
+          await fsSync.promises.writeFile(tmp, content, { flag: 'wx', mode: 0o600 });
+          await fsSync.promises.rename(tmp, picked.filePath);
+          return { ok: true, fileName: path.basename(picked.filePath) };
+        } catch {
+          await fsSync.promises.unlink(tmp).catch(() => {});
+          return { ok: false, reason: 'write_failed' };
+        }
+      });
 
       ipcMain.handle('sm:app:checkRelease', async event => {
         if (!own(event.senderFrame?.url) || !own(event.sender.getURL())) return { status: 'denied' };

@@ -566,7 +566,11 @@ export function makePdfReader(host) {
         downloadFile = file;
         rememberPdf(url, file);
         file.arrayBuffer()
-          .then(ab => saveBookOffline({ id: url, url, title: targetTitle }, new Uint8Array(ab)))
+          .then(ab => saveBookOffline({ id: url, url, title: targetTitle }, new Uint8Array(ab), {
+            etag: file.bookMeta?.etag || null,
+            lastModified: file.bookMeta?.lastModified || null,
+            requireCompletePdf: true,
+          }))
           .then(() => {
             if (v === generation && book?.url === url) { offlineStored = true; refresh(); }
           })
@@ -599,7 +603,11 @@ export function makePdfReader(host) {
     try {
       const file = await bytesForBook();
       if (book !== target || !file) return;
-      await saveBookOffline({ id: target.url, title: target.title }, new Uint8Array(await file.arrayBuffer()));
+      await saveBookOffline({ id: target.url, title: target.title }, new Uint8Array(await file.arrayBuffer()), {
+        etag: file.bookMeta?.etag || null,
+        lastModified: file.bookMeta?.lastModified || null,
+        requireCompletePdf: true,
+      });
       if (book === target) { offlineStored = true; message = 'offlineSaved'; refresh(); }
     } catch {}
   }

@@ -1,0 +1,114 @@
+# SmartMaktab Offline Readiness — Production Runbook & Physical Acceptance Checklist
+
+This document specifies the exact production rollout sequence, cryptographic key ceremony, zero-downtime legacy RPC sunset plan, and physical device acceptance protocol for SmartMaktab's complete offline workflow across Web, Android APK/AAB, and Windows Desktop (Windows 7/8.1/10/11).
+
+---
+
+## 1. Live Production Audit Summary (`waorfkkavzzpbrsvjjln`)
+
+Read-only verification against production Supabase project `waorfkkavzzpbrsvjjln` (`ACTIVE_HEALTHY`, PostgreSQL `17.12.0.000`) confirmed:
+
+- **Applied in production today**: 36 migrations through `20261201115821` (`public.get_license_status`, `smartmaktab_private.user_document_quota`, `public.school_memberships` subscription columns, `public.user_profiles`).
+- **Pending offline migrations (to apply in strict timestamp order)**:
+  1. `supabase/migrations/20261201120000_offline_pair_request_replay_guard.sql` (`offline_pair_requests` + `consume_offline_pair_request` atomic service-role replay guard)
+  2. `supabase/migrations/20261209000100_local_document_sync.sql` (`user_local_documents` + `user_local_document_revisions` + base sync RPCs)
+  3. `supabase/migrations/20261210000100_local_document_sync_access_guards.sql` (`can_sync_local_documents` personal subscription, held-position, active-account, and blacklist enforcement)
+  4. `supabase/migrations/20261210000200_document_sync_preserve_conflicts.sql` (conflict preservation & hash-collision refusal)
+  5. `supabase/migrations/20261210000300_guard_document_conflict_resolution.sql` (8-arg `sync_local_document_resolve_checked`)
+  6. `supabase/migrations/20261210000400_guard_document_deletion.sql` (`sync_local_document_delete_checked`)
+  7. `supabase/migrations/20261211000100_local_document_conflict_titles_and_compat.sql` (`conflict_title`, server-confirmed `title` receipts, 9-arg `sync_local_document_resolve_checked` with `p_device_title default null`, decoupled `_checked` RPCs, and `smartmaktab_private.set_legacy_local_document_rpcs(boolean)` sunset toggle)
+- **Deliberately NOT applied**: historical `snapshot_author_from_server` remains excluded in accordance with repo migration history.
+- **Pending Edge Function & secrets**: `supabase/functions/offline-pair/index.ts` (`verify_jwt = false` in `supabase/config.toml`; performs internal `auth.getUser(jwt)` verification) + `OFFLINE_GRANT_SIGNING_PRIVATE_KEY_BASE64` and `OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64`.
+
+---
+
+## 2. Cryptographic Trust Key Ceremony (Out-of-Repo)
+
+SmartMaktab enforces strict cryptographic separation across three distinct keys:
+1. **Android APK/AAB Signing Keystore (`.jks`)** — signs only Android binaries (`ANDROID_KEYSTORE_BASE64`).
+2. **Offline Web Package Signing Keypair (Ed25519 #1)** — signs `SmartMaktab-<X.Y.Z>-Web.zip` -> `.sig` (`OFFLINE_WEB_SIGNING_KEY_BASE64` in GitHub Actions).
+3. **Offline Grant Signing Keypair (Ed25519 #2)** — signs `.grant.json` inside the `offline-pair` Supabase Edge Function (`OFFLINE_GRANT_SIGNING_PRIVATE_KEY_BASE64` & `OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64`).
+
+`native/windows/offline-pairing.cjs` and `scripts/generate-offline-trust-keys.cjs` fail closed if `packagePublicKey` and `grantPublicKey` are missing, non-Ed25519, or share identical SPKI bytes.
+
+### Step-by-Step Key Generation & Public-Key Pinning
+
+Run on an operator workstation with an output directory **strictly outside** the git checkout:
+
+```bash
+# 1. Generate both distinct Ed25519 keypairs outside the repository and pin ONLY the public keys:
+node scripts/generate-offline-trust-keys.cjs \
+  --out-dir "$HOME/.smartmaktab-offline-keys-prod" \
+  --pin-public
+
+# 2. Verify pinned public keys in native/windows/offline-trust.cjs and shared/offline-trust.mjs:
+node scripts/generate-offline-trust-keys.cjs --verify-pinned
+```
+
+Files created in `$HOME/.smartmaktab-offline-keys-prod` (`0600` permissions — **never commit, never print to chat, never copy onto USB**):
+- `offline-package-private.pem` & `offline-package-public.pem`
+- `offline-grant-private.pem` & `offline-grant-public.pem`
+- `deployment-secrets.env` containing:
+  - `OFFLINE_WEB_SIGNING_KEY_BASE64` -> set in GitHub repository secrets (`gh secret set OFFLINE_WEB_SIGNING_KEY_BASE64 < ...`)
+  - `OFFLINE_GRANT_SIGNING_PRIVATE_KEY_BASE64` -> set in Supabase Edge Function secrets
+  - `OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64` -> set in Supabase Edge Function secrets
+
+---
+
+## 3. Production Deployment Sequence & Rollback Plan
+
+### Phase 1 — Database Migrations, Secrets & Edge Function (Zero-Downtime Compatible)
+
+1. **Apply the 7 pending SQL migrations in exact timestamp order** (`20261201120000` through `20261211000100`).
+   - During Phase 1, `smartmaktab_private.legacy_local_document_rpcs_enabled()` defaults to `true`, so both legacy (`8-arg` resolve / `2-arg` legacy) and new (`9-arg` `sync_local_document_resolve_checked`, standalone `sync_local_document_delete_checked`) clients work simultaneously without downtime.
+2. **Set Supabase secrets for `offline-pair`**:
+   ```bash
+   supabase secrets set --project-ref waorfkkavzzpbrsvjjln \
+     --env-file "$HOME/.smartmaktab-offline-keys-prod/deployment-secrets.env"
+   ```
+   *(Remove `OFFLINE_WEB_SIGNING_KEY_BASE64` from the env file passed to Supabase so Supabase receives only the two `OFFLINE_GRANT_SIGNING_*` variables.)*
+3. **Deploy `offline-pair` Edge Function**:
+   ```bash
+   supabase functions deploy offline-pair --project-ref waorfkkavzzpbrsvjjln --no-verify-jwt
+   ```
+4. **Publish Web, Android (`signed-release.yml`), and Windows (`signed-release.yml` / `unsigned-windows-distribution.yml` with `include_offline=true`)** after committing the pinned public keys in `native/windows/offline-trust.cjs` and `shared/offline-trust.mjs`.
+
+### Phase 2 — Legacy RPC Sunset & Instant Rollback
+
+Once all active web, Android, and Windows builds are on the `_checked` RPCs:
+
+```sql
+-- Disable legacy 2-arg sync_local_document_resolve and sync_local_document_delete:
+select smartmaktab_private.set_legacy_local_document_rpcs(false);
+
+-- Instant zero-migration rollback if an older cached client still calls legacy RPCs:
+select smartmaktab_private.set_legacy_local_document_rpcs(true);
+```
+
+---
+
+## 4. Physical Device Acceptance Checklist
+
+ Automated CI (`npm test`, PGlite SQL tests, JVM `PcPhoneTransferTest`, and Playwright browser tests) verifies cryptographic envelopes, SQL guards, cache staging, and UI flows, **but cannot substitute for physical hardware testing** of Android WebView asset interception, USB OTG / MTP file transfer, Windows DPAPI (`safeStorage`), and real OS network transitions. Execute every check below on real hardware before signing off a production release:
+
+### A. Standalone Offline Android APK (`MainActivity.java` + `assets/web`)
+- [ ] **A1. Online install & sign-in**: Install release APK on a physical Android phone, sign in to a verified school/office/raesat account, open cabinet, download at least 1 textbook PDF for offline reading, and create 1 local Word document.
+- [ ] **A2. Cold offline launch**: Force-stop the SmartMaktab app, enable Airplane Mode (Wi-Fi + mobile data off), and launch the app cold. Verify `index.html` and the user's cabinet open cleanly on `https://smartmaktabtj.github.io/smartmaktab/...` from verified bundled `assets/web` with identical `localStorage` and SQLite data.
+- [ ] **A3. Offline book reading & document editing**: In Airplane Mode, open the cached textbook in Kitobkhona/cabinet PDF reader (verify all pages render via bundled `vendor/pdf/pdf.worker.min.mjs`) and edit/save a local document.
+- [ ] **A4. Online reconnection**: Disable Airplane Mode, reload/sync, and confirm local edits sync to Supabase without duplicate documents.
+
+### B. Offline Windows PC Provisioning via Phone + USB (`SmartMaktab-X.Y.Z-Web.zip` + `.grant.json` + `.smdat`)
+- [ ] **B1. Pairing request on offline PC**: On an offline Windows PC (test Windows 10/11 x64 and Windows 7/8.1 x86/ia32 if targeted), click **Create Pairing Request**, save `SmartMaktab-<requestId>.pair.json` to USB, and keep the 8-character human confirmation code visible on the PC screen.
+- [ ] **B2. Phone verification & grant generation**: Connect USB to the online Android phone (or copy via cable), open `SmartMaktab-<requestId>.pair.json` in SmartMaktab, verify the 8-character PC code matches, confirm issuance via `offline-pair`, and save `.grant.json` + `.smdat` (plus `SmartMaktab-<ver>-Web.zip` + `.sig` downloaded from GitHub release) onto the USB stick.
+- [ ] **B3. Windows USB consent offer & manual fallback**: Insert the USB stick into the offline Windows PC:
+  - Verify Windows detects `SmartMaktab-<ver>-Web.zip` + `.sig` and prompts for explicit user consent before staging; test both **Accept from USB** and **Manual file picker** (for MTP cable connections without a drive letter).
+  - Import `.grant.json` + `.smdat`; verify offline cabinet window opens with user's `v2` scoped records, local documents (>2 MB tested), and `.docx` export working offline.
+- [ ] **B4. Expiry & clock-rollback fail-closed check**: Roll the Windows system clock backward by >10 minutes (verify offline launch fails closed), restore real time, and verify access stops strictly at `subscription_expires_at` (zero grace period for personal subscriptions).
+
+### C. Offline PC -> Phone -> Cloud Document Sync (`.smphone.json`)
+- [ ] **C1. Export from offline Windows PC**: Create/edit documents (including a `raesat-*` or `office-*` role and a renamed document title) on the offline Windows PC, export `.smphone.json` via `saveTransferFile` to USB, and note the 9-character access code (`XXX-XXX-XXX`).
+- [ ] **C2. Import & push on Android phone**: Open the `.smphone.json` file on the Android phone (including testing a file renamed by Android Downloads with a ` (1)` suffix), enter the 9-character code, verify queued documents push to Supabase when online, and save the `.smphone.answer.json` receipt file.
+- [ ] **C3. Receipt import & conflict/deleted safety**:
+  - Import `.smphone.answer.json` back on the offline PC and verify `remoteRevision` updates cleanly.
+  - Edit the same document on cloud first, then push an older-base edit via `.smphone.json`: verify **both** versions and **both** titles (`title` and `conflict_title`) are preserved in conflict state without silent overwrite.
+  - Delete a document on cloud, then push a local edit: verify the local copy is preserved as `serverDeleted` until the user explicitly chooses **Recover as new copy** or **Discard**.

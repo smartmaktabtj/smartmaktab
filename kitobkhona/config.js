@@ -117,17 +117,29 @@
   }
   window.getCachedBookResponse = getCachedBookResponse;
 
+  async function isCompletePdfBlob(blob, expectedLength, contentType) {
+    var ct = String(contentType || '').toLowerCase();
+    if (ct.indexOf('text/html') >= 0 || ct.indexOf('application/json') >= 0) return false;
+    if (!blob || blob.size < 14) return false;
+    if (expectedLength > 0 && blob.size !== expectedLength) return false;
+    var head = await blob.slice(0, Math.min(1024, blob.size)).text();
+    if (!/^(?:.|\n|\r){0,1020}%PDF-/.test(head)) return false;
+    var tail = await blob.slice(Math.max(0, blob.size - 2048)).text();
+    return tail.indexOf('%%EOF') >= 0;
+  }
+
   async function getOrFetchBookResponse(value, opts) {
     opts = opts || {};
     var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
     var key = canonicalBookUrl(value);
     if (!key) throw new Error('PDF URL required');
     var cached = await getCachedBookResponse(key);
-    if (cached) return cached.clone();
+    if (cached && !opts.forceRefresh) return cached.clone();
     if (kitobPdfInflight.has(key)) return (await kitobPdfInflight.get(key)).clone();
     var task = (async function () {
       var response = await fetch(key, { cache: 'no-store' });
       if (!response.ok) throw new Error('HTTP ' + response.status);
+      var ct = response.headers.get('content-type') || 'application/pdf';
       var total = Number(response.headers.get('content-length') || 0);
       var loaded = 0;
       var blob;
@@ -141,31 +153,54 @@
           loaded += step.value.byteLength;
           if (onProgress) onProgress(loaded, total);
         }
-        blob = new Blob(chunks, { type: response.headers.get('content-type') || 'application/pdf' });
+        blob = new Blob(chunks, { type: ct });
       } else {
         blob = await response.blob();
         loaded = blob.size;
         if (onProgress) onProgress(loaded, total || loaded);
       }
-      var stored = new Response(blob, {
-        status: 200,
-        headers: {
-          'Content-Type': response.headers.get('content-type') || 'application/pdf',
-          'Content-Length': String(blob.size),
-          'X-Kitob-Canonical': encodeURIComponent(key),
-          'X-Kitob-Cached-At': String(Date.now())
-        }
-      });
+      var looksPdfPath = /\.pdf(?:\?|#|$)/i.test(key) || ct.toLowerCase().indexOf('pdf') >= 0;
+      if (looksPdfPath && !(await isCompletePdfBlob(blob, total, ct))) {
+        throw new Error('Invalid or incomplete PDF download');
+      }
+      var etag = response.headers.get('etag') || '';
+      var lastMod = response.headers.get('last-modified') || '';
+      var headers = {
+        'Content-Type': looksPdfPath ? 'application/pdf' : ct,
+        'Content-Length': String(blob.size),
+        'X-Kitob-Canonical': encodeURIComponent(key),
+        'X-Kitob-Cached-At': String(Date.now())
+      };
+      if (etag) headers['ETag'] = etag;
+      if (lastMod) headers['Last-Modified'] = lastMod;
+      var stored = new Response(blob, { status: 200, headers: headers });
       if ('caches' in window) {
+        var stageKey = key + '#staging';
         try {
           var cache = await caches.open(KITOB_PDF_CACHE);
+          await cache.put(stageKey, stored.clone());
+          var stagedHit = await cache.match(stageKey);
+          if (!stagedHit) throw new Error('Stage failed');
           await cache.put(key, stored.clone());
+          await cache.delete(stageKey);
           var smCache = await caches.open(SM_BOOKS_CACHE);
           await smCache.put(smOfflineReq(key), stored.clone());
+          try {
+            var kkMap = JSON.parse(localStorage.getItem('kk_cached_books') || '{}') || {};
+            var prev = kkMap[key] || {};
+            kkMap[key] = Object.assign({}, prev, {
+              url: key,
+              ts: Date.now(),
+              size: blob.size,
+              etag: etag || prev.etag || null,
+              lastModified: lastMod || prev.lastModified || null
+            });
+            localStorage.setItem('kk_cached_books', JSON.stringify(kkMap));
+          } catch (metaErr) {}
         } catch (e) {
           try {
             var cache2 = await caches.open(KITOB_PDF_CACHE);
-            await cache2.delete(key);
+            await cache2.delete(stageKey);
           } catch (e2) {}
         }
       }

@@ -53,6 +53,8 @@ if __name__=='__main__':
             output=run(str(exe),'verify','--print-certs',str(path)).decode()
             hits=re.findall(r'certificate SHA-256 digest: ([a-fA-F0-9]+)',output)
             if hits!=[pin]: fail('Unexpected or invalid APK signer')
+            with zipfile.ZipFile(path) as archive:
+                if archive.testzip() or not {'AndroidManifest.xml','assets/windows-release-repository.txt','assets/web-manifest.json','assets/web/index.html'}.issubset(archive.namelist()):fail('Invalid Android APK offline bundle structure')
         else:
             output=run('jarsigner','-J-Duser.language=en','-verify',str(path)).decode()
             if 'jar verified.' not in output or 'unsigned entries' in output.lower(): fail('AAB has missing or invalid signatures')
@@ -60,7 +62,7 @@ if __name__=='__main__':
             hits=[x.replace(':','').lower() for x in re.findall(r'SHA256:\s*([A-Fa-f0-9:]{64,95})',output)]
             if hits!=[pin]: fail('Unexpected AAB signer')
             with zipfile.ZipFile(path) as archive:
-                if archive.testzip() or not {'BundleConfig.pb','base/manifest/AndroidManifest.xml','base/assets/windows-release-repository.txt'}.issubset(archive.namelist()):fail('Invalid Android App Bundle structure')
+                if archive.testzip() or not {'BundleConfig.pb','base/manifest/AndroidManifest.xml','base/assets/windows-release-repository.txt','base/assets/web-manifest.json','base/assets/web/index.html'}.issubset(archive.namelist()):fail('Invalid Android App Bundle structure')
         output=root/'release';shutil.rmtree(output,ignore_errors=True);output.mkdir()
         dest=output/f'SmartMaktab-{env["SM_RELEASE_VERSION"]}-Android.{fmt.lower()}';shutil.copyfile(path,dest)
         (output/'SHA256SUMS.txt').write_text(f'{hashlib.sha256(dest.read_bytes()).hexdigest()}  {dest.name}\n',encoding='utf-8')
