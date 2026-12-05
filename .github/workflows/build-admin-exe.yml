@@ -1,4 +1,4 @@
-name: SmartMaktab Admin — сохтани Windows EXE
+name: SmartMaktab Admin — Windows EXE
 on:
   workflow_dispatch:
     inputs:
