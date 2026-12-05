@@ -29,6 +29,18 @@ test('grant policy binds an authenticated verified school member to an allowed j
  assert.throws(()=>resolveOfflineReplayGrant({consumed:false,grant:'bad'},null),/request_replay_guard_unavailable/);
 });
 
+test('authority cabinet access requires an active verified membership and a held position',()=>{
+ const authority={...membership,kind:'education_authority',primary_position:'office-head',extra_positions:['raesat-clerk']};
+ const ctx={...context,memberships:[authority]};
+ assert.equal(assertOfflineMemberScope({userId,context:ctx,organizationId,cabinetId:'office-head'}),authority);
+ assert.equal(assertOfflineMemberScope({userId,context:ctx,organizationId,cabinetId:'raesat-clerk'}),authority);
+ assert.throws(()=>assertOfflineMemberScope({userId,context:ctx,organizationId,cabinetId:'office-clerk'}),/position_not_allowed/);
+ for (const changed of [{account_active:false},{verification_status:'pending'},{kind:'other'}]) {
+  assert.throws(()=>assertOfflineMemberScope({userId,context:{...ctx,memberships:[{...authority,...changed}]},organizationId,cabinetId:'office-head'}),/verified_school_membership_required/);
+ }
+ assert.throws(()=>assertOfflineMemberScope({userId,context:ctx,organizationId:'30000000-0000-4000-8000-000000000001',cabinetId:'office-head'}),/verified_school_membership_required/);
+});
+
 test('server pairing replay RPC is service-role-only, atomic, expiry-bounded, and idempotent after a lost response',async()=>{
  const db=new PGlite();
  try{
