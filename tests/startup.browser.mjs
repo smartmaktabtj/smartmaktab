@@ -384,7 +384,7 @@ test('Windows offline import is shown only when native trust is configured',asyn
   await page.locator('#startupUpdateBtn').click();
   const button=page.locator('#updOfflineImportBtn');await button.waitFor({state:'visible'});await button.click();
   assert.match(await page.locator('#updStatusLine').innerText(),/1\.2\.3/);
-  assert.match(await page.locator('#updStatusLine').innerText(),/ҳоло омода нест/);
+  assert.match(await page.locator('#updStatusLine').innerText(),/ҳоло интихоб нашудааст/);
  }finally{await browser.close();}
 });
 
