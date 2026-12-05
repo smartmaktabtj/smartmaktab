@@ -308,7 +308,7 @@ if(updMenu){
      :result?.status==='preview_failed'
      ?'Баста захира шуд, аммо равзанаи озмоишӣ кушода нашуд.'
      :result?.status==='staged'
-     ?`Бастаи ${result.version} санҷида ва захира шуд. Оғози офлайн ҳоло омода нест.`
+     ?`Бастаи ${result.version} санҷида ва захира шуд, вале ҳоло интихоб нашудааст. Барои кушодан онро аз нав интихоб кунед.`
      :'Баста захира нашуд. Файл ва имзои онро санҷед.';
    }catch{updStatusLine.hidden=false;updStatusLine.textContent='Қабули баста ноком шуд.';}
    finally{importBtn.disabled=false;}

@@ -192,7 +192,7 @@ function create() {
       if (action === 'stage') {
         const result = await offlineImport.run(win);
         if (result.status === 'preview') { win.close(); return; }
-        if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Бастаи имзошуда захира шуд. Ҳоло иҷозати шахсии офлайнро ворид кунед ё баъдтар кушоед.' : 'Баста дастрас ё дуруст нест.' });
+        if (result.status !== 'cancelled') await dialog.showMessageBox(win, { type: 'info', message: result.status === 'staged' ? 'Бастаи имзошуда захира шуд, аммо интихоб нашуд. Барои кушодани он баста ва имзоро аз нав интихоб кунед.' : 'Баста дастрас ё дуруст нест.' });
         return showLoadError();
       }
       if (action === 'request') {
