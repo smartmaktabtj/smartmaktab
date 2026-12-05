@@ -188,7 +188,7 @@ test('both cabinet PDF reader and Kitobkhona reader open cached books offline an
   mode='v1';
   await p.goto(`${base}/kitobkhona/reader.html?url=${encodeURIComponent(kkBook)}&name=Санҷиш`);
   await p.waitForFunction(()=>window.__kkReaderDoc&&window.__kkReaderDoc.doc&&window.__kkReaderDoc.doc.numPages===1);
-  await p.waitForFunction(async u=>Boolean(await window.getCachedBookResponse(u)),kkBook);
+  assert.equal(await p.evaluate(async u=>Boolean(await window.getCachedBookResponse(u)),kkBook),true,'standalone Kitobkhona reader populated CacheStorage');
 
   // Offline open in Kitobkhona reader works from cache
   mode='offline';

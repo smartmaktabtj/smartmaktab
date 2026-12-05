@@ -79,6 +79,8 @@
 
   var KITOB_PDF_CACHE = 'kitobkhona-pdf-cache-v1';
   var SM_BOOKS_CACHE = 'smartmaktab-books-v1';
+  window.KITOB_PDF_CACHE = KITOB_PDF_CACHE;
+  window.SM_BOOKS_CACHE = SM_BOOKS_CACHE;
   var kitobPdfInflight = new Map();
   var kitobRevalidateInflight = new Map();
 

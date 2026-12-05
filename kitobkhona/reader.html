@@ -1345,13 +1345,15 @@
       if (!/^(?:.|\n|\r){0,1020}%PDF-/.test(head) || tail.indexOf('%%EOF') < 0) return Promise.resolve();
       const key = canonicalBookUrl(cu), copy = buf.slice(0), size = copy.byteLength;
       const smCopy = buf.slice(0);
+      const pdfCacheName = window.KITOB_PDF_CACHE || 'kitobkhona-pdf-cache-v1';
+      const smCacheName = window.SM_BOOKS_CACHE || 'smartmaktab-books-v1';
       saveCachedMeta(key, size);
       return Promise.all([
-        caches.open(KITOB_PDF_CACHE).then(cache => cache.put(key, new Response(copy, {
+        caches.open(pdfCacheName).then(cache => cache.put(key, new Response(copy, {
           status: 200,
           headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) }
         }))),
-        caches.open('smartmaktab-books-v1').then(sm => sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, {
+        caches.open(smCacheName).then(sm => sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, {
           status: 200,
           headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size) }
         })))
@@ -1391,14 +1393,13 @@
       const finish = (buf, i) => {
         if (done) return; done = true; cleanup(); abortOthers(i);
         try { saveCachedMeta(cands[i], buf.byteLength); } catch (e) {}
-        storeBookCache(cands[i], buf);
-        resolve(buf);
+        Promise.resolve(storeBookCache(cands[i], buf)).finally(() => resolve(buf));
       };
       const giveUp = (e) => { if (done) return; done = true; cleanup(); abortOthers(-1); reject(e || new Error('Файл ёфт нашуд')); };
       // победитель оборвался на середине — повтор того же источника (без гонки)
       const recover = (s) => {
         fetchBookArrayBuffer(s.cu).then(
-          b => { if (!done) { done = true; cleanup(); abortOthers(-1); storeBookCache(s.cu, b); resolve(b); } },
+          b => { if (!done) { done = true; cleanup(); abortOthers(-1); Promise.resolve(storeBookCache(s.cu, b)).finally(() => resolve(b)); } },
           () => giveUp()
         );
       };
