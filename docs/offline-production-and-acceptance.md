@@ -9,7 +9,9 @@ This document specifies the exact production rollout sequence, cryptographic key
 Read-only verification against production Supabase project `waorfkkavzzpbrsvjjln` (`ACTIVE_HEALTHY`, PostgreSQL `17.12.0.000`) confirmed:
 
 - **Applied in production today**: 36 migrations through `20261201115821` (`public.get_license_status`, `smartmaktab_private.user_document_quota`, `public.school_memberships` subscription columns, `public.user_profiles`).
-- **Pending offline migrations (to apply in strict timestamp order)**:
+- **Offline migrations applied through SQL Editor**: the user ran the combined v2 SQL successfully. Production read-only checks confirmed both document tables, the private pairing replay table and sync configuration, the checked delete and resolve RPCs, and RLS on the three checked tables. These checks are not a complete verification of every migration statement.
+- **Migration history caveat**: SQL Editor did not add the seven version records to `supabase_migrations.schema_migrations`. Do not blindly run `supabase db push` or rerun these migrations. Reconcile the ledger with the actual schema using an approved migration-history procedure before any future automated deployment; the production ledger also differs from the repository's historical migration list.
+- **The seven applied offline migrations, in execution order**:
   1. `supabase/migrations/20261201120000_offline_pair_request_replay_guard.sql` (`offline_pair_requests` + `consume_offline_pair_request` atomic service-role replay guard)
   2. `supabase/migrations/20261209000100_local_document_sync.sql` (`user_local_documents` + `user_local_document_revisions` + base sync RPCs)
   3. `supabase/migrations/20261210000100_local_document_sync_access_guards.sql` (`can_sync_local_documents` personal subscription, held-position, active-account, and blacklist enforcement)
@@ -59,7 +61,7 @@ Files created in `$HOME/.smartmaktab-offline-keys-prod` (`0600` permissions — 
 
 ### Phase 1 — Database Migrations, Secrets & Edge Function (Zero-Downtime Compatible)
 
-1. **Apply the 7 pending SQL migrations in exact timestamp order** (`20261201120000` through `20261211000100`).
+1. **Database migrations**: the combined v2 SQL for the 7 migrations (`20261201120000` through `20261211000100`) has been run in production. Reconcile the migration ledger before future automated migration deployment; do not rerun blindly.
    - During Phase 1, `smartmaktab_private.legacy_local_document_rpcs_enabled()` defaults to `true`, so both legacy (`8-arg` resolve / `2-arg` legacy) and new (`9-arg` `sync_local_document_resolve_checked`, standalone `sync_local_document_delete_checked`) clients work simultaneously without downtime.
 2. **Set Supabase secrets for `offline-pair`**:
    ```bash
