@@ -5,7 +5,8 @@ const DATA_FORMAT='smartmaktab-offline-data-v1';
 const DOMAIN=new TextEncoder().encode('SmartMaktab offline authorization v1\0');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DIGEST=/^[a-f0-9]{64}$/;
-const MAX_DATA_BYTES=32*1024*1024;
+const MAX_DATA_BYTES=64*1024*1024;
+const MAX_ITEM_BYTES=10*1024*1024;
 const MAX_ITEMS=5000;
 const BLOCKED=/(?:session|token|password|secret|credential|license|active-cabinet|device\.id|cloud\.)/i;
 const ROLE_FAMILIES={
@@ -25,7 +26,7 @@ function fromBase64Url(text){if(typeof text!=='string'||!/^[A-Za-z0-9_-]+$/.test
 function hex(bytes){return [...bytes].map(x=>x.toString(16).padStart(2,'0')).join('');}
 async function sha(bytes){return new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));}
 function bytesEqual(a,b){return a.length===b.length&&a.every((v,i)=>v===b[i]);}
-const SENSITIVE_FIELD=/(?:session|token|password|secret|credential|license|auth|service.?role|private.?key|api.?key)/i;
+const SENSITIVE_FIELD=/(?:^|_|-)(?:session|access_?token|refresh_?token|provider_?token|id_?token|auth_?token|bearer_?token|csrf_?token|password|passwd|secret|credential|license|authorization|auth_header|service[_.-]?role|private[_.-]?key|api[_.-]?key)(?:$|_|-)|^(?:accessToken|refreshToken|providerToken|idToken|authToken|bearerToken|csrfToken|serviceRole|serviceRoleKey|privateKey|apiKey|secretKey|sessionToken|passwordHash)$/i;
 const TOKEN_LIKE=/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b|\bsb_(?:publishable|secret)_[A-Za-z0-9_-]{16,}\b/;
 const PROFILE_FIELDS=new Set(['userId','organizationId','organizationName','fullName','full_name','primaryPosition','teacherTeaching','teacherClasses','teacherLanguage','teacherSubjects','customMethodName','person']);
 function hasSensitiveContent(text){
@@ -62,10 +63,27 @@ async function verifyGrant(envelope,publicPem,request,now=Date.now()){
  if(!Number.isFinite(issue)||!Number.isFinite(expiry)||now<issue-300000||now>=expiry||new Date(expiry).toISOString()!==payload.expiresAt)throw Error('Иҷозат гузаштааст ё вақти дастгоҳ нодуруст аст.');
  return payload;
 }
+function jsonScopeMatches(value,scope){
+ if(typeof value!=='string')return false;
+ try{const s=JSON.parse(value)?.scope;return Boolean(s&&s.userId===scope.userId&&s.organizationId===scope.organizationId&&s.cabinetId===scope.cabinetId);}catch{return false;}
+}
+function hasInherentScopeOwnership(key,scope,value){
+ const docsV1=`smartmaktab.offline.docs.v1.${scope.cabinetId}.${scope.organizationId}.${scope.userId}`;
+ const docsQueueV1=`smartmaktab.offline.docs.queue.v1.${scope.cabinetId}.${scope.organizationId}.${scope.userId}`;
+ const docsSyncV1=`smartmaktab.offline.docs.sync.v1.${scope.cabinetId}.${scope.organizationId}.${scope.userId}`;
+ const docsLegacy1=`smartmaktab.offline.docs.1.${scope.organizationId}.${scope.cabinetId}.${scope.userId}`;
+ if(key===docsV1||key===docsLegacy1)return jsonScopeMatches(value,scope);
+ if(key===docsQueueV1||key===docsSyncV1||key===`${docsLegacy1}.sync`){try{const p=JSON.parse(value);return Boolean(p&&typeof p==='object');}catch{return false;}}
+ const v2DotPrefix=`smartmaktab.v2.${scope.cabinetId}.${scope.organizationId}.${scope.userId}.smartmaktab.`;
+ const v2SepPrefix=`smartmaktab.v2.${scope.cabinetId}.${scope.organizationId}.${scope.userId}__`;
+ if((key.startsWith(v2DotPrefix)||key.startsWith(v2SepPrefix))&&key.length<=512)return jsonScopeMatches(value,scope);
+ return false;
+}
 function scopedKey(key,scope,value){
  if(typeof key!=='string'||BLOCKED.test(key))return false;
  if(key==='smartmaktab.profile.v1')return safeProfile(value,scope)!==null;
- // The role workload store is the only non-demo family that belongs to a position and
+ if(hasInherentScopeOwnership(key,scope,value))return true;
+ // The role workload store is the only legacy non-demo family that belongs to a position and
  // a school. It is checked before the demo prefix below, or it could never be exported.
  const workload=key===`smartmaktab.rw.v1.${scope.cabinetId}.${scope.organizationId}`;
  if(workload)return true;
@@ -88,9 +106,9 @@ export async function collectItems(entries,scope){
  const items=[];let skippedUnownedCount=0;
  for(const [key,value] of pairs){
   if(typeof value!=='string'||!scopedKey(key,scope,value))continue;
-  if(key!=='smartmaktab.profile.v1'&&!await offlineOwnerMatches({raw:ownershipRaw,key,value,scope})){skippedUnownedCount++;continue;}
+  if(key!=='smartmaktab.profile.v1'&&!hasInherentScopeOwnership(key,scope,value)&&!await offlineOwnerMatches({raw:ownershipRaw,key,value,scope})){skippedUnownedCount++;continue;}
   const safeValue=key==='smartmaktab.profile.v1'?safeProfile(value,scope):(hasSensitiveContent(value)?null:value);if(typeof safeValue!=='string')continue;
-  const bytes=encoder.encode(safeValue);if(bytes.length>2*1024*1024)throw Error(`Маълумоти калон барои интиқол: ${key}`);items.push({key,value:safeValue,sha256:hex(await sha(bytes))});
+  const bytes=encoder.encode(safeValue);if(bytes.length>MAX_ITEM_BYTES)throw Error(`Маълумоти калон барои интиқол: ${key}`);items.push({key,value:safeValue,sha256:hex(await sha(bytes))});
  }
  items.sort((a,b)=>a.key.localeCompare(b.key));if(items.length>MAX_ITEMS)throw Error('Шумораи маълумоти интиқол аз ҳад зиёд аст.');
  const size=encoder.encode(JSON.stringify(items)).length;if(size>MAX_DATA_BYTES)throw Error('Ҳаҷми бастаи маълумот аз ҳад зиёд аст.');return {items,skippedUnownedCount};

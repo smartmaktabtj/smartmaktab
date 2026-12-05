@@ -4,7 +4,7 @@ import { extractReaderText } from './reader-text.mjs';
 import { hasPortablePdf, portablePdf, PortableFonts } from './portable-pdf.mjs';
 import { appRoot, offlineViewer, publishReaderMode } from './cabinet-runtime.mjs';
 import { fetchBookFile, readableSize, bookFilename } from './book-transfer.mjs';
-import { saveBookOffline, getCachedBook, deleteCachedBook } from './book-cache.mjs';
+import { saveBookOffline, getCachedBook, deleteCachedBook, updateCachedBookOnline } from './book-cache.mjs';
 import { makeReaderAliya } from './reader-aliya.mjs';
 import { attachReaderGestures } from './reader-curl.mjs';
 import { smIcon } from './sm-icons.mjs';
@@ -73,9 +73,26 @@ const el = (tag, cls) => {
   return n;
 };
 
-export function makePdfReader(host) {
+const safeDefaultStorage = () => {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+};
+const safeDefaultCaches = () => {
+  try { return globalThis.caches ?? null; } catch { return null; }
+};
+const safeDefaultFetch = () => (
+  typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null
+);
+
+export function makePdfReader(host, options = {}) {
+  const customFetcher = typeof options.fetcher === 'function' ? options.fetcher : null;
+  const fetcher = customFetcher || safeDefaultFetch();
+  const cachesApi = options.cachesApi !== undefined ? options.cachesApi : safeDefaultCaches();
+  const storage = options.storage !== undefined ? options.storage : safeDefaultStorage();
+  const loadPdfModule = options.loadPdfModule ?? null;
+  const useMemoryCache = options.useMemoryCache ?? true;
+  const revalidateMinIntervalMs = options.revalidateMinIntervalMs ?? 30000;
   const portable = hasPortablePdf();
-  if (offlineViewer && !portable) return null;
+  if (offlineViewer && !portable && typeof loadPdfModule !== 'function') return null;
 
   const view = el('dialog', 'pdf-reader no-print');
   const shell = el('div', 'reader-layout');
@@ -161,6 +178,11 @@ export function makePdfReader(host) {
   let curlBusy = false;
   let barsHidden = false;
   let idleTimer = null;
+  let freshlyFetchedInSession = false;
+  let revalidatedInSession = false;
+  let openedFromStoredCache = false;
+  let pendingRevalidation = Promise.resolve(null);
+  const recentlyCheckedAt = new Map();
   const pageTexts = new Map();
   const previewCache = new Map();
   const transferStates = () => transferContext?.state ?? '';
@@ -530,16 +552,99 @@ export function makePdfReader(host) {
     }
   }
 
+  function isFreshlyChecked(url) {
+    if (revalidateMinIntervalMs <= 0) return false;
+    const memTs = recentlyCheckedAt.get(url) || 0;
+    return memTs > 0 && (Date.now() - memTs) < revalidateMinIntervalMs;
+  }
+
+  function scheduleBackgroundBookUpdate(targetBook, activeGeneration) {
+    if (!targetBook?.url || freshlyFetchedInSession || revalidatedInSession) return;
+    revalidatedInSession = true;
+    if (isFreshlyChecked(targetBook.url)) {
+      pendingRevalidation = Promise.resolve({ ok: true, updated: false, status: 'fresh_cooldown' });
+      return;
+    }
+    if (globalThis.navigator?.onLine === false || typeof fetcher !== 'function') {
+      pendingRevalidation = Promise.resolve({ ok: false, updated: false, status: 'offline' });
+      return;
+    }
+    const targetUrl = targetBook.url;
+    const targetTitle = targetBook.title || '';
+    pendingRevalidation = updateCachedBookOnline(
+      { id: targetUrl, url: targetUrl, title: targetTitle },
+      { ...(customFetcher ? { fetcher: customFetcher } : {}), cachesApi, storage },
+    ).then(async res => {
+      if (res?.ok) recentlyCheckedAt.set(targetUrl, Date.now());
+      if (!res?.ok || !res.updated) return res;
+      const nextBytes = res.bytes?.byteLength
+        ? res.bytes
+        : await getCachedBook(targetUrl, { cachesApi });
+      if (!nextBytes?.byteLength) return res;
+      const updatedBlob = new Blob([nextBytes], { type: 'application/pdf' });
+      if (useMemoryCache) rememberPdf(targetUrl, updatedBlob);
+      if (activeGeneration === generation && book?.url === targetUrl) {
+        downloadFile = updatedBlob;
+        offlineStored = true;
+        if (objectURL) { URL.revokeObjectURL(objectURL); objectURL = ''; }
+        try {
+          const engine = await serverModule();
+          if (activeGeneration === generation && book?.url === targetUrl) {
+            const nextLoad = engine.getDocument({
+              data: new Uint8Array(nextBytes),
+              isEvalSupported: false,
+              enableXfa: false,
+              useWasm: false,
+              maxImageSize: 16000000,
+              ...(portable
+                ? { StandardFontDataFactory: PortableFonts, useWorkerFetch: false }
+                : { standardFontDataUrl: new URL('vendor/pdf/standard_fonts/', appRoot).href }),
+              rangeChunkSize: 65536,
+            });
+            const nextDoc = await nextLoad.promise;
+            if (activeGeneration === generation && book?.url === targetUrl) {
+              const prevDoc = doc;
+              doc = nextDoc;
+              pageTexts.clear();
+              for (const c of previewCache.values()) c.width = c.height = 0;
+              previewCache.clear();
+              page = Math.min(doc.numPages, Math.max(1, page));
+              await draw();
+              refresh();
+              prevDoc?.destroy?.().catch?.(() => {});
+            } else {
+              nextDoc?.destroy?.().catch?.(() => {});
+            }
+          }
+        } catch {}
+      }
+      try {
+        document.dispatchEvent?.(new CustomEvent('sm:book-cache-updated', {
+          detail: { url: targetUrl, sha256: res.meta?.sha256 || null },
+        }));
+      } catch {}
+      return res;
+    }).catch(() => ({ ok: false, updated: false, status: 'kept_existing' }));
+  }
+
   async function bytesForBook({ wantsSave = false } = {}) {
-    const file = downloadFile ?? cachedPdf(book.url);
-    if (file) { downloadFile = file; return file; }
+    if (downloadFile) return downloadFile;
+    const memHit = useMemoryCache ? cachedPdf(book.url) : null;
+    if (memHit) {
+      downloadFile = memHit;
+      openedFromStoredCache = true;
+      if (!reading) scheduleBackgroundBookUpdate(book, generation);
+      return memHit;
+    }
     try {
-      const cachedBytes = await getCachedBook(book.url);
+      const cachedBytes = await getCachedBook(book.url, { cachesApi });
       if (cachedBytes?.byteLength) {
         const cachedBlob = new Blob([cachedBytes], { type: 'application/pdf' });
         downloadFile = cachedBlob;
         offlineStored = true;
-        rememberPdf(book.url, cachedBlob);
+        openedFromStoredCache = true;
+        if (useMemoryCache) rememberPdf(book.url, cachedBlob);
+        if (!reading) scheduleBackgroundBookUpdate(book, generation);
         return cachedBlob;
       }
     } catch {}
@@ -554,6 +659,7 @@ export function makePdfReader(host) {
     const op = { state: 'downloading', loaded: 0, total: book.size, controller, wantsSave };
     transferContext = op;
     op.promise = fetchBookFile(book, {
+      fetcher,
       signal: controller.signal,
       onProgress: progress => {
         if (transferContext !== op) return;
@@ -564,9 +670,17 @@ export function makePdfReader(host) {
       .then(file => {
         if (v !== generation || transferContext !== op || controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
         downloadFile = file;
-        rememberPdf(url, file);
+        freshlyFetchedInSession = true;
+        recentlyCheckedAt.set(url, Date.now());
+        if (useMemoryCache) rememberPdf(url, file);
         file.arrayBuffer()
-          .then(ab => saveBookOffline({ id: url, url, title: targetTitle }, new Uint8Array(ab)))
+          .then(ab => saveBookOffline({ id: url, url, title: targetTitle }, new Uint8Array(ab), {
+            cachesApi,
+            storage,
+            etag: file.bookMeta?.etag || null,
+            lastModified: file.bookMeta?.lastModified || null,
+            requireCompletePdf: true,
+          }))
           .then(() => {
             if (v === generation && book?.url === url) { offlineStored = true; refresh(); }
           })
@@ -592,14 +706,20 @@ export function makePdfReader(host) {
     if (!book) return;
     const target = book;
     if (offlineStored) {
-      await deleteCachedBook(target.url).catch(() => {});
+      await deleteCachedBook(target.url, { cachesApi, storage }).catch(() => {});
       if (book === target) { offlineStored = false; message = ''; refresh(); }
       return;
     }
     try {
       const file = await bytesForBook();
       if (book !== target || !file) return;
-      await saveBookOffline({ id: target.url, title: target.title }, new Uint8Array(await file.arrayBuffer()));
+      await saveBookOffline({ id: target.url, title: target.title }, new Uint8Array(await file.arrayBuffer()), {
+        cachesApi,
+        storage,
+        etag: file.bookMeta?.etag || null,
+        lastModified: file.bookMeta?.lastModified || null,
+        requireCompletePdf: true,
+      });
       if (book === target) { offlineStored = true; message = 'offlineSaved'; refresh(); }
     } catch {}
   }
@@ -668,6 +788,7 @@ export function makePdfReader(host) {
   }
 
   function serverModule() {
+    if (typeof loadPdfModule === 'function') return Promise.resolve(loadPdfModule());
     if (portable) return portablePdf();
     if (!modulePromise) {
       modulePromise = import(new URL('vendor/pdf/pdf.min.mjs', appRoot).href)
@@ -708,13 +829,13 @@ export function makePdfReader(host) {
     publishReaderMode(true);
     refresh();
     title.focus();
-    getCachedBook(item.url)
+    getCachedBook(item.url, { cachesApi })
       .then(bytes => {
         if (book === item && bytes?.byteLength) { offlineStored = true; refresh(); }
       })
       .catch(() => {});
-    if (download) startDownload();
-    else loadReader();
+    if (download) return startDownload();
+    return loadReader();
   }
 
   async function loadReader() {
@@ -748,6 +869,9 @@ export function makePdfReader(host) {
       message = '';
       await draw();
       wakeBars();
+      if (openedFromStoredCache && active === generation) {
+        scheduleBackgroundBookUpdate(book, active);
+      }
     } catch {
       if (active === generation) {
         doc = null;
@@ -930,6 +1054,9 @@ export function makePdfReader(host) {
     transferContext?.controller?.abort();
     transferContext = null;
     downloadFile = null;
+    freshlyFetchedInSession = false;
+    revalidatedInSession = false;
+    openedFromStoredCache = false;
     if (objectURL) URL.revokeObjectURL(objectURL);
     objectURL = '';
     aliya.dismiss();
@@ -1088,6 +1215,8 @@ export function makePdfReader(host) {
     open,
     close,
     refresh,
+    waitForBackgroundUpdate: () => pendingRevalidation,
+    activeDocument: () => doc,
     buttonText: () => label('read'),
     downloadText: () => label('download'),
     sizeText: bytes => `${label('size')}: ${readableSize(bytes)}`,

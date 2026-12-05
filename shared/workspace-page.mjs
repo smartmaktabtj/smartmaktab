@@ -12,6 +12,7 @@ import {readCachedLicense} from './license-guard.mjs';
 import {smConfirm} from './sm-dialog.mjs';
 import {clearActiveResume,appRoot,flushOfflineOwnershipWrites as flushOwnershipWrites,openCabinetView,persistentStore,tabStorage} from './cabinet-runtime.mjs';
 import {OFFLINE_FOREIGN_KEY,OFFLINE_RECOVERED_KEY,OFFLINE_RECOVERY_STEPS,buildLocalDataCopy,buildParkedCopy,markRecovered,parseRecoveredStore,parkedSummary,reconcileBrowserAccounts} from './offline-device-accounts.mjs';
+import {assessLegacyRecords} from './offline-legacy-recovery.mjs';
 
 const $=id=>document.getElementById(id);
 const profileKey='smartmaktab.profile.v1';
@@ -929,6 +930,9 @@ export function setupWorkspace({configured,school}){
  const recoveryList=document.createElement('ol');
  recoveryList.className='small';
  recoveryList.id='smRecoverySteps';
+ const recoveryRecords=document.createElement('div');
+ recoveryRecords.className='small';
+ recoveryRecords.id='smRecoveryRecords';
  const recoveryStatus=document.createElement('p');
  recoveryStatus.className='notice';
  recoveryStatus.id='smRecoveryStatus';
@@ -937,8 +941,18 @@ export function setupWorkspace({configured,school}){
  recoveryDone.type='button';
  recoveryDone.className='button alt';
  recoveryDone.id='smRecoveryDone';
- recoveryPanel.append(recoveryList,recoveryDone,recoveryStatus);
+ recoveryPanel.append(recoveryList,recoveryRecords,recoveryDone,recoveryStatus);
  parkedHost.append(recoveryPanel);
+ function currentRecoveryScope(){
+  try{
+   const userId=currentAccountId();
+   const prof=JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null');
+   const organizationId=typeof prof?.organizationId==='string'?prof.organizationId:'';
+   const cab=document.querySelector('[data-cabinet-id]')?.dataset.cabinetId||'';
+   if(userId&&organizationId&&cab)return {userId,organizationId,cabinetId:cab};
+  }catch{}
+  return null;
+ }
  function recoveredKeys(){
   try{return parseRecoveredStore(persistentStore.getItem(OFFLINE_RECOVERED_KEY))?.records||{};}catch{return {};}
  }
@@ -955,6 +969,55 @@ export function setupWorkspace({configured,school}){
    item.append(title,detail,risk);
    return item;
   }));
+  const scope=currentRecoveryScope();
+  let rawStore=null;
+  try{rawStore=localStorage;}catch{}
+  const assessment=assessLegacyRecords({storage:rawStore,scope});
+  if(!assessment.disclosed&&assessment.unownedCount>0){
+   const guardNote=document.createElement('p');
+   guardNote.className='small';
+   guardNote.textContent=label(
+    'Содержимое старых записей скрыто: невозможно доказать первоначального владельца на этом профиле. Исходные данные сохранены без изменений.',
+    'Мундариҷаи сабтҳои кӯҳна пинҳон аст: дар ин профил соҳиби аввалияро исбот кардан ғайриимкон аст. Маълумоти аслӣ бе тағйир нигоҳ дошта шудааст.'
+   );
+   recoveryRecords.replaceChildren(guardNote);
+  }else{
+   recoveryRecords.replaceChildren(...assessment.records.map(entry=>{
+    const row=document.createElement('div');
+    row.className='recovery-record-item';
+    row.dataset.legacyKey=entry.key;
+    const info=document.createElement('div');
+    const shortKey=entry.key.replace(/^smartmaktab\.(?:demo|rw)\./,'');
+    const statusTag=entry.handled?label(' [обработано]',' [коркардшуда]'):'';
+    info.textContent=`${shortKey}${statusTag}`;
+    const actions=document.createElement('div');
+    actions.className='control';
+    if(!entry.handled){
+     const note=document.createElement('span');
+     note.textContent=label(
+      'Автоприсвоение запрещено: если запись ваша, внесите данные заново вручную (шаг 3).',
+      'Худкор нисбат додан манъ аст: агар сабт моли шумо бошад, маълумотро дастӣ аз нав ворид кунед (қадами 3).'
+     );
+     actions.append(note);
+     const markOne=document.createElement('button');
+     markOne.type='button';
+     markOne.className='button alt';
+     markOne.textContent=label('Отметить обработанной','Коркардшуда қайд кардан');
+     markOne.addEventListener('click',async()=>{
+      await flushOwnershipWrites();
+      const account=currentAccountId();
+      if(!account){recoveryStatus.textContent=label('Сначала войдите под своим аккаунтом.','Аввал бо ҳисоби худ ворид шавед.');return;}
+      const next=markRecovered(persistentStore.getItem(OFFLINE_RECOVERED_KEY),{keys:[entry.key],userId:account});
+      if(next){try{persistentStore.setItem(OFFLINE_RECOVERED_KEY,next);localStorage.setItem(OFFLINE_RECOVERED_KEY,next);}catch{}}
+      renderRecovery();
+      refreshParkedRecords();
+     });
+     actions.append(markOne);
+    }
+    row.append(info,actions);
+    return row;
+   }));
+  }
   recoveryDone.textContent=label('Отметить старые записи как обработанные','Сабтҳои кӯҳнаро ҳамчун коркардшуда қайд кардан');
   recoveryDone.hidden=Object.keys(done).length>0&&unprovenKeptKeys().every(key=>done[key]);
   recoveryStatus.textContent='';
@@ -986,8 +1049,8 @@ export function setupWorkspace({configured,school}){
   parkedHost.hidden=unproven+other+mine===0;
   parkedTitle.textContent=label('Данные без подтверждённого владельца','Маълумоти бе соҳиби исботшуда');
   parkedText.textContent=[
-   unproven?label(`${unproven} записей на этом компьютере не имеют отметки владельца. Они остаются в кабинете и продолжают работать, но их нельзя скачать и нельзя перенести на другой компьютер: программа не может доказать, чьи они.`,
-    `${unproven} сабт дар ҳамин компютер нишонаи соҳиб надоранд. Онҳо дар кабинет мемонанд ва кор мекунанд, аммо онҳоро зеркашӣ кардан ва ба компютери дигар кӯчонидан мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
+   unproven?label(`${unproven} записей на этом компьютере не имеют отметки владельца. Они сохранены без изменений, но скрыты от автоматического показа и скачивания: программа не может доказать, чьи они.`,
+    `${unproven} сабт дар ҳамин компютер нишонаи соҳиб надоранд. Онҳо бе тағйир нигоҳ дошта шудаанд, аммо аз нишондиҳии худкор ва зеркашӣ пинҳон ҳастанд: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
    other?label(`${other} записей другого аккаунта отложены и вернутся, когда их владелец войдёт на этом компьютере.`,
     `${other} сабти ҳисоби дигар бартараф нигоҳ дошта шуданд ва вақте соҳиби онҳо дар ҳамин компютер ворид шавад, бармегарданд.`):'',
    mine?label(`${mine} отложенных записей принадлежат вашему аккаунту — их можно скачать копией.`,
@@ -1009,8 +1072,8 @@ export function setupWorkspace({configured,school}){
   if(!parkedBanner.hidden){
    parkedBannerTitle.textContent=label('На этом компьютере есть записи без подтверждённого владельца','Дар ҳамин компютер сабтҳои бе соҳиби исботшуда ҳастанд');
    parkedBannerText.textContent=[
-    unproven?label(`Записей без отметки владельца: ${unproven}. Они остаются в кабинете, но скачать или перенести их нельзя: программа не может доказать, чьи они.`,
-     `Сабтҳо бе нишонаи соҳиб: ${unproven}. Онҳо дар кабинет мемонанд, аммо зеркашӣ ё кӯчонидани онҳо мумкин нест: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
+    unproven?label(`Записей без отметки владельца: ${unproven}. Они сохранены на компьютере, но скрыты от показа и скачивания: программа не может доказать, чьи они.`,
+     `Сабтҳо бе нишонаи соҳиб: ${unproven}. Онҳо дар компютер нигоҳ дошта шудаанд, аммо аз нишондиҳӣ ва зеркашӣ пинҳон ҳастанд: барнома исбот карда наметавонад, ки онҳо моли кӣ ҳастанд.`):'',
     other?label(`Записей другого аккаунта: ${other}. Они вернутся только своему владельцу.`,
      `Сабтҳои ҳисоби дигар: ${other}. Онҳо танҳо ба соҳиби худ бармегарданд.`):'',
     mine?label(`Ваших отложенных записей: ${mine}. Их можно скачать копией.`,

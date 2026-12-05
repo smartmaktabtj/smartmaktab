@@ -25,10 +25,11 @@ _Сгенерировано `python3 scripts/build-inventory.py`. Не реда�
 | `offline-data-transfer.cjs` | шифрованный файл данных |
 | `offline-pairing.cjs` | сопряжение с телефоном |
 | `offline-preload.cjs` | мост офлайн-режима |
+| `offline-usb-discovery.cjs` | — |
 
 ## 2. APK
 
-- встроенных веб-файлов: 0 — APK открывает сайт из сети
+- встроенных веб-файлов: 3 (web, web-manifest.json, windows-release-repository.txt)
 - домашний адрес: `/smartmaktab/`
 - разрешение INTERNET: да
 - офлайн-возможности APK: SQLite `kv_store` (те же ключи, что в браузере) + скачанные книги

@@ -107,8 +107,21 @@ check(/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee/.test(TEST) && /aaaaaaaa-bbbb-4ccc-8
 check(!/http:\/\//.test(TRANSFER), 'the transport mentions plain http');
 check(TRANSFER.includes('https_required'), 'the transport does not insist on https');
 
+// 9. Android online -> offline -> online routing and version coherence.
+const ROUTING = read('native/android/app/src/main/java/tj/smartmaktab/app/WebAssetRouting.java');
+const ROUTING_TEST = read('tests/java/tj/smartmaktab/app/WebAssetRoutingTest.java');
+check(ACTIVITY.includes('new WebAssetRouting(hasBundledWeb(),hasNetwork())'), 'MainActivity does not initialize WebAssetRouting');
+check(ACTIVITY.includes('registerDefaultNetworkCallback'), 'MainActivity does not listen for connectivity restoration');
+check(ACTIVITY.includes('unregisterNetworkCallback'), 'MainActivity does not clean up NetworkCallback on destroy');
+check(ACTIVITY.includes('WebAssetRouting.probeLiveManifest(LIVE_MANIFEST'), 'MainActivity does not probe live origin reachability');
+check(ACTIVITY.includes('webRouting.onInterceptRequest('), 'MainActivity shouldInterceptRequest does not use WebAssetRouting');
+check(!ACTIVITY.includes('deleteAllData'), 'MainActivity must never wipe WebStorage during mode transitions');
+check(ROUTING.includes('activePageSource = desiredSource;') && ROUTING.includes('if (isMainFrame)'), 'WebAssetRouting must pin activePageSource per main-frame navigation');
+check(ROUTING.includes('setInstanceFollowRedirects(false)'), 'WebAssetRouting probe must reject captive-portal redirects');
+check(ROUTING_TEST.includes('testOnlineToOfflineToOnlineCycle') && ROUTING_TEST.includes('testUnreachableSiteWithActiveNetworkAndRecovery'), 'WebAssetRoutingTest must cover online-offline-online and unreachable live host');
+
 if (problems.length) {
   for (const problem of problems) console.error(`FAILED: ${problem}`);
   process.exit(1);
 }
-console.log(`java rules: ${8} groups checked, ${order.length} refusal reasons, ${reasonsInJava.size} sentences in two languages`);
+console.log(`java rules: ${9} groups checked, ${order.length} refusal reasons, ${reasonsInJava.size} sentences in two languages`);

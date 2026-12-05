@@ -29,7 +29,7 @@ const MAX_DOCUMENT_CHARS = 8000000;
 const MAX_DOCUMENTS = 2000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CABINET = /^(school|office|raeset)-[a-z0-9-]{2,80}$/;
+const CABINET = /^(school|office|raesat)-[a-z0-9-]{2,80}$/;
 const HASH = /^[a-f0-9]{16,64}$/;
 
 const PREFIX = 'smartmaktab.phone.queue.1.';
@@ -69,9 +69,10 @@ function deriveKey(code, salt, iterations) {
 }
 
 // The same token as `syncTokenFor` in shared/local-docs-sync.mjs and `token` in the Java class:
-// the document, the text and the base revision, so a retry is recognised as a retry.
-function token(clientDocId, contentHash, baseRevision) {
-  const seed = `${clientDocId}|${contentHash}|${baseRevision}`;
+// the document, the text, the base revision, and (when non-empty) the title.
+function token(clientDocId, contentHash, baseRevision, title = '') {
+  const titlePart = title ? `|${title}` : '';
+  const seed = `${clientDocId}|${contentHash}|${baseRevision}${titlePart}`;
   let h1 = 0x811c9dc5n, h2 = 0x01000193n;
   for (let i = 0; i < seed.length; i += 1) {
     const code = BigInt(seed.charCodeAt(i));
@@ -185,6 +186,7 @@ function createPhoneReceiver({ db } = {}) {
         html: doc.html,
         contentHash: doc.contentHash,
         revision: Number.isInteger(doc.revision) ? doc.revision : 0,
+        baseRevision: Number.isInteger(doc.baseRevision) && doc.baseRevision >= 0 ? doc.baseRevision : 0,
       });
     }
 
@@ -196,10 +198,45 @@ function createPhoneReceiver({ db } = {}) {
     }
     for (const doc of accepted) {
       const slot = `${PENDING_PREFIX}${account.organizationId}.${account.cabinetId}.${account.userId}.${doc.clientDocId}`;
-      store.setItem(slot, JSON.stringify({ ...doc, baseRevision: 0, transferId, confirmed: false, attempts: 0, token: token(doc.clientDocId, doc.contentHash, 0) }));
+      const priorRaw = store.getItem(slot);
+      if (priorRaw) {
+        try {
+          const prior = JSON.parse(priorRaw);
+          if (prior.conflict || prior.serverDeleted) {
+            return { ok: false, reason: 'conflict_pending', clientDocId: doc.clientDocId };
+          }
+        } catch {}
+      }
+    }
+    for (const doc of accepted) {
+      const slot = `${PENDING_PREFIX}${account.organizationId}.${account.cabinetId}.${account.userId}.${doc.clientDocId}`;
+      const base = Math.max(0, doc.baseRevision || 0);
+      store.setItem(slot, JSON.stringify({ ...doc, baseRevision: base, transferId, confirmed: false, attempts: 0, token: token(doc.clientDocId, doc.contentHash, base, doc.title) }));
     }
     store.setItem(marker, JSON.stringify({ transferId, at: Date.now(), documents: accepted.length }));
     return { ok: true, duplicate: false, queued: accepted.length, documents: accepted.length, transferId, scope: { ...inside.scope } };
+  }
+
+  async function recoverLostConflict(transport, item, account) {
+    try {
+      const listed = await transport.rpc('sync_local_document_list', {
+        p_org_id: account.organizationId,
+        p_cabinet_id: account.cabinetId,
+        p_include_html: false,
+      });
+      if (listed && listed.ok === true && Array.isArray(listed.documents)) {
+        const row = listed.documents.find(entry => entry && entry.client_doc_id === item.clientDocId);
+        if (row && typeof row.conflict_hash === 'string') {
+          const titleMatches = typeof row.conflict_title === 'string'
+            ? row.conflict_title === item.title
+            : row.title === item.title;
+          if (row.conflict_hash.toLowerCase() === item.contentHash.toLowerCase() && titleMatches) {
+            return { ok: true, status: 'conflict', revision: row.revision || 0 };
+          }
+        }
+      }
+    } catch {}
+    return null;
   }
 
   async function send(transport, account, limit = 50) {
@@ -208,7 +245,16 @@ function createPhoneReceiver({ db } = {}) {
     const results = [];
     for (const item of waiting) {
       if (attempted >= Math.max(1, limit)) break;
+      if (item.conflict) {
+        conflicts += 1;
+        continue;
+      }
+      if (item.serverDeleted) {
+        failed += 1;
+        continue;
+      }
       attempted += 1;
+      const base = Math.max(0, item.baseRevision || 0);
       let answer;
       try {
         answer = await transport.rpc('sync_local_document_push', {
@@ -218,13 +264,34 @@ function createPhoneReceiver({ db } = {}) {
           p_title: item.title,
           p_html: item.html,
           p_content_hash: item.contentHash,
-          p_base_revision: item.baseRevision || 0,
-          p_client_token: token(item.clientDocId, item.contentHash, item.baseRevision || 0),
+          p_base_revision: base,
+          p_client_token: token(item.clientDocId, item.contentHash, base, item.title || ''),
         });
       } catch (error) {
+        const errMsg = String(error && error.message ? error.message : error).slice(0, 200);
+        if (errMsg.includes('document_conflict_pending')) {
+          const recovered = await recoverLostConflict(transport, item, account);
+          if (recovered) {
+            item.conflict = true;
+            item.conflictRevision = recovered.revision || 0;
+            item.conflictAt = Date.now();
+            store.setItem(item.slot, JSON.stringify(stripSlot(item)));
+            conflicts += 1;
+            results.push({ clientDocId: item.clientDocId, ok: false, reason: 'conflict' });
+            continue;
+          }
+        }
+        if (errMsg.includes('document_deleted')) {
+          item.serverDeleted = true;
+          item.deletedAt = Date.now();
+          store.setItem(item.slot, JSON.stringify(stripSlot(item)));
+          failed += 1;
+          results.push({ clientDocId: item.clientDocId, ok: false, reason: 'document_deleted' });
+          continue;
+        }
         // No answer is a failure: the document stays where it is.
         item.attempts = (item.attempts || 0) + 1;
-        item.lastError = String(error && error.message ? error.message : error).slice(0, 200);
+        item.lastError = errMsg;
         item.lastTriedAt = Date.now();
         store.setItem(item.slot, JSON.stringify(stripSlot(item)));
         failed += 1;
@@ -232,8 +299,29 @@ function createPhoneReceiver({ db } = {}) {
         continue;
       }
       if (!answer || answer.ok !== true) {
+        const msg = answer ? String(answer.message || answer.status || 'refused') : 'refused';
+        if (msg.includes('document_conflict_pending')) {
+          const recovered = await recoverLostConflict(transport, item, account);
+          if (recovered) {
+            item.conflict = true;
+            item.conflictRevision = recovered.revision || 0;
+            item.conflictAt = Date.now();
+            store.setItem(item.slot, JSON.stringify(stripSlot(item)));
+            conflicts += 1;
+            results.push({ clientDocId: item.clientDocId, ok: false, reason: 'conflict' });
+            continue;
+          }
+        }
+        if (msg.includes('document_deleted')) {
+          item.serverDeleted = true;
+          item.deletedAt = Date.now();
+          store.setItem(item.slot, JSON.stringify(stripSlot(item)));
+          failed += 1;
+          results.push({ clientDocId: item.clientDocId, ok: false, reason: 'document_deleted' });
+          continue;
+        }
         item.attempts = (item.attempts || 0) + 1;
-        item.lastError = answer ? String(answer.message || answer.status || 'refused') : 'refused';
+        item.lastError = msg;
         store.setItem(item.slot, JSON.stringify(stripSlot(item)));
         failed += 1;
         results.push({ clientDocId: item.clientDocId, ok: false, reason: item.lastError });
@@ -251,7 +339,17 @@ function createPhoneReceiver({ db } = {}) {
         continue;
       }
       const serverHash = typeof answer.content_hash === 'string' ? answer.content_hash : null;
-      if (!['created', 'updated', 'unchanged'].includes(status) || serverHash === null || serverHash.toLowerCase() !== item.contentHash.toLowerCase()) {
+      const serverDocId = typeof answer.document_id === 'string' && answer.document_id ? answer.document_id : null;
+      const serverRevision = Number.isInteger(answer.revision) ? answer.revision : 0;
+      if (!['created', 'updated', 'unchanged'].includes(status) || !serverDocId || serverRevision < 1) {
+        item.attempts = (item.attempts || 0) + 1;
+        item.lastError = 'invalid_server_receipt';
+        store.setItem(item.slot, JSON.stringify(stripSlot(item)));
+        failed += 1;
+        results.push({ clientDocId: item.clientDocId, ok: false, reason: 'invalid_server_receipt' });
+        continue;
+      }
+      if (serverHash === null || serverHash.toLowerCase() !== item.contentHash.toLowerCase()) {
         // An answer for other text is not a confirmation of this text.
         item.attempts = (item.attempts || 0) + 1;
         item.lastError = 'server_hash_differs';
@@ -260,9 +358,17 @@ function createPhoneReceiver({ db } = {}) {
         results.push({ clientDocId: item.clientDocId, ok: false, reason: 'server_hash_differs' });
         continue;
       }
+      if (typeof answer.title === 'string' && answer.title !== (item.title || '')) {
+        item.attempts = (item.attempts || 0) + 1;
+        item.lastError = 'server_title_differs';
+        store.setItem(item.slot, JSON.stringify(stripSlot(item)));
+        failed += 1;
+        results.push({ clientDocId: item.clientDocId, ok: false, reason: 'server_title_differs' });
+        continue;
+      }
       store.removeItem(item.slot);
       store.setItem(`${SENT_PREFIX}${account.organizationId}.${account.cabinetId}.${account.userId}.${item.transferId}.${item.clientDocId}`,
-        JSON.stringify({ clientDocId: item.clientDocId, serverDocumentId: answer.document_id || null, revision: answer.revision || 0, contentHash: serverHash }));
+        JSON.stringify({ clientDocId: item.clientDocId, serverDocumentId: serverDocId, revision: serverRevision, contentHash: serverHash, title: item.title || '' }));
       sent += 1;
       results.push({ clientDocId: item.clientDocId, ok: true, status, duplicate: Boolean(answer.duplicate) });
     }
@@ -275,10 +381,18 @@ function createPhoneReceiver({ db } = {}) {
     for (const key of keys(SENT_PREFIX, account)) {
       if (wanted && !key.startsWith(`${SENT_PREFIX}${account.organizationId}.${account.cabinetId}.${account.userId}.${wanted}.`)) continue;
       const item = JSON.parse(store.getItem(key));
-      accepted.push({ clientDocId: item.clientDocId, serverDocumentId: item.serverDocumentId, revision: item.revision, contentHash: item.contentHash });
+      accepted.push({
+        clientDocId: item.clientDocId,
+        serverDocumentId: item.serverDocumentId,
+        revision: item.revision,
+        contentHash: item.contentHash,
+        ...(typeof item.title === 'string' ? { title: item.title } : {}),
+      });
       if (accepted.length >= 500) break;
     }
-    const refused = pending(account).filter(item => item.conflict).map(item => ({ clientDocId: item.clientDocId, reason: 'conflict' }));
+    const refused = pending(account)
+      .filter(item => item.conflict || item.serverDeleted)
+      .map(item => ({ clientDocId: item.clientDocId, reason: item.serverDeleted ? 'document_deleted' : 'conflict' }));
     return { transferId: wanted, accepted, refused, answeredAt: Date.now() };
   }
 

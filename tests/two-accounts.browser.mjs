@@ -268,7 +268,7 @@ const OLD_BUILD_DEVICE = {
   'smartmaktab.active-cabinet.v1': JSON.stringify({ role: 'school-teacher', school: SCHOOL, lang: 'tg', route: `cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`, savedAt: Date.now() }),
 };
 
-test('after upgrading a device that had two accounts of one position, the person keeps their cabinet and a colleague is told nothing is proven', async () => {
+test('after upgrading a device that had two accounts of one position, unproven records stay untouched and are never disclosed or attributed', async () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
@@ -288,11 +288,11 @@ test('after upgrading a device that had two accounts of one position, the person
     await page.reload();
     await page.waitForTimeout(1400);
 
-    // 1. The person who upgrades keeps their working cabinet: nothing is hidden or moved.
+    // 1. Raw bytes stay untouched on disk, while unproven contents are NOT disclosed to whoever signs in.
     assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), oldValue, 'the record stays where it was');
     assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')), null, 'an upgrade parks nothing');
-    assert.match(await page.locator('#profileClasses').innerText().catch(() => ''), /5Б/, 'and the cabinet still shows the classes');
-    assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.pending-owner.v1')), OWNER, 'the update only remembers who was working here');
+    assert.ok(!String(await page.locator('#profileClasses').innerText().catch(() => '')).includes('5Б'), 'unproven pre-upgrade classes are not disclosed');
+    assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.pending-owner.v1')), null, 'missing account history never invents a pending owner');
     // It has no owner evidence, so it is never downloadable.
     assert.equal(await page.evaluate(() => document.getElementById('smParkedCopyBtn').hidden), true);
     assert.equal(await page.locator('#smParkedBannerBackup').isVisible(), false);
@@ -484,7 +484,7 @@ test('the copy of proven records contains only the records of the account that a
 // Task 2 of the revised plan: old records without an owner are not claimed and not
 // exported, but the person is given a real process on this computer, with risks, and the
 // cabinet never goes empty while that process runs.
-test('old records without an owner can be recovered on this computer with a listed process, and nothing is deleted', async () => {
+test('old records without an owner can be recovered manually on this computer with a listed process, without disclosing unproven contents or deleting anything', async () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
@@ -503,11 +503,11 @@ test('old records without an owner can be recovered on this computer with a list
     await page.reload();
     await page.waitForTimeout(1400);
 
-    // The cabinet still works with the record and the person is offered the process.
+    // Unproven pre-upgrade classes are NOT automatically disclosed to whoever signed in, while the manual recovery steps are offered.
     await page.locator('#workspaceSettingsToggle').click();
     await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
     await page.waitForTimeout(300);
-    assert.match(await page.locator('#profileClasses').innerText(), /9А/, 'the cabinet is not empty');
+    assert.ok(!String(await page.locator('#profileClasses').innerText().catch(() => '')).includes('9А'), 'unproven pre-upgrade classes are not disclosed');
 
     await page.locator('#smParkedRecoveryBtn').click();
     const steps = page.locator('#smRecoverySteps li');
@@ -515,16 +515,17 @@ test('old records without an owner can be recovered on this computer with a list
     const text = await page.locator('#smRecoverySteps').innerText();
     assert.match(text, /Хатар|Риск/, 'every step names its risk');
     assert.match(text, /пурра|полностью|аз нав|заново/, 'and the manual re-entry is explained');
+    assert.equal(await page.locator('#smRecoveryRecords .recovery-record-item').count(), 0, 'unproven record keys/fields are not disclosed');
+    assert.match(await page.locator('#smRecoveryRecords').innerText(), /пинҳон аст|скрыто/i);
 
     // No export path exists while the offline transfer is switched off.
     assert.equal(await page.evaluate(() => document.getElementById('smParkedCopyBtn').hidden), true);
 
-    // Marking them handled keeps every byte and the cabinet exactly as it was.
+    // Marking them handled keeps every byte untouched on disk without inventing an owner.
     await page.locator('#smRecoveryDone').click();
     await page.waitForTimeout(400);
     assert.match(await page.locator('#smRecoveryStatus').innerText(), /нест нашудаанд|не удалены/i, 'the app says nothing was deleted');
     assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), value, 'the record is still here');
-    assert.match(await page.locator('#profileClasses').innerText(), /9А/, 'and the cabinet still works');
     assert.equal(await page.locator('#smRecoveryDone').isHidden(), true, 'the step does not ask again');
     const owned = await page.evaluate(key => JSON.parse(localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}').records[key], teacherKey);
     assert.equal(owned, undefined, 'and no owner was invented for it');
@@ -655,7 +656,7 @@ test('legacy cloud snapshots cannot overwrite local data or acquire ownership ev
   } finally { await browser.close(); }
 });
 
-test('after an update the cabinet keeps working and the person is told what can never be moved off this computer', async () => {
+test('after an update unproven records stay untouched in localStorage and the person is told honestly that ownership is unproven', async () => {
   const browser = await chromium.launch();
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
@@ -678,10 +679,10 @@ test('after an update the cabinet keeps working and the person is told what can 
     await page.locator('#workspaceSettingsToggle').waitFor();
     await page.waitForTimeout(900);
 
-    // 1. Nothing is hidden by the update and nothing was moved.
+    // 1. Raw bytes are never deleted or moved, while unproven contents are hidden from automatic display.
     assert.equal(await page.evaluate(key => localStorage.getItem(key), teacherKey), teacherBytes, 'the teacher record is still in place');
     assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.offline.foreign.v1')), null, 'nothing was parked');
-    assert.match(await page.locator('#profileClasses').innerText().catch(() => ''), /5Б/, 'and the cabinet still works');
+    assert.ok(!String(await page.locator('#profileClasses').innerText().catch(() => '')).includes('5Б'), 'unproven contents are not disclosed');
 
     // 2. The person is told honestly that these records have no proven owner.
     const banner = page.locator('#smParkedBanner');
@@ -726,6 +727,145 @@ test('a signed-in owner is not offered an offline copy either while the transfer
     // A proven own record exists, yet the app must not produce a file while the feature is off.
     assert.equal(await page.evaluate(() => document.getElementById('smParkedCopyBtn').hidden), true);
     assert.equal(await page.locator('#smParkedBannerBackup').isVisible(), false);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('switching accounts or encountering corrupt/incomplete account lists never discloses or overwrites unproven legacy records', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+
+    const legacyBytes = JSON.stringify({
+      teaching: [{ classCode: '9А', subject: 'informatics' }],
+      language: 'tg',
+      saved_by: SECOND,
+      updated_by: SECOND,
+      snapshot_saved_by: SECOND,
+    });
+
+    // 1. Pre-upgrade legacy record exists on device; `ownera` signs in first.
+    await page.goto(`${base}/?setup=1&lang=tg`);
+    await evaluateStable(page, ({ key, legacyBytes }) => {
+      localStorage.clear();
+      localStorage.setItem(key, legacyBytes);
+    }, { key: teacherKey, legacyBytes });
+    await signIn(page, 'ownera');
+
+    // 2. Now `secondb` signs in on the same profile: `9А` MUST NOT be disclosed to `secondb`,
+    //    even though the JSON payload claims `saved_by: SECOND` and `updated_by: SECOND`!
+    await signedOut(page);
+    await signIn(page, 'secondb');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(350);
+    const secondClassesBefore = await page.locator('#profileClasses').textContent().catch(() => '');
+    assert.ok(!String(secondClassesBefore).includes('9А'), 'switched-in account never sees unstamped legacy classes');
+
+    await page.locator('#smParkedRecoveryBtn').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('#smRecoveryRecords .recovery-record-item').count(), 0, 'legacy record keys/fields hidden from switched-in account');
+    assert.match(await page.locator('#smRecoveryRecords').innerText(), /пинҳон аст|скрыто/i);
+
+    // 3. `secondb` saves `secondb`'s own classes (`6Б`): `secondb` gets a scoped v2 record while
+    //    the original unstamped `9А` bytes in `localStorage[teacherKey]` remain untouched!
+    await saveTeacherClasses(page, '6', 'Б');
+    await page.waitForTimeout(500);
+    assert.equal(
+      await evaluateStable(page, key => localStorage.getItem(key), teacherKey),
+      legacyBytes,
+      'original unstamped legacy bytes were never overwritten by second account',
+    );
+    const secondScopedKey = `smartmaktab.v2.school-teacher.${SCHOOL}.${SECOND}.${teacherKey}`;
+    assert.ok(
+      String(await evaluateStable(page, key => localStorage.getItem(key), secondScopedKey)).includes('6Б'),
+      'second account work saved cleanly in its own scoped v2 key',
+    );
+
+    // 4. Corrupt `smartmaktab.offline.profile-accounts.v1` also fails closed (never discloses unstamped legacy record).
+    await evaluateStable(page, ({ secondScopedKey }) => {
+      localStorage.removeItem(secondScopedKey);
+      localStorage.setItem('smartmaktab.offline.profile-accounts.v1', '{corrupt-json');
+    }, { secondScopedKey });
+    await page.reload();
+    await page.locator('#workspaceSettingsToggle').waitFor();
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(350);
+    assert.ok(!String(await page.locator('#profileClasses').textContent().catch(() => '')).includes('9А'), 'corrupt account list fails closed');
+    assert.equal(await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.profile-accounts.v1')), '{corrupt-json', 'corrupt account list preserved untouched');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('pre-upgrade unstamped records of User A with no account history are never disclosed when User B signs in first after the update', async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 430, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    mockSupabase(page);
+
+    // User A worked before the update: unstamped personal record in localStorage, NO account history
+    // (`profile-accounts.v1`, `device-account.v1`, `ownership.v1` all absent), even carrying forged B claims.
+    const userALegacyBytes = JSON.stringify({
+      teaching: [{ classCode: '7А', subject: 'informatics' }],
+      language: 'tg',
+      userId: SECOND,
+      saved_by: SECOND,
+      updated_by: SECOND,
+      snapshot_saved_by: SECOND,
+    });
+
+    await page.goto(`${base}/?setup=1&lang=tg`);
+    await evaluateStable(page, ({ key, userALegacyBytes }) => {
+      localStorage.clear();
+      sessionStorage.clear();
+      localStorage.setItem(key, userALegacyBytes);
+    }, { key: teacherKey, userALegacyBytes });
+
+    // User B (`secondb`) is the FIRST person to sign in after the update!
+    await signIn(page, 'secondb');
+
+    assert.equal(
+      await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.pending-owner.v1')),
+      null,
+      'User B signing in first after update never becomes pending owner of User A old records',
+    );
+    const ownershipIndex = JSON.parse(await evaluateStable(page, () => localStorage.getItem('smartmaktab.offline.ownership.v1') || '{"records":{}}'));
+    assert.equal(ownershipIndex.records[teacherKey], undefined, 'no ownership stamp is invented for User A record');
+
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('details[data-acc-target="teacherProfilePanel"] > summary').click();
+    await page.waitForTimeout(350);
+    assert.ok(
+      !String(await page.locator('#profileClasses').textContent().catch(() => '')).includes('7А'),
+      'User B never sees User A pre-upgrade classes on first post-update sign-in',
+    );
+
+    await page.locator('#smParkedRecoveryBtn').click();
+    await page.waitForTimeout(200);
+    assert.equal(await page.locator('#smRecoveryRecords .recovery-record-item').count(), 0, 'User A record keys/fields hidden from User B');
+    assert.match(await page.locator('#smRecoveryRecords').innerText(), /пинҳон аст|скрыто/i);
+
+    // User B saves User B's own work (`8Г`): stored in B's scoped v2 key while User A's raw bytes remain intact!
+    await saveTeacherClasses(page, '8', 'Г');
+    await page.waitForTimeout(500);
+    assert.equal(
+      await evaluateStable(page, key => localStorage.getItem(key), teacherKey),
+      userALegacyBytes,
+      'User A original pre-upgrade bytes preserved byte-for-byte',
+    );
+    const secondScopedKey = `smartmaktab.v2.school-teacher.${SCHOOL}.${SECOND}.${teacherKey}`;
+    assert.ok(
+      String(await evaluateStable(page, key => localStorage.getItem(key), secondScopedKey)).includes('8Г'),
+      'User B work saved cleanly in User B scoped v2 key',
+    );
   } finally {
     await browser.close();
   }

@@ -149,6 +149,7 @@ export function folderContents(store, folderId) {
     // A conflict that a person has already settled is history, not a question: only an
     // unanswered one is shown as needing a choice.
     hasConflict: Boolean(doc.conflict && !doc.conflict.resolvedAt),
+    hasServerDeleted: Boolean(doc.serverDeleted && !doc.serverDeleted.resolvedAt),
     versions: store.versions.filter(item => item.docId === doc.id).length,
   }));
 }
@@ -218,7 +219,9 @@ export function saveDocument(store, { documentId, html, title, now = Date.now(),
   if (typeof html !== 'string') return { ok: false, reason: 'invalid_html' };
   if (html.length > MAX_DOC_BYTES) return { ok: false, reason: 'too_large' };
   const nextHash = hashText(html);
-  const nextTitle = typeof title === 'string' && title.trim() ? title.trim().replace(/\s+/g, ' ').slice(0, 180) : doc.title;
+  const nextTitle = typeof title === 'string'
+    ? (title.trim() ? title.trim().replace(/\s+/g, ' ').slice(0, 180) : (source === 'conflict-remote' ? '' : doc.title))
+    : doc.title;
   if (nextHash === doc.contentHash && nextTitle === doc.title) {
     return { ok: true, unchanged: true, document: doc, store };
   }
@@ -284,8 +287,12 @@ export function noteRemoteCopy(store, { documentId, remoteId, remoteHash, remote
 //  - `conflict`: both sides changed. BOTH versions are kept — the local one stays as it is
 //    and the remote one is stored beside it — until a person chooses. Nothing is overwritten.
 export function planSync(store) {
-  const upload = [], download = [], conflict = [], inSync = [];
+  const upload = [], download = [], conflict = [], inSync = [], deletedOnServer = [];
   for (const doc of store.documents) {
+    if (doc.serverDeleted && !doc.serverDeleted.resolvedAt) {
+      deletedOnServer.push({ documentId: doc.id, title: doc.title, remoteId: doc.serverDeleted.remoteId || doc.remoteId || null });
+      continue;
+    }
     if (!doc.remoteId) { upload.push({ documentId: doc.id, title: doc.title, reason: 'local_only' }); continue; }
     const localChanged = doc.contentHash !== doc.remoteHash || typeof doc.remoteTitle !== 'string' || doc.title !== doc.remoteTitle;
     const remoteChanged = typeof doc.remoteHash === 'string' && doc.remoteHash !== doc.contentHash;
@@ -296,21 +303,122 @@ export function planSync(store) {
   // A document that exists only in the cloud is not invented here: it is reported so the
   // caller can fetch it when the network allows.
   const missingLocally = Array.isArray(store.remote) ? store.remote.filter(item => !store.documents.some(doc => doc.remoteId === item.remoteId)) : [];
-  return Object.freeze({ upload: Object.freeze(upload), download: Object.freeze(download), conflict: Object.freeze(conflict), inSync: Object.freeze(inSync), missingLocally: Object.freeze(missingLocally) });
+  return Object.freeze({
+    upload: Object.freeze(upload),
+    download: Object.freeze(download),
+    conflict: Object.freeze(conflict),
+    inSync: Object.freeze(inSync),
+    deletedOnServer: Object.freeze(deletedOnServer),
+    missingLocally: Object.freeze(missingLocally),
+  });
+}
+
+// Mark that the cloud entity this document pointed to was confirmed deleted on the server while
+// local changes exist. Nothing is deleted and nothing is auto-recreated: a deterministic
+// crash-safe recovery ID is recorded so an explicit recovery choice is idempotent across crashes.
+export function markServerDeleted(store, { documentId, remoteId = null, remoteRevision = null, reason = 'server_deleted_local_changed', now = Date.now() } = {}) {
+  const doc = store.documents.find(item => item.id === documentId);
+  if (!doc) return { ok: false, reason: 'not_found' };
+  const stamp = new Date(now).toISOString();
+  const existingRecoveryId = doc.serverDeleted?.recoveryDocId;
+  let recoveryDocId = typeof existingRecoveryId === 'string' && existingRecoveryId ? existingRecoveryId : `doc-rec-${hashText(`${doc.id}|${remoteId || doc.remoteId || ''}|${doc.createdAt || stamp}`).slice(0, 20)}`;
+  while (store.documents.some(item => item.id === recoveryDocId && item.id !== doc.id)) {
+    recoveryDocId = `${recoveryDocId.slice(0, 28)}-${Math.random().toString(36).slice(2, 6)}`;
+  }
+  const updated = {
+    ...doc,
+    serverDeleted: {
+      detectedAt: doc.serverDeleted?.detectedAt || stamp,
+      remoteId: remoteId || doc.remoteId || null,
+      remoteRevision: remoteRevision ?? doc.remoteRevision ?? null,
+      reason,
+      recoveryDocId,
+      resolvedAt: null,
+    },
+  };
+  return {
+    ok: true,
+    document: updated,
+    store: { ...store, documents: store.documents.map(item => (item.id === doc.id ? updated : item)) },
+  };
+}
+
+// Explicit user-driven recovery of a document whose cloud copy was deleted: re-identifies the
+// local document under its crash-safe `recoveryDocId` as a brand-new unsynced entity, keeps all
+// local version history attached to the new ID, and records provenance without touching the
+// soft-deleted cloud record.
+export function reidentifyDeletedDocument(store, { documentId, now = Date.now() } = {}) {
+  const doc = store.documents.find(item => item.id === documentId);
+  if (!doc) return { ok: false, reason: 'not_found' };
+  if (doc.conflict && !doc.conflict.resolvedAt) return { ok: false, reason: 'conflict_pending' };
+  if (!doc.serverDeleted || doc.serverDeleted.resolvedAt) return { ok: false, reason: 'not_server_deleted' };
+  const stamp = new Date(now).toISOString();
+  let nextId = typeof doc.serverDeleted.recoveryDocId === 'string' && doc.serverDeleted.recoveryDocId
+    ? doc.serverDeleted.recoveryDocId
+    : `doc-rec-${hashText(`${doc.id}|${doc.remoteId || ''}|${stamp}`).slice(0, 20)}`;
+  if (nextId === doc.id || store.documents.some(item => item.id === nextId)) {
+    nextId = newId('doc', now);
+  }
+  const snapshotVersion = {
+    id: newId('ver', now),
+    docId: nextId,
+    previousDocId: doc.id,
+    title: doc.title,
+    html: doc.html,
+    revision: doc.revision,
+    contentHash: doc.contentHash,
+    savedAt: stamp,
+    source: 'recovered-from-deleted',
+  };
+  const relinkedVersions = store.versions.map(item => (
+    item.docId === doc.id
+      ? { ...item, docId: nextId, previousDocId: item.previousDocId || doc.id }
+      : item
+  ));
+  const recovered = {
+    ...doc,
+    id: nextId,
+    updatedAt: stamp,
+    remoteId: null,
+    remoteRevision: null,
+    remoteHash: null,
+    remoteTitle: null,
+    conflict: null,
+    serverDeleted: null,
+    recoveredFrom: {
+      clientDocId: doc.id,
+      remoteId: doc.serverDeleted.remoteId || doc.remoteId || null,
+      remoteRevision: doc.serverDeleted.remoteRevision ?? doc.remoteRevision ?? null,
+      recoveredAt: stamp,
+    },
+  };
+  return {
+    ok: true,
+    previousDocumentId: doc.id,
+    document: recovered,
+    store: pruneVersions({
+      ...store,
+      documents: store.documents.map(item => (item.id === doc.id ? recovered : item)),
+      versions: [...relinkedVersions, snapshotVersion],
+    }),
+  };
 }
 
 // A conflict is settled by a person, and both sides are kept until then. `remoteHtml` is what
 // the server has; it is stored as a version of the local document, and the local bytes are
 // kept as well, so either choice is still possible afterwards.
-export function startConflict(store, { documentId, remoteHtml, remoteHash = null, now = Date.now() } = {}) {
+export function startConflict(store, { documentId, remoteHtml, remoteHash = null, remoteTitle = undefined, now = Date.now() } = {}) {
   const doc = store.documents.find(item => item.id === documentId);
   if (!doc) return { ok: false, reason: 'not_found' };
   if (typeof remoteHtml !== 'string' || remoteHtml.length > MAX_DOC_BYTES) return { ok: false, reason: 'invalid_html' };
   const stamp = new Date(now).toISOString();
+  const resolvedRemoteTitle = typeof remoteTitle === 'string'
+    ? remoteTitle.trim().replace(/\s+/g, ' ').slice(0, 180)
+    : doc.title;
   const remoteVersion = {
     id: newId('ver', now),
     docId: doc.id,
-    title: doc.title,
+    title: resolvedRemoteTitle,
     html: remoteHtml,
     revision: null,
     contentHash: remoteHash || hashText(remoteHtml),
@@ -332,7 +440,9 @@ export function startConflict(store, { documentId, remoteHtml, remoteHash = null
     conflict: {
       detectedAt: stamp,
       remoteHash: remoteVersion.contentHash,
+      remoteTitle: resolvedRemoteTitle,
       localHash: doc.contentHash,
+      localTitle: doc.title,
       remoteVersionId: remoteVersion.id,
       localVersionId: localVersion.id,
       resolvedAt: null,
@@ -419,6 +529,7 @@ export function createLocalDocs({ storage = null, scope, now = () => Date.now() 
         documents: list.documents.length,
         localOnly: list.documents.filter(doc => !doc.remoteId).length,
         conflicts: list.documents.filter(doc => doc.conflict && !doc.conflict.resolvedAt).length,
+        deletedOnServer: list.documents.filter(doc => doc.serverDeleted && !doc.serverDeleted.resolvedAt).length,
         versions: list.versions.length,
         bytes: current.store.documents.reduce((total, doc) => total + doc.html.length, 0),
       };
@@ -436,6 +547,8 @@ export function createLocalDocs({ storage = null, scope, now = () => Date.now() 
     versions: documentId => (read().store?.versions || []).filter(item => item.docId === documentId).sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt))),
     planSync: () => planSync(read().store || emptyStore(scope)),
     noteRemoteCopy: options => withStore(store => noteRemoteCopy(store, { ...options, now: now() })),
+    markServerDeleted: options => withStore(store => markServerDeleted(store, { ...options, now: now() })),
+    reidentifyDeletedDocument: options => withStore(store => reidentifyDeletedDocument(store, { ...options, now: now() })),
     startConflict: options => withStore(store => startConflict(store, { ...options, now: now() })),
     resolveConflict: ({ documentId, choice }) => withStore(store => resolveConflict(store, { documentId, choice, now: now() })),
     // The queue is what still has to go to the cloud. It is written beside the documents so

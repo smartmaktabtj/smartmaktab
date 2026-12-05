@@ -729,6 +729,13 @@ export function setupCloudWorkspace(article, group, school) {
         prof.canReviewVerifications = canReviewVerifications();
         prof.canManageUsers = canManageUsers();
         if (ctx?.profile?.full_name && !prof.fullName) prof.fullName = ctx.profile.full_name;
+      } else if (viewerContext?.personal === true && viewerContext.userId && viewerContext.organizationId) {
+        prof.userId = viewerContext.userId;
+        prof.organizationId = viewerContext.organizationId;
+        prof.verificationStatus = 'verified';
+      } else if (globalThis.navigator?.onLine === false && prof.userId) {
+        // Keep the existing local userId/organizationId intact while offline so local
+        // documents and scope-bound storage remain accessible without internet.
       } else {
         delete prof.userId;
         delete prof.verificationStatus;

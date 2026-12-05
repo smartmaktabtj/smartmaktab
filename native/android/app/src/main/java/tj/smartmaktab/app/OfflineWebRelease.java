@@ -12,7 +12,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** Download-only prototype: Windows must independently verify the package signature. */
 final class OfflineWebRelease {
- private static final Pattern TAG=Pattern.compile("windows-unsigned-v((0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8}))");
+ private static final Pattern TAG=Pattern.compile("windows-(?:unsigned-)?v((0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8}))");
  private static final long MAX_ARCHIVE=150L*1024*1024, MAX_SIGNATURE=4096;
  final String version,archiveName,signatureName,archiveUrl,signatureUrl,checksumUrl;
  final long archiveSize,signatureSize;

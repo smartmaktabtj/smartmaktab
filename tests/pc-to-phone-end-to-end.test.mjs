@@ -420,3 +420,120 @@ test('the phone cannot send into another account, even with a valid file', async
   );
   await db.close();
 });
+
+test('raesat cabinets, offline-edited & title-renamed docs, baseRevision propagation, and document_deleted / conflict_pending guards work end-to-end', async () => {
+  const db = await boot();
+  try {
+    const { orgA } = await fixture(db);
+    // 1. Grant user 5 raesat-head on orgA and verify raesat-* envelope + phone receiver + server push.
+    await db.query(
+      "update public.school_memberships set max_extra_positions=2, extra_positions=array['raesat-head','office-head'] where user_id=$1 and organization_id=$2",
+      [uid(5), orgA],
+    );
+    const raesatScope = { userId: uid(5), organizationId: orgA, cabinetId: 'raesat-head' };
+    const raesatBuilt = await buildEnvelope({
+      store: {
+        format: LOCAL_DOCS_FORMAT,
+        version: LOCAL_DOCS_VERSION,
+        scope: raesatScope,
+        documents: [
+          {
+            id: 'doc-raesat-1',
+            title: 'Фармоиши раёсат',
+            html: '<p>Қарори раёсат</p>',
+            contentHash: hash('<p>Қарори раёсат</p>'),
+            revision: null,
+            updatedAt: '2026-12-04T11:00:00.000Z',
+          },
+        ],
+        versions: [],
+      },
+      scope: raesatScope,
+    });
+    assert.equal(raesatBuilt.ok, true);
+    assert.equal(raesatBuilt.documents, 1, 'offline-created/edited document with revision===null is exported');
+
+    const phone = createPhoneReceiver();
+    assert.equal(phone.accept(raesatBuilt.bytes, raesatBuilt.code, raesatScope).ok, true);
+    const sentRaesat = await phone.send(server(db, 5), raesatScope);
+    assert.equal(sentRaesat.sent, 1);
+
+    // 2. Base-revision propagation & title-only rename:
+    // Cloud starts at rev 1, advances to rev 2 on another device; PC only knew rev 1 and edited offline -> conflict detected (never silently overwritten!).
+    const teacherScope = await withScope(orgA);
+    const v1 = '<p>rev1</p>', v2 = '<p>rev2 on cloud</p>', pcOfflineEdit = '<p>pc edit based on rev1</p>';
+    const srv = server(db, 5);
+    const initial = await srv.rpc('sync_local_document_push', {
+      p_client_doc_id: 'doc-base-rev', p_org_id: orgA, p_cabinet_id: 'school-teacher',
+      p_title: 'Ибтидоӣ', p_html: v1, p_content_hash: hash(v1), p_base_revision: 0, p_client_token: 'base-tok-0001',
+    });
+    assert.equal(initial.ok, true);
+    const second = await srv.rpc('sync_local_document_push', {
+      p_client_doc_id: 'doc-base-rev', p_org_id: orgA, p_cabinet_id: 'school-teacher',
+      p_title: 'Ибтидоӣ', p_html: v2, p_content_hash: hash(v2), p_base_revision: 1, p_client_token: 'base-tok-0002',
+    });
+    assert.equal(second.ok, true);
+
+    const pcEditedStore = {
+      format: LOCAL_DOCS_FORMAT,
+      version: LOCAL_DOCS_VERSION,
+      scope: teacherScope,
+      documents: [
+        {
+          id: 'doc-base-rev',
+          title: 'Номи нав дар ПК',
+          remoteTitle: 'Ибтидоӣ',
+          html: pcOfflineEdit,
+          contentHash: hash(pcOfflineEdit),
+          remoteId: initial.document_id,
+          remoteRevision: 1,
+          remoteHash: hash(v1),
+          updatedAt: '2026-12-04T12:00:00.000Z',
+        },
+      ],
+      versions: [],
+    };
+    const editEnv = await buildEnvelope({ store: pcEditedStore, scope: teacherScope });
+    assert.equal(editEnv.ok, true);
+    assert.equal(phone.accept(editEnv.bytes, editEnv.code, teacherScope).ok, true);
+    const conflictSend = await phone.send(srv, teacherScope);
+    assert.equal(conflictSend.conflicts, 1, 'baseRevision=1 triggers conflict against cloud rev 2 instead of overwriting');
+
+    // Re-importing a fresh envelope for the same doc while conflict is pending is refused as conflict_pending!
+    const secondEditEnv = await buildEnvelope({ store: pcEditedStore, scope: teacherScope });
+    const retryAccept = phone.accept(secondEditEnv.bytes, secondEditEnv.code, teacherScope);
+    assert.equal(retryAccept.ok, false);
+    assert.equal(retryAccept.reason, 'conflict_pending');
+
+    // 3. Server-deleted document returns document_deleted (not misleading conflict) and keeps item preserved in phone queue!
+    const delInit = await srv.rpc('sync_local_document_push', {
+      p_client_doc_id: 'doc-del-1', p_org_id: orgA, p_cabinet_id: 'school-teacher',
+      p_title: 'Ҳуҷҷати ҳазфшуда', p_html: '<p>before del</p>', p_content_hash: hash('<p>before del</p>'),
+      p_base_revision: 0, p_client_token: 'del-tok-0001',
+    });
+    assert.equal(delInit.ok, true);
+    await asUser(db, 5, () => rows(db, 'select public.sync_local_document_delete_checked($1,$2) r', [delInit.document_id, 1]));
+    const delEnv = await buildEnvelope({
+      store: {
+        format: LOCAL_DOCS_FORMAT,
+        version: LOCAL_DOCS_VERSION,
+        scope: teacherScope,
+        documents: [{ id: 'doc-del-1', title: 'Ҳуҷҷати ҳазфшуда', html: '<p>pc copy</p>', contentHash: hash('<p>pc copy</p>'), remoteRevision: 1 }],
+        versions: [],
+      },
+      scope: teacherScope,
+    });
+    const delPhone = createPhoneReceiver();
+    assert.equal(delPhone.accept(delEnv.bytes, delEnv.code, teacherScope).ok, true);
+    const delSend = await delPhone.send(srv, teacherScope);
+    assert.equal(delSend.sent, 0);
+    assert.equal(delSend.conflicts, 0);
+    const delAns = delPhone.answer(teacherScope, delEnv.transferId);
+    assert.ok(delAns.refused.some(r => r.clientDocId === 'doc-del-1' && r.reason === 'document_deleted'));
+    const preservedInQueue = delPhone.pending(teacherScope).find(d => d.clientDocId === 'doc-del-1');
+    assert.equal(preservedInQueue?.serverDeleted, true);
+  } finally {
+    await db.close();
+  }
+});
+

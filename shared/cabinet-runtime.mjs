@@ -1,6 +1,7 @@
 // The file viewer uses an opaque sandbox origin and blocks external assets.
 import { OFFLINE_OWNERSHIP_KEY, clearOfflineOwnershipStamp, updateOfflineOwnershipIndex } from './offline-data-ownership.mjs';
 import { OFFLINE_DEVICE_ACCOUNT_KEY, OFFLINE_FOREIGN_KEY, isPersonalLocalKey, offlineRecordState, parseForeignStore, reconcileBrowserAccounts } from './offline-device-accounts.mjs';
+import { canViewLegacyUnownedInPlace } from './offline-legacy-recovery.mjs';
 import { commitScopedWrite, parseScopedKey, readScopedRecord, scopedKeyFor } from './offline-scope-store.mjs';
 const ctxNode=document.getElementById('sm-viewer-context');
 const offlineNative=globalThis.SmartMaktabOffline||null;
@@ -9,7 +10,7 @@ export const viewerContext=ctxNode?JSON.parse(ctxNode.textContent):(offlineNativ
 const embeddedViewer=!!ctxNode;
 export const offlineViewer=!!viewerContext||!!offlineNative||window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
 const memory=new Map(Object.entries(viewerContext?.store??{}));
-const canPostKey=key=>key===OFFLINE_OWNERSHIP_KEY||key===OFFLINE_DEVICE_ACCOUNT_KEY||key===OFFLINE_FOREIGN_KEY||/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key);
+const canPostKey=key=>key===OFFLINE_OWNERSHIP_KEY||key===OFFLINE_DEVICE_ACCOUNT_KEY||key===OFFLINE_FOREIGN_KEY||/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key)||/^smartmaktab\.offline\.docs\.(?:v1|queue\.v1|sync\.v1|1)\.[A-Za-z0-9._:-]{10,420}$/.test(key)||/^smartmaktab\.v2\.[A-Za-z0-9._:-]{10,512}$/.test(key);
 const activeKey='smartmaktab.active-cabinet.v1';
 const routePattern=/^cabinets\/(?:[a-z-]+\/)*[a-z-]+\.html\?(?:school=[a-z0-9-]+&)?lang=(?:tg|ru)$/;
 const sqlite=()=>typeof globalThis.SmartMaktabSqlite?.getItem==='function'?globalThis.SmartMaktabSqlite:null;
@@ -17,10 +18,19 @@ function tell(payload){if(viewerContext)parent.postMessage({channel:viewerContex
 export function publishLanguage(value){tell({type:'language',value});}
 export function publishReaderMode(value){tell({type:'reader-mode',value});}
 export function publishTheme(value){tell({type:'theme',value});}
+function rawDurableGet(key){
+ try{const v=localStorage.getItem(key);if(v!==null)return v;}catch{}
+ try{const v=sqlite()?.getItem?.(key);if(v!==null&&v!==undefined)return v;}catch{}
+ return null;
+}
+function rawSystemGet(key){
+ if(offlineViewer)return memory.get(key)??null;
+ return rawDurableGet(key)??memory.get(key)??null;
+}
 // Cabinet pages ask the same question before they read a key, and the store answers
 // it as well: another account's records on a shared device are never returned.
 function readStoredUserId(key){
- try{const value=JSON.parse(persistentStore.getItem(key)||'null');return typeof value?.userId==='string'?value.userId:(typeof value?.user?.id==='string'?value.user.id:'');}catch{return '';}
+ try{const value=JSON.parse(rawSystemGet(key)||'null');return typeof value?.userId==='string'?value.userId:(typeof value?.user?.id==='string'?value.user.id:'');}catch{return '';}
 }
 // True while the profile still names the previous account and the session already names
 // the next one, i.e. the moment a device switches from one person to another.
@@ -36,19 +46,48 @@ export function viewerUserId(){
  if(ownerContextConflict())return '';
  return readStoredUserId('smartmaktab.profile.v1')||readStoredUserId('smartmaktab.cloud.session.v1');
 }
+const durableStorageFacade={
+ getItem:k=>rawDurableGet(k),
+ setItem:(k,v)=>{localStorage.setItem(k,v);sqlite()?.setItem?.(k,v);},
+ removeItem:k=>{try{localStorage.removeItem(k);}catch{}sqlite()?.removeItem?.(k);},
+ get length(){try{return localStorage.length;}catch{return 0;}},
+ key:i=>{try{return localStorage.key(i);}catch{return null;}},
+};
 export function personalRecordState(key){
  // The reader is checked against the account, the school and the position of the page,
  // not only the account: a teacher of two schools, or the director and the teacher of the
  // same person, must not read each other's records.
  const scope=currentOwnerScope();
- return offlineRecordState({raw:persistentStore.getItem(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId(),
+ return offlineRecordState({raw:rawDurableGet(OFFLINE_OWNERSHIP_KEY),key,userId:viewerUserId(),
   organizationId:scope?.organizationId||'',cabinetId:scope?.cabinetId||''});
+}
+const pendingOwnedValues=new Map();
+function legacyBlockedForViewer(key){
+ if(!isPersonalLocalKey(key))return false;
+ if(ownerContextConflict())return true;
+ const viewer=viewerUserId();
+ if(!viewer)return false;
+ const pending=pendingOwnedValues.get(key);
+ if(pending){
+  const scope=currentOwnerScope();
+  return !(pending.userId===viewer&&(!scope?.organizationId||pending.organizationId===scope.organizationId)&&(!scope?.cabinetId||pending.cabinetId===scope.cabinetId));
+ }
+ const state=personalRecordState(key);
+ if(state==='own')return false;
+ if(state==='foreign')return true;
+ if(rawDurableGet(key)===null)return false;
+ return !canViewLegacyUnownedInPlace({storage:durableStorageFacade,userId:viewer}).allowed;
 }
 function blockedForViewer(key){
  if(!isPersonalLocalKey(key))return false;
- // A page that cannot name its account (a switch in progress) shows no personal record.
  if(ownerContextConflict())return true;
- return viewerUserId()!==''&&personalRecordState(key)==='foreign';
+ if(isScopedFamily(key)&&typeof scopedValueFor(key)==='string')return false;
+ return legacyBlockedForViewer(key);
+}
+function hasProtectedUnownedLegacy(key){
+ if(!isPersonalLocalKey(key))return false;
+ if(rawDurableGet(key)===null)return false;
+ return personalRecordState(key)==='unstamped'&&legacyBlockedForViewer(key);
 }
 function durableEntries(){
  const found=new Map();
@@ -60,7 +99,11 @@ function durableEntries(){
 let ownershipWriteQueue=Promise.resolve();
 function currentOwnerScope(){
  try{
-  const profile=JSON.parse(persistentStore.getItem('smartmaktab.profile.v1')||'null');
+  if(viewerContext?.personal===true&&viewerContext.userId&&viewerContext.organizationId&&viewerContext.cabinetId){
+   return {userId:viewerContext.userId,organizationId:viewerContext.organizationId,cabinetId:viewerContext.cabinetId};
+  }
+  if(ownerContextConflict())return null;
+  const profile=JSON.parse(rawSystemGet('smartmaktab.profile.v1')||'null');
   const cabinetId=document.querySelector('[data-cabinet-id]')?.dataset.cabinetId||'';
   const organizationId=profile?.organizationId||'';
   const routeOrganization=cabinetPageURL.searchParams.get('school')||'';
@@ -99,18 +142,22 @@ function enqueueOwnershipWork(work){
 function recordOfflineOwnership(key,previousValue,nextValue){
  if(offlineViewer||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.')))return;
  const scope=currentOwnerScope();if(!scope)return;
+ const entry={userId:scope.userId,organizationId:scope.organizationId,cabinetId:scope.cabinetId,value:nextValue};
+ pendingOwnedValues.set(key,entry);
  enqueueOwnershipWork(async()=>{
-  const raw=persistentStore.getItem(OFFLINE_OWNERSHIP_KEY);
+  const raw=rawSystemGet(OFFLINE_OWNERSHIP_KEY);
   const updated=await updateOfflineOwnershipIndex({raw,key,previousValue,nextValue,scope});
   if(typeof updated==='string'&&updated!==raw)persistOwnershipIndex(updated);
+  if(pendingOwnedValues.get(key)===entry)pendingOwnedValues.delete(key);
  });
 }
 function forgetOfflineOwnership(key,previousValue){
+ pendingOwnedValues.delete(key);
  if(offlineViewer||key===OFFLINE_OWNERSHIP_KEY||(!key.startsWith('smartmaktab.demo.')&&!key.startsWith('smartmaktab.rw.v1.')))return;
  if(typeof previousValue!=='string')return;
  const scope=currentOwnerScope();if(!scope)return;
  enqueueOwnershipWork(async()=>{
-  const raw=persistentStore.getItem(OFFLINE_OWNERSHIP_KEY);
+  const raw=rawSystemGet(OFFLINE_OWNERSHIP_KEY);
   const updated=await clearOfflineOwnershipStamp({raw,key,previousValue,scope});
   if(typeof updated==='string'&&updated!==raw)persistOwnershipIndex(updated);
  });
@@ -143,6 +190,7 @@ function scopedWriteScope(){
  if(!scope)return null;
  return scope;
 }
+const pendingScopedValues=new Map();
 function scopedValueFor(key){
  // Synchronous by necessity (the cabinets read synchronously): the scoped copy is
  // verified against its own hash, and a corrupt one is ignored rather than shown.
@@ -151,6 +199,7 @@ function scopedValueFor(key){
  let scopedKey=null;
  try{scopedKey=scopedKeyFor(scope,key);}catch{return null;}
  if(!scopedKey)return null;
+ if(pendingScopedValues.has(scopedKey))return pendingScopedValues.get(scopedKey);
  let raw=null;
  try{raw=localStorage.getItem(scopedKey);}catch{}
  if(raw===null)try{raw=sqlite()?.getItem?.(scopedKey)??null;}catch{}
@@ -162,53 +211,61 @@ function scopedValueFor(key){
   return parsed.data;
  }catch{return null;}
 }
-function scopedWrite(key,previous,text){
+function scopedWrite(key,previous,text,{allowLegacy=true}={}){
  if(offlineViewer||!isScopedFamily(key))return null;
  const scope=scopedWriteScope();
  if(!scope)return null;
- const storage={
-  getItem:k=>{try{const v=localStorage.getItem(k);if(v!==null)return v;}catch{}return sqlite()?.getItem?.(k)??null;},
-  setItem:(k,v)=>{localStorage.setItem(k,v);sqlite()?.setItem?.(k,v);},
-  removeItem:k=>{try{localStorage.removeItem(k);}catch{}sqlite()?.removeItem?.(k);},
-  get length(){try{return localStorage.length;}catch{return 0;}},
-  key:i=>{try{return localStorage.key(i);}catch{return null;}},
- };
- commitScopedWrite({storage,scope,legacyKey:key,value:text,writer:scope}).then(result=>noteScopedResult(key,result)).catch(()=>{});
+ const scopedKey=scopedKeyFor(scope,key);
+ if(scopedKey)pendingScopedValues.set(scopedKey,text);
+ commitScopedWrite({storage:durableStorageFacade,scope,legacyKey:key,value:text,writer:scope,allowLegacy}).then(result=>{
+  if(scopedKey&&pendingScopedValues.get(scopedKey)===text&&result?.ok)pendingScopedValues.delete(scopedKey);
+  noteScopedResult(key,result);
+ }).catch(()=>{});
  return null;
 }
 export const persistentStore={
  getItem(key){
   if(offlineViewer)return memory.get(key)??null;
-  if(blockedForViewer(key))return null;
-  try{const v=localStorage.getItem(key);if(v!==null){
-   // A scoped record is authoritative for this build: if the two copies diverged, the
-   // scope-bound one is the record that carries its own revision and hash.
-   if(isScopedFamily(key)){const scoped=scopedValueFor(key);if(typeof scoped==='string')return scoped;}
-   return v;
-  }}catch{}
+  if(ownerContextConflict()&&isPersonalLocalKey(key))return null;
+  if(isScopedFamily(key)){
+   const scoped=scopedValueFor(key);
+   if(typeof scoped==='string')return scoped;
+  }
+  if(legacyBlockedForViewer(key))return null;
+  try{const v=localStorage.getItem(key);if(v!==null)return v;}catch{}
   try{const v=sqlite()?.getItem?.(key);if(v!==null&&v!==undefined){
-   if(isScopedFamily(key)){const scoped=scopedValueFor(key);if(typeof scoped==='string')return scoped;}
    try{localStorage.setItem(key,v);}catch{}return v;
   }}catch{}
-  // The legacy key may be missing while the scoped record is present (a rollback wrote
-  // over it, or the legacy write failed); the cabinet still reads its own record.
-  if(isScopedFamily(key)){const scoped=scopedValueFor(key);if(typeof scoped==='string')return scoped;}
   return memory.get(key)??null;
  },
  setItem(key,value){
   const text=String(value);
   if(offlineViewer){memory.set(key,text);if(offlineNative&&canPostKey(key))void offlineNative.setItem(key,text).catch(()=>{});if(viewerContext)tell({type:'store',key,value:text});return;}
   const previous=persistentStore.getItem(key);
+  if(hasProtectedUnownedLegacy(key)){
+   if(isScopedFamily(key))void scopedWrite(key,previous,text,{allowLegacy:false});
+   return;
+  }
   try{localStorage.setItem(key,text);}catch{}
   try{sqlite()?.setItem?.(key,text);}catch{}
   memory.set(key,text);
   recordOfflineOwnership(key,previous,text);
-  void scopedWrite(key,previous,text);
+  void scopedWrite(key,previous,text,{allowLegacy:true});
  },
  entries(){return durableEntries();},
  removeItem(key){
   if(offlineViewer){memory.delete(key);if(offlineNative&&canPostKey(key))void offlineNative.removeItem(key).catch(()=>{});if(viewerContext)tell({type:'remove',key});return;}
   const previous=persistentStore.getItem(key);
+  if(isScopedFamily(key)){
+   const scope=currentOwnerScope();
+   const scopedKey=scope?scopedKeyFor(scope,key):null;
+   if(scopedKey){
+    pendingScopedValues.delete(scopedKey);
+    try{localStorage.removeItem(scopedKey);}catch{}
+    try{sqlite()?.removeItem?.(scopedKey);}catch{}
+   }
+  }
+  if(legacyBlockedForViewer(key))return;
   try{localStorage.removeItem(key);}catch{}
   try{sqlite()?.removeItem?.(key);}catch{}
   memory.delete(key);
@@ -247,7 +304,12 @@ if(!offlineViewer){
 export const tabStorage={
  getItem(key){
   if(!offlineViewer){
-   if(blockedForViewer(key))return null;
+   if(ownerContextConflict()&&isPersonalLocalKey(key))return null;
+   if(isScopedFamily(key)){
+    const scoped=scopedValueFor(key);
+    if(typeof scoped==='string')return scoped;
+   }
+   if(legacyBlockedForViewer(key))return null;
    try{const v=sessionStorage.getItem(key);if(v!==null)return v;}catch{}
    try{const v=sqlite()?.getItem?.(key);if(v!==null&&v!==undefined){try{localStorage.setItem(key,v);}catch{}return v;}}catch{}
    try{const v=localStorage.getItem(key);if(v!==null)return v;}catch{}
@@ -259,9 +321,14 @@ export const tabStorage={
   if(!offlineViewer){
    const previous=tabStorage.getItem(key);
    try{sessionStorage.setItem(key,text);}catch{}
+   if(hasProtectedUnownedLegacy(key)){
+    if(isScopedFamily(key))void scopedWrite(key,previous,text,{allowLegacy:false});
+    return;
+   }
    try{localStorage.setItem(key,text);}catch{}
    try{sqlite()?.setItem?.(key,text);}catch{}
    recordOfflineOwnership(key,previous,text);
+   if(isScopedFamily(key))void scopedWrite(key,previous,text,{allowLegacy:true});
    return;
   }
   memory.set(key,text);if(offlineNative&&canPostKey(key))void offlineNative.setItem(key,text).catch(()=>{});if(viewerContext)tell({type:'store',key,value:text});
@@ -270,9 +337,19 @@ export const tabStorage={
   if(!offlineViewer){
    const previous=tabStorage.getItem(key);
    try{sessionStorage.removeItem(key);}catch{}
+   if(isScopedFamily(key)){
+    const scope=currentOwnerScope();
+    const scopedKey=scope?scopedKeyFor(scope,key):null;
+    if(scopedKey){
+     pendingScopedValues.delete(scopedKey);
+     try{localStorage.removeItem(scopedKey);}catch{}
+     try{sqlite()?.removeItem?.(scopedKey);}catch{}
+    }
+   }
    // tabStorage also mirrors into durable storage, so a delete of the account's own
    // record must remove the durable copy as well (never another account's one).
-   if(!blockedForViewer(key))try{localStorage.removeItem(key);}catch{}
+   if(legacyBlockedForViewer(key))return;
+   try{localStorage.removeItem(key);}catch{}
    try{sqlite()?.removeItem?.(key);}catch{}
    forgetOfflineOwnership(key,previous);
    return;

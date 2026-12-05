@@ -13,11 +13,22 @@ async function openOfflinePreview({ BrowserWindow, session, storeRoot, trustedPu
   const ses = session.fromPartition(`sm-offline-preview-${crypto.randomBytes(16).toString('hex')}`, { cache: false });
   ses.setPermissionCheckHandler(() => false);
   ses.setPermissionRequestHandler((_wc, _permission, respond) => respond(false));
-  ses.on('will-download', event => event.preventDefault());
+  const authorizedContext = offlineContext || null;
+  ses.on('will-download', (event, item) => {
+    if (!authorizedContext || !item) { event.preventDefault(); return; }
+    const url = String(item.getURL?.() || '');
+    const name = String(item.getFilename?.() || '');
+    const size = Number(item.getTotalBytes?.() || 0);
+    const safeLocalBlob = url.startsWith('blob:') || url.startsWith('data:');
+    const safeExt = /\.(?:docx|doc|pdf|smphone\.json|json|html)$/i.test(name) && !/[\\/:*?"<>|]/.test(name);
+    if (!safeLocalBlob || !safeExt || size > 25 * 1024 * 1024) {
+      event.preventDefault();
+      return;
+    }
+  });
   const runtime = await attachOfflineHttps({ session: ses, storeRoot, trustedPublicKey });
   const expiresAt = offlineContext?.personal === true ? Date.parse(offlineContext.expiresAt) : NaN;
   if (offlineContext && (offlineContext.personal !== true || !Number.isFinite(expiresAt) || Date.now() >= expiresAt)) throw new Error('Offline authorization expired or invalid');
-  const authorizedContext = offlineContext || null;
   let win, expiryTimer = null;
   try {
     win = new BrowserWindow({

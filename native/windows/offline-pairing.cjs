@@ -5,7 +5,23 @@ const crypto = require('node:crypto');
 const { createPairingRequest, validatePairingRequest, verifyGrant, validateLocalTime } = require('./offline-authorization.cjs');
 const { decryptDataBundle, planMerge, resolveConflicts, isScopedItem, collectScopedItems, MAX_DATA_BYTES } = require('./offline-data-transfer.cjs');
 const { readSelection } = require('./offline-package-selection.cjs');
+const { findTransferFiles, groupTransfer } = require('./offline-usb-discovery.cjs');
 const MAX_FILE = MAX_DATA_BYTES * 2 + 1024 * 1024;
+
+function validDistinctEd25519Pair(packagePublicKey, grantPublicKey) {
+  try {
+    if (!packagePublicKey || !grantPublicKey) return false;
+    const pkg = crypto.createPublicKey(packagePublicKey);
+    const grt = crypto.createPublicKey(grantPublicKey);
+    if (pkg.type !== 'public' || grt.type !== 'public') return false;
+    if (pkg.asymmetricKeyType !== 'ed25519' || grt.asymmetricKeyType !== 'ed25519') return false;
+    const pkgDer = pkg.export({ type: 'spki', format: 'der' });
+    const grtDer = grt.export({ type: 'spki', format: 'der' });
+    return !pkgDer.equals(grtDer);
+  } catch {
+    return false;
+  }
+}
 
 // One stable name per account, school and position, so a record that was put aside is
 // found again by its owner and by nobody else. It names, it does not authorize.
@@ -18,8 +34,8 @@ function cabinetPath(cabinetId) {
   const folder = match[1] === 'school' ? 'school' : match[1] === 'office' ? 'maorif' : 'raesat';
   return `cabinets/${folder}/${match[2]}.html`;
 }
-function createOfflinePairingController({ dialog, safeStorage, storeRoot, packageStoreRoot = storeRoot, packagePublicKey, grantPublicKey }) {
-  const configured = Boolean(packagePublicKey && grantPublicKey && safeStorage?.isEncryptionAvailable?.());
+function createOfflinePairingController({ dialog, safeStorage, storeRoot, packageStoreRoot = storeRoot, packagePublicKey, grantPublicKey, discoverRoots = null }) {
+  const configured = Boolean(validDistinctEd25519Pair(packagePublicKey, grantPublicKey) && safeStorage?.isEncryptionAvailable?.());
   let dataWriteQueue = Promise.resolve();
   let importQueue = Promise.resolve();
   const secureFile = name => path.join(storeRoot, name);
@@ -94,7 +110,7 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       if (typeof candidate !== 'string' || !scopedKey(key, candidate, access.grant)) throw new Error('Offline data key is not authorized');
       if (remove) values.delete(key); else values.set(key, value);
       const nextItems = collectScopedItems(values, { userId: access.grant.userId, organizationId: access.grant.organizationId,
-        cabinetId: access.grant.cabinetId, deviceId: access.grant.deviceId, grantId: access.grant.grantId });
+        cabinetId: access.grant.cabinetId, deviceId: access.grant.deviceId, grantId: access.grant.grantId }, { keepRedundantV2: true });
       await saveSecure('offline-user-data.v1.enc', { ...data, items: nextItems });
       return true;
     });
@@ -123,15 +139,57 @@ function createOfflinePairingController({ dialog, safeStorage, storeRoot, packag
       return { status: 'request_saved', confirmationCode: fresh.request.confirmationCode, expiresAt: fresh.request.expiresAt };
     } catch { return { status: 'failed' }; }
   }
+  async function readBoundedPath(filePath, maxBytes) {
+    const stat = await fs.lstat(filePath);
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size < 1 || stat.size > maxBytes) throw new Error('Invalid transfer file size');
+    const bytes = await fs.readFile(filePath);
+    if (bytes.length !== stat.size || bytes.length > maxBytes) throw new Error('Transfer file changed');
+    return bytes;
+  }
+  async function offerUsbGrant(win, expectedRequestId) {
+    if (typeof discoverRoots !== 'function') return null;
+    try {
+      const roots = await discoverRoots();
+      if (!Array.isArray(roots) || !roots.length) return null;
+      const found = await findTransferFiles({ roots });
+      const groups = groupTransfer(found).filter(group => group.completeData);
+      const wanted = String(expectedRequestId || '').toLowerCase();
+      const candidate = groups.find(group => group.id === wanted) || groups[0] || null;
+      if (!candidate) return null;
+      const ask = await dialog.showMessageBox(win, {
+        type: 'question',
+        title: 'SmartMaktab — USB ёфт шуд',
+        message: `Дар диски беруна grant ва маълумоти рамзгузоришуда ёфт шуд: ${candidate.grant.name}`,
+        detail: `Grant: ${candidate.grant.path}\nМаълумот: ${candidate.data.path}\nБе тасдиқи шумо ҳеҷ чиз ворид намешавад.`,
+        buttons: ['Интихоби дастӣ', 'Ворид кардан аз USB', 'Бекор кардан'],
+        defaultId: 0,
+        cancelId: 2,
+      });
+      if (ask.response === 2) return { cancelled: true };
+      if (ask.response === 1) return { grantPath: candidate.grant.path, dataPath: candidate.data.path };
+    } catch {}
+    return null;
+  }
   async function performImportGrant(win) {
     if (!configured) return { status: 'not_configured' };
     try {
       const id = await identity();
       if (!id) return { status: 'pair_request_required' };
-      const grantBytes = await readUserFile(win, 'Имзои иҷозати офлайн', ['json','grant'], 32 * 1024);
-      if (!grantBytes) return { status: 'cancelled' };
-      const dataBytes = await readUserFile(win, 'Маълумоти рамзгузоришудаи SmartMaktab', ['json','smdat'], MAX_FILE);
-      if (!dataBytes) return { status: 'cancelled' };
+      let grantBytes = null;
+      let dataBytes = null;
+      const usbOffer = await offerUsbGrant(win, id.request?.requestId);
+      if (usbOffer?.cancelled) return { status: 'cancelled' };
+      if (usbOffer?.grantPath && usbOffer?.dataPath) {
+        [grantBytes, dataBytes] = await Promise.all([
+          readBoundedPath(usbOffer.grantPath, 32 * 1024),
+          readBoundedPath(usbOffer.dataPath, MAX_FILE),
+        ]);
+      } else {
+        grantBytes = await readUserFile(win, 'Имзои иҷозати офлайн', ['json','grant'], 32 * 1024);
+        if (!grantBytes) return { status: 'cancelled' };
+        dataBytes = await readUserFile(win, 'Маълумоти рамзгузоришудаи SmartMaktab', ['json','smdat'], MAX_FILE);
+        if (!dataBytes) return { status: 'cancelled' };
+      }
       const envelope = parseJson(grantBytes), dataEnvelope = parseJson(dataBytes);
       const now = Date.now();
       // The server only issues a grant while the one-use PC request is still valid.

@@ -583,8 +583,11 @@
     return null;
   }
 
+  let openedFromCacheUrl = '';
+
   async function loadPdfFast() {
     setLoadProgress(0);
+    openedFromCacheUrl = '';
     // v99: гонка ВСЕХ зеркал (jsdelivr×3 + raw) с мгновенным старом —
     // победил тот, кто первым отдал первый кусок файла.
     const buf = await fetchBookAnyCandidate();
@@ -617,6 +620,9 @@
       const qPage = parseInt(qs.get('page'), 10); // v159: «Ба саҳифа» аз ёддоштҳо ва бозгашт аз Алия
       page = qPage > 0 ? Math.min(qPage, pages) : (pr ? Math.min(pr.page, pages) : 1);
       await renderPage(page);
+      if (openedFromCacheUrl && typeof window.revalidateCachedBook === 'function' && navigator.onLine !== false) {
+        void window.revalidateCachedBook(openedFromCacheUrl).catch(function () {});
+      }
     } catch(e) {
       console.error('[Reader] Error:', e);
       $('currentSlot').innerHTML = '<div class="error">Хатогӣ ҳангоми кушодани PDF<br>' + String(e.message || e) + '</div>';
@@ -624,6 +630,24 @@
       $('loading').classList.remove('on');
     }
   }
+
+  window.addEventListener('kitob:book-cache-updated', async (ev) => {
+    try {
+      const updatedUrl = ev && ev.detail && ev.detail.url;
+      if (!updatedUrl || !url || updatedUrl !== canonicalBookUrl(url) || window.__kkTextMode !== 'pdf' || !pdf) return;
+      const fresh = await getCachedBookResponse(updatedUrl);
+      if (!fresh) return;
+      const nextDoc = await openPdfDocumentWithTimeout(await fresh.clone().arrayBuffer());
+      if (!nextDoc || window.__kkTextMode !== 'pdf') return;
+      const prevPdf = pdf;
+      pdf = nextDoc;
+      pages = pdf.numPages;
+      window.__kkReaderDoc = { doc: pdf, url: canonicalBookUrl(url) };
+      page = Math.min(Math.max(1, page), pages);
+      await renderPage(page);
+      try { if (prevPdf && typeof prevPdf.destroy === 'function') prevPdf.destroy(); } catch (e) {}
+    } catch (e) {}
+  });
 
   function getProgress() {
     try { return JSON.parse(localStorage.getItem('kk_reader_progress') || '{}')[url] } catch(e) { return null }
@@ -1314,20 +1338,37 @@
     // то он вақт pdf.js буферро ба worker гузаронида буд (буфер холӣ) ва китоб дар кэш сабт намешуд,
     // бинобар ин Алия китобро аз нав зеркашӣ мекард.
     try {
-      if (!('caches' in window) || !buf || !buf.byteLength) return Promise.resolve();
+      if (!('caches' in window) || !buf || buf.byteLength < 14) return Promise.resolve();
+      const bytes = new Uint8Array(buf);
+      const head = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(1024, bytes.byteLength)));
+      const tail = new TextDecoder('latin1').decode(bytes.subarray(Math.max(0, bytes.byteLength - 2048)));
+      if (!/^(?:.|\n|\r){0,1020}%PDF-/.test(head) || tail.indexOf('%%EOF') < 0) return Promise.resolve();
       const key = canonicalBookUrl(cu), copy = buf.slice(0), size = copy.byteLength;
       const smCopy = buf.slice(0);
-      saveCachedMeta(key, size);
-      return Promise.all([
-        caches.open(KITOB_PDF_CACHE).then(cache => cache.put(key, new Response(copy, {
-          status: 200,
-          headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) }
-        }))),
-        caches.open('smartmaktab-books-v1').then(sm => sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, {
-          status: 200,
-          headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size) }
-        })))
-      ]).catch(() => {});
+      const pdfCacheName = window.KITOB_PDF_CACHE || 'kitobkhona-pdf-cache-v1';
+      const smCacheName = window.SM_BOOKS_CACHE || 'smartmaktab-books-v1';
+      const stageKey = 'https://staging-books.smartmaktab.local/__stage__/' + encodeURIComponent(String(key || '')) + '/stage.bin';
+      const headers = { 'Content-Type': 'application/pdf', 'Content-Length': String(size), 'X-Kitob-Canonical': encodeURIComponent(key), 'X-Kitob-Cached-At': String(Date.now()) };
+      return (async () => {
+        const cache = await caches.open(pdfCacheName);
+        try {
+          await cache.put(stageKey, new Response(copy.slice(0), { status: 200, headers }));
+          const stagedHit = await cache.match(stageKey);
+          const stagedBuf = stagedHit ? await stagedHit.arrayBuffer() : null;
+          if (!stagedBuf || stagedBuf.byteLength !== size) throw new Error('Stage failed');
+          await cache.put(key, new Response(copy, { status: 200, headers }));
+          saveCachedMeta(key, size);
+        } finally {
+          await cache.delete(stageKey).catch(() => {});
+        }
+        try {
+          const sm = await caches.open(smCacheName);
+          await sm.put('https://offline-books.smartmaktab.local/' + encodeURIComponent(key) + '.pdf', new Response(smCopy, {
+            status: 200,
+            headers: { 'Content-Type': 'application/pdf', 'Content-Length': String(size) }
+          }));
+        } catch (mirrorErr) {}
+      })().catch(() => {});
     } catch (e) { return Promise.resolve(); }
   }
 
@@ -1337,7 +1378,11 @@
     for (const cu of cands) {
       try {
         const hit = await getCachedBookResponse(cu);
-        if (hit) { setLoadProgress(100); return await hit.clone().arrayBuffer(); }
+        if (hit) {
+          openedFromCacheUrl = cu;
+          setLoadProgress(100);
+          return await hit.clone().arrayBuffer();
+        }
       } catch (e) {}
     }
     if (cands.length === 1) return fetchBookArrayBuffer(cands[0]);
@@ -1359,14 +1404,13 @@
       const finish = (buf, i) => {
         if (done) return; done = true; cleanup(); abortOthers(i);
         try { saveCachedMeta(cands[i], buf.byteLength); } catch (e) {}
-        storeBookCache(cands[i], buf);
-        resolve(buf);
+        Promise.resolve(storeBookCache(cands[i], buf)).finally(() => resolve(buf));
       };
       const giveUp = (e) => { if (done) return; done = true; cleanup(); abortOthers(-1); reject(e || new Error('Файл ёфт нашуд')); };
       // победитель оборвался на середине — повтор того же источника (без гонки)
       const recover = (s) => {
         fetchBookArrayBuffer(s.cu).then(
-          b => { if (!done) { done = true; cleanup(); abortOthers(-1); storeBookCache(s.cu, b); resolve(b); } },
+          b => { if (!done) { done = true; cleanup(); abortOthers(-1); Promise.resolve(storeBookCache(s.cu, b)).finally(() => resolve(b)); } },
           () => giveUp()
         );
       };

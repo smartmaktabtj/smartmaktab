@@ -82,7 +82,7 @@ jobs:
           run_bt test:document-library:browser
           run_bt test:aliya-admin:browser
           run_bt test:kitobkhona-portal:browser
-          run_bt test:legacy-snapshot:browser
+          run_bt test:two-accounts:browser
           run_bt test:scoped-store:browser
           run_bt test:offline-truth:browser
           run_bt test:local-docs-restart:browser
@@ -165,12 +165,15 @@ jobs:
             native/android/app/src/main/java/tj/smartmaktab/app/WindowsRelease.java \
             native/android/app/src/main/java/tj/smartmaktab/app/OfflineWebRelease.java \
             native/android/app/src/main/java/tj/smartmaktab/app/KeyRules.java \
+            native/android/app/src/main/java/tj/smartmaktab/app/WebAssetRouting.java \
             native/android/app/src/main/java/tj/smartmaktab/app/PcPhoneTransfer.java \
             tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java \
             tests/java/tj/smartmaktab/app/KeyRulesTest.java \
+            tests/java/tj/smartmaktab/app/WebAssetRoutingTest.java \
             tests/java/tj/smartmaktab/app/PcPhoneTransferTest.java >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.KeyRulesTest >> "$LOG" 2>&1 || annotate
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.WebAssetRoutingTest >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.PcPhoneTransferTest \
             /tmp/sm-transfer/first.smphone.json "$(cat /tmp/sm-transfer/first.code)" \
             /tmp/sm-transfer/second.smphone.json "$(cat /tmp/sm-transfer/second.code)" \
