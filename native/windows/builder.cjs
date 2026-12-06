@@ -20,7 +20,7 @@ module.exports = {
   forceCodeSigning: true,
   extraMetadata: { version, smCommit: (env.GITHUB_SHA || '').trim() },
   directories: { output: 'release' },
-  files: ['main.cjs', 'preload.cjs', 'icon.png', 'release-download.cjs', 'offline-import.cjs', 'offline-preview.cjs', 'offline-protocol.cjs', 'offline-package-selection.cjs', 'offline-package-resources.cjs', 'offline-trust.cjs', 'offline-package-store.cjs', 'offline-package-inspect.cjs', 'offline-package-signature.cjs', 'offline-authorization.cjs', 'offline-data-transfer.cjs', 'offline-pairing.cjs', 'offline-preload.cjs', 'offline-usb-discovery.cjs', 'offline-usb-watch.cjs'],
+  files: ['main.cjs', 'preload.cjs', 'icon.png', 'release-download.cjs', 'offline-import.cjs', 'offline-preview.cjs', 'offline-protocol.cjs', 'offline-package-selection.cjs', 'offline-package-resources.cjs', 'offline-trust.cjs', 'offline-package-store.cjs', 'offline-package-inspect.cjs', 'offline-package-signature.cjs', 'offline-authorization.cjs', 'offline-data-transfer.cjs', 'offline-pairing.cjs', 'offline-preload.cjs', 'offline-usb-discovery.cjs', 'offline-usb-watch.cjs', 'direct-doc-sync-server.cjs'],
   win: { target: ['nsis'], icon: 'icon.png', artifactName: 'SmartMaktab-${version}-Windows-${arch}.${ext}', ...signature },
   nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true },
 };

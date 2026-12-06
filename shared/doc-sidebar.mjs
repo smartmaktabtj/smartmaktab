@@ -10,7 +10,8 @@ import {
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
 import { createLocalDocs } from './local-docs.mjs';
 import { createLocalDocsSync } from './local-docs-sync.mjs';
-import { createPhoneTransfer, createPhoneAnswerLoader, exportableDocuments } from './pc-to-phone.mjs';
+import { createPhoneTransfer, createPhoneAnswerLoader, exportableDocuments, makeAccessCode } from './pc-to-phone.mjs';
+import { decryptDirectDocSnapshot, encryptDirectDocSnapshot, mergeDirectDocSnapshot } from './direct-doc-sync.mjs';
 import { canReceivePhoneTransfer, mountPhoneTransferScreen } from './phone-transfer-ui.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
@@ -311,6 +312,21 @@ function getTexts(lang = 'tg') {
       localSyncOffline: 'Нет связи. Документы сохранены и будут отправлены при подключении.',
       localPhoneSend: 'Передать на телефон',
       localPhoneHint: 'Файл для телефона. С телефона документ уйдёт в систему.',
+      directSyncButton: 'Синхронизация по USB-тетерингу',
+      directSyncStart: 'Запустить на ПК',
+      directSyncJoin: 'Подключиться с телефона',
+      directSyncHostPrompt: 'Введите IPv4-адрес и порт, показанные на ПК (например, 192.168.42.10:53124). USB-модем должен быть включён.',
+      directSyncCodePrompt: 'Введите одноразовый код, показанный на ПК.',
+      directSyncPreparing: 'Подготовка защищённой синхронизации…',
+      directSyncCodeHint: 'На телефоне введите адрес и порт ниже, затем этот код. Код нужен для расшифровки и не передаётся по сети. Синхронизируются только документы и папки; конфликтующие версии сохраняются отдельно, удаления не переносятся.',
+      directSyncIncoming: 'Телефон просит синхронизировать локальные документы и папки. Данные передаются зашифрованно. При расхождениях обе версии сохраняются отдельно; удаления между устройствами не передаются. Подтвердите, если это ваш телефон.',
+      directSyncDone: 'Синхронизация завершена. Добавлено: ',
+      directSyncConflicts: ' · сохранено конфликтных копий: ',
+      directSyncFailed: 'Синхронизация не завершена: ',
+      directSyncStopped: 'Ожидание синхронизации остановлено.',
+      directSyncNoInterface: 'Не найден локальный IPv4-адрес. Включите USB-модем и подключите телефон к кабелю.',
+      directSyncNotSupported: 'Прямая синхронизация доступна только в приложении SmartMaktab для Windows и Android.',
+      directSyncMtpNote: 'Для обновления программы MTP-файлы выберите вручную. Синхронизация документов работает отдельно через USB-модем.',
       localPhoneEmpty: 'Передавать пока нечего: все документы уже в системе.',
       localPhoneReady: 'Файл сохранён. Передайте его на телефон — оттуда документ уйдёт в систему.',
       localPhoneFailed: 'Не удалось создать файл: ',
@@ -407,6 +423,21 @@ function getTexts(lang = 'tg') {
     localSyncOffline: 'Алоқа нест. Ҳуҷҷатҳо захира шудаанд ва ҳангоми пайваст шудан фиристода мешаванд.',
     localPhoneSend: 'Ба телефон додан',
     localPhoneHint: 'Файл барои телефон. Аз телефон ҳуҷҷат ба система меравад.',
+    directSyncButton: 'Ҳамоҳангсозӣ тавассути USB-модем',
+    directSyncStart: 'Дар компютер оғоз кардан',
+    directSyncJoin: 'Аз телефон пайваст шудан',
+    directSyncHostPrompt: 'Суроғаи IPv4 ва портро аз компютер нависед (масалан, 192.168.42.10:53124). USB-модем бояд фаъол бошад.',
+    directSyncCodePrompt: 'Рамзи яккаратаи дар компютер нишон додашударо нависед.',
+    directSyncPreparing: 'Ҳамоҳангсозии рамзгузоришуда омода мешавад…',
+    directSyncCodeHint: 'Дар телефон аввал суроға ва портро ворид кунед, баъд ин рамзро. Рамз барои кушодани маълумот аст ва аз шабака фиристода намешавад. Танҳо ҳуҷҷатҳо ва папкаҳо мегузаранд; нусхаҳои баҳсӣ ҷудо нигоҳ дошта мешаванд ва несткунӣ интиқол намешавад.',
+    directSyncIncoming: 'Телефон ҳамоҳангсозии ҳуҷҷатҳоро дархост мекунад. Маълумот рамзгузорӣ шудааст; агар ин телефони шумо бошад, тасдиқ кунед.',
+    directSyncDone: 'Ҳамоҳангсозӣ анҷом ёфт. Илова шуд: ',
+    directSyncConflicts: ' · нусхаҳои баҳсӣ нигоҳ дошта шуд: ',
+    directSyncFailed: 'Ҳамоҳангсозӣ анҷом нашуд: ',
+    directSyncStopped: 'Интизории ҳамоҳангсозӣ қатъ шуд.',
+    directSyncNoInterface: 'Суроғаи маҳаллии IPv4 ёфт нашуд. USB-модемро фаъол карда, телефонро бо кабел пайваст кунед.',
+    directSyncNotSupported: 'Ҳамоҳангсозии мустақим танҳо дар барномаҳои SmartMaktab барои Windows ва Android дастрас аст.',
+    directSyncMtpNote: 'Барои навсозии барнома файлҳои MTP-ро дастӣ интихоб кунед. Ҳамоҳангсозии ҳуҷҷатҳо алоҳида тавассути USB-модем кор мекунад.',
     localPhoneEmpty: 'Ҳоло доданӣ нест: ҳамаи ҳуҷҷатҳо дар система ҳастанд.',
     localPhoneReady: 'Файл захира шуд. Онро ба телефон диҳед — аз он ҷо ҳуҷҷат ба система меравад.',
     localPhoneFailed: 'Файл сохта нашуд: ',
@@ -468,6 +499,9 @@ export function setupDocumentSidebar({
   let localDocs = null;
   let localError = '';
   let activeLocalFolder = '';
+  let directSyncSession = null;
+  let directSyncUnsubscribe = null;
+  let directSyncDialogResolve = null;
   function localScope() {
     if (viewerContext?.personal === true && /^[0-9a-f-]{36}$/i.test(viewerContext.userId || '') &&
         /^[0-9a-f-]{36}$/i.test(viewerContext.organizationId || '') && viewerContext.cabinetId === cabinetId) {
@@ -479,6 +513,14 @@ export function setupDocumentSidebar({
     const organizationId = resolveCloudOrgId() || profile?.organizationId || '';
     if (!/^[0-9a-f-]{36}$/i.test(userId) || !/^[0-9a-f-]{36}$/i.test(organizationId) || !cabinetId) return null;
     return { userId, organizationId, cabinetId };
+  }
+  function directSyncDesktopBridge() {
+    return globalThis.SmartMaktabWindows?.startDirectDocSync ? globalThis.SmartMaktabWindows
+      : globalThis.SmartMaktabOffline?.startDirectDocSync ? globalThis.SmartMaktabOffline : null;
+  }
+  function directSyncPhoneBridge() {
+    return typeof globalThis.SmartMaktabPhoneTransfer?.exchangeDirectDocSync === 'function'
+      ? globalThis.SmartMaktabPhoneTransfer : null;
   }
   function getLocalDocs() {
     if (localDocs) return localDocs;
@@ -1604,8 +1646,199 @@ export function setupDocumentSidebar({
     return { ok: true, status: 'file_ready', documents: built.documents, digest: built.digest, fileName: built.fileName, transferId: built.transferId };
   }
 
-  // The one-time code that opens the file on the phone. Big, monospaced and grouped, because it
-  // is read off this screen and typed on another device.
+  function privateEndpoint(value) {
+    const match = /^(10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}):(\d{4,5})$/.exec(String(value || '').trim());
+    if (!match) return null;
+    const octets = match[1].split('.');
+    if (octets.some(part => !/^(?:0|[1-9]\d{0,2})$/.test(part))) return null;
+    const ip = octets.map(Number);
+    if (ip.some(part => part > 255)) return null;
+    const port = Number(match[2]);
+    if (port < 1024 || port > 65535) return null;
+    return { host: match[1], port };
+  }
+
+  async function handleDirectSyncRequest(payload) {
+    const session = directSyncSession;
+    const desktop = directSyncDesktopBridge();
+    const docs = getLocalDocs();
+    const t = getTexts(getLang());
+    if (!session || !desktop || !docs || !payload?.requestId || !payload?.envelope) return;
+    const accepted = await smConfirm({ title: t.directSyncButton, message: t.directSyncIncoming, confirmLabel: t.directSyncStart, cancelLabel: t.cancel });
+    if (!accepted) {
+      await desktop.replyDirectDocSync(payload.requestId, { ok: false, reason: 'refused' });
+      directSyncSession = null;
+      closeDirectSyncDialog(false);
+      localSyncNote = t.directSyncStopped;
+      render();
+      return;
+    }
+    try {
+      const opened = await decryptDirectDocSnapshot(payload.envelope, docs.scope, session.code);
+      if (!opened.ok) throw new Error(opened.reason);
+      const current = docs.read();
+      if (!current.ok) throw new Error(current.reason || 'local_store_unreadable');
+      const before = JSON.stringify(current.store);
+      const merged = mergeDirectDocSnapshot(current.store, opened.envelope.snapshot, { scope: docs.scope, peerLabel: 'телефон' });
+      if (!merged.ok) throw new Error(merged.reason);
+      const sealed = await encryptDirectDocSnapshot(merged.store, docs.scope, 'windows-device', { code: session.code });
+      if (!sealed.ok) throw new Error(sealed.reason);
+      const latest = docs.read();
+      if (!latest.ok || JSON.stringify(latest.store) !== before) throw new Error('local_changed_during_sync_retry');
+      const saved = docs.replaceStore(merged.store);
+      if (!saved.ok) throw new Error(saved.reason);
+      const replied = await desktop.replyDirectDocSync(payload.requestId, sealed.envelope);
+      if (!replied?.ok) throw new Error(replied?.reason || 'reply_failed');
+      localSyncNote = `${t.directSyncDone}${merged.summary.imported}${merged.summary.conflicts ? `${t.directSyncConflicts}${merged.summary.conflicts}` : ''}`;
+      refreshLocalQueue();
+      render();
+    } catch (error) {
+      await desktop.replyDirectDocSync(payload.requestId, { ok: false, reason: 'sync_refused' }).catch?.(() => {});
+      localSyncNote = `${t.directSyncFailed}${error?.message || 'error'}`;
+      render();
+    } finally {
+      directSyncSession = null;
+      closeDirectSyncDialog(false);
+    }
+  }
+
+  async function startDesktopDirectSync() {
+    const bridge = directSyncDesktopBridge();
+    const docs = getLocalDocs();
+    const t = getTexts(getLang());
+    if (!bridge || !docs) return { ok: false, reason: 'unavailable' };
+    const interfaces = await bridge.directDocSyncInterfaces().catch(() => []);
+    if (!interfaces.length) {
+      localSyncNote = t.directSyncNoInterface;
+      render();
+      return { ok: false, reason: 'no_interface' };
+    }
+    const choices = interfaces.map(item => `${item.name}: ${item.address}`).join('\n');
+    const host = await smPrompt({ title: t.directSyncButton, message: `${choices}\n\n${t.directSyncHostPrompt}`, label: 'IPv4', defaultValue: interfaces[0].address, placeholder: '192.168.42.10', maxLength: 15, required: true, requiredError: t.directSyncNoInterface, confirmLabel: t.save, cancelLabel: t.cancel });
+    if (!host) return { ok: false, reason: 'cancelled' };
+    if (!interfaces.some(item => item.address === host.trim())) {
+      localSyncNote = t.directSyncNoInterface;
+      render();
+      return { ok: false, reason: 'interface_not_selected' };
+    }
+    const started = await bridge.startDirectDocSync(host.trim());
+    if (started?.status !== 'listening') {
+      localSyncNote = `${t.directSyncFailed}${started?.reason || started?.status || 'listen_failed'}`;
+      render();
+      return { ok: false, reason: started?.reason || started?.status };
+    }
+    const code = makeAccessCode();
+    directSyncSession = { code, host: started.host, port: started.port };
+    if (!directSyncUnsubscribe && typeof bridge.onDirectDocSyncRequest === 'function') {
+      directSyncUnsubscribe = bridge.onDirectDocSyncRequest(payload => { void handleDirectSyncRequest(payload); });
+    }
+    localSyncNote = `${t.directSyncPreparing} ${started.host}:${started.port}`;
+    render();
+    await showDirectSyncCode(`${started.host}:${started.port}`, code, t);
+    return { ok: true, status: 'listening', host: started.host, port: started.port };
+  }
+
+  async function joinDesktopDirectSync() {
+    const bridge = directSyncPhoneBridge();
+    const docs = getLocalDocs();
+    const t = getTexts(getLang());
+    if (!bridge || !docs) return { ok: false, reason: 'unavailable' };
+    const endpointText = await smPrompt({ title: t.directSyncButton, message: t.directSyncHostPrompt, label: 'IPv4:port', placeholder: '192.168.42.10:53124', maxLength: 32, required: true, requiredError: t.directSyncFailed, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
+    const endpoint = privateEndpoint(endpointText);
+    if (!endpoint) {
+      if (endpointText) { localSyncNote = t.directSyncFailed + 'invalid_address'; render(); }
+      return { ok: false, reason: 'invalid_address' };
+    }
+    const codeInput = await smPrompt({ title: t.directSyncButton, message: t.directSyncCodePrompt, label: 'XXX-XXX-XXX', placeholder: 'ABC-234-DEF', maxLength: 13, required: true, requiredError: t.directSyncFailed, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
+    if (!codeInput) return { ok: false, reason: 'cancelled' };
+    const current = docs.read();
+    if (!current.ok) {
+      localSyncNote = `${t.directSyncFailed}${current.reason}`;
+      render();
+      return { ok: false, reason: current.reason };
+    }
+    const before = JSON.stringify(current.store);
+    try {
+      const outgoing = await encryptDirectDocSnapshot(current.store, docs.scope, globalThis.crypto?.randomUUID?.() || `android-${Date.now()}`, { code: codeInput });
+      if (!outgoing.ok) throw new Error(outgoing.reason);
+      localSyncNote = t.directSyncPreparing;
+      render();
+      const raw = await bridge.exchangeDirectDocSync(endpoint.host, endpoint.port, JSON.stringify(outgoing.envelope));
+      const answer = JSON.parse(raw || '{}');
+      if (!answer || answer.ok === false) throw new Error(answer?.reason || 'connection_failed');
+      const opened = await decryptDirectDocSnapshot(answer, docs.scope, codeInput);
+      if (!opened.ok) throw new Error(opened.reason);
+      const latest = docs.read();
+      if (!latest.ok || JSON.stringify(latest.store) !== before) throw new Error('local_changed_during_sync_retry');
+      const saved = docs.replaceStore(opened.envelope.snapshot);
+      if (!saved.ok) throw new Error(saved.reason);
+      const imported = Math.max(0, opened.envelope.snapshot.documents.length - current.store.documents.length);
+      const priorConflictIds = new Set(current.store.documents.filter(doc => doc.directSyncConflict).map(doc => doc.id));
+      const conflicts = opened.envelope.snapshot.documents.filter(doc => doc.directSyncConflict && !priorConflictIds.has(doc.id)).length;
+      localSyncNote = `${t.directSyncDone}${imported}${conflicts ? `${t.directSyncConflicts}${conflicts}` : ''}`;
+      refreshLocalQueue();
+      render();
+      return { ok: true, status: 'synced', imported, conflicts };
+    } catch (error) {
+      localSyncNote = `${t.directSyncFailed}${error?.message || 'error'}`;
+      render();
+      return { ok: false, reason: error?.message || 'error' };
+    }
+  }
+
+  function closeDirectSyncDialog(stop = false) {
+    const overlay = document.getElementById('smDirectSyncDialog');
+    if (overlay) {
+      overlay.querySelectorAll('.sm-phone-code-value').forEach(node => { node.textContent = ''; });
+      overlay.remove();
+    }
+    if (stop) void directSyncDesktopBridge()?.stopDirectDocSync?.();
+    if (directSyncDialogResolve) {
+      const resolve = directSyncDialogResolve;
+      directSyncDialogResolve = null;
+      resolve(false);
+    }
+  }
+
+  function showDirectSyncCode(endpoint, code, t) {
+    return new Promise(resolve => {
+      directSyncDialogResolve = resolve;
+      const overlay = document.createElement('div');
+      overlay.className = 'sm-phone-code-overlay';
+      overlay.id = 'smDirectSyncDialog';
+      const card = document.createElement('div');
+      card.className = 'sm-phone-code-card';
+      const title = document.createElement('h4');
+      title.textContent = t.directSyncButton;
+      const instructions = document.createElement('p');
+      instructions.textContent = t.directSyncCodeHint;
+      const endpointValue = document.createElement('div');
+      endpointValue.className = 'sm-phone-code-value';
+      endpointValue.textContent = endpoint;
+      const codeValue = document.createElement('div');
+      codeValue.className = 'sm-phone-code-value';
+      codeValue.textContent = code;
+      const warning = document.createElement('p');
+      warning.className = 'sm-phone-code-warn';
+      warning.textContent = t.directSyncMtpNote;
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'sm-doc-local-new';
+      close.textContent = t.localPhoneCodeDone;
+      close.addEventListener('click', () => {
+        directSyncSession = null;
+        closeDirectSyncDialog(true);
+        localSyncNote = t.directSyncStopped;
+        render();
+      });
+      card.append(title, instructions, endpointValue, codeValue, warning, close);
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+    });
+  }
+
+  // The one-time code that opens the phone transfer file. Big and monospaced, because it is
+  // read off this screen and typed on another device.
   function showPhoneCode(code, t) {
     return new Promise(resolve => {
       const overlay = document.createElement('div');
@@ -1947,6 +2180,19 @@ export function setupDocumentSidebar({
     send.disabled = waiting === 0 || !getLocalSync();
     send.addEventListener('click', () => { void sendLocalDocuments(); });
     syncBar.appendChild(send);
+    if (directSyncDesktopBridge() || directSyncPhoneBridge()) {
+      const direct = document.createElement('button');
+      direct.type = 'button';
+      direct.className = 'sm-doc-local-new ghost';
+      direct.id = 'smDirectDocSync';
+      direct.title = t.directSyncMtpNote;
+      direct.textContent = t.directSyncButton;
+      direct.addEventListener('click', () => {
+        if (directSyncDesktopBridge()) void startDesktopDirectSync();
+        else void joinDesktopDirectSync();
+      });
+      syncBar.appendChild(direct);
+    }
     // PC → phone: offered only when there is something a phone could carry, and it says what it
     // does — the PC writes a file, the phone is what sends it on.
     const localState = docs.read();

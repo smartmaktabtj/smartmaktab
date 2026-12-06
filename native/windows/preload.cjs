@@ -18,6 +18,16 @@ contextBridge.exposeInMainWorld('SmartMaktabWindows', {
   openOfflineCabinet: () => ipcRenderer.invoke('sm:offline:openCabinet'),
   usbWatchStatus: () => ipcRenderer.invoke('sm:offline:usbWatchStatus'),
   setUsbWatchConsent: enabled => ipcRenderer.invoke('sm:offline:setUsbWatchConsent', Boolean(enabled)),
+  directDocSyncInterfaces: () => ipcRenderer.invoke('sm:direct-doc-sync:interfaces'),
+  startDirectDocSync: address => ipcRenderer.invoke('sm:direct-doc-sync:start', address),
+  replyDirectDocSync: (requestId, response) => ipcRenderer.invoke('sm:direct-doc-sync:reply', requestId, response),
+  stopDirectDocSync: () => ipcRenderer.invoke('sm:direct-doc-sync:stop'),
+  onDirectDocSyncRequest: callback => {
+    if (typeof callback !== 'function') return;
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('sm:direct-doc-sync:incoming', listener);
+    return () => ipcRenderer.removeListener('sm:direct-doc-sync:incoming', listener);
+  },
 });
 
 contextBridge.exposeInMainWorld('smartmaktabDesktop', {

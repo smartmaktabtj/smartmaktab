@@ -611,6 +611,18 @@ public final class MainActivity extends Activity {
    }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\",\"sent\":0}";}
   }
 
+  /**
+   * Sends one already-encrypted document snapshot over the USB-tether private network and waits
+   * for the PC's encrypted merged snapshot. Plaintext documents and the one-time code never
+   * enter this Java bridge or the socket.
+   */
+  @JavascriptInterface public String exchangeDirectDocSync(String host,int port,String encryptedEnvelope){
+   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\"}";
+   try{return UsbTetherDocSync.exchange(host,port,encryptedEnvelope);}
+   catch(IllegalArgumentException error){return "{\"ok\":false,\"reason\":\"invalid_endpoint_or_size\"}";}
+   catch(Exception error){return "{\"ok\":false,\"reason\":\"connection_failed\"}";}
+  }
+
   /** Saves the answer file for the computer, through the same save dialog as a document. */
   @JavascriptInterface public boolean saveAnswerFile(String text,String name){
    if(!allowed()||text==null||text.isEmpty()||text.length()>4L*1024L*1024L)return false;
