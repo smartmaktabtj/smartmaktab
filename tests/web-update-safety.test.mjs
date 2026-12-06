@@ -156,12 +156,13 @@ test('a damaged, interrupted or foreign-signed package never replaces the workin
   const runtime = await openVerifiedResources(current.bytes, current.signature, key.publicKey);
   assert.match(await readBody(await fetchThrough(requestHandler(runtime), '')), /working/);
 
-  // 5. Losing the pointer itself is survivable: the packages are still there and a person can
-  //    select the verified one again; nothing was deleted to make the update happen.
+  // 5. Losing the pointer does not make an older package look like a first install.
+  //    A person can recover by deliberately selecting the highest verified staged package.
   await unlink(join(root, 'selected.json'));
   assert.equal(await readSelection(root, key.publicKey), null);
-  await selectPackage(root, working.sha256, key.publicKey);
-  assert.equal((await readSelection(root, key.publicKey)).info.sha256, working.sha256, 'the same package can be selected again after a lost pointer');
+  await assert.rejects(selectPackage(root, working.sha256, key.publicKey), /Older version rejected during selection recovery/);
+  await selectPackage(root, stored.sha256, key.publicKey);
+  assert.equal((await readSelection(root, key.publicKey)).info.sha256, stored.sha256, 'recovery cannot downgrade the highest verified build');
 });
 
 test('the bytes a person gets come from the signed package, never from a file left on disk', async () => {
