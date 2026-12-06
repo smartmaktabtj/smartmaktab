@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('SmartMaktabWindows', {
   usbWatchStatus: () => ipcRenderer.invoke('sm:offline:usbWatchStatus'),
   setUsbWatchConsent: enabled => ipcRenderer.invoke('sm:offline:setUsbWatchConsent', Boolean(enabled)),
   directDocSyncInterfaces: () => ipcRenderer.invoke('sm:direct-doc-sync:interfaces'),
-  startDirectDocSync: address => ipcRenderer.invoke('sm:direct-doc-sync:start', address),
+  startDirectDocSync: (address, transferCode) => ipcRenderer.invoke('sm:direct-doc-sync:start', address, transferCode),
   replyDirectDocSync: (requestId, response) => ipcRenderer.invoke('sm:direct-doc-sync:reply', requestId, response),
   stopDirectDocSync: () => ipcRenderer.invoke('sm:direct-doc-sync:stop'),
   onDirectDocSyncRequest: callback => {

@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
  private WebView view;private FrameLayout contentRoot;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
  private File windowsFile;private boolean windowsBusy;
- private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;private boolean offlineBusy;
+ private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;private boolean offlineBusy,offlineRetainForSync;
  private TransferDialog activeDownloadBanner;
  private final ReleaseDownloadService.Listener downloadListener = this::onDownloadServiceSnapshot;
  private SmartMaktabDb smartDb;
@@ -623,6 +623,26 @@ public final class MainActivity extends Activity {
    catch(Exception error){return "{\"ok\":false,\"reason\":\"connection_failed\"}";}
   }
 
+  @JavascriptInterface public boolean hasOfflinePackageForSync(){
+   if(!allowed())return false;
+   return OfflineSyncPackageCache.hasReadyMarker(MainActivity.this);
+  }
+
+  @JavascriptInterface public String exchangeDirectSyncBundle(String host,int port,String encryptedEnvelope,String accessCode){
+   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\"}";
+   try{
+    OfflineSyncPackageCache.Pair pair=OfflineSyncPackageCache.read(MainActivity.this);
+    java.util.concurrent.atomic.AtomicLong lastUiUpdate=new java.util.concurrent.atomic.AtomicLong(0L);
+    return UsbTetherDocSync.exchangeBundle(host,port,encryptedEnvelope,accessCode,pair,(sent,total)->{
+     long now=android.os.SystemClock.elapsedRealtime(),previous=lastUiUpdate.get();
+     if(sent<total&&now-previous<250L||!lastUiUpdate.compareAndSet(previous,now))return;
+     int percent=total>0?(int)Math.min(100L,(sent*100L)/total):0;
+     runOnUiThread(()->publishDirectSyncProgressToWeb("running",percent,sent,total));
+    });
+   }catch(IllegalArgumentException error){return "{\"ok\":false,\"reason\":\"invalid_bundle\"}";}
+   catch(Exception error){return "{\"ok\":false,\"reason\":\"connection_failed\"}";}
+  }
+
   /** Saves the answer file for the computer, through the same save dialog as a document. */
   @JavascriptInterface public boolean saveAnswerFile(String text,String name){
    if(!allowed()||text==null||text.isEmpty()||text.length()>4L*1024L*1024L)return false;
@@ -661,7 +681,9 @@ public final class MainActivity extends Activity {
     case "downloadWindows":
      confirmWindows();reply.postMessage("ok");return;
     case "downloadOfflineWindows":
-     confirmOfflineDownload();reply.postMessage("ok");return;
+     confirmOfflineDownload(false);reply.postMessage("ok");return;
+    case "downloadOfflineWindowsForSync":
+     confirmOfflineDownload(true);reply.postMessage("ok");return;
     case "openFile":case "shareFile":
      Intent file=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(file,args.getString("action").equals("shareFile")?SHARE:OPEN);reply.postMessage("ok");return;
     case "begin":
@@ -831,6 +853,14 @@ public final class MainActivity extends Activity {
   }
  }
 
+ private void publishDirectSyncProgressToWeb(String state,int percent,long sent,long total){
+  if(isDestroyed()||isFinishing()||view==null||!trustedOrigin)return;
+  try{
+   JSONObject payload=new JSONObject().put("state",state).put("percent",Math.max(0,Math.min(100,percent))).put("sent",sent).put("total",total);
+   view.evaluateJavascript("window.dispatchEvent(new CustomEvent('sm:direct-sync-progress',{detail:"+payload.toString()+"}))",null);
+  }catch(Exception ignored){}
+ }
+
  private void publishDownloadProgressToWeb(String state,String kind,int percent,String detail){
   if(isDestroyed()||isFinishing()||view==null||!trustedOrigin)return;
   try{
@@ -885,6 +915,20 @@ public final class MainActivity extends Activity {
     offlineBusy=true;
     offlineRelease=ready.offlineRelease;
     offlineFiles=ready.offlineFiles;
+    if(offlineRetainForSync){
+     try{
+      OfflineSyncPackageCache.Pair cached=OfflineSyncPackageCache.store(this,offlineFiles,offlineRelease);
+      offlineRetainForSync=false;
+      publishDownloadProgressToWeb("prepared","offline",100,cached.archiveName);
+      clearOfflineDownload();
+      windowsToast("Бастаи имзошуда барои интиқоли QR омода аст. Ҳангоми ҳамоҳангсозии телефон → компютер он пешниҳод мешавад.");
+      return;
+     }catch(Exception cacheError){
+      offlineRetainForSync=false;
+      publishDownloadProgressToWeb("failed","offline",0,"cache_failed");
+      windowsToast("Нусхаи маҳаллӣ барои QR омода нашуд; файли ZIP/SIG-ро метавон тавассути ҷузвдони интихобшуда захира кард.");
+     }
+    }
     promptOfflineFolderOrFallback();
    }
    return;
@@ -893,6 +937,7 @@ public final class MainActivity extends Activity {
    ReleaseDownloadService.acknowledgeTerminalState(this);
    windowsBusy=false;
    offlineBusy=false;
+   offlineRetainForSync=false;
    publishDownloadProgressToWeb(snap.state==ReleaseDownloadService.STATE_CANCELLED?"cancelled":"failed",snap.kind,0,snap.message);
    if(snap.message!=null&&!snap.message.isEmpty())windowsToast(snap.message);
   }
@@ -930,17 +975,20 @@ public final class MainActivity extends Activity {
   windowsToast(ok?"Файли EXE захира шуд. Онро тавассути USB ба компютер гузаронед.":"EXE захира нашуд. Ҷузвдон ва ҷойи холиро санҷед.");
  }
 
- private void confirmOfflineDownload(){
+ private void confirmOfflineDownload(boolean forSync){
   if(offlineBusy||windowsBusy||ReleaseDownloadService.isBusy()){
    windowsToast("Боргирӣ аллакай дар ҷараён аст.");
    return;
   }
-  offlineBusy=true;
+  offlineBusy=true;offlineRetainForSync=forSync;
+  String message=forSync
+    ?"Пакети ZIP ва SIG боргирӣ шуда, дар хотираи хусусии барнома барои интиқоли QR нигоҳ дошта мешавад. Пас аз омодагӣ онро аз равзанаи ҳамоҳангсозӣ ба компютер фиристодан мумкин аст."
+    :"Телефон бастаи ZIP ва имзои SIG-ро дар замина бо нишон додани фоиз боргирӣ мекунад. Пас аз анҷом як ҷузвдонро интихоб кунед — ҳар ду файл якҷоя бе ивазкунии файлҳои мавҷуда захира мешаванд, то тавассути USB ба компютер гузаронед.";
   AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Бастаи навсозӣ барои Windows")
-   .setMessage("Телефон бастаи ZIP ва имзои SIG-ро дар замина бо нишон додани фоиз боргирӣ мекунад. Пас аз анҷом як ҷузвдонро интихоб кунед — ҳар ду файл якҷоя бе ивазкунии файлҳои мавҷуда захира мешаванд, то тавассути USB ба компютер гузаронед.")
+   .setMessage(message)
    .setPositiveButton("Боргирӣ",(d,w)->{offlineBusy=false;ReleaseDownloadService.startDownload(this,ReleaseDownloadService.KIND_OFFLINE);})
-   .setNegativeButton("Бекор кардан",(d,w)->offlineBusy=false).create();
-  prompt.setOnCancelListener(d->offlineBusy=false);prompt.show();
+   .setNegativeButton("Бекор кардан",(d,w)->{offlineBusy=false;offlineRetainForSync=false;}).create();
+  prompt.setOnCancelListener(d->{offlineBusy=false;offlineRetainForSync=false;});prompt.show();
  }
 
  private void promptOfflineFolderOrFallback(){

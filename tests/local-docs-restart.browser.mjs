@@ -40,6 +40,11 @@ async function start(profileDir, { seed = false } = {}) {
   return { context, page };
 }
 
+async function sendViaUnifiedSync(page) {
+  await page.locator('#smDirectDocSync').click();
+  await page.getByRole('button', { name: /Фиристодан|Отправить/ }).click();
+}
+
 async function nameIt(page, value) {
   await page.locator('.sm-dlg-input').last().waitFor();
   await page.locator('.sm-dlg-input').last().fill(value);
@@ -147,7 +152,7 @@ test('the document written before the restart is still not sent, and can be sent
     await first.page.locator('[data-we-close]').last().click({ force: true });
     await first.page.waitForTimeout(800);
     // The network is dead (every route is aborted at the top of `start`), so a press fails.
-    await first.page.locator('#smLocalSyncSend').click();
+    await sendViaUnifiedSync(first.page);
     await first.page.waitForTimeout(1500);
     assert.match(await first.page.locator('#smLocalSyncNote').innerText(), /фиристода нашуд|не удалось отправить/i);
 
@@ -158,9 +163,7 @@ test('the document written before the restart is still not sent, and can be sent
     // A new process over the same profile: the document is still waiting, and still not sent.
     second = await start(profileDir);
     assert.equal(await second.page.locator('[data-doc-id]').count(), 1, 'the document is still here');
-    const button = second.page.locator('#smLocalSyncSend');
-    assert.equal(await button.isDisabled(), false, 'the restarted application still knows it is not sent');
-    assert.match(await button.innerText(), /\(1\)/);
+    assert.match(await second.page.locator('#smLocalPending').innerText(), /1/, 'the restarted application still knows it is not sent');
     const note = await second.page.locator('#smLocalSyncNote').innerText();
     assert.match(note, /фиристода нашуд|не удалось отправить/i, 'the refusal from before the restart is not forgotten');
     const store = await second.page.evaluate(() => {

@@ -14,6 +14,7 @@ import { makeAccessCode } from './pc-to-phone.mjs';
 import { decryptDirectDocSnapshot, encryptDirectDocSnapshot, mergeDirectDocSnapshot } from './direct-doc-sync.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
+import qrcode from 'qrcode-generator';
 
 const RECENT_DOCS_KEY = 'smartmaktab.ui.recent_docs.v1';
 const SIDEBAR_TAB_KEY = 'smartmaktab.ui.doc_tab.v1';
@@ -181,6 +182,7 @@ const SIDEBAR_CSS = `
 .sm-doc-local-new.sync{background:#0b5d57}
 .sm-doc-local-new.sync:disabled{background:#e6ebe8;color:#7b8a83;border-color:#dbe3df;cursor:not-allowed}
 .sm-doc-local-sync-note{margin:0;font-size:11.5px;line-height:1.35;color:#5b6b64}
+.sm-doc-sync-progress{flex:1 0 100%;height:7px;accent-color:#0f766e;border-radius:999px}
 .sm-doc-local-sync-note[data-state="no-session"]{color:#8a5a1c}
 .sm-doc-local-sync-note[data-state="pending"]{color:#0f766e}
 .sm-phone-code-overlay{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;background:#04231dcc;padding:18px}
@@ -301,7 +303,6 @@ function getTexts(lang = 'tg') {
       localConflictNote: 'Обе версии сохранены на этом компьютере. Ничего не перезаписано.',
       localPending: 'не отправлено: ',
       localOnly: 'только на этом компьютере',
-      localSyncSend: 'Отправить в систему',
       localSyncSending: 'Отправляю…',
       localSyncDone: 'Всё отправлено. Копия есть в системе.',
       localSyncPending: 'осталось отправить: ',
@@ -309,14 +310,28 @@ function getTexts(lang = 'tg') {
       localSyncFailed: 'не удалось отправить: ',
       localSyncSignIn: 'Отправка станет доступна после входа в аккаунт. Документы остаются на компьютере.',
       localSyncOffline: 'Нет связи. Документы сохранены и будут отправлены при подключении.',
-      directSyncButton: 'Синхронизация по USB-тетерингу',
-      directSyncPcButton: 'Синхронизировать с телефоном по USB-модему',
-      directSyncPhoneButton: 'Синхронизировать с компьютером по USB-модему',
+      directSyncButton: 'Ҳамоҳангсозӣ / Синхронизация',
+      directSyncPcButton: 'Ҳамоҳангсозӣ / Синхронизация',
+      directSyncPhoneButton: 'Ҳамоҳангсозӣ / Синхронизация',
+      syncSendChoice: 'Отправить',
+      syncReceiveChoice: 'Получить',
+      syncDirectionHint: 'Выберите направление. Подключите устройства к одной локальной сети или USB-модему; доступ к данным не передаётся вместе с файлами.',
+      syncScan: 'Сканировать QR-код',
+      syncCameraUnavailable: 'Сканирование недоступно в этой версии. Введите данные подключения вручную.',
+      syncCameraDenied: 'Разрешите камеру для сканирования QR-кода.',
+      syncCameraClose: 'Закрыть камеру',
+      syncInterfacePrompt: 'Выберите сетевой интерфейс, к которому подключён телефон.',
+      syncPeerTarget: 'На устройство поблизости',
+      syncCloudTarget: 'В систему через интернет',
+      syncTargetTitle: 'Куда отправить локальные документы?',
+      syncOfflineOptions: 'Офлайн-доступ и сопряжение устройств',
+      syncOfflineUnavailable: 'Офлайн-сопряжение откроется в панели аккаунта; для выдачи grant нужны вход и подходящие разрешения.',
       directSyncStart: 'Запустить на ПК',
       directSyncJoin: 'Подключиться с телефона',
       directSyncHostPrompt: 'Введите IPv4-адрес и порт, показанные на ПК (например, 192.168.42.10:53124). USB-модем должен быть включён.',
       directSyncCodePrompt: 'Введите одноразовый код, показанный на ПК.',
       directSyncPreparing: 'Подготовка защищённой синхронизации…',
+      directSyncTransferring: 'Передача зашифрованных данных…',
       directSyncCodeHint: 'На телефоне введите адрес и порт ниже, затем этот код. Код нужен для расшифровки и не передаётся по сети. Синхронизируются только документы и папки; конфликтующие версии сохраняются отдельно, удаления не переносятся.',
       directSyncIncoming: 'Телефон просит синхронизировать локальные документы и папки. Данные передаются зашифрованно. При расхождениях обе версии сохраняются отдельно; удаления между устройствами не передаются. Подтвердите, если это ваш телефон.',
       directSyncDone: 'Синхронизация завершена. Добавлено: ',
@@ -393,7 +408,6 @@ function getTexts(lang = 'tg') {
     localConflictNote: 'Ҳар ду нусха дар ин компютер нигоҳ дошта шуданд. Ҳеҷ чиз аз нав навишта нашуд.',
     localPending: 'фиристода нашуда: ',
     localOnly: 'танҳо дар ин компютер',
-    localSyncSend: 'Ба система фиристодан',
     localSyncSending: 'Мефиристам…',
     localSyncDone: 'Ҳама фиристода шуд. Нусха дар система ҳаст.',
     localSyncPending: 'боқӣ мондааст фиристодан: ',
@@ -401,14 +415,28 @@ function getTexts(lang = 'tg') {
     localSyncFailed: 'фиристода нашуд: ',
     localSyncSignIn: 'Фиристодан баъди ба аккаунт даромадан дастрас мешавад. Ҳуҷҷатҳо дар компютер мемонанд.',
     localSyncOffline: 'Алоқа нест. Ҳуҷҷатҳо захира шудаанд ва ҳангоми пайваст шудан фиристода мешаванд.',
-    directSyncButton: 'Ҳамоҳангсозӣ тавассути USB-модем',
-    directSyncPcButton: 'Бо телефон тавассути USB-модем ҳамоҳанг кардан',
-    directSyncPhoneButton: 'Бо компютер тавассути USB-модем ҳамоҳанг кардан',
+    directSyncButton: 'Ҳамоҳангсозӣ / Синхронизация',
+    directSyncPcButton: 'Ҳамоҳангсозӣ / Синхронизация',
+    directSyncPhoneButton: 'Ҳамоҳангсозӣ / Синхронизация',
+    syncSendChoice: 'Фиристодан / Отправить',
+    syncReceiveChoice: 'Гирифтан / Получить',
+    syncDirectionHint: 'Самтро интихоб кунед. Дастгоҳҳоро ба як шабакаи маҳаллӣ ё USB-модем пайваст кунед; иҷозати дастрасӣ бо файлҳо дода намешавад.',
+    syncScan: 'QR-рамзро скан кардан',
+    syncCameraUnavailable: 'Сканкунӣ дар ин версия дастрас нест. Маълумоти пайвастшавиро дастӣ ворид кунед.',
+    syncCameraDenied: 'Барои скан кардани QR-рамз иҷозати камера диҳед.',
+    syncCameraClose: 'Камераро пӯшидан',
+    syncInterfacePrompt: 'Интерфейси шабакаеро интихоб кунед, ки телефон ба он пайваст аст.',
+    syncPeerTarget: 'Ба дастгоҳи наздик',
+    syncCloudTarget: 'Ба система тавассути интернет',
+    syncTargetTitle: 'Ҳуҷҷатҳои маҳаллиро ба куҷо фиристодан мехоҳед?',
+    syncOfflineOptions: 'Дастрасии офлайн ва пайваст кардани дастгоҳҳо',
+    syncOfflineUnavailable: 'Пайвастшавии офлайн дар панели ҳисоб кушода мешавад; барои додани grant воридшавӣ ва иҷозати мувофиқ зарур аст.',
     directSyncStart: 'Дар компютер оғоз кардан',
     directSyncJoin: 'Аз телефон пайваст шудан',
     directSyncHostPrompt: 'Суроғаи IPv4 ва портро аз компютер нависед (масалан, 192.168.42.10:53124). USB-модем бояд фаъол бошад.',
     directSyncCodePrompt: 'Рамзи яккаратаи дар компютер нишон додашударо нависед.',
     directSyncPreparing: 'Ҳамоҳангсозии рамзгузоришуда омода мешавад…',
+    directSyncTransferring: 'Маълумоти рамзгузоришуда фиристода мешавад…',
     directSyncCodeHint: 'Дар телефон аввал суроға ва портро ворид кунед, баъд ин рамзро. Рамз барои кушодани маълумот аст ва аз шабака фиристода намешавад. Танҳо ҳуҷҷатҳо ва папкаҳо мегузаранд; нусхаҳои баҳсӣ ҷудо нигоҳ дошта мешаванд ва несткунӣ интиқол намешавад.',
     directSyncIncoming: 'Телефон ҳамоҳангсозии ҳуҷҷатҳоро дархост мекунад. Маълумот рамзгузорӣ шудааст; агар ин телефони шумо бошад, тасдиқ кунед.',
     directSyncDone: 'Ҳамоҳангсозӣ анҷом ёфт. Илова шуд: ',
@@ -1511,9 +1539,8 @@ export function setupDocumentSidebar({
   // cannot drift from them. Writing it down keeps "not sent" visible after a restart; a queue
   // that cannot be written does not make a save fail, because the documents are already on the
   // computer and the plan can be rebuilt at any time.
-  // Every local change goes through here: the queue is rebuilt, and the "not sent" counter is
-  // refreshed where it is shown. The sidebar may be closed at that moment, so the counter is
-  // updated directly when it exists and the pane is re-rendered for when it is opened again.
+  // Every local change rebuilds the pending queue and refreshes the shared sync status. The
+  // sidebar may be closed at that moment, so it is re-rendered for when it is opened again.
   function afterLocalChange() {
     refreshLocalQueue();
     const docs = getLocalDocs();
@@ -1521,12 +1548,6 @@ export function setupDocumentSidebar({
     if (!docs) return;
     try {
       const pending = localSyncState().pending;
-      const button = document.getElementById('smLocalSyncSend');
-      if (button) {
-        button.dataset.pending = String(pending);
-        button.disabled = pending === 0;
-        button.textContent = pending > 0 ? `${getTexts(lang).localSyncSend} (${pending})` : getTexts(lang).localSyncSend;
-      }
       const note = document.getElementById('smLocalSyncNote');
       if (note && !localSyncNote) {
         note.textContent = sync ? `${getTexts(lang).localPending}${pending}` : getTexts(lang).localSyncSignIn;
@@ -1573,10 +1594,22 @@ export function setupDocumentSidebar({
       return;
     }
     try {
+      localSyncNote = t.directSyncTransferring; render();
       const opened = await decryptDirectDocSnapshot(payload.envelope, docs.scope, session.code);
       if (!opened.ok) throw new Error(opened.reason);
+      const phoneDirection = session.direction === 'send' ? 'receive' : 'send';
+      if (opened.direction !== phoneDirection) throw new Error('direction_mismatch');
       const current = docs.read();
       if (!current.ok) throw new Error(current.reason || 'local_store_unreadable');
+      if (session.direction === 'send') {
+        const outgoing = await encryptDirectDocSnapshot(current.store, docs.scope, 'windows-device', { code: session.code, direction: 'send' });
+        if (!outgoing.ok) throw new Error(outgoing.reason);
+        const replied = await desktop.replyDirectDocSync(payload.requestId, outgoing.envelope);
+        if (!replied?.ok) throw new Error(replied?.reason || 'reply_failed');
+        localSyncNote = `${t.directSyncDone}${current.store.documents.length}`;
+        render();
+        return;
+      }
       const before = JSON.stringify(current.store);
       const merged = mergeDirectDocSnapshot(current.store, opened.envelope.snapshot, { scope: docs.scope, peerLabel: 'телефон' });
       if (!merged.ok) throw new Error(merged.reason);
@@ -1601,7 +1634,25 @@ export function setupDocumentSidebar({
     }
   }
 
-  async function startDesktopDirectSync() {
+  function chooseSyncInterface(interfaces, t) {
+    if (interfaces.length === 1) return Promise.resolve(interfaces[0]);
+    return new Promise(resolve => {
+      const overlay = document.createElement('div'); overlay.className = 'sm-phone-code-overlay';
+      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
+      const title = document.createElement('h4'); title.textContent = t.directSyncButton;
+      const hint = document.createElement('p'); hint.textContent = t.syncInterfacePrompt;
+      const controls = document.createElement('div'); controls.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+      const finish = value => { overlay.remove(); resolve(value); };
+      for (const item of interfaces) {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'sm-doc-local-new';
+        button.textContent = `${item.name} · ${item.address}`; button.addEventListener('click', () => finish(item)); controls.append(button);
+      }
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'sm-doc-local-new ghost'; cancel.textContent = t.cancel;
+      cancel.addEventListener('click', () => finish(null)); card.append(title, hint, controls, cancel); overlay.append(card); document.body.append(overlay);
+    });
+  }
+
+  async function startDesktopDirectSync(direction = 'send') {
     const bridge = directSyncDesktopBridge();
     const docs = getLocalDocs();
     const t = getTexts(getLang());
@@ -1612,44 +1663,91 @@ export function setupDocumentSidebar({
       render();
       return { ok: false, reason: 'no_interface' };
     }
-    const choices = interfaces.map(item => `${item.name}: ${item.address}`).join('\n');
-    const host = await smPrompt({ title: t.directSyncButton, message: `${choices}\n\n${t.directSyncHostPrompt}`, label: 'IPv4', defaultValue: interfaces[0].address, placeholder: '192.168.42.10', maxLength: 15, required: true, requiredError: t.directSyncNoInterface, confirmLabel: t.save, cancelLabel: t.cancel });
-    if (!host) return { ok: false, reason: 'cancelled' };
-    if (!interfaces.some(item => item.address === host.trim())) {
-      localSyncNote = t.directSyncNoInterface;
-      render();
-      return { ok: false, reason: 'interface_not_selected' };
-    }
-    const started = await bridge.startDirectDocSync(host.trim());
+    const selectedInterface = await chooseSyncInterface(interfaces, t);
+    if (!selectedInterface) return { ok: false, reason: 'cancelled' };
+    const host = selectedInterface.address;
+    const code = makeAccessCode();
+    const started = await bridge.startDirectDocSync(host, code);
     if (started?.status !== 'listening') {
       localSyncNote = `${t.directSyncFailed}${started?.reason || started?.status || 'listen_failed'}`;
       render();
       return { ok: false, reason: started?.reason || started?.status };
     }
-    const code = makeAccessCode();
-    directSyncSession = { code, host: started.host, port: started.port };
+    directSyncSession = { code, host: started.host, port: started.port, direction };
     if (!directSyncUnsubscribe && typeof bridge.onDirectDocSyncRequest === 'function') {
       directSyncUnsubscribe = bridge.onDirectDocSyncRequest(payload => { void handleDirectSyncRequest(payload); });
     }
     localSyncNote = `${t.directSyncPreparing} ${started.host}:${started.port}`;
     render();
-    await showDirectSyncCode(`${started.host}:${started.port}`, code, t);
+    const pairing = { format: 'smartmaktab.direct-sync-pair.v1', host: started.host, port: started.port, code, direction };
+    await showDirectSyncCode(pairing, `${started.host}:${started.port}`, code, t);
     return { ok: true, status: 'listening', host: started.host, port: started.port };
   }
 
-  async function joinDesktopDirectSync() {
+  async function scanDirectSyncQr(t, phoneDirection) {
+    if (typeof globalThis.BarcodeDetector === 'function' && globalThis.navigator?.mediaDevices?.getUserMedia) {
+      const overlay = document.createElement('div');
+      overlay.className = 'sm-phone-code-overlay';
+      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
+      const title = document.createElement('h4'); title.textContent = t.syncScan;
+      const video = document.createElement('video'); video.autoplay = true; video.playsInline = true;
+      video.style.cssText = 'width:100%;max-height:55vh;object-fit:cover;border-radius:10px;background:#10231c';
+      const status = document.createElement('p'); status.textContent = t.syncDirectionHint;
+      const close = document.createElement('button'); close.type = 'button'; close.className = 'sm-doc-local-new'; close.textContent = t.syncCameraClose;
+      card.append(title, video, status, close); overlay.append(card); document.body.append(overlay);
+      let stream = null, stopped = false;
+      const finish = value => { stopped = true; stream?.getTracks().forEach(track => track.stop()); overlay.remove(); resolve(value); };
+      let resolve;
+      const result = new Promise(done => { resolve = done; });
+      close.addEventListener('click', () => finish(null));
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        video.srcObject = stream;
+        await video.play().catch(() => {});
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const scan = async () => {
+          if (stopped) return;
+          try {
+            const codes = await detector.detect(video);
+            if (codes.length) {
+              const parsed = JSON.parse(codes[0].rawValue);
+              if (parsed?.format === 'smartmaktab.direct-sync-pair.v1' && privateEndpoint(`${parsed.host}:${parsed.port}`) && typeof parsed.code === 'string') return finish(parsed);
+            }
+          } catch {}
+          if (!stopped) requestAnimationFrame(scan);
+        };
+        requestAnimationFrame(scan);
+      } catch {
+        status.textContent = t.syncCameraDenied;
+        setTimeout(() => finish(null), 1600);
+      }
+      return result;
+    }
+    const endpointText = await smPrompt({ title: t.directSyncButton, message: t.syncCameraUnavailable, label: 'IPv4:порт', placeholder: '192.168.42.10:53124', maxLength: 32, required: true, requiredError: t.directSyncFailed, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
+    const endpoint = privateEndpoint(endpointText);
+    if (!endpoint) return null;
+    const code = await smPrompt({ title: t.directSyncButton, message: t.directSyncCodePrompt, label: 'Код', placeholder: 'ABC-234-DEF', maxLength: 13, required: true, requiredError: t.directSyncFailed, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
+    return code ? { ...endpoint, code, direction: phoneDirection === 'receive' ? 'send' : 'receive' } : null;
+  }
+
+  async function joinDesktopDirectSync(phoneDirection = 'receive') {
     const bridge = directSyncPhoneBridge();
     const docs = getLocalDocs();
     const t = getTexts(getLang());
     if (!bridge || !docs) return { ok: false, reason: 'unavailable' };
-    const endpointText = await smPrompt({ title: t.directSyncButton, message: t.directSyncHostPrompt, label: 'IPv4:port', placeholder: '192.168.42.10:53124', maxLength: 32, required: true, requiredError: t.directSyncFailed, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
-    const endpoint = privateEndpoint(endpointText);
-    if (!endpoint) {
-      if (endpointText) { localSyncNote = t.directSyncFailed + 'invalid_address'; render(); }
-      return { ok: false, reason: 'invalid_address' };
+    const pairing = await scanDirectSyncQr(t, phoneDirection);
+    if (!pairing) return { ok: false, reason: 'cancelled' };
+    const expectedPhoneDirection = pairing.direction === 'send' ? 'receive' : pairing.direction === 'receive' ? 'send' : '';
+    if (phoneDirection !== expectedPhoneDirection) {
+      localSyncNote = `${t.directSyncFailed}direction_mismatch`;
+      render();
+      return { ok: false, reason: 'direction_mismatch' };
     }
-    const codeInput = await smPrompt({ title: t.directSyncButton, message: t.directSyncCodePrompt, label: 'XXX-XXX-XXX', placeholder: 'ABC-234-DEF', maxLength: 13, required: true, requiredError: t.directSyncFailed, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
-    if (!codeInput) return { ok: false, reason: 'cancelled' };
+    const endpoint = privateEndpoint(`${pairing.host}:${pairing.port}`);
+    const codeInput = pairing.code;
+    if (!endpoint || typeof codeInput !== 'string') return { ok: false, reason: 'invalid_pairing' };
+    const phoneAccepted = await smConfirm({ title: t.directSyncButton, message: `${t.directSyncIncoming}\n\n${endpoint.host}:${endpoint.port}`, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
+    if (!phoneAccepted) return { ok: false, reason: 'refused' };
     const current = docs.read();
     if (!current.ok) {
       localSyncNote = `${t.directSyncFailed}${current.reason}`;
@@ -1658,14 +1756,28 @@ export function setupDocumentSidebar({
     }
     const before = JSON.stringify(current.store);
     try {
-      const outgoing = await encryptDirectDocSnapshot(current.store, docs.scope, globalThis.crypto?.randomUUID?.() || `android-${Date.now()}`, { code: codeInput });
+      localSyncNote = t.directSyncPreparing; render();
+      const outgoing = await encryptDirectDocSnapshot(current.store, docs.scope, globalThis.crypto?.randomUUID?.() || `android-${Date.now()}`, { code: codeInput, direction: phoneDirection });
       if (!outgoing.ok) throw new Error(outgoing.reason);
-      localSyncNote = t.directSyncPreparing;
-      render();
-      const raw = await bridge.exchangeDirectDocSync(endpoint.host, endpoint.port, JSON.stringify(outgoing.envelope));
+      localSyncNote = t.directSyncTransferring; render();
+      let raw;
+      let packageSent = false;
+      if (phoneDirection === 'send' && typeof bridge.hasOfflinePackageForSync === 'function' &&
+          bridge.hasOfflinePackageForSync() && typeof bridge.exchangeDirectSyncBundle === 'function') {
+        const includePackage = await smConfirm({ title: t.directSyncButton,
+          message: 'Дар хотираи хусусии телефон бастаи ZIP/SIG-и имзошуда ҳаст. Онро дар ҳамин QR-сеанс ба компютер фиристода, дар Windows санҷидан ва марҳилабандӣ кунед?',
+          confirmLabel: 'ZIP/SIG-ро ҳам фиристодан', cancelLabel: 'Танҳо ҳуҷҷатҳо' });
+        if (includePackage) {
+          raw = await bridge.exchangeDirectSyncBundle(endpoint.host, endpoint.port, JSON.stringify(outgoing.envelope), codeInput);
+          packageSent = true;
+        }
+      }
+      if (!raw) raw = await bridge.exchangeDirectDocSync(endpoint.host, endpoint.port, JSON.stringify(outgoing.envelope));
       const answer = JSON.parse(raw || '{}');
       if (!answer || answer.ok === false) throw new Error(answer?.reason || 'connection_failed');
-      const opened = await decryptDirectDocSnapshot(answer, docs.scope, codeInput);
+      const documentResponse = packageSent ? answer.documents : answer;
+      if (!documentResponse || documentResponse.ok === false) throw new Error(documentResponse?.reason || 'connection_failed');
+      const opened = await decryptDirectDocSnapshot(documentResponse, docs.scope, codeInput);
       if (!opened.ok) throw new Error(opened.reason);
       const latest = docs.read();
       if (!latest.ok || JSON.stringify(latest.store) !== before) throw new Error('local_changed_during_sync_retry');
@@ -1674,7 +1786,13 @@ export function setupDocumentSidebar({
       const imported = Math.max(0, opened.envelope.snapshot.documents.length - current.store.documents.length);
       const priorConflictIds = new Set(current.store.documents.filter(doc => doc.directSyncConflict).map(doc => doc.id));
       const conflicts = opened.envelope.snapshot.documents.filter(doc => doc.directSyncConflict && !priorConflictIds.has(doc.id)).length;
-      localSyncNote = `${t.directSyncDone}${imported}${conflicts ? `${t.directSyncConflicts}${conflicts}` : ''}`;
+      const packageStatus = packageSent ? answer.offlinePackage?.status : '';
+      const packageNote = packageStatus === 'staged'
+        ? (getLang() === 'ru' ? ' ZIP/SIG проверены и подготовлены, но не активированы.' : ' ZIP/SIG санҷида ва омода шуд, вале фаъол нашуд.')
+        : packageStatus === 'declined'
+          ? (getLang() === 'ru' ? ' ZIP/SIG отклонены на ПК.' : ' ZIP/SIG дар компютер рад шуд.')
+          : packageSent ? (getLang() === 'ru' ? ' ZIP/SIG не прошли проверку импорта.' : ' ZIP/SIG аз санҷиши воридот нагузашт.') : '';
+      localSyncNote = `${t.directSyncDone}${imported}${conflicts ? `${t.directSyncConflicts}${conflicts}` : ''}${packageNote}`;
       refreshLocalQueue();
       render();
       return { ok: true, status: 'synced', imported, conflicts };
@@ -1699,7 +1817,7 @@ export function setupDocumentSidebar({
     }
   }
 
-  function showDirectSyncCode(endpoint, code, t) {
+  function showDirectSyncCode(pairing, endpoint, code, t) {
     return new Promise(resolve => {
       directSyncDialogResolve = resolve;
       const overlay = document.createElement('div');
@@ -1711,25 +1829,63 @@ export function setupDocumentSidebar({
       title.textContent = t.directSyncButton;
       const instructions = document.createElement('p');
       instructions.textContent = t.directSyncCodeHint;
+      const qr = document.createElement('canvas');
+      qr.id = 'smDirectSyncQr';
+      qr.width = 240; qr.height = 240;
+      qr.style.cssText = 'display:block;width:min(240px,70vw);height:auto;margin:8px auto;background:white;padding:8px;border-radius:10px';
       const endpointValue = document.createElement('div');
-      endpointValue.className = 'sm-phone-code-value';
-      endpointValue.textContent = endpoint;
+      endpointValue.className = 'sm-phone-code-value'; endpointValue.textContent = endpoint;
       const codeValue = document.createElement('div');
-      codeValue.className = 'sm-phone-code-value';
-      codeValue.textContent = code;
+      codeValue.className = 'sm-phone-code-value'; codeValue.textContent = code;
       const close = document.createElement('button');
-      close.type = 'button';
-      close.className = 'sm-doc-local-new';
-      close.textContent = t.directSyncClose;
+      close.type = 'button'; close.className = 'sm-doc-local-new'; close.textContent = t.directSyncClose;
       close.addEventListener('click', () => {
-        directSyncSession = null;
-        closeDirectSyncDialog(true);
-        localSyncNote = t.directSyncStopped;
-        render();
+        directSyncSession = null; closeDirectSyncDialog(true); localSyncNote = t.directSyncStopped; render();
       });
-      card.append(title, instructions, endpointValue, codeValue, close);
-      overlay.appendChild(card);
-      document.body.appendChild(overlay);
+      card.append(title, instructions, qr, endpointValue, codeValue, close);
+      overlay.appendChild(card); document.body.appendChild(overlay);
+      try {
+        const matrix = qrcode(0, 'M'); matrix.addData(JSON.stringify(pairing)); matrix.make();
+        const ctx = qr.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, qr.width, qr.height);
+        const count = matrix.getModuleCount(), cell = Math.floor(qr.width / (count + 8)), offset = Math.floor((qr.width - count * cell) / 2);
+        ctx.fillStyle = '#10231c';
+        for (let row = 0; row < count; row += 1) for (let col = 0; col < count; col += 1) {
+          if (matrix.isDark(row, col)) ctx.fillRect(offset + col * cell, offset + row * cell, cell, cell);
+        }
+      } catch { instructions.textContent = t.directSyncFailed + 'qr_generation_failed'; }
+    });
+  }
+
+  function chooseSyncTarget(t) {
+    return new Promise(resolve => {
+      const overlay = document.createElement('div'); overlay.className = 'sm-phone-code-overlay';
+      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
+      const title = document.createElement('h4'); title.textContent = t.syncTargetTitle;
+      const choices = document.createElement('div'); choices.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+      const device = document.createElement('button'); device.type = 'button'; device.className = 'sm-doc-local-new'; device.textContent = t.syncPeerTarget;
+      const cloud = document.createElement('button'); cloud.type = 'button'; cloud.className = 'sm-doc-local-new'; cloud.textContent = t.syncCloudTarget;
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'sm-doc-local-new ghost'; cancel.textContent = t.cancel;
+      const finish = value => { overlay.remove(); resolve(value); };
+      device.addEventListener('click', () => finish('device')); cloud.addEventListener('click', () => finish('cloud')); cancel.addEventListener('click', () => finish(null));
+      choices.append(device, cloud); card.append(title, choices, cancel); overlay.append(card); document.body.append(overlay);
+    });
+  }
+
+  function chooseSyncDirection(t) {
+    return new Promise(resolve => {
+      const overlay = document.createElement('div'); overlay.className = 'sm-phone-code-overlay'; overlay.id = 'smSyncDirectionDialog';
+      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
+      const title = document.createElement('h4'); title.textContent = t.directSyncButton;
+      const hint = document.createElement('p'); hint.textContent = t.syncDirectionHint;
+      const choices = document.createElement('div'); choices.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
+      const send = document.createElement('button'); send.type = 'button'; send.className = 'sm-doc-local-new'; send.textContent = t.syncSendChoice;
+      const receive = document.createElement('button'); receive.type = 'button'; receive.className = 'sm-doc-local-new'; receive.textContent = t.syncReceiveChoice;
+      const offline = document.createElement('button'); offline.type = 'button'; offline.className = 'sm-doc-local-new ghost'; offline.textContent = t.syncOfflineOptions;
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'sm-doc-local-new ghost'; cancel.textContent = t.cancel;
+      const finish = value => { overlay.remove(); resolve(value); };
+      send.addEventListener('click', () => finish('send')); receive.addEventListener('click', () => finish('receive'));
+      offline.addEventListener('click', () => finish('offline')); cancel.addEventListener('click', () => finish(null));
+      choices.append(send, receive, offline, cancel); card.append(title, hint, choices); overlay.append(card); document.body.append(overlay);
     });
   }
 
@@ -1923,9 +2079,8 @@ export function setupDocumentSidebar({
     head.append(newFolder, newDoc);
     host.appendChild(head);
 
-    // Put the direct device-to-device action first and label it differently on each platform,
-    // so people know whether this device starts or joins the session. The button remains visible
-    // in the browser too, where it explains that the native Windows/Android app is required.
+    // Keep one sync entry for nearby-device transfer and account sync. Direction and destination
+    // are selected inside the same workflow; unsupported browser-only device transfer is explained there.
     const syncState = localSyncState();
     const waiting = syncState.pending;
     const syncBar = document.createElement('div');
@@ -1940,27 +2095,28 @@ export function setupDocumentSidebar({
     direct.dataset.platform = desktopBridge ? 'desktop' : phoneBridge ? 'phone' : 'unsupported';
     direct.textContent = desktopBridge ? t.directSyncPcButton : phoneBridge ? t.directSyncPhoneButton : t.directSyncButton;
     direct.title = direct.textContent;
-    direct.addEventListener('click', () => {
-      if (directSyncDesktopBridge()) void startDesktopDirectSync();
-      else if (directSyncPhoneBridge()) void joinDesktopDirectSync();
-      else {
-        localSyncNote = t.directSyncNotSupported;
-        render();
+    direct.addEventListener('click', async () => {
+      const hasDirect = Boolean(directSyncDesktopBridge() || directSyncPhoneBridge());
+      const hasCloud = Boolean(getLocalSync());
+      if (!hasDirect && !hasCloud) { localSyncNote = t.directSyncNotSupported; render(); return; }
+      const direction = await chooseSyncDirection(t);
+      if (!direction) return;
+      if (direction === 'offline') {
+        const unhandled = document.dispatchEvent(new CustomEvent('sm:open-sync-offline-options', { cancelable: true }));
+        if (unhandled || !document.getElementById('smOfflinePairingBox')) { localSyncNote = t.syncOfflineUnavailable; render(); }
+        return;
       }
+      if (direction === 'send' && hasCloud) {
+        const target = hasDirect ? await chooseSyncTarget(t) : 'cloud';
+        if (target === 'cloud') { void sendLocalDocuments(); return; }
+        if (!target) return;
+      }
+      if (!hasDirect) { localSyncNote = t.directSyncNotSupported; render(); return; }
+      if (directSyncDesktopBridge()) void startDesktopDirectSync(direction);
+      else void joinDesktopDirectSync(direction);
     });
     syncBar.appendChild(direct);
 
-    // Uploading local documents to the account is a separate cloud action; keep it secondary
-    // so it cannot be mistaken for direct USB device sync.
-    const send = document.createElement('button');
-    send.type = 'button';
-    send.className = 'sm-doc-local-new ghost';
-    send.id = 'smLocalSyncSend';
-    send.dataset.pending = String(waiting);
-    send.textContent = waiting > 0 ? `${t.localSyncSend} (${waiting})` : t.localSyncSend;
-    send.disabled = waiting === 0 || !getLocalSync();
-    send.addEventListener('click', () => { void sendLocalDocuments(); });
-    syncBar.appendChild(send);
     if (localSyncNote || waiting > 0) {
       const note = document.createElement('p');
       note.className = 'sm-doc-local-sync-note';
@@ -1969,6 +2125,11 @@ export function setupDocumentSidebar({
       note.textContent = localSyncNote || (getLocalSync() ? `${t.localPending}${waiting}` : t.localSyncSignIn);
       note.dataset.state = getLocalSync() ? (localSyncNote ? 'info' : 'pending') : 'no-session';
       syncBar.appendChild(note);
+      if ([t.localSyncSending, t.directSyncPreparing, t.directSyncTransferring].includes(localSyncNote)) {
+        const progress = document.createElement('progress'); progress.className = 'sm-doc-sync-progress';
+        progress.id = 'smLocalSyncProgress'; progress.max = 100; progress.setAttribute('aria-label', localSyncNote);
+        syncBar.appendChild(progress);
+      }
     }
     host.appendChild(syncBar);
 

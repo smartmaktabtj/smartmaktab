@@ -44,6 +44,16 @@ test('direct sync snapshots are encrypted with the out-of-band code and reject w
   assert.equal((await decryptDirectDocSnapshot(encrypted.envelope, otherScope, 'ABC-234-DEF')).reason, 'invalid_envelope');
 });
 
+test('direct-sync direction is authenticated by AES-GCM and survives decryption', async () => {
+  const encrypted = await encryptDirectDocSnapshot(store(), scope, 'phone-1', { code: 'ABC-234-DEF', direction: 'receive' });
+  assert.equal(encrypted.ok, true);
+  const opened = await decryptDirectDocSnapshot(encrypted.envelope, scope, 'ABC-234-DEF');
+  assert.equal(opened.ok, true);
+  assert.equal(opened.direction, 'receive');
+  assert.equal((await decryptDirectDocSnapshot({ ...encrypted.envelope, direction: 'send' }, scope, 'ABC-234-DEF')).reason, 'cannot_open');
+  assert.equal((await encryptDirectDocSnapshot(store(), scope, 'phone-1', { code: 'ABC-234-DEF', direction: 'sideways' })).reason, 'invalid_direction');
+});
+
 test('encrypted phone snapshot crosses the local TCP courier and returns the conflict-safe merged store', async () => {
   const code = 'ABC-234-DEF';
   const pc = store([doc('from-pc', 'PC document', '<p>from PC</p>')]);

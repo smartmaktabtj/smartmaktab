@@ -411,29 +411,3 @@ test('offline resume uses the cabinet personal cache for the same user and exact
   }
  }finally{await browser.close();}
 });
-
-test('Windows startup exposes the consent-based offline transfer actions',async()=>{
- const browser=await chromium.launch();
- try{
-  const page=await browser.newPage({serviceWorkers:'block'});
-  await page.addInitScript(()=>{
-   window.SmartMaktabWindows={
-    createOfflinePairingRequest:async()=>({status:'request_saved',confirmationCode:'1234ABCD'}),
-    importOfflineGrant:async()=>({status:'pair_request_required'}),
-    openOfflineCabinet:async()=>({status:'no_package'}),
-    usbWatchStatus:async()=>({enabled:false}),
-    setUsbWatchConsent:async()=>({status:'enabled',enabled:true})
-   };
-  });
-  await page.goto(`${base}/?lang=tg`);
-  await page.locator('#startupUpdateBtn').click();
-  await page.locator('#updPairRequestBtn').click();
-  assert.match(await page.locator('#updStatusLine').innerText(),/1234ABCD/);
-  await page.locator('#updImportGrantBtn').click();
-  assert.match(await page.locator('#updStatusLine').innerText(),/Аввал дархост/);
-  await page.locator('#updOpenOfflineBtn').click();
-  assert.match(await page.locator('#updStatusLine').innerText(),/ZIP/);
-  await page.locator('#updUsbWatchBtn').click();
-  assert.match(await page.locator('#updUsbWatchBtn').innerText(),/Хомӯш/);
- }finally{await browser.close();}
-});
