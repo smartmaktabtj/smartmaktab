@@ -380,8 +380,9 @@ export function setupCloudWorkspace(article, group, school) {
   const offlineChooseRequestBtn = make('button', 'button alt'); offlineChooseRequestBtn.type = 'button';
   const offlineIssueGrantBtn = make('button', 'button'); offlineIssueGrantBtn.type = 'button'; offlineIssueGrantBtn.disabled = true;
   const offlineImportGrantBtn = make('button', 'button alt'); offlineImportGrantBtn.type = 'button';
+  const offlinePackageBtn = make('button', 'button alt'); offlinePackageBtn.type = 'button';
   const offlinePairingStatus = make('p', 'notice'); offlinePairingStatus.setAttribute('role', 'status');
-  offlinePairingActions.append(offlineCreateRequestBtn, offlineChooseRequestBtn, offlineIssueGrantBtn, offlineImportGrantBtn);
+  offlinePairingActions.append(offlinePackageBtn, offlineCreateRequestBtn, offlineChooseRequestBtn, offlineIssueGrantBtn, offlineImportGrantBtn);
   offlinePairingBox.append(offlinePairingTitle, offlinePairingInfo, offlinePairingFileLabel, offlinePairingCodeLabel, offlinePairingActions, offlinePairingStatus);
   offlinePairingBox.hidden = true;
 
@@ -657,6 +658,46 @@ export function setupCloudWorkspace(article, group, school) {
   offlinePairingCodeLabel.hidden=pairingActions.isWindows;
   offlineChooseRequestBtn.hidden=pairingActions.isWindows;
   offlineIssueGrantBtn.hidden=pairingActions.isWindows;
+  offlinePackageBtn.hidden=!(globalThis.SmartMaktabWindows?.stageOfflinePackage || globalThis.SmartMaktabAndroid?.postMessage);
+  globalThis.window?.addEventListener?.('sm:android-download-progress',event=>{
+    if(event.detail?.kind!=='offline')return;
+    const state=event.detail.state,detail=event.detail.detail||'',ru=document.documentElement.lang==='ru';
+    if(state==='running'||state==='preparing')offlinePairingStatus.textContent=detail||(ru?`Загрузка: ${event.detail.percent||0}%`:`Боргирӣ: ${event.detail.percent||0}%`);
+    else if(state==='prepared')offlinePairingStatus.textContent=ru?'Подписанный пакет сохранён в приватном хранилище телефона; при синхронизации «телефон → ПК» его можно отправить по QR.':'Бастаи имзошуда дар хотираи хусусии телефон нигоҳ дошта шуд; ҳангоми ҳамоҳангсозии телефон → ПК онро бо QR фиристодан мумкин аст.';
+    else if(state==='ready')offlinePairingStatus.textContent=ru?'Загрузка завершена; выберите папку для ZIP и SIG.':'Боргирӣ анҷом ёфт; ҷузвдонро барои ZIP ва SIG интихоб кунед.';
+    else if(state==='failed'||state==='cancelled')offlinePairingStatus.textContent=ru?'Загрузка офлайн-пакета не завершена.':'Боргирии бастаи офлайн анҷом наёфт.';
+  });
+  offlinePackageBtn.addEventListener('click',async()=>{
+    offlinePackageBtn.disabled=true;
+    try{
+      if(globalThis.SmartMaktabWindows?.stageOfflinePackage){
+        const result=await globalThis.SmartMaktabWindows.stageOfflinePackage();
+        const ru=document.documentElement.lang==='ru',version=result?.version||'';
+        const messages=ru?{
+          selected:`Подписанный пакет ${version} проверен и выбран для использования.`,
+          staged:`Подписанный пакет ${version} проверен и помещён в staging; он не активирован автоматически.`,
+          preview:`Подписанный пакет ${version} проверен; открыт автономный предпросмотр, приложение не активировано.`,
+          preview_failed:'Пакет проверен, но автономный предпросмотр не открылся.',
+          cancelled:'Приём отменён.',
+          invalid:'Пакет или его подпись не прошли проверку.',
+        }:{
+          selected:`Бастаи имзошудаи ${version} санҷида ва барои истифода интихоб шуд.`,
+          staged:`Бастаи имзошудаи ${version} санҷида ва марҳилабандӣ шуд; он худкор фаъол карда нашуд.`,
+          preview:`Бастаи имзошудаи ${version} санҷида шуд; пешнамоиши офлайн кушода шуд, барнома фаъол карда нашуд.`,
+          preview_failed:'Баста санҷида шуд, аммо пешнамоиши офлайн кушода нашуд.',
+          cancelled:'Қабул бекор карда шуд.',
+          invalid:'Баста ё имзои он санҷида нашуд.',
+        };
+        offlinePairingStatus.textContent=messages[result?.status]||messages.invalid;
+      }else{
+        const android=globalThis.SmartMaktabAndroid;
+        const lang=document.documentElement.lang==='ru'?'ru':'tg';
+        offlinePairingStatus.textContent=lang==='tg'?'Боргирии бастаи имзошуда оғоз шуд; фоиз дар огоҳиномаи Android нишон дода мешавад.':'Загрузка подписанного пакета началась; процент отображается в уведомлении Android.';
+        android.postMessage(JSON.stringify({action:'downloadOfflineWindowsForSync',lang}));
+      }
+    }catch{offlinePairingStatus.textContent='Амалиёти бастаи офлайн иҷро нашуд.';}
+    finally{offlinePackageBtn.disabled=false;}
+  });
 
   function activeOrg() {
     return (ctx?.memberships || []).find(m => m.organization_id === selectedOrgId) || null;
@@ -1303,6 +1344,15 @@ export function setupCloudWorkspace(article, group, school) {
     openWorkspaceView(panel.id, trigger);
   }
 
+  document.addEventListener('sm:open-sync-offline-options', event => {
+    event.preventDefault();
+    openSystemPanel();
+    setTimeout(() => {
+      if (!offlinePairingBox.hidden) offlinePairingBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 120);
+  });
+
   function openSubscriptionPanel() {
     panelFocusMode = 'payment';
     dismissReceiptResultBanner();
@@ -1723,8 +1773,9 @@ export function setupCloudWorkspace(article, group, school) {
     const pairPositions=[pairMember?.primary_position,...(Array.isArray(pairMember?.extra_positions)?pairMember.extra_positions:[])].filter(Boolean);
     const canPair=Boolean(client.session?.access_token&&['school','education_authority'].includes(pairMember?.kind)&&pairMember.account_active===true&&pairMember.verification_status==='verified'&&pairPositions.includes(cabinetId));
     offlinePairingBox.hidden=!canPair;
-    offlinePairingTitle.textContent=tg()?'Пайвасти офлайн барои ҳамин компютер':'Офлайн-доступ для этого компьютера';
-    offlinePairingInfo.textContent=tg()?'Дар Windows дархост созед. Дар телефон файли дархостро интихоб кунед, рамзи нишоншуда дар компютерро муқоиса намоед, сипас grant ва бастаи рамзгузоришудаи маълумотро ҷудогона захира кунед. Парол ё токени абрӣ ба USB намегузарад.':'Создайте запрос в Windows. На телефоне выберите файл, сверьте код с показанным на компьютере и сохраните grant и зашифрованные данные отдельными файлами. Пароль и облачный токен через USB не передаются.';
+    offlinePairingTitle.textContent=tg()?'Ҳамоҳангсозии офлайн ва навсозии баста':'Офлайн-синхронизация и обновление пакета';
+    offlinePackageBtn.textContent=tg()?'Қабул/омода кардани бастаи имзошуда':'Получить или принять подписанный пакет';
+    offlinePairingInfo.textContent=tg()?'Дархости офлайнро дар Windows созед ва дар телефон рамзи тасдиқро муқоиса кунед. Grant ва маълумоти рамзгузоришуда ҳанӯз бо файлҳои алоҳида интиқол меёбанд. Бастаи барнома навъи ҷудогона аст: ZIP/SIG имзо ва марҳилабандӣ санҷида мешавад. Парол ё токени абрӣ ба USB намегузарад.':'Создайте запрос офлайн-доступа в Windows и сверьте код подтверждения на телефоне. Grant и зашифрованные данные пока передаются отдельными файлами. Подписанный ZIP/SIG — отдельный тип данных: подпись проверяется перед стадированием. Пароль и облачный токен через USB не передаются.';
     offlineCreateRequestBtn.textContent=tg()?'Сохтани дархости ин компютер':'Создать запрос этого компьютера';
     offlineChooseRequestBtn.textContent=tg()?'Интихоби файли дархости ПК':'Выбрать файл запроса ПК';
     offlineIssueGrantBtn.textContent=tg()?'Тасдиқ ва гирифтани grant + маълумот':'Подтвердить и получить grant + данные';

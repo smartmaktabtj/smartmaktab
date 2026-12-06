@@ -410,25 +410,45 @@ function startDesktopApp() {
       const isOfflineMainFrame = event => offlinePreviewContents.has(event.sender) && !!event.senderFrame && event.senderFrame === event.sender.mainFrame;
       const isDirectSyncAllowed = event => isOwnMainFrame(event) || (isOfflineMainFrame(event) && offlinePreviewContexts.get(event.sender)?.personal === true);
       ipcMain.handle('sm:direct-doc-sync:interfaces', event => isDirectSyncAllowed(event) ? listPrivateIpv4() : []);
-      ipcMain.handle('sm:direct-doc-sync:start', async (event, host) => {
-        if (!isDirectSyncAllowed(event) || typeof host !== 'string') return { status: 'denied' };
+      ipcMain.handle('sm:direct-doc-sync:start', async (event, host, transferCode) => {
+        if (!isDirectSyncAllowed(event) || typeof host !== 'string' || (transferCode != null && !/^[23456789A-KM-NP-Z]{3}-[23456789A-KM-NP-Z]{3}-[23456789A-KM-NP-Z]{3}$/.test(String(transferCode).toUpperCase()))) return { status: 'denied' };
         if (!listPrivateIpv4().some(item => item.address === host)) return { status: 'failed', reason: 'invalid_interface' };
         if (directDocSyncServer) return { status: 'busy' };
         const sender = event.sender;
         let server = null;
+        const askRendererToSync = envelope => new Promise((resolve, reject) => {
+          if (sender.isDestroyed() || (!own(sender.getURL()) && !offlinePreviewContents.has(sender))) return reject(new Error('sender_unavailable'));
+          const requestId = crypto.randomBytes(16).toString('hex');
+          const timer = setTimeout(() => {
+            directDocSyncRequests.delete(requestId);
+            reject(new Error('request_timeout'));
+            void stopDirectDocSync();
+          }, 120000);
+          directDocSyncRequests.set(requestId, { owner: sender, resolve, reject, timer });
+          sender.send('sm:direct-doc-sync:incoming', { requestId, envelope });
+        });
+        const transferRoot = path.join(app.getPath('userData'), 'direct-sync-incoming');
+        fsSync.mkdirSync(transferRoot, { recursive: true, mode: 0o700 });
         server = createDirectDocSyncServer({
+          packageTransferCode: transferCode || '',
+          tempRoot: transferRoot,
           onComplete: () => { if (directDocSyncServer === server) void stopDirectDocSync({ drain: true }); },
-          onSnapshot: envelope => new Promise((resolve, reject) => {
-            if (sender.isDestroyed() || (!own(sender.getURL()) && !offlinePreviewContents.has(sender))) return reject(new Error('sender_unavailable'));
-            const requestId = crypto.randomBytes(16).toString('hex');
-            const timer = setTimeout(() => {
-              directDocSyncRequests.delete(requestId);
-              reject(new Error('request_timeout'));
-              void stopDirectDocSync();
-            }, 120000);
-            directDocSyncRequests.set(requestId, { owner: sender, resolve, reject, timer });
-            sender.send('sm:direct-doc-sync:incoming', { requestId, envelope });
-          }),
+          onSnapshot: askRendererToSync,
+          onBundle: async bundle => {
+            const ownerWindow = BrowserWindow.fromWebContents(sender);
+            const answer = await dialog.showMessageBox(ownerWindow || undefined, {
+              type: 'warning', title: 'SmartMaktab — бастаи имзошуда',
+              message: `Телефон бастаи офлайн ${bundle.package.version}-ро мефиристад. Қабул ва санҷидани имзои он?`,
+              detail: `Архив: ${bundle.package.archiveName} (${bundle.package.archiveSize} байт)\nИмзо: ${bundle.package.signatureName}\nБаста танҳо санҷида ва марҳилабандӣ мешавад; худкор фаъол намешавад.`,
+              buttons: ['Рад кардан', 'Қабул ва санҷидан'], defaultId: 0, cancelId: 0,
+            });
+            let packageResult = { status: 'declined' };
+            if (answer.response === 1) {
+              packageResult = await offlineImport.stageFromPaths(bundle.package.archivePath, bundle.package.signaturePath, { select: false });
+            }
+            const documentAnswer = await askRendererToSync(bundle.envelope);
+            return { format: 'smartmaktab.direct-sync.bundle-response.v1', documents: documentAnswer, offlinePackage: packageResult };
+          },
         });
         try {
           const listening = await server.start(host);

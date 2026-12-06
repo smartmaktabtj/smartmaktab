@@ -307,49 +307,11 @@ if(updMenu){
      ?`Бастаи ${result.version} дар равзанаи озмоишии бе интернет кушода шуд. Воридшавӣ ҳоло омода нест.`
      :result?.status==='preview_failed'
      ?'Баста захира шуд, аммо равзанаи озмоишӣ кушода нашуд.'
-     :result?.status==='selected'
-     ?`Бастаи ${result.version} санҷида ва барои офлайн интихоб шуд.`
      :result?.status==='staged'
      ?`Бастаи ${result.version} санҷида ва захира шуд, вале ҳоло интихоб нашудааст. Барои кушодан онро аз нав интихоб кунед.`
      :'Баста захира нашуд. Файл ва имзои онро санҷед.';
    }catch{updStatusLine.hidden=false;updStatusLine.textContent='Қабули баста ноком шуд.';}
    finally{importBtn.disabled=false;}
-  });
- }
- const nativeWindows=globalThis.SmartMaktabWindows;
- const showOfflineStatus=text=>{updStatusLine.hidden=false;updStatusLine.textContent=text;};
- const setupOfflineAction=(id,method,describe)=>{
-  const button=$(id);
-  if(!button||typeof nativeWindows?.[method]!=='function')return;
-  button.hidden=false;
-  button.addEventListener('click',async()=>{
-   button.disabled=true;
-   try{showOfflineStatus(describe(await nativeWindows[method]()));}
-   catch{showOfflineStatus('Амалиёт ноком шуд. Дубора кӯшиш кунед.');}
-   finally{button.disabled=false;}
-  });
- };
- setupOfflineAction('updPairRequestBtn','createOfflinePairingRequest',result=>
-  result?.status==='request_saved'?`Дархост захира шуд. Рамзи компютер: ${result.confirmationCode}. Файлро ба телефон гузаронед ва рамзро муқоиса кунед.`:
-  result?.status==='cancelled'?'Захира бекор шуд.':'Дархост сохта нашуд.');
- setupOfflineAction('updImportGrantBtn','importOfflineGrant',result=>
-  result?.status==='authorized'?`Иҷозати офлайн то ${result.expiresAt} фаъол шуд. Ихтилофҳо: ${result.conflictCount}.`:
-  result?.status==='pair_request_required'?'Аввал дархости ҳамин компютерро созед.':
-  result?.status==='cancelled'?'Воридкунӣ бекор шуд.':'Иҷозат ё бастаи маълумот қабул нашуд. Ҳар ду файл ва мӯҳлатро санҷед.');
- setupOfflineAction('updOpenOfflineBtn','openOfflineCabinet',result=>
-  result?.status==='opened_authorized'?'Кабинети офлайн кушода шуд.':
-  result?.status==='opened_preview'?'Танҳо пешнамоиш кушода шуд; иҷозати шахсӣ лозим аст.':
-  result?.status==='no_package'?'Аввал бастаи ZIP ва имзоро қабул ва интихоб кунед.':'Кушодани офлайн ноком шуд.');
- const usbButton=$('updUsbWatchBtn');
- if(usbButton&&typeof nativeWindows?.usbWatchStatus==='function'&&typeof nativeWindows?.setUsbWatchConsent==='function'){
-  let usbEnabled=false;
-  const updateUsb=enabled=>{usbEnabled=Boolean(enabled);usbButton.textContent=usbEnabled?'Хомӯш кардани пешниҳоди USB':'Фаъол кардани пешниҳоди USB';};
-  void nativeWindows.usbWatchStatus().then(state=>{updateUsb(state?.enabled);usbButton.hidden=false;}).catch(()=>{});
-  usbButton.addEventListener('click',async()=>{
-   usbButton.disabled=true;
-   try{const result=await nativeWindows.setUsbWatchConsent(!usbEnabled);updateUsb(result?.enabled);showOfflineStatus(result?.status==='cancelled'?'Фаъолсозӣ бекор шуд.':result?.enabled?'Пешниҳоди USB фаъол аст. Пеш аз воридкунӣ тасдиқ лозим мешавад.':'Пешниҳоди USB хомӯш аст.');}
-   catch{showOfflineStatus('Танзими USB ноком шуд.');}
-   finally{usbButton.disabled=false;}
   });
  }
  if(globalThis.SmartMaktabAndroid){

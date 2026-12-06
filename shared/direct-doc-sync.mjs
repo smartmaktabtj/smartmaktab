@@ -228,16 +228,18 @@ async function encryptionKey(code, salt, iterations, usages) {
 }
 
 /** Encrypts a scope-only snapshot for the USB-tether transport. The code is out-of-band. */
-export async function encryptDirectDocSnapshot(snapshot, scope, deviceId, { code = makeAccessCode(), createdAt = new Date().toISOString() } = {}) {
+export async function encryptDirectDocSnapshot(snapshot, scope, deviceId, { code = makeAccessCode(), createdAt = new Date().toISOString(), direction = '' } = {}) {
   const checked = directDocSyncEnvelope(snapshot, scope, deviceId);
   if (!checked.ok) return checked;
   const normalized = normalizeAccessCode(code);
   if (!normalized) return { ok: false, reason: 'invalid_code' };
   const salt = random(16), iv = random(12);
+  if (direction && !['send', 'receive'].includes(direction)) return { ok: false, reason: 'invalid_direction' };
   const header = {
     format: `${DIRECT_DOC_SYNC_FORMAT}.encrypted`, version: 1, cipher: 'AES-256-GCM',
     kdf: 'PBKDF2-HMAC-SHA256', iterations: KDF_ITERATIONS, salt: b64(salt), iv: b64(iv),
     createdAt,
+    ...(direction ? { direction } : {}),
   };
   const plaintext = encoder.encode(JSON.stringify(checked.envelope));
   if (plaintext.byteLength > MAX_DIRECT_DOC_SYNC_BYTES) return { ok: false, reason: 'too_large' };
@@ -270,6 +272,7 @@ export async function decryptDirectDocSnapshot(envelope, expectedScope, code) {
     const inner = JSON.parse(decoder.decode(plaintext));
     const checked = validateDirectDocSyncEnvelope(inner, expectedScope);
     if (!checked.ok) return { ok: false, reason: checked.reason || 'scope_mismatch' };
-    return checked;
+    if (envelope.direction && !['send', 'receive'].includes(envelope.direction)) return { ok: false, reason: 'invalid_direction' };
+    return { ...checked, direction: envelope.direction || '' };
   } catch { return { ok: false, reason: 'cannot_open' }; }
 }
