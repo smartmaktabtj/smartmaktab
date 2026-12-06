@@ -10,9 +10,8 @@ import {
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
 import { createLocalDocs } from './local-docs.mjs';
 import { createLocalDocsSync } from './local-docs-sync.mjs';
-import { createPhoneTransfer, createPhoneAnswerLoader, exportableDocuments, makeAccessCode } from './pc-to-phone.mjs';
+import { makeAccessCode } from './pc-to-phone.mjs';
 import { decryptDirectDocSnapshot, encryptDirectDocSnapshot, mergeDirectDocSnapshot } from './direct-doc-sync.mjs';
-import { canReceivePhoneTransfer, mountPhoneTransferScreen } from './phone-transfer-ui.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
 
@@ -310,9 +309,9 @@ function getTexts(lang = 'tg') {
       localSyncFailed: 'не удалось отправить: ',
       localSyncSignIn: 'Отправка станет доступна после входа в аккаунт. Документы остаются на компьютере.',
       localSyncOffline: 'Нет связи. Документы сохранены и будут отправлены при подключении.',
-      localPhoneSend: 'Передать на телефон',
-      localPhoneHint: 'Файл для телефона. С телефона документ уйдёт в систему.',
       directSyncButton: 'Синхронизация по USB-тетерингу',
+      directSyncPcButton: 'Синхронизировать с телефоном по USB-модему',
+      directSyncPhoneButton: 'Синхронизировать с компьютером по USB-модему',
       directSyncStart: 'Запустить на ПК',
       directSyncJoin: 'Подключиться с телефона',
       directSyncHostPrompt: 'Введите IPv4-адрес и порт, показанные на ПК (например, 192.168.42.10:53124). USB-модем должен быть включён.',
@@ -325,27 +324,8 @@ function getTexts(lang = 'tg') {
       directSyncFailed: 'Синхронизация не завершена: ',
       directSyncStopped: 'Ожидание синхронизации остановлено.',
       directSyncNoInterface: 'Не найден локальный IPv4-адрес. Включите USB-модем и подключите телефон к кабелю.',
-      directSyncNotSupported: 'Прямая синхронизация доступна только в приложении SmartMaktab для Windows и Android.',
-      directSyncMtpNote: 'Для обновления программы MTP-файлы выберите вручную. Синхронизация документов работает отдельно через USB-модем.',
-      localPhoneEmpty: 'Передавать пока нечего: все документы уже в системе.',
-      localPhoneReady: 'Файл сохранён. Передайте его на телефон — оттуда документ уйдёт в систему.',
-      localPhoneFailed: 'Не удалось создать файл: ',
-      localPhoneCodeTitle: 'Код для телефона',
-      localPhoneCodeHint: 'Файл зашифрован. Введите этот код на телефоне, чтобы открыть его. Без кода файл не читается.',
-      localPhoneCodeWarn: 'Код показывается один раз и не записывается в файл. Закрыв это окно, вы не сможете открыть этот файл — сделайте новый.',
-      localPhoneCodeDone: 'Готово',
-      localPhoneAnswer: 'Ответ с телефона…',
-      localPhoneAnswerHint: 'Файл, который сохранил телефон после отправки в облако',
-      localPhoneAnswerNoScope: 'Сначала откройте кабинет.',
-      localPhoneAnswerBad: 'Это не ответ с телефона, или файл повреждён. Ничего не отмечено.',
-      localPhoneAnswerOther: 'Этот ответ относится к другой передаче. Ничего не отмечено.',
-      localPhoneAnswerDone: 'Отмечено как отправленные: ',
-      localPhoneAnswerRefused: 'Спорные или отклонённые (остались на месте): ',
-      localPhoneAnswerChanged: 'Не отмечено (текст изменился): ',
-      localPhoneAnswerNothing: 'В ответе нет подтверждённых документов — ничего не отмечено.',
-      localPhoneReceive: 'Принять файл с ПК',
-      localPhoneReceiveHint: 'Открыть файл передачи с компьютера по коду и отправить в облако',
-      localPhoneReceiveClose: 'Закрыть',
+      directSyncNotSupported: 'Для синхронизации по USB-модему откройте обновлённое приложение SmartMaktab для Windows или Android. В браузере и старой версии эта функция недоступна.',
+      directSyncClose: 'Закрыть',
       localDeletedEdited: 'Документ удалён из облака, но на этом компьютере сохранились новые правки. Выберите: восстановить его как новый документ в системе или удалить локальную копию.',
       localServerDeletedBadge: 'Удалён в облаке — есть правки',
       localServerDeletedNote: 'Облачная копия была удалена, но локальные изменения сохранены на этом компьютере. Восстановить как новый документ или удалить локальную копию?',
@@ -421,9 +401,9 @@ function getTexts(lang = 'tg') {
     localSyncFailed: 'фиристода нашуд: ',
     localSyncSignIn: 'Фиристодан баъди ба аккаунт даромадан дастрас мешавад. Ҳуҷҷатҳо дар компютер мемонанд.',
     localSyncOffline: 'Алоқа нест. Ҳуҷҷатҳо захира шудаанд ва ҳангоми пайваст шудан фиристода мешаванд.',
-    localPhoneSend: 'Ба телефон додан',
-    localPhoneHint: 'Файл барои телефон. Аз телефон ҳуҷҷат ба система меравад.',
     directSyncButton: 'Ҳамоҳангсозӣ тавассути USB-модем',
+    directSyncPcButton: 'Бо телефон тавассути USB-модем ҳамоҳанг кардан',
+    directSyncPhoneButton: 'Бо компютер тавассути USB-модем ҳамоҳанг кардан',
     directSyncStart: 'Дар компютер оғоз кардан',
     directSyncJoin: 'Аз телефон пайваст шудан',
     directSyncHostPrompt: 'Суроғаи IPv4 ва портро аз компютер нависед (масалан, 192.168.42.10:53124). USB-модем бояд фаъол бошад.',
@@ -436,27 +416,8 @@ function getTexts(lang = 'tg') {
     directSyncFailed: 'Ҳамоҳангсозӣ анҷом нашуд: ',
     directSyncStopped: 'Интизории ҳамоҳангсозӣ қатъ шуд.',
     directSyncNoInterface: 'Суроғаи маҳаллии IPv4 ёфт нашуд. USB-модемро фаъол карда, телефонро бо кабел пайваст кунед.',
-    directSyncNotSupported: 'Ҳамоҳангсозии мустақим танҳо дар барномаҳои SmartMaktab барои Windows ва Android дастрас аст.',
-    directSyncMtpNote: 'Барои навсозии барнома файлҳои MTP-ро дастӣ интихоб кунед. Ҳамоҳангсозии ҳуҷҷатҳо алоҳида тавассути USB-модем кор мекунад.',
-    localPhoneEmpty: 'Ҳоло доданӣ нест: ҳамаи ҳуҷҷатҳо дар система ҳастанд.',
-    localPhoneReady: 'Файл захира шуд. Онро ба телефон диҳед — аз он ҷо ҳуҷҷат ба система меравад.',
-    localPhoneFailed: 'Файл сохта нашуд: ',
-    localPhoneCodeTitle: 'Рамз барои телефон',
-    localPhoneCodeHint: 'Файл рамзгузорӣ шудааст. Ин рамзро дар телефон нависед, то файл кушода шавад. Бе рамз файл хонда намешавад.',
-    localPhoneCodeWarn: 'Рамз як маротиба нишон дода мешавад ва дар файл навишта намешавад. Баъди пӯшидани ин равзана ин файлро кушода наметавонед — нав созед.',
-    localPhoneCodeDone: 'Тайёр',
-    localPhoneAnswer: 'Ҷавоб аз телефон…',
-    localPhoneAnswerHint: 'Файле, ки телефон баъди фиристодан ба абр нигоҳ дошт',
-    localPhoneAnswerNoScope: 'Аввал кабинетро кушоед.',
-    localPhoneAnswerBad: 'Ин ҷавоби телефон нест ё файл вайрон шудааст. Ҳеҷ чиз қайд нашуд.',
-    localPhoneAnswerOther: 'Ин ҷавоб ба интиқоли дигар тааллуқ дорад. Ҳеч чиз қайд нашуд.',
-    localPhoneAnswerDone: 'Ҳамчун фиристодашуда қайд шуд: ',
-    localPhoneAnswerRefused: 'Баҳснок ё радшуда (дар ҷояш монд): ',
-    localPhoneAnswerChanged: 'Қайд нашуд (матн тағйир ёфт): ',
-    localPhoneAnswerNothing: 'Дар ҷавоб ҳуҷҷати тасдиқшуда нест — ҳеҷ чиз қайд нашуд.',
-    localPhoneReceive: 'Қабули файл аз компютер',
-    localPhoneReceiveHint: 'Файли интиқолро бо рамз кушодан ва ба абр фиристодан',
-    localPhoneReceiveClose: 'Пӯшидан',
+    directSyncNotSupported: 'Барои ҳамоҳангсозӣ тавассути USB-модем барномаи навшудаи SmartMaktab барои Windows ё Android-ро кушоед. Дар браузер ва нусхаи кӯҳна ин амал дастрас нест.',
+    directSyncClose: 'Пӯшидан',
     localDeletedEdited: 'Ҳуҷҷат аз абр нест шуд, вале дар ин компютер тағйироти нав нигоҳ дошта шуданд. Интихоб кунед: онро ҳамчун ҳуҷҷати нав дар система барқарор кунед ё нусхаи маҳаллиро нест намоед.',
     localServerDeletedBadge: 'Дар абр нест шуд — тағйирот ҳаст',
     localServerDeletedNote: 'Нусхаи абрӣ нест карда шуд, вале тағйироти маҳаллӣ дар ин компютер нигоҳ дошта шуданд. Ҳамчун ҳуҷҷати нав барқарор кунем ё нусхаи маҳаллиро нест кунем?',
@@ -1584,68 +1545,6 @@ export function setupDocumentSidebar({
     } catch {}
   }
 
-  // Carrying documents to a phone. The file is written here and moved by the person; the PC
-  // never sends it anywhere. Only what the phone answers afterwards can mark a document as sent,
-  // so this button says "file ready", never "sent".
-  async function sendToPhone() {
-    const docs = getLocalDocs();
-    const lang = getLang();
-    const t = getTexts(lang);
-    if (!docs) return { ok: false, status: 'no_scope' };
-    let transfer;
-    try {
-      transfer = createPhoneTransfer({
-        storage: {
-          getItem: key => persistentStore?.getItem?.(key) ?? null,
-          setItem: (key, value) => persistentStore?.setItem?.(key, value),
-          removeItem: key => persistentStore?.removeItem?.(key),
-        },
-        scope: docs.scope,
-      });
-    } catch (error) {
-      localSyncNote = `${t.localPhoneFailed}${error?.message || ''}`;
-      render();
-      return { ok: false, status: 'unavailable' };
-    }
-    const built = await transfer.build({ deviceLabel: 'Windows' });
-    if (!built.ok) {
-      localSyncNote = built.reason === 'nothing_to_export' ? t.localPhoneEmpty : `${t.localPhoneFailed}${built.reason}`;
-      render();
-      return built;
-    }
-    // The file is offered as a download; in the isolated Windows offline window, the preload
-    // saves through a native dialog so `will-download` never blocks PC -> phone export.
-    try {
-      if (typeof globalThis.SmartMaktabOffline?.saveTransferFile === 'function') {
-        const saved = await globalThis.SmartMaktabOffline.saveTransferFile(built.fileName, built.bytes);
-        if (!saved?.ok) {
-          if (saved?.cancelled) return { ok: false, status: 'cancelled' };
-          throw new Error(saved?.reason || 'save_failed');
-        }
-      } else {
-        const blob = new Blob([built.bytes], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = built.fileName;
-        link.rel = 'noopener';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-      }
-    } catch (error) {
-      localSyncNote = `${t.localPhoneFailed}${error?.message || ''}`;
-      render();
-      return { ok: false, status: 'download_failed' };
-    }
-    localSyncNote = t.localPhoneReady;
-    render();
-    // The code is shown here and nowhere else: it is not in the file, and it is not written down.
-    await showPhoneCode(built.code, t);
-    return { ok: true, status: 'file_ready', documents: built.documents, digest: built.digest, fileName: built.fileName, transferId: built.transferId };
-  }
-
   function privateEndpoint(value) {
     const match = /^(10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}):(\d{4,5})$/.exec(String(value || '').trim());
     if (!match) return null;
@@ -1818,159 +1717,20 @@ export function setupDocumentSidebar({
       const codeValue = document.createElement('div');
       codeValue.className = 'sm-phone-code-value';
       codeValue.textContent = code;
-      const warning = document.createElement('p');
-      warning.className = 'sm-phone-code-warn';
-      warning.textContent = t.directSyncMtpNote;
       const close = document.createElement('button');
       close.type = 'button';
       close.className = 'sm-doc-local-new';
-      close.textContent = t.localPhoneCodeDone;
+      close.textContent = t.directSyncClose;
       close.addEventListener('click', () => {
         directSyncSession = null;
         closeDirectSyncDialog(true);
         localSyncNote = t.directSyncStopped;
         render();
       });
-      card.append(title, instructions, endpointValue, codeValue, warning, close);
+      card.append(title, instructions, endpointValue, codeValue, close);
       overlay.appendChild(card);
       document.body.appendChild(overlay);
     });
-  }
-
-  // The one-time code that opens the phone transfer file. Big and monospaced, because it is
-  // read off this screen and typed on another device.
-  function showPhoneCode(code, t) {
-    return new Promise(resolve => {
-      const overlay = document.createElement('div');
-      overlay.className = 'sm-phone-code-overlay';
-      overlay.id = 'smPhoneCodeDialog';
-      const card = document.createElement('div');
-      card.className = 'sm-phone-code-card';
-      const title = document.createElement('h4');
-      title.textContent = t.localPhoneCodeTitle;
-      const explain = document.createElement('p');
-      explain.textContent = t.localPhoneCodeHint;
-      const value = document.createElement('div');
-      value.className = 'sm-phone-code-value';
-      value.id = 'smPhoneCodeValue';
-      value.textContent = code;
-      const warn = document.createElement('p');
-      warn.className = 'sm-phone-code-warn';
-      warn.textContent = t.localPhoneCodeWarn;
-      const close = document.createElement('button');
-      close.type = 'button';
-      close.className = 'sm-doc-local-new';
-      close.id = 'smPhoneCodeDone';
-      close.textContent = t.localPhoneCodeDone;
-      close.addEventListener('click', () => {
-        overlay.remove();
-        // The code stays only as long as it is needed on this screen.
-        value.textContent = '';
-        resolve(true);
-      });
-      card.append(title, explain, value, warn, close);
-      overlay.appendChild(card);
-      document.body.appendChild(overlay);
-    });
-  }
-
-  // Sending is an explicit action: a person presses "send", or the cabinet calls it after the
-  // network comes back. Whatever the answer, the interface is re-rendered from the store, so it
-  // shows what really happened — sent, refused, or still waiting.
-  // The answer that comes back from the phone: a small file produced by the phone after the
-  // server confirmed the documents. Until this file is read, nothing on this computer is marked
-  // as sent — writing the transfer file alone is not a delivery.
-  let phoneAnswerLoader = null;
-  function getPhoneAnswerLoader() {
-    const docs = getLocalDocs();
-    if (!docs) return null;
-    if (phoneAnswerLoader) return phoneAnswerLoader;
-    try {
-      phoneAnswerLoader = createPhoneAnswerLoader({
-        storage: {
-          getItem: key => persistentStore?.getItem?.(key) ?? null,
-          setItem: (key, value) => persistentStore?.setItem?.(key, value),
-          removeItem: key => persistentStore?.removeItem?.(key),
-        },
-        scope: docs.scope,
-      });
-    } catch {
-      return null;
-    }
-    return phoneAnswerLoader;
-  }
-
-  // Reading the answer file is a separate, explicit action, and it says what it did: marked,
-  // refused, or "this answer is for another transfer".
-  async function readPhoneAnswerFromFile() {
-    const lang = getLang();
-    const t = getTexts(lang);
-    const loader = getPhoneAnswerLoader();
-    if (!loader) {
-      localSyncNote = t.localPhoneAnswerNoScope;
-      render();
-      return { ok: false, status: 'no_scope' };
-    }
-    const loaded = await loader.pickFile();
-    if (!loaded) return { ok: false, status: 'cancelled' };
-    if (!loaded.ok) {
-      localSyncNote = t.localPhoneAnswerBad;
-      render();
-      return { ok: false, status: loaded.reason };
-    }
-    const applied = loader.acceptAnswer(loaded.text);
-    if (!applied.ok) {
-      localSyncNote = applied.reason === 'other_transfer' ? t.localPhoneAnswerOther : t.localPhoneAnswerBad;
-      render();
-      return { ok: false, status: applied.reason };
-    }
-    const parts = [];
-    if (applied.accepted) parts.push(`${t.localPhoneAnswerDone}${applied.accepted}`);
-    if (applied.refused) parts.push(`${t.localPhoneAnswerRefused}${applied.refused}`);
-    if (applied.mismatched) parts.push(`${t.localPhoneAnswerChanged}${applied.mismatched}`);
-    localSyncNote = parts.length ? parts.join(' · ') : t.localPhoneAnswerNothing;
-    refreshLocalQueue();
-    render();
-    return applied;
-  }
-
-  function openPhoneReceiveModal() {
-    const lang = getLang();
-    const t = getTexts(lang);
-    const existing = document.getElementById('smPhoneReceiveDialog');
-    if (existing) existing.remove();
-    const overlay = document.createElement('div');
-    overlay.className = 'sm-phone-code-overlay';
-    overlay.id = 'smPhoneReceiveDialog';
-    const card = document.createElement('div');
-    card.className = 'sm-phone-code-card';
-    card.style.maxWidth = '540px';
-    const screenStorage = {
-      getItem: key => {
-        try {
-          const fromLs = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
-          if (fromLs !== null) return fromLs;
-        } catch {}
-        return persistentStore?.getItem?.(key) ?? null;
-      },
-      setItem: (key, value) => persistentStore?.setItem?.(key, value),
-      removeItem: key => persistentStore?.removeItem?.(key),
-    };
-    const screen = mountPhoneTransferScreen({ document, storage: screenStorage, lang, host: card });
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'sm-doc-local-new ghost';
-    close.id = 'smPhoneReceiveClose';
-    close.textContent = t.localPhoneReceiveClose;
-    close.addEventListener('click', () => {
-      screen?.destroy?.();
-      overlay.remove();
-      render();
-    });
-    card.appendChild(close);
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-    return screen;
   }
 
   async function sendLocalDocuments() {
@@ -2163,70 +1923,44 @@ export function setupDocumentSidebar({
     head.append(newFolder, newDoc);
     host.appendChild(head);
 
-    // Sending to the account. The button states the truth: what is waiting, and what the last
-    // attempt returned. With no session it explains why nothing can be sent yet, and the
-    // documents are still saved here.
+    // Put the direct device-to-device action first and label it differently on each platform,
+    // so people know whether this device starts or joins the session. The button remains visible
+    // in the browser too, where it explains that the native Windows/Android app is required.
     const syncState = localSyncState();
     const waiting = syncState.pending;
     const syncBar = document.createElement('div');
     syncBar.className = 'sm-doc-local-sync';
     syncBar.id = 'smLocalSyncBar';
+    const desktopBridge = directSyncDesktopBridge();
+    const phoneBridge = directSyncPhoneBridge();
+    const direct = document.createElement('button');
+    direct.type = 'button';
+    direct.className = 'sm-doc-local-new sync';
+    direct.id = 'smDirectDocSync';
+    direct.dataset.platform = desktopBridge ? 'desktop' : phoneBridge ? 'phone' : 'unsupported';
+    direct.textContent = desktopBridge ? t.directSyncPcButton : phoneBridge ? t.directSyncPhoneButton : t.directSyncButton;
+    direct.title = direct.textContent;
+    direct.addEventListener('click', () => {
+      if (directSyncDesktopBridge()) void startDesktopDirectSync();
+      else if (directSyncPhoneBridge()) void joinDesktopDirectSync();
+      else {
+        localSyncNote = t.directSyncNotSupported;
+        render();
+      }
+    });
+    syncBar.appendChild(direct);
+
+    // Uploading local documents to the account is a separate cloud action; keep it secondary
+    // so it cannot be mistaken for direct USB device sync.
     const send = document.createElement('button');
     send.type = 'button';
-    send.className = 'sm-doc-local-new sync';
+    send.className = 'sm-doc-local-new ghost';
     send.id = 'smLocalSyncSend';
     send.dataset.pending = String(waiting);
     send.textContent = waiting > 0 ? `${t.localSyncSend} (${waiting})` : t.localSyncSend;
     send.disabled = waiting === 0 || !getLocalSync();
     send.addEventListener('click', () => { void sendLocalDocuments(); });
     syncBar.appendChild(send);
-    if (directSyncDesktopBridge() || directSyncPhoneBridge()) {
-      const direct = document.createElement('button');
-      direct.type = 'button';
-      direct.className = 'sm-doc-local-new ghost';
-      direct.id = 'smDirectDocSync';
-      direct.title = t.directSyncMtpNote;
-      direct.textContent = t.directSyncButton;
-      direct.addEventListener('click', () => {
-        if (directSyncDesktopBridge()) void startDesktopDirectSync();
-        else void joinDesktopDirectSync();
-      });
-      syncBar.appendChild(direct);
-    }
-    // PC → phone: offered only when there is something a phone could carry, and it says what it
-    // does — the PC writes a file, the phone is what sends it on.
-    const localState = docs.read();
-    const phoneDocs = localState.ok ? exportableDocuments(localState.store).length : 0;
-    if (phoneDocs > 0) {
-      const phone = document.createElement('button');
-      phone.type = 'button';
-      phone.className = 'sm-doc-local-new ghost';
-      phone.id = 'smLocalPhoneSend';
-      phone.title = t.localPhoneHint;
-      phone.textContent = `${t.localPhoneSend} (${phoneDocs})`;
-      phone.addEventListener('click', () => { void sendToPhone(); });
-      syncBar.appendChild(phone);
-    }
-    // The way back: the answer the phone saved. Offered even when nothing is waiting, because
-    // the answer may be read on a later day, after the program was closed and opened again.
-    const answerButton = document.createElement('button');
-    answerButton.type = 'button';
-    answerButton.className = 'sm-doc-local-new ghost';
-    answerButton.id = 'smLocalPhoneAnswer';
-    answerButton.title = t.localPhoneAnswerHint;
-    answerButton.textContent = t.localPhoneAnswer;
-    answerButton.addEventListener('click', () => { void readPhoneAnswerFromFile(); });
-    syncBar.appendChild(answerButton);
-    if (canReceivePhoneTransfer()) {
-      const receiveButton = document.createElement('button');
-      receiveButton.type = 'button';
-      receiveButton.className = 'sm-doc-local-new ghost';
-      receiveButton.id = 'smLocalPhoneReceive';
-      receiveButton.title = t.localPhoneReceiveHint;
-      receiveButton.textContent = t.localPhoneReceive;
-      receiveButton.addEventListener('click', () => { openPhoneReceiveModal(); });
-      syncBar.appendChild(receiveButton);
-    }
     if (localSyncNote || waiting > 0) {
       const note = document.createElement('p');
       note.className = 'sm-doc-local-sync-note';

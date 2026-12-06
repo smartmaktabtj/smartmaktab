@@ -320,56 +320,22 @@ test('a conflict keeps both versions and asks the person; choosing the computer 
   }
 });
 
-test('a document can be carried to a phone as a file, and the PC does not claim it was sent', async () => {
-  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-sync-ui-phone-'));
+test('the direct-sync action is visible in local documents and legacy file-transfer buttons are removed', async () => {
+  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-direct-sync-ui-'));
   let run = null;
   try {
     run = await start(profileDir);
-    await writeDocument(run.page, { title: 'Барои телефон', text: 'матини телефон' });
-    const phone = run.page.locator('#smLocalPhoneSend');
-    await phone.waitFor();
-    assert.match(await phone.innerText(), /\(1\)/, 'one document can be carried');
-    const download = run.page.waitForEvent('download');
-    await phone.click();
-    const file = await download;
-    const saved = await file.path();
-    const text = await (await import('node:fs/promises')).readFile(saved, 'utf8');
-    const envelope = JSON.parse(text);
-    assert.equal(envelope.header.format, 'smartmaktab.pc-to-phone.v2');
-    assert.equal(envelope.header.cipher, 'AES-256-GCM');
-    assert.equal(envelope.header.scope.userId, OWNER);
-    assert.equal(envelope.header.scope.organizationId, SCHOOL);
-    assert.equal(envelope.header.scope.cabinetId, 'school-teacher');
-    assert.ok(envelope.header.documents >= 1);
-
-    // The code that opens the file is on the screen, not in the file, and it really opens it.
-    const code = (await run.page.locator('#smPhoneCodeValue').innerText()).trim();
-    assert.match(code, /^[2-9A-KM-NP-Z]{3}-[2-9A-KM-NP-Z]{3}-[2-9A-KM-NP-Z]{3}$/);
-    assert.equal(text.includes(code), false, 'the code is never written into the file');
-    assert.equal(/матини телефон/.test(text), false, 'the text is not in the clear');
-    const opened = await run.page.evaluate(async ([bytes, code]) => {
-      const module = await import('/shared/pc-to-phone.mjs');
-      const result = await module.readEnvelope(bytes, { code });
-      return { ok: result.ok, reason: result.reason || null, documents: result.documents?.map(d => d.html) || [] };
-    }, [text, code]);
-    assert.equal(opened.ok, true, `the file opens with the code shown on screen (${opened.reason})`);
-    assert.match(opened.documents[0], /матини телефон/);
-    // And without it, or with a wrong one, it does not open at all.
-    const wrong = await run.page.evaluate(async ([bytes]) => {
-      const module = await import('/shared/pc-to-phone.mjs');
-      return (await module.readEnvelope(bytes, { code: 'AAA-AAA-AAA' })).reason;
-    }, [text]);
-    assert.equal(wrong, 'cannot_open');
-    await run.page.locator('#smPhoneCodeDone').click();
-    assert.equal(await run.page.locator('#smPhoneCodeValue').count(), 0, 'the code is cleared from the screen');
-
-    // The file is on the computer, but the document is still not in the account: the button
-    // said "file saved", the document stayed "not sent", and nothing was pushed.
-    assert.match(await noteText(run.page), /Файл сохранён|Файл захира шуд/i);
-    const store = await localStore(run.page);
-    assert.equal(store.documents[0].remoteId, null, 'a written file is not a sent document');
-    assert.equal(run.fake.calls.filter(call => call.fn === 'sync_local_document_push').length, 0, 'the PC did not send anything');
-    assert.equal(await run.page.locator('#smLocalSyncSend').isDisabled(), false, 'the document is still waiting to be sent by the usual route');
+    await writeDocument(run.page, { title: 'Локальный документ', text: 'тест прямой синхронизации' });
+    const direct = run.page.locator('#smDirectDocSync');
+    await direct.waitFor();
+    assert.equal(await direct.getAttribute('data-platform'), 'unsupported', 'a browser preview explains that native app bridges are required');
+    assert.equal(await direct.innerText(), 'Ҳамоҳангсозӣ тавассути USB-модем');
+    assert.equal(await run.page.locator('#smLocalPhoneSend').count(), 0, 'the old export-file button is no longer shown');
+    assert.equal(await run.page.locator('#smLocalPhoneAnswer').count(), 0, 'the old answer-file button is no longer shown');
+    assert.equal(await run.page.locator('#smLocalPhoneReceive').count(), 0, 'the old phone file-import button is no longer shown');
+    await direct.click();
+    await run.page.waitForFunction(() => /барномаи навшудаи SmartMaktab/.test(document.getElementById('smLocalSyncNote')?.textContent || ''));
+    assert.equal(await run.page.locator('#smLocalSyncSend').count(), 1, 'the separate cloud upload remains available');
   } finally {
     if (run) await run.context.close().catch(() => {});
     await rm(profileDir, { recursive: true, force: true });
