@@ -659,7 +659,7 @@ export function setupCloudWorkspace(article, group, school) {
   offlineChooseRequestBtn.hidden=pairingActions.isWindows;
   offlineIssueGrantBtn.hidden=pairingActions.isWindows;
   offlinePackageBtn.hidden=!(globalThis.SmartMaktabWindows?.stageOfflinePackage || globalThis.SmartMaktabAndroid?.postMessage);
-  window.addEventListener('sm:android-download-progress',event=>{
+  globalThis.window?.addEventListener?.('sm:android-download-progress',event=>{
     if(event.detail?.kind!=='offline')return;
     const state=event.detail.state,detail=event.detail.detail||'',ru=document.documentElement.lang==='ru';
     if(state==='running'||state==='preparing')offlinePairingStatus.textContent=detail||(ru?`Загрузка: ${event.detail.percent||0}%`:`Боргирӣ: ${event.detail.percent||0}%`);
