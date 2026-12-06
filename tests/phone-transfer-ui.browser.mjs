@@ -114,6 +114,10 @@ async function start(profileDir, { documents, account = OWNER, org = SCHOOL, ses
 
   await page.reload();
   await page.waitForTimeout(2000);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar', { detail: { open: true } })));
+  await page.waitForTimeout(400);
+  await page.locator('.sm-doc-tabs .sm-doc-tab').nth(3).click();
+  await page.locator('#smLocalNewDoc').waitFor();
   return { context, page, built };
 }
 
