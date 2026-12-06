@@ -114,6 +114,10 @@ async function start(profileDir, { documents, account = OWNER, org = SCHOOL, ses
 
   await page.reload();
   await page.waitForTimeout(2000);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar', { detail: { open: true } })));
+  await page.waitForTimeout(400);
+  await page.locator('.sm-doc-tabs .sm-doc-tab').nth(3).click();
+  await page.locator('#smLocalNewDoc').waitFor();
   return { context, page, built };
 }
 
@@ -122,13 +126,15 @@ test('the phone screen opens the computer file only with the code from the scree
   const { context, page, built } = await start(dir, { documents: [{ id: 'doc-1', title: 'Дарси 1', html: '<p>матини телефон</p>', hash: 'abcdef0123456789' }] });
   try {
     const hasReceiveButton = await page.locator('#smLocalPhoneReceive').isVisible().catch(() => false);
+    const hasDirectSyncButton = await page.locator('#smDirectDocSync').isVisible().catch(() => false);
     const mounted = await page.evaluate(async () => {
       const module = await import('/shared/phone-transfer-ui.mjs');
       const screen = module.mountPhoneTransferScreen({ lang: 'ru' });
       globalThis.__smPhoneScreen = screen;
       return { present: Boolean(screen), hasCodeField: Boolean(document.getElementById('smPhoneTransferCode')) };
     });
-    assert.equal(hasReceiveButton, true, 'the Android cabinet sidebar shows the receive button');
+    assert.equal(hasReceiveButton, false, 'the old file-import entrypoint is removed from the Android local-doc pane');
+    assert.equal(hasDirectSyncButton, true, 'the USB-tether action remains visible in the local-doc pane');
     assert.equal(mounted.present, true);
     assert.equal(mounted.hasCodeField, true);
 
