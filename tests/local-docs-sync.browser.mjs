@@ -325,7 +325,6 @@ test('the direct-sync action is visible in local documents and legacy file-trans
   let run = null;
   try {
     run = await start(profileDir);
-    await writeDocument(run.page, { title: 'Локальный документ', text: 'тест прямой синхронизации' });
     const direct = run.page.locator('#smDirectDocSync');
     await direct.waitFor();
     assert.equal(await direct.getAttribute('data-platform'), 'unsupported', 'a browser preview explains that native app bridges are required');
