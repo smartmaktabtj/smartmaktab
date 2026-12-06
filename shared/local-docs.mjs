@@ -518,6 +518,19 @@ export function createLocalDocs({ storage = null, scope, now = () => Date.now() 
     key,
     queueKey,
     read,
+    // Replaces this scoped document store only after validating the full candidate and reading
+    // the committed bytes back. Direct device sync uses this as its atomic local commit point.
+    replaceStore(candidate) {
+      if (!candidate || !sameScope(candidate.scope, scope) || candidate.format !== LOCAL_DOCS_FORMAT || candidate.version !== LOCAL_DOCS_VERSION) {
+        return { ok: false, reason: 'scope_mismatch' };
+      }
+      const checked = parseLocalDocs(JSON.stringify(candidate), scope);
+      if (!checked.store) return { ok: false, reason: checked.reason || 'invalid_store' };
+      const result = writeStore(storage, key, checked.store);
+      if (!result.ok) return { ok: false, reason: result.reason };
+      const committed = read();
+      return committed.ok ? { ok: true, store: committed.store } : { ok: false, reason: committed.reason || 'readback_failed' };
+    },
     status() {
       const current = read();
       if (!current.ok) return { ok: false, reason: current.reason };

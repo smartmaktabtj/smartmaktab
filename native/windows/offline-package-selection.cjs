@@ -65,6 +65,33 @@ function comparePackageOrder(candidateInfo, currentInfo) {
   return 0;
 }
 
+// A missing selection pointer is recoverable only from packages already staged locally.
+// Do not let deleting selected.json turn an older signed package into an apparent first
+// install. Invalid package directories also block recovery rather than being ignored.
+async function recoveryCeiling(root, trustedKey) {
+  const entries = await fs.readdir(root, { withFileTypes: true });
+  let highest = null;
+  let ambiguousHighest = false;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !DIGEST.test(entry.name)) continue;
+    const stored = await readStoredPackage(root, entry.name, trustedKey);
+    if (stored.info.sha256 !== entry.name) throw new Error('Recovery package id mismatch');
+    if (!highest) {
+      highest = stored;
+      continue;
+    }
+    const order = comparePackageOrder(stored.info, highest.info);
+    if (order > 0) {
+      highest = stored;
+      ambiguousHighest = false;
+    } else if (order === 0 && stored.info.sha256 !== highest.info.sha256) {
+      ambiguousHighest = true;
+    }
+  }
+  if (ambiguousHighest) throw new Error('Ambiguous packages at the same version and build');
+  return highest;
+}
+
 async function selectPackage(root, digest, trustedKey) {
   await ensureRoot(root);
   const lock = path.join(root, '.selection-lock');
@@ -80,6 +107,15 @@ async function selectPackage(root, digest, trustedKey) {
       if (comparison < 0) throw new Error('Older version rejected');
       if (comparison === 0 && candidate.info.sha256 !== current.info.sha256) throw new Error('Different package with same version rejected');
       if (candidate.info.sha256 === current.info.sha256) return { ...current.info, alreadySelected: true };
+    } else {
+      const ceiling = await recoveryCeiling(root, trustedKey);
+      if (ceiling) {
+        const comparison = comparePackageOrder(candidate.info, ceiling.info);
+        if (comparison < 0) throw new Error('Older version rejected during selection recovery');
+        if (comparison === 0 && candidate.info.sha256 !== ceiling.info.sha256) {
+          throw new Error('Different package with same version rejected during selection recovery');
+        }
+      }
     }
     temp = path.join(root, `.selection-${crypto.randomBytes(16).toString('hex')}.part`);
     const handle = await fs.open(temp, 'wx', 0o600);

@@ -3,12 +3,14 @@ const { app, BrowserWindow, session, shell, dialog, ipcMain, safeStorage } = req
 const fsSync = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
+const crypto = require('node:crypto');
 const { createOfflineImportController } = require('./offline-import.cjs');
 const { openOfflinePreview } = require('./offline-preview.cjs');
 const { packagePublicKey: offlinePublicKey, grantPublicKey: offlineGrantPublicKey } = require('./offline-trust.cjs');
 const { createOfflinePairingController } = require('./offline-pairing.cjs');
 const { discoverMountedDriveRoots } = require('./offline-usb-discovery.cjs');
 const { createOfflineUsbWatcher } = require('./offline-usb-watch.cjs');
+const { createDirectDocSyncServer, listPrivateIpv4 } = require('./direct-doc-sync-server.cjs');
 const { selectAsset, downloadAsset, exportPair } = require('./release-download.cjs');
 const { stagePackage } = require('./offline-package-store.cjs');
 const { selectPackage } = require('./offline-package-selection.cjs');
@@ -119,9 +121,25 @@ let authorizedOfflineWindow = null;
 let offlineImport = null;
 let offlinePairing = null;
 let offlineUsbWatch = null;
+let directDocSyncServer = null;
+let directDocSyncOwner = null;
+const directDocSyncRequests = new Map();
 let applyOnlineSessionPermissions = () => {};
 const offlinePreviewContents = new Set();
 const offlinePreviewContexts = new WeakMap();
+async function stopDirectDocSync({ drain = false } = {}) {
+  const current = directDocSyncServer;
+  directDocSyncServer = null;
+  directDocSyncOwner = null;
+  if (!drain) {
+    for (const [requestId, pending] of directDocSyncRequests) {
+      clearTimeout(pending.timer);
+      directDocSyncRequests.delete(requestId);
+      pending.reject(new Error('sync_stopped'));
+    }
+  }
+  if (current) await current.stop({ drain }).catch(() => {});
+}
 const offlineStoreRoot = () => path.join(app.getPath('userData'), 'offline-web-packages');
 const offlinePairingRoot = () => path.join(app.getPath('userData'), 'offline-private');
 const offlineUsbWatchFile = () => path.join(app.getPath('userData'), 'offline-usb-watch.json');
@@ -386,9 +404,54 @@ function startDesktopApp() {
         },
       });
       void offlineUsbWatch.start().catch(() => {});
-      app.on('will-quit', () => { offlineUsbWatch?.stop(); });
+      app.on('will-quit', () => { offlineUsbWatch?.stop(); void stopDirectDocSync(); });
       const isOwnMainFrame = event => !!event.senderFrame && event.senderFrame === event.sender.mainFrame &&
         own(event.senderFrame.url) && own(event.sender.getURL());
+      const isOfflineMainFrame = event => offlinePreviewContents.has(event.sender) && !!event.senderFrame && event.senderFrame === event.sender.mainFrame;
+      const isDirectSyncAllowed = event => isOwnMainFrame(event) || (isOfflineMainFrame(event) && offlinePreviewContexts.get(event.sender)?.personal === true);
+      ipcMain.handle('sm:direct-doc-sync:interfaces', event => isDirectSyncAllowed(event) ? listPrivateIpv4() : []);
+      ipcMain.handle('sm:direct-doc-sync:start', async (event, host) => {
+        if (!isDirectSyncAllowed(event) || typeof host !== 'string') return { status: 'denied' };
+        if (!listPrivateIpv4().some(item => item.address === host)) return { status: 'failed', reason: 'invalid_interface' };
+        if (directDocSyncServer) return { status: 'busy' };
+        const sender = event.sender;
+        let server = null;
+        server = createDirectDocSyncServer({
+          onComplete: () => { if (directDocSyncServer === server) void stopDirectDocSync({ drain: true }); },
+          onSnapshot: envelope => new Promise((resolve, reject) => {
+            if (sender.isDestroyed() || (!own(sender.getURL()) && !offlinePreviewContents.has(sender))) return reject(new Error('sender_unavailable'));
+            const requestId = crypto.randomBytes(16).toString('hex');
+            const timer = setTimeout(() => {
+              directDocSyncRequests.delete(requestId);
+              reject(new Error('request_timeout'));
+              void stopDirectDocSync();
+            }, 120000);
+            directDocSyncRequests.set(requestId, { owner: sender, resolve, reject, timer });
+            sender.send('sm:direct-doc-sync:incoming', { requestId, envelope });
+          }),
+        });
+        try {
+          const listening = await server.start(host);
+          directDocSyncServer = server;
+          directDocSyncOwner = sender;
+          sender.once('destroyed', () => { if (directDocSyncOwner === sender) void stopDirectDocSync(); });
+          return { status: 'listening', ...listening };
+        } catch (error) {
+          await server.stop();
+          return { status: 'failed', reason: error?.code || 'listen_failed' };
+        }
+      });
+      ipcMain.handle('sm:direct-doc-sync:reply', (event, requestId, response) => {
+        if (!isDirectSyncAllowed(event) || typeof requestId !== 'string' || !response || typeof response !== 'object') return { ok: false, reason: 'denied' };
+        const pending = directDocSyncRequests.get(requestId);
+        if (!pending || pending.owner !== event.sender) return { ok: false, reason: 'not_found' };
+        clearTimeout(pending.timer);
+        directDocSyncRequests.delete(requestId);
+        pending.resolve(response);
+        return { ok: true };
+      });
+      ipcMain.handle('sm:direct-doc-sync:stop', event => isDirectSyncAllowed(event) && directDocSyncOwner === event.sender
+        ? stopDirectDocSync().then(() => ({ ok: true })) : { ok: false, reason: 'denied' });
       ipcMain.handle('sm:offline:status', async event => isOwnMainFrame(event) ? offlineImport.status() : { available: false });
       ipcMain.handle('sm:offline:stage', async event => {
         if (!isOwnMainFrame(event)) return { status: 'denied' };
@@ -413,7 +476,6 @@ function startDesktopApp() {
       ipcMain.handle('sm:offline:usbWatchStatus', async event => isOwnMainFrame(event) ? offlineUsbWatch.status() : { enabled: false });
       ipcMain.handle('sm:offline:setUsbWatchConsent', async (event, enabled) => isOwnMainFrame(event)
         ? offlineUsbWatch.setConsent(BrowserWindow.fromWebContents(event.sender), Boolean(enabled)) : { status: 'denied', enabled: false });
-      const isOfflineMainFrame = event => offlinePreviewContents.has(event.sender) && !!event.senderFrame && event.senderFrame === event.sender.mainFrame;
       ipcMain.on('sm:offline:contextSync', event => { event.returnValue = isOfflineMainFrame(event) ? offlinePreviewContexts.get(event.sender) || null : null; });
       ipcMain.handle('sm:offline:context', async event => isOfflineMainFrame(event) ? offlinePairing.context() : null);
       ipcMain.handle('sm:offline:getItem', async (event, key) => isOfflineMainFrame(event) && typeof key === 'string' && key.length <= 512 ? offlinePairing.getItem(key) : null);
