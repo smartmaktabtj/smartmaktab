@@ -162,18 +162,22 @@ jobs:
           javac -d /tmp/sm-java-test \
             tests/java/org/json/*.java \
             tests/java/android/util/Base64.java \
+            tests/java/android/content/Context.java \
             native/android/app/src/main/java/tj/smartmaktab/app/WindowsRelease.java \
             native/android/app/src/main/java/tj/smartmaktab/app/OfflineWebRelease.java \
+            native/android/app/src/main/java/tj/smartmaktab/app/OfflineSyncPackageCache.java \
             native/android/app/src/main/java/tj/smartmaktab/app/KeyRules.java \
             native/android/app/src/main/java/tj/smartmaktab/app/WebAssetRouting.java \
             native/android/app/src/main/java/tj/smartmaktab/app/PcPhoneTransfer.java \
             native/android/app/src/main/java/tj/smartmaktab/app/UsbTetherDocSync.java \
             tests/java/tj/smartmaktab/app/OfflineWebReleaseTest.java \
+            tests/java/tj/smartmaktab/app/OfflineSyncPackageCacheTest.java \
             tests/java/tj/smartmaktab/app/KeyRulesTest.java \
             tests/java/tj/smartmaktab/app/WebAssetRoutingTest.java \
             tests/java/tj/smartmaktab/app/PcPhoneTransferTest.java \
             tests/java/tj/smartmaktab/app/UsbTetherDocSyncTest.java >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineWebReleaseTest >> "$LOG" 2>&1 || annotate
+          java -cp /tmp/sm-java-test tj.smartmaktab.app.OfflineSyncPackageCacheTest >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.KeyRulesTest >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.WebAssetRoutingTest >> "$LOG" 2>&1 || annotate
           java -cp /tmp/sm-java-test tj.smartmaktab.app.UsbTetherDocSyncTest >> "$LOG" 2>&1 || annotate
