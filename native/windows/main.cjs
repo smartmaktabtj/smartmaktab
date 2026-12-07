@@ -11,7 +11,7 @@ const { createOfflinePairingController } = require('./offline-pairing.cjs');
 const { discoverMountedDriveRoots } = require('./offline-usb-discovery.cjs');
 const { createOfflineUsbWatcher } = require('./offline-usb-watch.cjs');
 const { createDirectDocSyncServer, listPrivateIpv4 } = require('./direct-doc-sync-server.cjs');
-const { selectAsset, downloadAsset, exportPair } = require('./release-download.cjs');
+const { selectAsset, downloadAsset } = require('./release-download.cjs');
 const { stagePackage } = require('./offline-package-store.cjs');
 const { selectPackage } = require('./offline-package-selection.cjs');
 const os = require('node:os');
@@ -597,7 +597,7 @@ function startDesktopApp() {
           const zip = selectAsset(releases,'zip');
           const sig = zip && selectAsset(releases.filter(r=>r.tag_name===zip.tag),'sig');
           if (!zip || !sig || !offlinePublicKey) return {status:'unavailable'};
-          const consent = await dialog.showMessageBox(win,{type:'question',message:'Бастаи офлайн боргирӣ ва санҷида шавад?',detail:'Баста бе иҷозати шахсӣ кабинети офлайнро фаъол намекунад.',buttons:['Бекор кардан','Боргирӣ'],defaultId:0,cancelId:0});
+          const consent = await dialog.showMessageBox(win,{type:'question',message:'Навсозии имзошуда боргирӣ ва омода карда шавад?',detail:'ZIP ва SIG ба таври худкор боргирӣ, санҷида ва дар захираи хусусии барнома нигоҳ дошта мешаванд. Интихоби файл ё ҷузвдон лозим нест. Баста худкор фаъол намешавад ва иҷозати офлайнро тағйир намедиҳад.',buttons:['Бекор кардан','Боргирӣ ва санҷидан'],defaultId:0,cancelId:0});
           if (consent.response !== 1) return {status:'cancelled'};
           tempDir = await fsSync.promises.mkdtemp(path.join(os.tmpdir(),'smartmaktab-download-'));
           const zipPath=path.join(tempDir,zip.name), sigPath=path.join(tempDir,sig.name), total=zip.size+sig.size;
@@ -606,18 +606,8 @@ function startDesktopApp() {
           const [archive,signature] = await Promise.all([fsSync.promises.readFile(zipPath),fsSync.promises.readFile(sigPath)]);
           await fsSync.promises.mkdir(offlineStoreRoot(),{recursive:true,mode:0o700});
           const result = await stagePackage(offlineStoreRoot(),archive,signature,offlinePublicKey);
-          const activate = await dialog.showMessageBox(win,{type:'question',message:'Бастаи тасдиқшуда барои истифодаи ояндаи офлайн интихоб шавад?',detail:'Бе иҷозати шахсии амалкунанда кабинет дастрас намешавад.',buttons:['Ҳоло не','Интихоб кардан'],defaultId:0,cancelId:0});
-          if (activate.response === 1) await selectPackage(offlineStoreRoot(),result.sha256,offlinePublicKey);
-          const save = await dialog.showMessageBox(win,{type:'question',message:'Файлҳои ZIP ва SIG низ дар ҷузвдон захира шаванд?',detail:'Барои интиқол ба компютери дигар ҳар ду файл лозим аст. Файлҳои мавҷуда иваз карда намешаванд.',buttons:['Не','Интихоби ҷузвдон'],defaultId:0,cancelId:0});
-          let exported = false, exportFailed = false;
-          if (save.response === 1) {
-            const folder = await dialog.showOpenDialog(win,{title:'Ҷузвдон барои ZIP ва SIG',properties:['openDirectory','createDirectory']});
-            if (!folder.canceled && folder.filePaths.length === 1) {
-              try { await exportPair(folder.filePaths[0],[{name:zip.name,bytes:archive},{name:sig.name,bytes:signature}]); exported = true; }
-              catch { exportFailed = true; }
-            }
-          }
-          return {status:'staged',version:result.version,selected:activate.response===1,exported,exportFailed};
+          const selected = await selectPackage(offlineStoreRoot(),result.sha256,offlinePublicKey);
+          return {status:'staged',version:result.version,selected:true,activated:false,alreadyPresent:result.alreadyPresent,alreadySelected:selected.alreadySelected};
         } catch { return {status:'failed'}; }
         finally {
           if (tempDir) await fsSync.promises.rm(tempDir,{recursive:true,force:true}).catch(()=>{});

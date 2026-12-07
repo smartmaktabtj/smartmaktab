@@ -369,7 +369,7 @@ test('offline package download is offered only inside Android and calls native b
   await android.locator('#startupUpdateBtn').click();
   await android.locator('#updOfflineDownloadBtn').click();
   const calls=await android.evaluate(()=>window.offlineBridgeCalls);
-  assert.ok(calls.some(x=>x.action==='downloadOfflineWindows'));
+  assert.ok(calls.some(x=>x.action==='downloadOfflineWindowsForSync'));
  }finally{await browser.close();}
 });
 
@@ -378,13 +378,16 @@ test('Windows offline import is shown only when native trust is configured',asyn
  try{
   const page=await browser.newPage({serviceWorkers:'block'});
   await page.addInitScript(()=>{
-   window.SmartMaktabWindows={offlinePackageStatus:async()=>({available:true}),stageOfflinePackage:async()=>({status:'staged',version:'1.2.3',activated:false})};
+   window.SmartMaktabWindows={offlinePackageStatus:async()=>({available:true}),stageOfflinePackage:async()=>({status:'staged',version:'1.2.3',selected:true,activated:false})};
   });
   await page.goto(`${base}/?lang=tg`);
   await page.locator('#startupUpdateBtn').click();
   const button=page.locator('#updOfflineImportBtn');await button.waitFor({state:'visible'});await button.click();
-  assert.match(await page.locator('#updStatusLine').innerText(),/1\.2\.3/);
-  assert.match(await page.locator('#updStatusLine').innerText(),/ҳоло интихоб нашудааст/);
+  const status=await page.locator('#updStatusLine').innerText();
+  assert.match(status,/1\.2\.3/);
+  assert.match(status,/1\.2\.3/);
+  assert.match(status,/омода шуд/);
+  assert.match(status,/худкор оғоз карда намешавад/);
  }finally{await browser.close();}
 });
 

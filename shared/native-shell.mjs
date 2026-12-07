@@ -104,7 +104,7 @@ export function setupUnifiedUpdateMenu(anchor){
  downloadWin.innerHTML=`${smIcon('download',15)}<span>Боргирӣ барои Windows (.exe)</span>`;
  downloadOffline.type='button';
  downloadOffline.className='button alt';
- downloadOffline.innerHTML=`${smIcon('download',15)}<span>Бастаи навсозӣ барои компютер</span>`;
+ downloadOffline.innerHTML=`${smIcon('download',15)}<span>Омодасозии бастаи навсозӣ</span>`;
  downloadOffline.hidden=!bridge&&!win?.downloadRelease;
  menu.append(appUpdate,downloadWin,downloadOffline,status);
  const progress=document.createElement('div');
@@ -116,16 +116,38 @@ export function setupUnifiedUpdateMenu(anchor){
  async function windowsDownload(kind){
   progress.hidden=false;progress.textContent='Омодагӣ ба боргирӣ...';
   const result=await win.downloadRelease(kind).catch(()=>({status:'failed'}));
-  progress.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?(result.exportFailed?'Баста санҷида шуд, аммо файлҳо захира нашуданд. Ҷузвдони дигарро интихоб кунед.':result.exported?'Баста санҷида шуд; ZIP ва SIG низ захира шуданд.':result.selected?'Баста санҷида ва интихоб шуд.':'Баста санҷида ва захира шуд, вале интихоб нашуд.'):result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
+  progress.textContent=result.status==='saved'?'EXE захира шуд.':result.status==='staged'?(result.exportFailed?'Баста санҷида шуд, аммо файлҳо захира нашуданд. Ҷузвдони дигарро интихоб кунед.':result.exported?'Баста санҷида шуд; ZIP ва SIG низ захира шуданд.':result.selected?'Бастаи имзошуда санҷида ва барои истифодаи ояндаи офлайн омода шуд; худкор оғоз намешавад.':'Баста санҷида ва захира шуд, вале интихоб нашуд.'):result.status==='cancelled'?'Боргирӣ бекор шуд.':'Боргирӣ ё санҷиш ноком шуд.';
  }
  downloadOffline.addEventListener('click',()=>{
   details.open=false;
-  if(bridge)void send({action:'downloadOfflineWindows',lang:'tg'}).catch(()=>{});
+  if(bridge)void send({action:'downloadOfflineWindowsForSync',lang:'tg'}).catch(()=>{});
   else if(win?.downloadRelease)void windowsDownload('offline');
  });
  details.append(summary,menu);
  if(anchor.classList?.contains('actions'))anchor.append(details);
  else anchor.before(details);
+ const phoneSync=typeof globalThis.SmartMaktabPhoneTransfer?.exchangeDirectDocSync==='function';
+ const desktopSync=Boolean(win?.startDirectDocSync||globalThis.SmartMaktabOffline?.startDirectDocSync);
+ if(phoneSync||desktopSync){
+  const syncShortcut=document.createElement('button');
+  syncShortcut.type='button';syncShortcut.id='cabinetDirectSyncTrigger';
+  syncShortcut.className='theme-toggle sm-direct-sync-trigger';
+  const syncShortcutLabel=document.createElement('span');
+  const syncShortcutIcon=document.createElement('span');
+  syncShortcutIcon.setAttribute('aria-hidden','true');
+  syncShortcutIcon.innerHTML=smIcon('smartphone',16);
+  const updateSyncShortcutLabel=()=>{
+   const isRussian=String(document.documentElement.lang||'').toLowerCase().startsWith('ru');
+   syncShortcutLabel.textContent=isRussian?'Синхронизация':'Ҳамоҳангсозӣ';
+   syncShortcut.title=syncShortcutLabel.textContent;
+   syncShortcut.setAttribute('aria-label',`${syncShortcutLabel.textContent} / Ҳамоҳангсозӣ`);
+  };
+  syncShortcut.append(syncShortcutIcon,syncShortcutLabel);
+  updateSyncShortcutLabel();
+  document.addEventListener('cabinet:language',updateSyncShortcutLabel);
+  syncShortcut.addEventListener('click',()=>document.dispatchEvent(new CustomEvent('sm:launch-direct-sync')));
+  details.after(syncShortcut);
+ }
  attachDropdown(details,menu);
 
  appUpdate.addEventListener('click',async()=>{
