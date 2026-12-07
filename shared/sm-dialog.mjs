@@ -3,7 +3,6 @@
 import { smIcon } from './sm-icons.mjs';
 
 let stylesInjected = false;
-let dialogSequence = 0;
 
 function ensureStyles() {
   if (stylesInjected || typeof document === 'undefined') return;
@@ -174,17 +173,11 @@ function ensureStyles() {
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(220,38,38,0.22);
 }
 .sm-dlg-btn.danger:hover { background: #b91c1c; border-color: #b91c1c; }
-.sm-dlg-btn:focus-visible,.sm-dlg-x:focus-visible,.sm-dlg-input:focus-visible { outline: 2px solid #25855a; outline-offset: 2px; }
 .sm-dlg-card.night .sm-dlg-btn.danger {
   background: #dc2626;
   border-color: #dc2626;
   color: #ffffff;
 }
-html.sm-native-android .sm-dlg-backdrop { place-items: end center; padding: 0; }
-html.sm-native-android .sm-dlg-card { width: 100%; max-height: 90dvh; overflow: auto; border-radius: 22px 22px 0 0; padding: 22px 18px calc(18px + env(safe-area-inset-bottom,0px)); }
-html.sm-native-android .sm-dlg-btn { min-height: 48px; flex: 1 1 120px; }
-html.sm-native-android .sm-dlg-x { width: 44px; height: 44px; }
-html.sm-native-android .sm-dlg-input { min-height: 48px; font-size: 16px; }
 @media print {
   .sm-dlg-backdrop { display: none !important; }
 }
@@ -202,13 +195,10 @@ function isNightTheme(explicitNight) {
 function buildDialog({ title, message, night }) {
   ensureStyles();
   const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const dialogId = `smDialog${++dialogSequence}`;
   const backdrop = document.createElement('div');
   backdrop.className = 'sm-dlg-backdrop';
   backdrop.setAttribute('role', 'dialog');
   backdrop.setAttribute('aria-modal', 'true');
-  backdrop.setAttribute('aria-labelledby', `${dialogId}Title`);
-  backdrop.tabIndex = -1;
 
   const card = document.createElement('div');
   card.className = `sm-dlg-card${isNightTheme(night) ? ' night' : ''}`;
@@ -217,12 +207,11 @@ function buildDialog({ title, message, night }) {
   head.className = 'sm-dlg-head';
   const h = document.createElement('h3');
   h.className = 'sm-dlg-title';
-  h.id = `${dialogId}Title`;
   h.textContent = title || 'SmartMaktab';
   const closeX = document.createElement('button');
   closeX.type = 'button';
   closeX.className = 'sm-dlg-x';
-  closeX.setAttribute('aria-label', 'Пӯшидан');
+  closeX.setAttribute('aria-label', 'Закрыть');
   closeX.innerHTML = smIcon('x', 16);
   head.append(h, closeX);
   card.appendChild(head);
@@ -230,38 +219,14 @@ function buildDialog({ title, message, night }) {
   if (message) {
     const p = document.createElement('p');
     p.className = 'sm-dlg-msg';
-    p.id = `${dialogId}Description`;
     p.textContent = String(message);
     card.appendChild(p);
-    backdrop.setAttribute('aria-describedby', p.id);
   }
-
-  const trapFocus = (event) => {
-    if (event.key !== 'Tab') return;
-    const focusable = [...card.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')]
-      .filter((element) => element.getClientRects().length > 0);
-    if (!focusable.length) {
-      event.preventDefault();
-      backdrop.focus();
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === backdrop)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-  document.addEventListener('keydown', trapFocus, true);
 
   backdrop.appendChild(card);
   document.body.appendChild(backdrop);
 
   function cleanup() {
-    document.removeEventListener('keydown', trapFocus, true);
     backdrop.remove();
     if (prevFocus && typeof prevFocus.focus === 'function') {
       try { prevFocus.focus(); } catch {}
@@ -271,7 +236,7 @@ function buildDialog({ title, message, night }) {
   return { backdrop, card, closeX, cleanup };
 }
 
-export function smAlert({ title = 'SmartMaktab', message = '', okLabel = 'Хуб', night } = {}) {
+export function smAlert({ title = 'SmartMaktab', message = '', okLabel = 'OK', night } = {}) {
   return new Promise((resolve) => {
     const { backdrop, card, closeX, cleanup } = buildDialog({ title, message, night });
     const actions = document.createElement('div');
@@ -380,19 +345,8 @@ export function smPrompt({
     if (maxLength > 0) input.maxLength = maxLength;
     field.appendChild(input);
 
-    input.id = `smDialogInput${dialogSequence}`;
-    if (label) {
-      input.setAttribute('aria-labelledby', `${input.id}Label`);
-      field.querySelector('label').id = `${input.id}Label`;
-    }
-    if (required) input.setAttribute('aria-required', 'true');
-
     const err = document.createElement('p');
     err.className = 'sm-dlg-err';
-    err.id = `smDialogError${dialogSequence}`;
-    input.setAttribute('aria-describedby', err.id);
-    err.setAttribute('role', 'status');
-    err.setAttribute('aria-live', 'polite');
     card.append(field, err);
 
     const actions = document.createElement('div');

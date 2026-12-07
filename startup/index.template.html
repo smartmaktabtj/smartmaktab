@@ -307,25 +307,6 @@
 }
 @media(max-height:360px){#startupShell:not([hidden]){height:auto;min-height:100dvh;overflow:visible}#wizard,#wizard>section,.setup-step-body{overflow:visible;height:auto;min-height:auto}}
 @@SPLASH_CSS@@
-
-/* Shared SmartMaktab form and button rhythm for login and onboarding. */
-:root{--page:#f3f7f4;--surface-alt:#f7faf8;--line:#d5e1d9;--line-strong:#9fc2ad;--green:#0f6248;--green-hover:#0b4e39;--green-soft:#e8f4ed;--muted:#52685d;--radius-ctrl:11px;--radius-card:16px;--focus-ring:0 0 0 3px rgba(26,125,82,.19)}
-.button,.theme-toggle{min-height:44px;border-radius:var(--radius-ctrl);font-weight:700}
-.button.alt{box-shadow:none}
-.button:focus-visible,.theme-toggle:focus-visible,.field :is(input,select,textarea):focus-visible{outline:0;box-shadow:var(--focus-ring)}
-.field input,.field select,.field textarea{min-height:46px;border-radius:var(--radius-ctrl)}
-.auth-card{border-radius:22px;border-color:var(--line);box-shadow:0 18px 48px rgba(16,55,37,.11)}
-.panel{border-radius:var(--radius-card)}
-#startupShell .top{background:var(--paper);box-shadow:0 2px 12px rgba(16,51,36,.035)}
-#startupShell .foot{padding-top:12px;padding-bottom:12px}
-@media(max-width:680px){
- .button,.theme-toggle{min-height:48px}
- .field input,.field select,.field textarea{min-height:48px;font-size:16px}
- #startupShell .top{padding-inline:12px}
- .progress li{min-height:40px}
- .auth-card{padding:20px;border-radius:18px}
-}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style><style>
 input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear{display:none;}
