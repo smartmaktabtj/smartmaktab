@@ -1164,7 +1164,10 @@ export function setupWorkspace({configured,school}){
   const sum=document.createElement('summary');
   sum.className='sm-prof-acc-summary';
   const sumTxt=document.createElement('span');
-  sumTxt.textContent=(customTitle||titleEl?.textContent||el.id).trim();
+  // These wrappers are created before cabinet applyLanguage() translates the
+  // original HTML. Copy the Tajik source label, not the still-Russian fallback.
+  const tajikTitle=titleEl?.dataset.tg||titleEl?.querySelector('[data-tg]')?.dataset.tg;
+  sumTxt.textContent=(customTitle||tajikTitle||titleEl?.textContent||el.id).trim();
   const arrow=document.createElement('span');
   arrow.className='sm-prof-acc-chevron';
   arrow.innerHTML=smIcon('chevronDown',16);

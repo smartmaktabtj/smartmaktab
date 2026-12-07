@@ -31,3 +31,6 @@ local-docs-restart.log
 
 # Local browser audit output and diagnostics.
 /.cache/
+
+# Interface handoff archives (generated, not source).
+/deliverables/

@@ -22,6 +22,15 @@ test('every shipped cabinet initializes without runtime errors or a blocking spl
         await page.locator('html.sm-workspace-ready').waitFor({ state: 'attached', timeout: 4000 });
         await page.locator('#workspaceSettingsToggle').click({ timeout: 4000 });
         await page.locator('#workspaceSettings').waitFor({ timeout: 4000 });
+        const profileTitles = await page.locator('.sm-prof-accordion').evaluateAll(nodes => nodes.flatMap(node => {
+          const title = node.querySelector('h2,h3,h4,.eyebrow');
+          const expected = title?.dataset.tg || title?.querySelector('[data-tg]')?.dataset.tg;
+          return expected ? [{ expected: expected.trim(), actual: node.querySelector('summary>span')?.textContent.trim() }] : [];
+        }));
+        for (const title of profileTitles) assert.equal(title.actual, title.expected, `${cabinet.path}: translated profile accordion`);
+        if (cabinet.id === 'school-director') {
+          assert.equal(await page.locator('[data-acc-target="directorCourses"]>summary').innerText(), 'Курсҳои такмили ихтисос');
+        }
         assert.deepEqual(errors, [], cabinet.path);
         if (cabinet.id === 'school-teacher') {
           assert.ok(await page.locator('#teacherProfileClasses [data-class-grade]').count(), 'teacher editor initialized');

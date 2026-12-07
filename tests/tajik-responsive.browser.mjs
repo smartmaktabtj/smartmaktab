@@ -52,6 +52,9 @@ for (const width of [320, 390, 768, 1024, 1280, 1440]) {
             };
           });
           assert.ok(metrics.buttons.length >= 1);
+          if (width >= 360 && width <= 520 && metrics.buttons.length >= 2) {
+            assert.ok(metrics.buttons[1].x > metrics.buttons[0].x, `${path}: compact phone dashboard uses two columns`);
+          }
           for (const button of metrics.buttons) {
             assert.ok(button.x >= -1 && button.right <= width + 1, `${path}: module not clipped by sidebar`);
             assert.ok(button.height >= 40 && button.width >= 100, `${path}: readable module`);
