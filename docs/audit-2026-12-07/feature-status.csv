@@ -1,0 +1,64 @@
+﻿group,function,evidence_status,evidence_source,confirmed,not_confirmed_or_next_step
+Вход,Логин и восстановление сессии директора,SYNTHETIC_PASS,director-account-login.browser.mjs,ПК и телефон; reload и новая вкладка,Живой Auth не изменялся
+Регистрация,"Проверка полей, телефон, новая учётная запись",SYNTHETIC_PASS,startup.browser.mjs; verification.browser.mjs,Валидация и тестовые ответы регистрации,Реальная регистрация не выполнялась
+Регистрация,Иерархия регион/район/джамоат/село,SYNTHETIC_PASS,verification.browser.mjs,Каскад территорий и bootstrap,Полнота живого справочника не сверена
+Регистрация,Создание учреждения,SYNTHETIC_PASS,phase2.browser.mjs,Сценарий новой школы,Производственная организация не создавалась
+Оболочка,Запуск всех 24 кабинетов,SYNTHETIC_PASS,cabinet-runtime.browser.mjs,Без blocking splash и runtime error,Не все действия каждой роли выполнены
+Оболочка,Тёмная тема и мобильный директор,SYNTHETIC_PASS,cabinet-runtime.browser.mjs,1568/390px; содержимое не пустое,Все устройства физически не проверены
+Оболочка,Профиль должности и список учреждений,SYNTHETIC_PASS,role-profiles.browser.mjs,24 роли; picker после профиля,Серверные права требуют staging
+Оболочка,Несколько мест работы учителя,SYNTHETIC_PASS,startup.browser.mjs,Профили классов разделены по школам,Живой multi-membership не проверен
+Оболочка,Два экрана splash,MIXED,brand-splash.browser.mjs,Основная анимация pass; offline viewer fail,Нельзя объединять с HTTPS-входом
+Директор,"Анкета, учебный год, печатный план",SYNTHETIC_PASS,director.browser.mjs,Валидация и печатное представление,Физическая печать не аттестована
+Ученики,Добавление и импорт DOCX,SYNTHETIC_PASS,phase2.browser.mjs,Импорт в рабочее состояние,Все варианты DOCX не проверены
+Ученики,"Класс из документа, а не из выбранного фильтра",SYNTHETIC_PASS,phase2.browser.mjs,Классы сохранены и в передаче Aliya,Живой AI не проверен
+Ученики,Массовая правка класса и пола,SYNTHETIC_PASS,phase2.browser.mjs,Выбранные/видимые строки; черновики,Реальная база не менялась
+Ученики,Запрос учителя и подтверждение директора,SYNTHETIC_PASS,phase2.browser.mjs,"Запрос, уведомление, approval",Реальная цепочка двух аккаунтов на сервере не выполнялась
+Нагрузка,Учебная нагрузка учителя,SYNTHETIC_PASS,phase2.browser.mjs,Импорт и работа интерфейса,Полная предметная аттестация отсутствует
+Зарплата,Тарифы и календарные исключения,SYNTHETIC_PASS,phase2.browser.mjs,Бухгалтерский сценарий и праздники,Не аудит бухгалтерской корректности всех формул
+Оценки,10-балльная система и аналитика,SYNTHETIC_PASS,phase2.browser.mjs,Расчёт/отображение в тестовом сценарии,Живые отчёты всех школ не сверены
+Оценки,Четвертная матрица классного руководителя,SYNTHETIC_PASS,phase2.browser.mjs,Ввод и сохранение без approval,Права сервера требуют staging
+Пользователи,"Директор: устройства, пароли и удаление",SYNTHETIC_PASS,phase2.browser.mjs,UI сценарий управления,Реальные пользователи не изменялись
+Устройства,Лимит по типу и самостоятельная отвязка,SYNTHETIC_PASS,phase2.browser.mjs,Блокировка и экран устройств,Реальная привязка не выполнялась
+Документы,"Категории, подкатегории и DOCX в админке",SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Повторный набор 3/3,Storage backend замокан
+Документы,Открытие и автозаполнение редактора,SYNTHETIC_PASS_RETEST,document-library.browser.mjs,"Школа, директор, ученики",Все шаблоны не проверены
+Документы,"Линейки, тема, таджикские буквы",SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Элементы редактора доступны,Не все команды форматирования протестированы
+Документы,Сохранение черновика и квота,SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Сохранение вызывает mock storage; квота обновляется,Реальная загрузка в Storage не выполнялась
+Документы,Избранное,SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Добавление и вкладка избранного,Нет живой серверной проверки
+Документы,Создание папки и копирование шаблона,SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Диалог без native prompt,Не все удаления/перемещения охвачены
+Документы,Защищённый native-only документ,EXPECTED_WEB_BLOCK_PASS,document-library.browser.mjs,В web показана блокировка,Снимать ограничение ради браузера нельзя
+Документы,"PDF/скан, тема, вызов печати",SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Canvas и обработчик печати,Физическая печать не проверена
+Документы,PrintScreen privacy veil,SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Вуаль включается на тестовом событии,Это не защита от всех способов скриншота
+Документы,Редактор A4 на телефоне,SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Вписывание листа; desktop geometry,Не тест всех смартфонов
+Документы,Дополнительный пакет +10 TJS Pro,SYNTHETIC_PASS_RETEST,document-library.browser.mjs,Открывается мастер с выбранным пакетом,Покупка не выполнялась
+Библиотека,"Отдельный профиль, месячный план и печатный вид",SYNTHETIC_PASS,library.browser.mjs,Сохранение и позднее редактирование,Не полная сертификация учёта фонда
+Библиотека,Учёт бумажных книг по школам,SYNTHETIC_PASS,update-operations.browser.mjs,Сохранение и разделение школ,Живая база не сверена
+Библиотека,PDF по запросу и недоступный источник,SYNTHETIC_PASS,update-operations.browser.mjs,Lazy load; обработка отсутствующего файла,Реальные внешние источники не аттестованы
+Библиотека,Кэш PDF и обновление файла,SYNTHETIC_PASS,kitobkhona-reader.browser.mjs,Чтение при blocked network; повреждённое обновление,Не первый запуск всего сайта offline
+Библиотека,Директорский переход в каталог,OPEN_FAILURE,kitobkhona-portal.browser.mjs:293,За 15s нет первой карточки,Нужно разделить сеть/catalog/manifest и код
+Новости,Статья Президента при недоступном основном API,SYNTHETIC_PASS,kitobkhona-portal.browser.mjs,Fallback-материал открывается,Актуальность всех внешних новостей не проверена
+Aliya,Проверка покупки и fail-closed доступ,SYNTHETIC_PASS,aliya-admin-polish.browser.mjs,Закрытие доступа без разрешения,Реальный AI endpoint не проверен
+Aliya,UI в редакторе и локальные задания книги,SYNTHETIC_PASS,aliya-admin-polish.browser.mjs; kitobkhona-reader.browser.mjs,Панель и локальные задачи,Не доказана успешная реальная генерация
+Подписки,"Истечение срока, блокировка и восстановление",SYNTHETIC_PASS,verification.browser.mjs,Персональная подписка и подтверждённый тестовый чек,Реальная оплата не проводилась
+Подписки,"Скидки, недоплата, накопление и некорректный чек",SYNTHETIC_PASS,verification.browser.mjs,Расчёты и состояния UI,OCR и банковское подтверждение живьём не проверены
+Аккаунт,Самоудаление с двойным подтверждением,SYNTHETIC_PASS,aliya-admin-polish.browser.mjs,Очистка тестового хранилища и notice,Настоящий аккаунт не удалялся
+Админ,Организации и территориальное дерево,SYNTHETIC_PARTIAL,phase2.browser.mjs,Навигация и формы,Не все привилегированные CRUD-действия проверены
+Админ,Подтверждение/отклонение членства,SYNTHETIC_PASS,verification.browser.mjs,RPC параметры и статусы,Реальные заявки не менялись
+Админ,"Все логины, поиск, доступ тестеру",SYNTHETIC_PASS,aliya-admin-polish.browser.mjs,Включая неоплативших,Живые учётные записи не менялись
+Админ,Менеджеры и scoped-разрешения,SYNTHETIC_PASS,aliya-admin-polish.browser.mjs; phase2.browser.mjs,Создание и редактирование; параметры user_id,Реальные менеджеры не создавались
+Админ,Обновление истёкшего токена,SYNTHETIC_PASS,aliya-admin-polish.browser.mjs,401 -> refresh -> повтор; сообщение сети,Живой refresh в этом аудите не выполнялся
+Админ,"OCR-аналитика, blacklist и preview",SYNTHETIC_PASS,aliya-admin-polish.browser.mjs,Административные элементы UI,Точность реального OCR не установлена
+Админ,"Лицензии, планы и платежи",SYNTHETIC_PARTIAL,verification.browser.mjs; admin/admin.mjs,Состояния и связанные формы,Не каждый CRUD проверен; production writes запрещены рамками аудита
+Админ,"Тема, вкладки, сворачивание и mobile overflow",SYNTHETIC_PASS,aliya-admin-polish.browser.mjs,Контраст и раскладка,Не тест всех браузеров
+Изоляция,Одинаковая школа и роль у разных пользователей,SYNTHETIC_PASS,two-accounts.browser.mjs; scoped-store.browser.mjs,Чужие записи не раскрываются,Не независимый security audit
+Изоляция,Смена аккаунта и отложенные сохранения,SYNTHETIC_PASS,two-accounts.browser.mjs; scoped-store.browser.mjs,Старая запись не приписывается новому аккаунту,Серверные гонки требуют отдельной интеграционной проверки
+Изоляция,Старые записи без доказанного владельца,SYNTHETIC_PASS,two-accounts.browser.mjs,Сохранность без автоматического раскрытия,Ручное восстановление по правилам; не автоматическая миграция владельца
+Изоляция,Legacy cloud snapshot не перезаписывает локальные данные,SYNTHETIC_PASS,two-accounts.browser.mjs,Недоказанное владение не принимается,Owned RPC отсутствует в live; есть fallback
+Локальные документы,Сохранность при скрытой старой панели,SYNTHETIC_PASS,local-docs-restart.browser.mjs,Данные остаются после reload,Не Electron process restart
+Локальные документы,Очередь синхронизации после восстановления сети,SYNTHETIC_PASS,local-docs-sync.browser.mjs,Синтетический sync,Реальный серверный sync отдельно не проверен
+Сервер,Состояние Auth/DB/REST/Storage,LIVE_METADATA_PASS,Supabase read-only metadata,4 из 4 healthy,Не функциональный тест каждого endpoint
+Сервер,RLS включён на таблицах public,LIVE_METADATA_PASS,Supabase pg_class/pg_policies,33 из 33,Корректность всех политик не доказана
+Сервер,Owned list SQL API,SOURCE_PRODUCTION_DRIFT,cloud-workspace-ui.mjs:loadCloudRecords,RPC отсутствует; есть fallback к legacy list,Нужна проверка миграции и семантики владения
+Offline/native,Автономный viewer/setup/demo resume,LEGACY_CONTRACT_FAILURES,startup/file-viewer/portable/brand-splash suites,Несколько старых сценариев не прошли,Не выдавать за поломку HTTPS версии; не исправлять вслепую
+Offline/native,USB/QR и кнопки импорта/выгрузки,INTENTIONALLY_NOT_EXPOSED,phone-transfer-ui.browser.mjs; startup sources,Перенос недоступен в shipped UI,Старые тесты ожидают снятые элементы
+Offline/native,Electron два старта процесса,CI_FAILURE_UNRESOLVED,CI check 146640467615,Есть только exit code 1,Точная причина не установлена; EXE не собирался
+Брендинг,Значок вкладки во всех кабинетах,FIXED_TESTED,tests/favicon.test.mjs,26 URL и PNG; повторная генерация стабильна,Нужен deploy текущего исправления

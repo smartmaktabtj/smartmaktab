@@ -28,3 +28,6 @@ __pycache__/
 *.pyc
 
 local-docs-restart.log
+
+# Local browser audit output and diagnostics.
+/.cache/

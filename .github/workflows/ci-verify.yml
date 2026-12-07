@@ -54,18 +54,24 @@ jobs:
             if curl -fsS http://127.0.0.1:4180/ >/dev/null; then break; fi
             sleep 1
           done
+          mkdir -p browser-test-results
+          BROWSER_FAILED=0
           run_bt() {
             local name="$1"
-            local out
-            if ! out=$(npm run "$name" 2>&1); then
-              echo "$out"
+            local out="browser-test-results/${name//:/-}.log"
+            if ! npm run "$name" > "$out" 2>&1; then
+              cat "$out"
               local snippet
-              snippet=$(printf '%s\n' "$out" | tail -n 35 | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g')
+              snippet=$(tail -n 35 "$out" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g')
               echo "::error title=Failed browser suite: $name::$snippet"
-              return 1
+              BROWSER_FAILED=1
+              printf '| `%s` | FAILED |\n' "$name" >> "$GITHUB_STEP_SUMMARY"
+            else
+              cat "$out"
+              printf '| `%s` | PASSED |\n' "$name" >> "$GITHUB_STEP_SUMMARY"
             fi
-            echo "$out"
           }
+          printf '| Browser suite | Result |\n| --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           run_bt test:runtime:browser
           run_bt test:startup:browser
           run_bt test:cabinets:browser
@@ -88,6 +94,14 @@ jobs:
           run_bt test:offline-truth:browser
           run_bt test:local-docs-restart:browser
           run_bt test:local-docs-sync:browser
+          exit "$BROWSER_FAILED"
+      - name: Keep all browser suite logs, including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: browser-test-results/
+          if-no-files-found: warn
 
   android-java-compile:
     runs-on: ubuntu-24.04

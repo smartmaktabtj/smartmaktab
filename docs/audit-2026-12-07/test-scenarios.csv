@@ -1,0 +1,415 @@
+﻿run,number,result,scenario
+browser-initial,1,PASSED,"Admin portal dark mode contrast, wrapped tabs, sidebar collapse, and mobile overflow containment"
+browser-initial,2,PASSED,"Aliya AI fail-closed gate, PDF overpayment warning, Kitobkhona reader iframe without ratings, paid hub & Word AI drawer"
+browser-initial,3,PASSED,"Admin Users tab: lists all logins including unpaid, search by login, click login hides password & grants unpaid tester access"
+browser-initial,4,PASSED,"Cabinet settings: user self-deletes account with double confirm, wipes local storage, and sees startup deleted notice"
+browser-initial,5,PASSED,"Step 3 registration: sequential birth date auto-formats DD.MM.YYYY, omits Фанни асосӣ / Давраи кор, and advances cleanly"
+browser-initial,6,PASSED,"Admin Managers: creates manager with 6-char password, shows local form status & issued card, and passes user_id on edit"
+browser-initial,7,PASSED,"Admin: auto-refreshes expired token on 401 when saving manager and user Aliya/Pro permissions, and formats network failure cleanly"
+browser-initial,8,PASSED,"Stage 5: cabinet pre-boot splash, collapsed profile accordions + language checkboxes, and Admin OCR analytics/blacklist/preview work cleanly"
+browser-initial,9,PASSED,"SmartMaktab is typed in two different full-screen scenes, with keyboard and button skip"
+browser-initial,10,FAILED,reduced motion skips both splash waits and the isolated viewer can play both normally
+browser-initial,11,PASSED,every shipped cabinet initializes without runtime errors or a blocking splash
+browser-initial,12,PASSED,director home is not blank in dark mode at 1568px
+browser-initial,13,PASSED,director home is not blank in dark mode at 390px
+browser-initial,14,PASSED,three physically separate synthetic workspaces work in Chromium
+browser-initial,15,PASSED,director login and saved account survive reload and a new tab without clearing storage at 1440px
+browser-initial,16,PASSED,director login and saved account survive reload and a new tab without clearing storage at 390px
+browser-initial,17,PASSED,"Chromium: director profile, school-year validation and printable plan"
+browser-initial,18,PASSED,Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag bar/doc-storage & Pro pack badge
+browser-initial,19,FAILED,"Stage 3 browser (Teacher Cabinet): \#smDocSidebar, autofill Word editor, PrintScreen veil, Favorites, Folders, +10 TJS Pro & strict-native block"
+browser-initial,20,PASSED,Word editor fits a complete A4 page on phones without changing desktop geometry
+browser-initial,21,FAILED,standalone director buttons work with external assets and native form submission blocked
+browser-initial,22,FAILED,"standalone start opens the primary job, remembers selected schools, and switches to the extra job"
+browser-initial,23,PASSED,3-column full-height desktop cabinet layout and real sharipovip/kitobkhona portal + reader/news bridges
+browser-initial,24,FAILED,"Director UUID refresh stays on Home, Китобҳои дарсии ман is empty until ··· Ба бахши ман, books open immediately, President archive loads, and zero Kitobkhona servers are woken"
+browser-initial,25,PASSED,cloud school URL stays on Home across reloads without cached session or profile
+browser-initial,26,PASSED,updated president feed opens a recent fallback article when official API is unavailable
+browser-initial,27,PASSED,"mobile fullscreen Kitobkhona reader has a file size, download feedback and local Aliya tasks"
+browser-initial,28,FAILED,"Windows-style file launch: full-width setup, automatic teacher bookshelf and portable PDF/Aliya"
+browser-initial,29,PASSED,Kitobkhona reading mode never invokes browser fullscreen and Escape restores controls
+browser-initial,30,PASSED,"both cabinet PDF reader and Kitobkhona reader open cached books offline, survive mirror-write failure, and reopen updated books offline"
+browser-initial,31,PASSED,"Chromium: separate library profile, monthly plan, later edits and clean print view"
+browser-initial,32,PASSED,old locally saved documents and folders survive restart without showing the retired pane
+browser-initial,33,PASSED,"the retired local-documents pane is hidden, but previously saved documents remain intact"
+browser-initial,34,PASSED,queued local edits automatically sync when the connection returns
+browser-initial,35,PASSED,without internet the cabinet opens and a record survives a restart of the page
+browser-initial,36,PASSED,previously saved local documents survive a page restart without rendering the retired pane
+browser-initial,37,PASSED,a fully downloaded book opens from the local cache with the network blocked
+browser-initial,38,PASSED,"Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll, .docx import & workload"
+browser-initial,39,PASSED,Phase 2 browser: Accountant tariffs & Tajik holiday calendar exclusions
+browser-initial,40,PASSED,"Stage 4 browser: Tahlil 10-point grades -> Analytics, and Teacher student request -> Header bell -> Director approval"
+browser-initial,41,PASSED,"Stage 4 browser: Admin sidebar, Day/Night theme, tg/ru toggle, Territory tree & Scoped Admin Managers"
+browser-initial,42,PASSED,"Stage 2 browser: Director ""Корбарон"" module manages users, devices, passwords & deletion"
+browser-initial,43,PASSED,"Stage 2 browser: Per-kind device quota lock allows self-unlink on lock screen and shows ""Дастгоҳҳои ман"""
+browser-initial,44,PASSED,Phase 2 browser: Роҳбари синф (class-teacher) adds/imports students and saves quarter grades in inline matrix without approval
+browser-initial,45,PASSED,student imports use document classes instead of the selected class and keep them through Aliya
+browser-initial,46,PASSED,student bulk class and gender edits affect selected or all visible rows and save as drafts
+browser-initial,47,PASSED,USB/QR document transfer is not reachable from the shipped application
+browser-initial,48,FAILED,"desktop: portable file opens Оғоз without native gzip, and opens separate screens with no page scroll"
+browser-initial,49,FAILED,"Android viewport: manifest assets exist, self-cleaning SW unregisters, and online cabinets work on mobile"
+browser-initial,50,FAILED,verified package can show the startup screen with all network access blocked
+browser-initial,51,PASSED,all 24 cabinets unlock a picker with the complete roster after their own profile
+browser-initial,52,PASSED,clean single-column header stays pinned at top without sidebar rail across desktop and mobile
+browser-initial,53,PASSED,"role home exposes unified profile drawer, Phase 2 cards, and role forms without template clutter"
+browser-initial,54,SKIPPED,a record written by this build is still read by the build of the base commit # SKIP set SM_OLD_BASE_URL to a server of the base commit to run the rollback
+browser-initial,55,PASSED,"Tajik-only UI, copyright, and no demo UI across all 24 pages"
+browser-initial,56,PASSED,"legacy Варақаҳои корӣ / Маълумотнома DOCX are removed and desktop Home renders 50/50 split (Kitobkhona left, title-adapted buttons right)"
+browser-initial,57,PASSED,"a real save writes a verified scope-bound record beside the legacy key, and only that scope reads it"
+browser-initial,58,PASSED,a second account of the same school and position reads none of the first account scope-bound record
+browser-initial,59,PASSED,"a delayed save from a page that changed account is refused, not stamped with the new account"
+browser-initial,60,PASSED,two tabs that save different content at once leave one verified record and report the divergence
+browser-initial,61,PASSED,a second account on the same Windows profile is told the rule and never gets the first account data
+browser-initial,62,PASSED,unstamped records written by a previous build stay untouched on disk and are never disclosed or claimed by a signed-in account
+browser-initial,63,PASSED,"startup: auth screen, 20 school roles, compatibility matrix, Aliya add-on, unified profile and clean module grid"
+browser-initial,64,FAILED,startup works inside the offline file viewer with independent profile edits
+browser-initial,65,PASSED,teacher marks multiple workplaces and class profiles stay separate across school switches
+browser-initial,66,PASSED,current version has no archive routes and the night setting persists across cabinets and reload
+browser-initial,67,PASSED,cloud registration requires credentials and fails closed when backend is unreachable
+browser-initial,68,PASSED,cloud self-registration saves account with canonical Tajik phone and signs in on a fresh device
+browser-initial,69,FAILED,offline package download is offered only inside Android and calls native bridge
+browser-initial,70,FAILED,Windows offline import is shown only when native trust is configured
+browser-initial,71,FAILED,offline resume uses the cabinet personal cache for the same user and exact expiry
+browser-initial,72,PASSED,a second account of the same school and position never inherits the first account records
+browser-initial,73,PASSED,"a different account cannot delete or overwrite parked records, and the profile it shows is its own"
+browser-initial,74,PASSED,a write that was queued for the previous account cannot appear for the account that switched in
+browser-initial,75,PASSED,"after upgrading a device that had two accounts of one position, unproven records stay untouched and are never disclosed or attributed"
+browser-initial,76,PASSED,a person who sets up the workspace on this device keeps every record they just made
+browser-initial,77,PASSED,"while one account replaces another in the same window, the previous records are never rendered"
+browser-initial,78,PASSED,the parked records button cannot hand the previous account data to the second person
+browser-initial,79,PASSED,the copy of proven records contains only the records of the account that asked
+browser-initial,80,PASSED,"old records without an owner can be recovered manually on this computer with a listed process, without disclosing unproven contents or deleting anything"
+browser-initial,81,PASSED,"a record is readable only by the same account, school and position — in sessionStorage and Kitobkhona too"
+browser-initial,82,PASSED,legacy cloud snapshots cannot overwrite local data or acquire ownership even with an author claim
+browser-initial,83,PASSED,after an update unproven records stay untouched in localStorage and the person is told honestly that ownership is unproven
+browser-initial,84,PASSED,a signed-in owner is not offered an offline copy either while the transfer is switched off
+browser-initial,85,PASSED,switching accounts or encountering corrupt/incomplete account lists never discloses or overwrites unproven legacy records
+browser-initial,86,PASSED,pre-upgrade unstamped records of User A with no account history are never disclosed when User B signs in first after the update
+browser-initial,87,PASSED,"teacher duplicate guard, school-scoped subjects, and lazy book lookup"
+browser-initial,88,PASSED,paper inventory persists per school and isolates across schools
+browser-initial,89,PASSED,"PDF reader is loaded only on request, renders pages and handles an unreachable static source"
+browser-initial,90,PASSED,"Verification & Territory browser: empty schools bootstrap, Region->District->Jamoat->Village cascade & cloud registration"
+browser-initial,91,PASSED,"Verification & Territory browser: verification form submission, primary-only Pay button, and discount calculation"
+browser-initial,92,PASSED,Verification & Territory browser: Admin Verifications tab approves/rejects using p_membership_id + verified/rejected
+browser-initial,93,PASSED,Step 4 bootstrap falls back/uses Data API RPC when Edge Function bootstrap fails and omits demo schools for cloud login
+browser-initial,94,PASSED,"Stage 9 browser: split Система / Обуна buttons, underpaid shortfall card, cumulative stacking hint, instant invalid receipt cleanup, and Admin underpaid + category subject UI"
+browser-initial,95,PASSED,"personal expiry warns, locks extra cabinet, allows payment, and reopens after verified receipt"
+unit,1,PASSED,"Tajikistan locations table schema, Stage 0 tariff seed (24 positions), and generated parent_kind guard"
+unit,2,PASSED,"Subscription package discounts (0/3/5/10/15%), trial expiry lock, and primary-only payment button"
+unit,3,PASSED,"DB blocks unverified accounts, Maorif verifies/rejects+hard-deletes Director, Director/Deputy verify staff, and packages extend trial"
+unit,4,PASSED,"anon and service_role can call public.get_registration_bootstrap(), and only service_role can call service_register_account()"
+unit,5,PASSED,the Android key validator accepts the longest scope-bound key and still rejects junk
+unit,6,PASSED,a scoped record survives the flat Android store and the legacy row stays readable
+unit,7,PASSED,"the phone store holds the scoped record, and the file that leaves it carries only proven bytes"
+unit,8,PASSED,the Windows merge keeps both versions of a differing record and needs a person to choose
+unit,9,PASSED,"a damaged file, a wrong PC key and a truncated write all fail closed without touching local data"
+unit,10,PASSED,only members with approved prototype roles submit; request is visible only to author and assigned director
+unit,11,PASSED,"anon, service_role and all client users lack direct write privileges"
+unit,12,PASSED,input validation and idempotent replay cannot overwrite the original proposal
+unit,13,PASSED,director of the same school approves atomically; no cross-school decision or duplicate record
+unit,14,PASSED,reject creates no record; removed membership or promotion cannot be used for self-approval
+unit,15,PASSED,failed record insertion rolls the decision and audit back
+unit,16,PASSED,"pausing RPC keeps existing requests, plans, audit and read access"
+unit,17,PASSED,published cabinet bundles include the responsive shared workspace foundation
+unit,18,PASSED,the cloud document drawer retains its three supported tabs without reviving retired offline entry points
+unit,19,PASSED,each planned cabinet is an individual document with its own identity
+unit,20,PASSED,"all 24 HTML files have a profile, institution picker, and clean header controls without rail or DOCX template clutter"
+unit,21,PASSED,"super_admin, maorif, school_admin, teacher roles and workspace context isolate schools"
+unit,22,PASSED,"school workspace records save, isolate cross-school, soft-delete and restore via audited RPCs"
+unit,23,PASSED,physical library circulation blocks double-lending and double-return transactionally
+unit,24,PASSED,"licensing 30-day offline grace, anti-duplicate receipt hash, and super_admin review work safely"
+unit,25,PASSED,authenticated orgs parent_id/memberships created_at grants and content_pack_revisions sync/rollback work
+unit,26,PASSED,"role tariffs, extra position limits, anti-sharing device locks, and organization deletion work"
+unit,27,PASSED,phone/login canonicalization aligns client & Edge Functions and Android WebView permits Supabase host
+unit,28,PASSED,"Stage 1 DB: 5-region bootstrap, (1+extra)*2 quotas, mobile/desktop limits, self-unlink & managed users hierarchy"
+unit,29,PASSED,USB sync server accepts one private-network encrypted envelope and returns only the approved response
+unit,30,PASSED,an accepted request timeout notifies completion so Windows can stop the one-shot listener
+unit,31,PASSED,"USB sync server rejects plaintext, oversized frames and non-private listener addresses"
+unit,32,PASSED,signed offline package streams to private temporary files only with the QR-session proof and exact digests
+unit,33,PASSED,offline package frame rejects tampered proof and mismatched bytes before calling the importer
+unit,34,PASSED,"local document sync is cloud-only, with automatic retry and no USB/QR entry points"
+unit,35,PASSED,retired offline/resume paths are not offered on startup and Windows load errors require internet
+unit,36,PASSED,direct sync envelopes are versioned and reject another account/school/position
+unit,37,PASSED,direct sync snapshots are encrypted with the out-of-band code and reject wrong codes or changed bytes
+unit,38,PASSED,direct-sync direction is authenticated by AES-GCM and survives decryption
+unit,39,PASSED,encrypted phone snapshot crosses the local TCP courier and returns the conflict-safe merged store
+unit,40,PASSED,one-way additions merge without deleting or changing existing local bytes
+unit,41,PASSED,divergent edits are retained as two stable copies and a repeated sync does not duplicate them
+unit,42,PASSED,folders with the same ID but different names are retained and peer documents are remapped
+unit,43,PASSED,"merge refuses a mismatched scope, malformed docs and oversized document payloads"
+unit,44,PASSED,local document adapter commits a merged snapshot only for the adapter scope
+unit,45,PASSED,director profile and yearly deadlines follow a September–August window
+unit,46,PASSED,"director draft is ordered, immutable and rejects stale deadlines"
+unit,47,PASSED,director personnel is validated independently of school and annual plan
+unit,48,PASSED,three-year renewal uses the latest completed course; leap-day rolls to end of February
+unit,49,PASSED,"Stage 3 DB: position-scoped document catalog, autofill, 20/50 quotas, +10 TJS Pro pack expansion & RLS isolation"
+unit,50,PASSED,"Document engine: XSS sanitizer, rich .docx parser, autofill tables/fields_only, and gzip round-trip"
+unit,51,PASSED,Pro Storage Pack pricing (+10 TJS/mo) and Windows/Android native capture & print protections
+unit,52,PASSED,"a run that exits non-zero fails the restart test, and its output is kept"
+unit,53,PASSED,"a run that exits zero passes, and a killed run is not mistaken for a pass"
+unit,54,PASSED,"both runs are separate nodes processes started by path, so a restart is a real restart"
+unit,55,PASSED,"startup, admin and all 24 cabinet pages declare the program favicon under the GitHub Pages subpath"
+unit,56,PASSED,catalog stores public sizes and download counts real received bytes
+unit,57,PASSED,download rejects a non-PDF and honors abort
+unit,58,PASSED,local Aliya summary is extractive and terms derive from the selected text
+unit,59,PASSED,Tajik textbook extraction fixes legacy font encodings and joins broken lines without rewriting other Cyrillic
+unit,60,PASSED,library stores only whitelisted zone and fund codes
+unit,61,PASSED,library activities use assigned fund sections and the printable snapshot is immutable
+unit,62,PASSED,"30-day offline grace license guard evaluates active, grace window, expiry, suspension, and clock tampering"
+unit,63,PASSED,strict personal subscriptions stop exactly at expiry without an offline grace period
+unit,64,PASSED,cached personal subscriptions cannot be reused by another user of the same organisation
+unit,65,PASSED,"receipt parser, SHA-256 hash, and Edge Function submission format correctly"
+unit,66,PASSED,"manual offline book cache saves, reads, lists, and deletes PDFs cleanly"
+unit,67,PASSED,cloud client authenticates and invokes RPCs with publishable key only
+unit,68,PASSED,cloud client persists session in storage and refreshes expired tokens automatically
+unit,69,PASSED,cloud UI and license helpers survive sandboxed frames without localStorage access
+unit,70,PASSED,"position catalog covers all 24 positions, tariff calculation, and anti-sharing cabinet checks"
+unit,71,PASSED,"cloud client reads JWT exp without expires_at, deduplicates concurrent refresh calls, and keeps session on network error"
+unit,72,PASSED,all Edge Functions are zero-import with CORS headers and config.toml sets verify_jwt=false
+unit,73,PASSED,"a document written offline is sent once, and the server and the computer then agree"
+unit,74,PASSED,pressing send twice does not create a second document on the server
+unit,75,PASSED,"a lost answer is retried with the same token, and the server answers duplicate"
+unit,76,PASSED,"a dropped connection leaves every document exactly where it was, and nothing is lost"
+unit,77,PASSED,one document that cannot be sent does not stop the others
+unit,78,PASSED,the person's rights are not guessed on the computer: a refusal is shown as a refusal
+unit,79,PASSED,"two devices writing different text keep both versions, on the server and on the computer"
+unit,80,PASSED,"after a conflict, choosing the computer version sends it and nothing is lost"
+unit,81,PASSED,"after a conflict, choosing the system version keeps the computer text in the history"
+unit,82,PASSED,"a refused conflict choice changes nothing, locally or on the server"
+unit,83,PASSED,"deleting a document the server has moved past is refused, and the document stays"
+unit,84,PASSED,a document that only exists here is deleted without asking the server
+unit,85,PASSED,"after a restart the same work is resumed, not repeated"
+unit,86,PASSED,the send token is stable for the same text and changes when the text changes
+unit,87,PASSED,a whole offline session is sent after reconnecting without duplicates or lost text
+unit,88,PASSED,the journal never lets an unsent document look sent after a restart
+unit,89,PASSED,unverified server acknowledgements never mark a document sent
+unit,90,PASSED,refused deletion or conflict resolution keeps local document and versions
+unit,91,PASSED,a real conflict response without HTML retrieves the remote version before choosing
+unit,92,PASSED,renames are queued and an edit during an in-flight send stays pending
+unit,93,PASSED,older documents with unknown acknowledged titles are conservatively queued
+unit,94,PASSED,lost conflict response is recovered only when the server still holds the exact sent copy
+unit,95,PASSED,an edit while a conflict response is in flight is not mistaken for the sent copy
+unit,96,PASSED,lost resolution response is recovered only after verifying the selected version
+unit,97,PASSED,a different resolution or newer edit is never accepted as a lost response
+unit,98,PASSED,an edit during a confirmed remote delete remains on the computer
+unit,99,PASSED,deletion cannot discard an unresolved local conflict or an unverified revision
+unit,100,PASSED,server-deleted document preserves local copy as serverDeleted until user recovers as new copy or discards
+unit,101,PASSED,a folder and a document survive a restart of the cabinet
+unit,102,PASSED,a write that cannot be verified is reported as a failure and does not fake success
+unit,103,PASSED,a store that cannot be read is never treated as an empty one
+unit,104,PASSED,another school or another account never sees these documents
+unit,105,PASSED,a conflict keeps both versions until a person chooses
+unit,106,PASSED,choosing the cloud version keeps the computer version as a version too
+unit,107,PASSED,deleting a document keeps its last bytes as a version
+unit,108,PASSED,deleting a folder never deletes its documents
+unit,109,PASSED,"a document created on a PC is stored under the account, the school and the position"
+unit,110,PASSED,the same document id in another school or another position is a separate document
+unit,111,PASSED,"the position must be really held, and a stranger cannot read or write the scope"
+unit,112,PASSED,one account never sees the documents of another account in the same scope
+unit,113,PASSED,two devices writing different text is a conflict and both versions stay on the server
+unit,114,PASSED,"a person can choose the computer version, and the other one is still in the history"
+unit,115,PASSED,"a repeated send is idempotent: no second document, no inflated history"
+unit,116,PASSED,"a stale delete cannot destroy newer work, and deletion is soft"
+unit,117,PASSED,a refused write leaves the server exactly as it was
+unit,118,PASSED,a document that is too large is refused instead of being truncated
+unit,119,PASSED,a queue of offline edits sent after reconnecting ends as one document with the last text
+unit,120,PASSED,the whole queue sent again after a dropped connection changes nothing
+unit,121,PASSED,"all sync operations enforce paid personal time, held positions and account status"
+unit,122,PASSED,unresolved conflicts and hash collisions never discard or falsely accept document text
+unit,123,PASSED,checked conflict resolution locks and verifies both exact versions and permits safe retries
+unit,124,PASSED,checked deletion refuses missing revisions and unresolved conflicts and safely retries
+unit,125,PASSED,conflict_title preserves device title across conflicts and legacy RPC sunset switch works with instant rollback
+unit,126,PASSED,sync migrations apply when SQL editor preserves Windows CRLF line endings
+unit,127,PASSED,"pairing request pins a generated PC identity, strong encryption key and human confirmation code"
+unit,128,PASSED,"only a trusted signature for the same PC, pairing nonce, role and exact personal expiry is accepted"
+unit,129,PASSED,offline time is strict at expiry and fails closed on detected clock rollback
+unit,130,PASSED,same school and same cabinet do not imply the same owner; account switching cannot adopt another user’s record
+unit,131,PASSED,old data and tampered or stale provenance fail closed without rewriting the stored record
+unit,132,PASSED,deleting an owned record clears only its own stamp and never clears another account’s or a stale value
+unit,133,PASSED,a cabinet record for another school is never stamped or exported for this account
+unit,134,PASSED,USB data bundle is encrypted to this PC and excludes cloud credentials and other schools/roles
+unit,135,PASSED,required cabinet record families survive filtering while wrong-user profiles fail closed
+unit,136,PASSED,merge records both conflicting values and requires an explicit per-item choice
+unit,137,PASSED,"merge decides by content, not by which file is newer, and keeps both bytes in the archive"
+unit,138,PASSED,"only new scope-stamped data can be transferred: old unproven records, other accounts and tokens never enter the file"
+unit,139,PASSED,a second account of the same school and position never sees the first account records
+unit,140,PASSED,records written by different accounts of the same cabinet stay separated per account
+unit,141,PASSED,records without ownership evidence are kept in place and never adopted by anybody
+unit,142,PASSED,a corrupt ownership index never widens access
+unit,143,PASSED,the first run after an upgrade preserves all legacy bytes without inventing ownership or pending-owner markers
+unit,144,PASSED,a record parked for another account is not overwritten when the key is used by a third account
+unit,145,PASSED,a store call without a real account id changes nothing
+unit,146,PASSED,a late write from a previous account cannot become readable by the account that switched in
+unit,147,PASSED,"an unstamped record is never offered for download, because anybody at this PC could take it (checked with the transfer switch on, which this build ships off)"
+unit,148,PASSED,"the copy of proven records never contains a colleague record and never mixes stamps (checked with the transfer switch on, which this build ships off)"
+unit,149,PASSED,a hand-off record of a freshly created workspace is owned by the person who made it
+unit,150,PASSED,a local backup contains only records whose bytes still match the stamp of this account
+unit,151,PASSED,the recovery process lists four steps with risks and marking them handled deletes nothing
+unit,152,PASSED,every cabinet data type is either exported with ownership evidence or refused with a reason
+unit,153,PASSED,"legacy records and foreign accounts are counted as skipped, never exported"
+unit,154,PASSED,the cabinet registry in this build declares the position list this test inventories
+unit,155,PASSED,grant policy binds an authenticated verified school member to an allowed job and exact personal expiry
+unit,156,PASSED,authority cabinet access requires an active verified membership and a held position
+unit,157,PASSED,"server pairing replay RPC is service-role-only, atomic, expiry-bounded, and idempotent after a lost response"
+unit,158,PASSED,unconfigured import fails closed without opening any dialog
+unit,159,PASSED,import stages verified files but does not activate or reveal their paths
+unit,160,PASSED,cancel and simultaneous imports do not change the store
+unit,161,PASSED,inspects an authenticated complete package without extracting it
+unit,162,PASSED,"even signed archives reject invalid entries, traversal and mismatched content"
+unit,163,PASSED,"verified offline resources serve only package files, protect bytes and support range requests"
+unit,164,PASSED,"selection verifies packages, blocks downgrades and preserves current selection on failure"
+unit,165,PASSED,same-version builds accept only monotonic updates and recover a missing pointer without downgrade
+unit,166,PASSED,damaged pointer and an existing lock fail closed
+unit,167,PASSED,"offline package signatures reject modifications, unknown keys and malformed envelopes"
+unit,168,PASSED,"signing CLI keeps the key external, verifies and refuses signature overwrites"
+unit,169,PASSED,stage keeps verified archive separately and detects later corruption
+unit,170,PASSED,invalid signatures and unsafe paths leave no staged data
+unit,171,PASSED,"Android/browser validates a PC request, confirms its code, authenticates, and creates USB grant plus encrypted scoped data"
+unit,172,PASSED,pairing leaves unowned legacy school-role records untouched and excludes them with a visible warning count
+unit,173,PASSED,pairing rejects a substituted encryption key and every altered protected PC request field before contacting Supabase
+unit,174,PASSED,client cannot export cabinet records under a different local account profile and never contains a service-role credential
+unit,175,PASSED,pairing stops before contacting Supabase when the PC code is not manually confirmed
+unit,176,PASSED,"Windows securely imports pairing files, persists scoped edits, archives conflicts, and keeps a previous account apart without deleting it"
+unit,177,PASSED,the phone refuses to issue a grant for an unverified member even when the button is enabled
+unit,178,PASSED,a skipped legacy record produces a warning while the grant files are still saved
+unit,179,PASSED,a successful export without skipped records shows no legacy warning
+unit,180,PASSED,HTTPS interception uses only verified selected bytes and restores normal protocol on detach
+unit,181,PASSED,offline protocol cannot attach without a trusted public key
+unit,182,PASSED,"WS4A: Android offline web bundle stages verified SHA-256 manifest, all 24 cabinets, and LIVE_ORIGIN offline fallback"
+unit,183,PASSED,"WS4B: USB data bundle round-trips >2 MB local docs, author/sync tokens, v2 scoped records, and all 24 cabinets while blocking real secrets"
+unit,184,PASSED,"WS4B: USB discovery recognises SmartMaktab-<semver>-Web.zip/.sig, requires explicit user consent, and enforces distinct Ed25519 trust keys"
+unit,185,PASSED,WS5: book download & offline cache reject HTML/truncated PDFs and preserve existing cached PDF when online update fails
+unit,186,PASSED,WS5B: real cabinet PDF reader (`makePdfReader`) opens cached book immediately without network wait and safely updates or preserves cache
+unit,187,PASSED,"WS5C: real Kitobkhona reader config (`kitobkhona/config.js` & `portal/config.js`) opens cached books offline-first, survives mirror-write failures, and reopens updated books offline"
+unit,188,PASSED,"WS6: unproven legacy records cannot be assigned or disclosed under missing, corrupt, or incomplete account lists or user switching"
+unit,189,PASSED,"offline resume uses only the same user, organisation and permitted personal subscription until exact expiry"
+unit,190,PASSED,"offline resume fails closed for test locks, disabled devices, nonpersonal grants and clock rollback"
+unit,191,PASSED,"a scoped key names the account, the school and the position, and nothing else parses"
+unit,192,PASSED,"a write lands verified, carries its scope inside the value and stays unreadable for another scope"
+unit,193,PASSED,a delayed write is refused when the person on the page has changed
+unit,194,PASSED,a record copied into a foreign key is refused instead of being relabelled
+unit,195,PASSED,a corrupted scoped record is refused and never overwritten by a later write
+unit,196,PASSED,a store that fails or lies about a write is reported and repaired once
+unit,197,PASSED,the scoped copy survives when the legacy copy cannot be written
+unit,198,PASSED,"two tabs that write different bytes produce a conflict about content, not about a clock"
+unit,199,PASSED,"listing scoped records returns only the asked scope, and only intact records"
+unit,200,PASSED,"offline web prototype is reproducible, bounded and rejects altered or unexpected files"
+unit,201,PASSED,"a document goes from this computer, through a file, through the phone, into the account"
+unit,202,PASSED,"a phone signed in to another account refuses the file, and stores nothing"
+unit,203,PASSED,"a damaged file, a wrong code and a cheaper key derivation are refused without touching anything"
+unit,204,PASSED,"the same file twice creates no second document, and a lost answer is retried without a duplicate"
+unit,205,PASSED,"losing the network keeps the queue, and the next attempt sends the same text"
+unit,206,PASSED,"a conflict keeps both versions, is not called sent, and the PC does not mark it either"
+unit,207,PASSED,"the phone cannot send into another account, even with a valid file"
+unit,208,PASSED,"raesat cabinets, offline-edited & title-renamed docs, baseRevision propagation, and document_deleted / conflict_pending guards work end-to-end"
+unit,209,PASSED,"the format, the version and the alphabet are the same on the computer, the phone and the test"
+unit,210,PASSED,"the header that is authenticated is the same list of fields, in the same order"
+unit,211,PASSED,"the checks happen in the same order, so a refusal means the same thing on both sides"
+unit,212,PASSED,"the retry token is computed the same way on both sides, including for non-Latin text"
+unit,213,PASSED,a file written by the real computer code opens with the real check of the phone
+unit,214,PASSED,"the file records the account, the school and the position it belongs to"
+unit,215,PASSED,"a phone of another account, another school or another position refuses the file and merges nothing"
+unit,216,PASSED,"a document that is already in the account, or has an open conflict, is not carried"
+unit,217,PASSED,"the file cannot be read as something else, and a truncated or edited file is refused"
+unit,218,PASSED,the phone sending the documents and answering is what marks them as sent — a written file alone is not enough
+unit,219,PASSED,"a phone that changed the text is not believed, and the document stays unsent"
+unit,220,PASSED,a refused-only answer (e.g. all conflicts) builds cleanly and records refusal without marking sent
+unit,221,PASSED,"a refused document keeps its own reason, and nothing is invented for the others"
+unit,222,PASSED,an answer that is not an answer is refused without touching the store
+unit,223,PASSED,a phone of another account cannot even open the PC store of this one
+unit,224,PASSED,"the documents are not readable in the file, and the code is not in the file"
+unit,225,PASSED,"without the right code the file is not opened, and the wrong code is not ""close enough"""
+unit,226,PASSED,"an edited byte, an edited header and a swapped payload are all refused"
+unit,227,PASSED,a file that asks for a weaker key derivation is refused instead of being made easy to open
+unit,228,PASSED,"the code is a code a person can retype, and it is never the same twice"
+unit,229,PASSED,a paid school contract does not open access for a member with a lapsed personal subscription
+unit,230,PASSED,"a personal subscription ends exactly on subscription_expires_at, with no grace"
+unit,231,PASSED,a suspended personal subscription closes access even while the date is still ahead
+unit,232,PASSED,an active personal subscription is the only thing that opens access
+unit,233,PASSED,the school contract is not consulted by the live license function
+unit,234,PASSED,"Phase 2 unit: Word (.docx), Excel (.xlsx), and CSV import/export round-trip cleanly"
+unit,235,PASSED,"Phase 2 unit: Accountant payroll tariffs, category bonuses, and calendar exclusions compute accurately"
+unit,236,PASSED,Phase 2 unit: Quarter grade metrics follow 10-point quality (>=8) and pass (>=4) rules
+unit,237,PASSED,Stage 4 unit: birth_date extraction (.docx/.csv/.txt) & Tahlil 10-point calculator/subjects/periods
+unit,238,PASSED,"Phase 2 DB: territory hierarchy & strict RLS across students, workloads, payroll, grades, and anon isolation"
+unit,239,PASSED,"Stage 4 DB: admin_managers scoped permissions, student birth_date + update requests, colleagues directory & Tahlil grades"
+unit,240,PASSED,Stage 5 DB: Aliya role-scoped context enforces purchase gate & teacher salary privacy
+unit,241,PASSED,Stage 5 DB: Admin grants unpaid tester full access + Aliya + Pro Storage without payment
+unit,242,PASSED,Stage 6 DB: admin_assign_membership defaults new row without grant_days to 30-day trial & syncs max_extra_positions
+unit,243,PASSED,Stage 6 DB: full account purge deletes user and all related rows including audit_events while protecting super_admin
+unit,244,PASSED,RLS: staff sees only allowed scopes and columns
+unit,245,PASSED,RLS: director sees only allowed scopes and columns
+unit,246,PASSED,RLS: deputy sees only allowed scopes and columns
+unit,247,PASSED,RLS: authority sees only allowed scopes and columns
+unit,248,PASSED,RLS: developer sees only allowed scopes and columns
+unit,249,PASSED,RLS: no membership sees only allowed scopes and columns
+unit,250,PASSED,RLS: school admin sees only allowed scopes and columns
+unit,251,PASSED,anon and service_role have no Data API access to app tables
+unit,252,PASSED,"client roles cannot write records, assign roles, alter organization or modify audit"
+unit,253,PASSED,trusted edits produce audit; role revocation checked against DB with same token
+unit,254,PASSED,"constraints reject invalid parent, membership and record tenancy"
+unit,255,PASSED,new president feed used when API fails
+unit,256,PASSED,new president feed used when API is empty
+unit,257,PASSED,live fallback retains archived categories and homepage starts with newest news
+unit,258,PASSED,readers use in-page reading mode without requesting browser fullscreen
+unit,259,PASSED,MiniZip DOCX exporter creates valid OOXML archive with Tajik/Russian markdown
+unit,260,PASSED,Aliya gateway defaults to sharipovip-aliya-gateway.hf.space in production and extracts topics
+unit,261,PASSED,pdf-reader defines 12 paper colors and curl module is bundled into teacher cabinet
+unit,262,PASSED,Aliya purchase gate fails closed without session or license and formats role-scoped school context
+unit,263,PASSED,"Aliya Word assistant extracts .docx text, converts Markdown tables cleanly, and Kitobkhona reader is stripped of ratings"
+unit,264,PASSED,"Unified book cache, Day-default reader, 4-sided Word rulers, restricted workload roles, and Rohbari sinf permissions"
+unit,265,PASSED,sums and reports percentages over total and calculates halves and year
+unit,266,PASSED,missing marks are not zero and impossible totals are rejected
+unit,267,PASSED,schedule sorts lessons and prevents time overlaps
+unit,268,PASSED,"Stage 10: Director refresh splash guard, empty-by-default Китобҳои дарсии ман, and flat non-nested layout CSS"
+unit,269,PASSED,"Stage 10: Kitobkhona removes state symbols bar, opens books immediately on click, keeps ··· Ба бахши ман, and never wakes Kitobkhona servers"
+unit,270,PASSED,Stage 10: PresidentNews.fetchArticleBundle falls back cleanly to sharipovip/books archive when live API fails
+unit,271,PASSED,"student import excludes passport/certificate serials from full_name, infers Tajik gender, and handles multi-row headers"
+unit,272,PASSED,"teacher import parses teacher_name, subject_name, phone, and qualification category cleanly"
+unit,273,PASSED,"receipt OCR parser extracts Amonat Mobile / Dushanbe City sender, recipient, paid timestamp, and RPC fallback saves receipt when Edge Function fails"
+unit,274,PASSED,"submit_payment_receipt_v2 enforces same-user friendly warning, cross-user/old-receipt 3-strike blacklist, overpayment bell notification, and admin unblock"
+unit,275,PASSED,"built index.html, cabinet HTML, PWA manifest, and Android manifest include splash, share-target, and non-blocking login"
+unit,276,PASSED,subscription administrative controls preserve paid time in test mode and restrict access
+unit,277,PASSED,"Stage 7 OCR: validates 4 real DC City & Amonatbonk receipts, strict 907972295 recipient, and DC City Статус: Успешный"
+unit,278,PASSED,Stage 7 DB: submit_payment_receipt_v2 rejects wrong recipient with 3-strike block and never inserts pending
+unit,279,PASSED,Stage 7 DB: mandatory teacher subject on templates + strict subject isolation per teacher
+unit,280,PASSED,Stage 7 Admin UI: Documents pane is 100% Tajik with grouped positions and mandatory subject selector
+unit,281,PASSED,Stage 9 Req 1: Categories & Subcategories require teacher subject (фан) and filter out irrelevant/empty categories per teacher subject
+unit,282,PASSED,"Stage 9 Req 2, 4 & 5: Underpayment (shortfall) message, separate Admin red alert & account flag, top-up completion, and clean history without rejected receipts"
+unit,283,PASSED,Stage 9 Req 3: Cumulative subscription extension stacks new paid months onto remaining active days (23d + 30d = 53d) and isolates personal memberships
+unit,284,PASSED,"Stage 9 Req 5 & 6: Frontend & Admin UI enforce split Система / Обуна buttons, locked-position tariff summary, instant invalid receipt cleanup, and subject pickers"
+unit,285,PASSED,startup embeds exactly the active registry without publishing earlier versions
+unit,286,PASSED,the viewer source emits no markup-like strings inside the only executable inline tag
+unit,287,PASSED,"localStorage: a quota failure on the mirror is reported, the verified copy still opens the cabinet"
+unit,288,PASSED,"localStorage: a store that silently drops the write is caught by the read-back, and a later write repairs it"
+unit,289,PASSED,"SQLite: a transaction that fails leaves the previous row, and the retry writes the complete record"
+unit,290,PASSED,Windows package store: a failed staging leaves no half-package and the next import succeeds
+unit,291,PASSED,Word title and per-row class in CSV take priority over the chosen default
+unit,292,PASSED,class stays tied to each original student even if Aliya changes classes or reorders results
+unit,293,PASSED,large lists are processed in batches without losing students or classes
+unit,294,PASSED,"synthetic RLS: cross-school isolation, no direct drafts, versioned review, idempotency and territorial aggregate"
+unit,295,PASSED,teacher demo profile retains only allowed class codes and language
+unit,296,PASSED,"lesson snapshots preserve original context, reject unauthorized class and invalid inputs"
+unit,297,PASSED,"class grades 1–11 work with or without Cyrillic letters, including Tajik letters"
+unit,298,PASSED,"static schoolbook matching respects grade, subject, and source"
+unit,299,PASSED,teacher shelf combines identical textbooks for class sections and reports only exact missing matches
+unit,300,PASSED,"weekly schedule distinguishes class, teacher and room, with boundaries and days"
+unit,301,PASSED,"matrix preserves zero, absent and separately entered annual results"
+unit,302,PASSED,"paper circulation preserves independent stock, blocks repeats and marks overdue"
+unit,303,PASSED,"pilot DOCX preserves school context, validates date and class, escapes text and handles optional address"
+unit,304,PASSED,"only files this application produces are recognised, and nothing else is"
+unit,305,PASSED,a phone folder with a complete set is found and grouped; an incomplete one is marked incomplete
+unit,306,PASSED,"discovery does not leave the roots it is given, does not follow links and stops at the depth limit"
+unit,307,PASSED,"a manual picker path stays the answer when MTP exposes nothing: an empty scan is an empty list, not an error"
+unit,308,PASSED,"a new signed package updates the program by switching one pointer, and the phone can carry it"
+unit,309,PASSED,"a damaged, interrupted or foreign-signed package never replaces the working version"
+unit,310,PASSED,"the bytes a person gets come from the signed package, never from a file left on disk"
+unit,311,PASSED,the update reports what is installed without opening the program
+unit,312,PASSED,a package with a manifest that disagrees with its own files is refused before it is stored
+unit,313,PASSED,selects newest exact GitHub asset with bounded size and trusted digest metadata
+unit,314,PASSED,rejects unsafe redirects and URLs
+unit,315,PASSED,exports both files without overwriting or leaving an incomplete pair on failure
+unit,316,PASSED,downloads verify size and checksum before replacing a destination
+documents-retest,1,PASSED,Stage 3 browser (Admin): category/subcategory/DOCX import/mini-Word tag bar/doc-storage & Pro pack badge
+documents-retest,2,PASSED,"Stage 3 browser (Teacher Cabinet): \#smDocSidebar, autofill Word editor, PrintScreen veil, Favorites, Folders, +10 TJS Pro & strict-native block"
+documents-retest,3,PASSED,Word editor fits a complete A4 page on phones without changing desktop geometry

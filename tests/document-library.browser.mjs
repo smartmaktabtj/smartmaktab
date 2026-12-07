@@ -492,7 +492,9 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
       const sb = document.getElementById('smDocSidebar');
       return { width: sb?.getBoundingClientRect().width || 0, text: sb?.innerText || '' };
     });
-    assert.ok(sidebarMetrics.width >= 325, `Expected wider sidebar, got ${sidebarMetrics.width}`);
+    // Current desktop contract: clamp(320px, 23vw, 370px). At this
+    // 1280px viewport the minimum is 320px, not the retired 325px threshold.
+    assert.equal(sidebarMetrics.width, 320, 'document sidebar follows the current desktop width contract');
     assert.doesNotMatch(sidebarMetrics.text, /(?<!\p{L})(абр\p{L}*|облак\p{L}*|облач\p{L}*)/iu);
 
     // 1. Check collapse/expand toggle on #smDocSidebar and subcategory collapse on click

@@ -1,0 +1,49 @@
+{
+  "date_utc": "2026-12-07",
+  "scope": "browser URL only; synthetic local UI plus read-only live Supabase metadata",
+  "inventory": {
+    "pages": 27,
+    "controls": 4036,
+    "structural_containers_not_distinct_windows": 603,
+    "named_lexical_function_matches": 1512,
+    "individually_executed_control_rows": 0
+  },
+  "runs": {
+    "unit": {
+      "pass": 316,
+      "fail": 0
+    },
+    "browser_initial": {
+      "pass": 81,
+      "fail": 13,
+      "skip": 1,
+      "executed": 94,
+      "percent_pass_of_executed": 86.17
+    },
+    "documents_retest_after_width_contract_fix": {
+      "pass": 3,
+      "fail": 0
+    },
+    "favicon": {
+      "pass": 1,
+      "fail": 0,
+      "routes": 26
+    }
+  },
+  "production_metadata": {
+    "healthy_services": 4,
+    "active_edge_functions": 5,
+    "public_tables": 33,
+    "public_tables_rls_enabled": 33,
+    "public_functions": 97,
+    "missing_owned_list_rpc": true,
+    "owned_list_rpc_has_ui_fallback": true
+  },
+  "limits": [
+    "No global product readiness percentage inferred",
+    "No real payment, account deletion, role change or production data write",
+    "No native EXE/APK build",
+    "DOM entry inventory excludes controls created only after interaction and external iframe content",
+    "Full browser suite was not repeated after isolated document test repair"
+  ]
+}
