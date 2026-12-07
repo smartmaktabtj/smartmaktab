@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Inline cabinet assets for sandbox viewing, and derive embedded routes for the start file."""
+"""Build lightweight cabinet pages with shared assets; retain the standalone viewer pack."""
 from base64 import b64encode
 from pathlib import Path
-import json,posixpath,re,subprocess,sys
+import hashlib,json,posixpath,re,subprocess,sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'startup'))
-from inline_assets import inline_script
 REGISTRY=json.loads((ROOT/'shared/cabinet-registry.json').read_text(encoding='utf8'))
 ASSETS=re.compile(r'<!-- SMARTMAKTAB INLINE START -->.*?<!-- SMARTMAKTAB INLINE END -->',re.S)
 HEAD_ASSETS=re.compile(r'<!-- SMARTMAKTAB HEAD START -->.*?<!-- SMARTMAKTAB HEAD END -->',re.S)
@@ -46,6 +45,18 @@ def assemble():
         js=subprocess.check_output(['node',str(ROOT/'scripts/bundle-inline.cjs'),str(ROOT/entry)],encoding='utf8')
         assert '</script' not in js.lower()
         bundles[entry]=js
+    # A shared bundle is written once, not base64-inlined into every cabinet.
+    # Content hashes prevent an old service-worker cache from mixing releases.
+    assets_dir=ROOT/'shared/generated'
+    assets_dir.mkdir(parents=True,exist_ok=True)
+    used_assets=set()
+    def asset(kind,suffix,content):
+        name=f'{kind}-{hashlib.sha256(content.encode("utf8")).hexdigest()[:16]}.{suffix}'
+        (assets_dir/name).write_text(content,encoding='utf8')
+        used_assets.add(name)
+        return f'shared/generated/{name}'
+    css_asset=asset('cabinet-style','css',css)
+    js_assets={entry:asset('cabinet-'+Path(entry).stem,'js',js) for entry,js in bundles.items()}
     preboot_js=(
         '(function(){'
         'try{var t=localStorage.getItem("smartmaktab.theme.v1")||localStorage.getItem("smartmaktab.theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}'
@@ -56,7 +67,7 @@ def assemble():
     head_block=(
         '<!-- SMARTMAKTAB HEAD START -->'
         f'<style id="smPreBootCss">{PREBOOT_CSS}</style>'
-        f'<style>{css}</style>'
+        '<link rel="stylesheet" href="@@SHARED_CABINET_CSS@@">'
         f'<script>{preboot_js}</script>'
         '<!-- SMARTMAKTAB HEAD END -->'
     )
@@ -75,9 +86,15 @@ def assemble():
             source=source.replace('</head>', '<meta name="author" content="Парвиз Шарипов"></head>',1)
         assert '</body>' in source and '</head>' in source and '<body>' in source,path
         routes[path]={'html':source,'entry':entry}
-        runtime=f'<!-- SMARTMAKTAB INLINE START --><meta name="smartmaktab-path" content="{path}">{inline_script(bundles[entry])}<!-- SMARTMAKTAB INLINE END -->'
-        out=source.replace('</head>',head_block+'</head>',1).replace('<body>','<body>'+SPLASH_HTML,1).replace('</body>',runtime+'</body>',1)
+        js_href=posixpath.relpath(js_assets[entry],posixpath.dirname(path))
+        runtime=f'<!-- SMARTMAKTAB INLINE START --><meta name="smartmaktab-path" content="{path}"><script defer src="{js_href}"></script><!-- SMARTMAKTAB INLINE END -->'
+        page_head=head_block.replace('@@SHARED_CABINET_CSS@@',posixpath.relpath(css_asset,posixpath.dirname(path)))
+        out=source.replace('</head>',page_head+'</head>',1).replace('<body>','<body>'+SPLASH_HTML,1).replace('</body>',runtime+'</body>',1)
         f.write_text(out,encoding='utf8')
+    # Remove only files owned by this generator. Never touch source modules.
+    for old in assets_dir.iterdir():
+        if re.fullmatch(r'cabinet-[a-z-]+-[0-9a-f]{16}\.(?:js|css)',old.name) and old.name not in used_assets:
+            old.unlink()
     brand_icon='data:image/png;base64,'+b64encode((ROOT/'shared/brand-icon.png').read_bytes()).decode('ascii')
     return {'routes':routes,'bundles':bundles,'css':css,'brandIcon':brand_icon}
 

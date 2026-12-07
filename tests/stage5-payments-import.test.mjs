@@ -1,3 +1,4 @@
+import {readCabinetAssets} from './helpers/cabinet-assets.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -466,9 +467,7 @@ test('built index.html, cabinet HTML, PWA manifest, and Android manifest include
   const teacherHtml = await fs.readFile(path.join(ROOT, 'cabinets', 'school', 'teacher.html'), 'utf8');
   assert.match(teacherHtml, /id="smBootSplash"/);
   assert.match(teacherHtml, /sm-workspace-ready/);
-  const b64Match = teacherHtml.match(/<template id="sm-inline-source" data-code="([^"]+)"><\/template>/);
-  assert.ok(b64Match, 'inline JS source template must exist in built teacher.html');
-  const inlineJs = Buffer.from(b64Match[1], 'base64').toString('utf8');
+  const {js: inlineJs} = await readCabinetAssets('cabinets/school/teacher.html');
   assert.match(inlineJs, /profLangsGroup/);
   assert.match(inlineJs, /sm-workspace-ready/);
   assert.match(inlineJs, /sm-right-seg-tabs/, 'teacher center column must bundle segmented switcher');
