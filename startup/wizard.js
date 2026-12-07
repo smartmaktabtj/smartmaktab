@@ -762,7 +762,7 @@ function wirePasswordToggle(btnId,inputId){
   const show=inp.type==='password';
   inp.type=show?'text':'password';
   $(btnId).innerHTML=smIcon(show?'eyeOff':'eye',17);
-  $(btnId).setAttribute('aria-label',show?'Скрыть пароль':'Показать пароль');
+  $(btnId).setAttribute('aria-label',show?'Пинҳон кардани рамз':'Нишон додани рамз');
  });
 }
 wirePasswordToggle('toggleLoginPassword','loginPassword');

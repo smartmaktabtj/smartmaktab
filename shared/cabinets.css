@@ -1317,3 +1317,34 @@ html.sm-native-android .sm-hub-article-dialog{max-height:calc(100dvh - 24px)}
   html.sm-native-android .sm-module-card:hover,html.sm-native-android .sm-shortcut:hover{transform:none;box-shadow:var(--sm-shadow-xs)}
   html.sm-native-android .sm-module-card:active,html.sm-native-android .sm-shortcut:active{transform:scale(.985);background:var(--tint)}
 }
+
+/* Browser responsive fixes: a tablet/laptop must not squeeze three dashboard
+   columns beside the document sidebar. Preserve all sections and scroll them. */
+@media screen and (min-width:900px) and (max-width:1279px){
+  .sm-workspace-shell .sm-home-split-grid,
+  .sm-app-layout article[data-sm-screen=""] .sm-home-split-grid{
+    grid-template-columns:minmax(0,1fr) minmax(190px,.9fr)!important;
+  }
+  .sm-app-layout article[data-sm-screen=""] .sm-home-left-col{grid-column:1;grid-row:1;min-width:0}
+  .sm-app-layout article[data-sm-screen=""] .sm-home-right-col{grid-column:2;grid-row:1;min-width:0}
+  .sm-app-layout article[data-sm-screen=""] .sm-home-center-col{grid-column:1/-1;grid-row:2;min-width:0}
+  .sm-app-layout article[data-sm-screen=""] .sm-home-left-col>section{flex:0 0 auto;height:440px}
+  .sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card.sm-home-dual-grid{flex:0 0 auto;height:auto;overflow:visible}
+  .sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card>.sm-center-books-panel,
+  .sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card>#teacherShelf,
+  .sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card>#smHomeFolderBarHost,
+  .sm-app-layout article[data-sm-screen=""] .sm-right-switcher-card .sm-center-books-list{flex:0 0 auto;height:auto;max-height:320px}
+}
+@media screen{
+  .sm-right-seg-tabs .sm-doc-tab{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+  .sm-right-seg-tabs .sm-doc-tab>span{min-width:0;white-space:normal;overflow:visible;text-overflow:clip}
+}
+@media screen and (max-width:820px){
+  /* Also apply to ordinary phone browsers, not only the native Android shell. */
+  .sm-app-layout .field :is(input,select,textarea){font-size:16px;min-height:44px}
+  .sm-app-layout .top .actions>button,
+  .sm-app-layout .sm-mobile-bottom-bar button{min-width:44px;min-height:44px}
+  .sm-app-layout .control{flex-wrap:wrap}
+  .sm-app-layout .control>.button{min-height:44px;white-space:normal}
+  .sm-app-layout .sm-view-bar>span{min-width:0;overflow-wrap:anywhere}
+}

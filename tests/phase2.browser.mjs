@@ -278,7 +278,7 @@ test('Stage 4 browser: Tahlil 10-point grades -> Analytics, and Teacher student 
   }
 });
 
-test('Stage 4 browser: Admin sidebar, Day/Night theme, tg/ru toggle, Territory tree & Scoped Admin Managers', async () => {
+test('Stage 4 browser: Admin sidebar, Day/Night theme, Tajik-only UI, Territory tree & Scoped Admin Managers', async () => {
   const browser = await chromium.launch();
   const adminSrv = await startAdminStaticServer();
   try {
@@ -357,12 +357,12 @@ test('Stage 4 browser: Admin sidebar, Day/Night theme, tg/ru toggle, Territory t
     await orgActions.getByRole('button', { name: 'Таҳрир' }).click();
     assert.equal(await page.locator('#orgEditorBox').evaluate(el => el.open), true);
 
-    // Day/Night theme toggle + tg/ru language toggle
+    // Day/Night theme toggle; administrative UI stays Tajik
     await page.locator('#admThemeToggle').click();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-    await page.locator('#admLangToggle').click();
-    assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.admin.lang')), 'ru');
-    await page.locator('#admLangToggle').click();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'tg');
+    assert.equal(await page.evaluate(() => localStorage.getItem('smartmaktab.admin.lang')), 'tg');
+    assert.equal(await page.locator('#admLangToggle').count(), 0);
     await page.locator('#admThemeToggle').click();
 
     // Expand Raesat node -> click "+ Мактаби нав" under Maorif node -> verify form prefill

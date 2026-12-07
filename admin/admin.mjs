@@ -668,7 +668,9 @@ const copy = {
 };
 
 const $ = id => document.getElementById(id);
-let lang = localStorage.getItem('smartmaktab.admin.lang') === 'ru' ? 'ru' : 'tg';
+const lang = 'tg';
+// Migrate old browser preferences without changing accounts or other stored data.
+try { localStorage.setItem('smartmaktab.admin.lang', 'tg'); } catch {}
 let theme = localStorage.getItem('smartmaktab.admin.theme') === 'dark' ? 'dark' : 'light';
 
 const t = key => (copy[lang] || copy.tg)[key] || copy.tg[key] || key;
@@ -975,8 +977,6 @@ function applyTranslations() {
     el.textContent = forceTg ? (copy.tg[el.dataset.t] ?? t(el.dataset.t)) : t(el.dataset.t);
   }
   applyTheme(theme);
-  const langBtn = $('admLangToggle');
-  if (langBtn) langBtn.innerHTML = `${smIcon('globe', 15)}<span>${lang === 'ru' ? 'Тоҷикӣ' : 'Русский'}</span>`;
   renderRoleAccessOptions();
   renderSummaryBar();
   renderFilterSelects();
@@ -2385,10 +2385,7 @@ function renderTables() {
     const tdName = document.createElement('td');
     const st = document.createElement('strong');
     st.textContent = lang === 'ru' ? rt.title_ru : rt.title_tg;
-    const altTitle = document.createElement('div');
-    altTitle.className = 'adm-meta';
-    altTitle.textContent = lang === 'ru' ? rt.title_tg : rt.title_ru;
-    tdName.append(st, altTitle);
+    tdName.append(st);
 
     const makeNum = (val, step = '1', min = '0', max = '99999') => {
       const inp = document.createElement('input');
@@ -3545,12 +3542,6 @@ $('signOutBtn').addEventListener('click', async () => {
 
 $('admThemeToggle')?.addEventListener('click', () => {
   applyTheme(theme === 'dark' ? 'light' : 'dark');
-});
-
-$('admLangToggle')?.addEventListener('click', () => {
-  lang = lang === 'tg' ? 'ru' : 'tg';
-  try { localStorage.setItem('smartmaktab.admin.lang', lang); } catch {}
-  applyTranslations();
 });
 
 $('admMenuToggle')?.addEventListener('click', () => {

@@ -1261,3 +1261,10 @@ th { color: var(--sub); font-weight: 600; white-space: nowrap; }
 
 .adm-org-kind-switch { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px; }
 .adm-org-kind-switch .btn[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+
+/* Touch targets and readable inputs in the browser, including iOS zoom rules. */
+@media screen and (max-width:820px){
+  .btn,.adm-tab,.adm-menu-toggle{min-height:44px;white-space:normal}
+  .adm-field input,.adm-field select,.adm-field textarea{font-size:16px;min-height:44px}
+  .adm-head-actions{flex-wrap:wrap;min-width:0}
+}
