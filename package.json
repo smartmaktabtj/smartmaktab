@@ -30,7 +30,7 @@
     "test:local-docs-restart:browser": "node --test tests/local-docs-restart.browser.mjs",
     "test:local-docs-sync:browser": "node --test tests/local-docs-sync.browser.mjs",
     "test:phone-transfer:browser": "node --test tests/phone-transfer-ui.browser.mjs",
-    "test:runtime:browser": "node --test tests/cabinet-runtime.browser.mjs"
+    "test:runtime:browser": "node --test tests/cabinet-runtime.browser.mjs tests/director-account-login.browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.100.1",
