@@ -40,7 +40,8 @@ def build_startup(viewer):
     pdf_assets={name:(pdf_root/name).read_text(encoding='utf8') for name in ('pdf.min.mjs','pdf.worker.min.mjs')}
     pdf_assets['fonts']={file.name:b64encode(file.read_bytes()).decode('ascii') for file in sorted((pdf_root/'standard_fonts').iterdir()) if file.suffix in {'.pfb','.ttf'}}
     pdf_payload=b64encode(compress(compact_json(pdf_assets).encode('utf8'),mtime=0)).decode('ascii')
-    output=source.replace('@@SPLASH_CSS@@',splash_css).replace('@@ROLE_DATA@@',encoded(compact_json(rows))).replace('@@VIEWER_DATA@@',payload).replace('@@PDF_DATA@@',pdf_payload).replace('@@STARTUP_JS@@',inline_script(gzip_js+'\n'+shared+'\n'+ui+'\n'+profiles+'\n'+splash+'\n'+js))
+    design_css=(ROOT/'shared/design-v5.css').read_text(encoding='utf8')+'\n'+(ROOT/'startup/design-v5.css').read_text(encoding='utf8')
+    output=source.replace('@@DESIGN_V5_CSS@@',design_css).replace('@@SPLASH_CSS@@',splash_css).replace('@@ROLE_DATA@@',encoded(compact_json(rows))).replace('@@VIEWER_DATA@@',payload).replace('@@PDF_DATA@@',pdf_payload).replace('@@STARTUP_JS@@',inline_script(gzip_js+'\n'+shared+'\n'+ui+'\n'+profiles+'\n'+splash+'\n'+js))
     (ROOT/'index.html').write_text(output, encoding='utf8')
 
 if __name__=='__main__':

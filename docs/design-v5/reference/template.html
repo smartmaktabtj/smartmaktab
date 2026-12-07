@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="tg" data-canvas-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartMaktab · Концепти нави дизайн — ПК + Телефон (APK)</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HEADER / CANVAS ============ -->
+  <header class="topbar">
+    <div>
+      <p class="eyebrow"><span class="dot"></span><span data-t="eyebrow">SmartMaktab · концепти дизайн · v2</span></p>
+      <h1 class="title" data-t="title">Ҳуҷҷатҳо, Китобхона ва Алия AI — дар як экран, барои ПК ва телефон</h1>
+      <p class="sub" data-t="sub">Ду намуд дар як саҳифа: <b>ПК (вебзамима)</b> дар чап ва <b>Телефон (APK)</b> дар рост. Китобхона бо тарҳи торик-тиллоии худ <b>тағйир наёфтааст</b> — танҳо ҷойгиршавӣ ва андозаи он беҳтар шудааст. Ҳамаи тугмаҳоро зер кунед — ин намунаи зинда аст.</p>
+    </div>
+    <div class="toolbar">
+      <div class="tg" role="group" aria-label="Забон">
+        <button type="button" class="on" data-langbtn="tg">ТОҶ</button>
+        <button type="button" data-langbtn="ru">РУС</button>
+      </div>
+      <div class="tg" role="group" aria-label="Мавзӯъ">
+        <button type="button" class="on" data-themebtn="light"><i data-ic="sun"></i><span data-t="light">Рӯзона</span></button>
+        <button type="button" data-themebtn="dark"><i data-ic="moon"></i><span data-t="dark">Шабона</span></button>
+      </div>
+      <label class="chk"><input type="checkbox" id="outlineChk" checked><span data-t="outline">Доираи Китобхона</span></label>
+      <button type="button" class="tb-btn" id="canvasReload" title="Навсозӣ"><i data-ic="refresh"></i><span data-t="reload">Навсозӣ</span></button>
+    </div>
+  </header>
+
+  <!-- ============ STAGE ============ -->
+  <div class="stage">
+
+    <!-- ---------- DESKTOP ---------- -->
+    <section aria-label="Desktop concept">
+      <div class="scaler" id="deskScaler">
+        <div class="frame-desktop" id="deskFrame">
+
+          <div class="chrome">
+            <div class="lights"><i></i><i></i><i></i></div>
+            <div class="addr">
+              <i data-ic="lock" class="lock"></i>
+              <span><b>smartmaktab.tj</b> / cabinets / school / director · <b data-t="dgTitle">Директор</b></span>
+            </div>
+            <div class="cicons"><i data-ic="download"></i><i data-ic="star"></i></div>
+          </div>
+
+          <div class="screen-desktop" id="deskScreen" data-theme="light" data-lang="tg">
+            <!-- app header -->
+            <header class="app-hdr">
+              <div class="brand-block">
+                <img class="brand-mark" src="__BRAND__" alt="">
+                <span class="brand-name">SmartMaktab</span>
+              </div>
+              <div class="hdr-div"></div>
+              <span class="page-title" data-t="dgTitle">Директор</span>
+              <span class="school-chip"><i></i><span data-t="school">МТМУ №45 · Душанбе</span></span>
+
+              <div class="hdr-right">
+                <button type="button" class="aliya-pill" data-panel="aliya">
+                  <i data-ic="sparkles"></i>
+                  <span data-t="aliya">Алия AI</span>
+                  <span class="sep"></span>
+                  <span class="price">30 сом</span>
+                </button>
+                <button type="button" class="search-pill" data-toast="search">
+                  <i data-ic="search"></i>
+                  <kbd>Ctrl K</kbd>
+                </button>
+                <button type="button" class="icon-btn" data-panel="bell" aria-label="Огоҳиномаҳо">
+                  <i data-ic="bell"></i><span class="dot"></span>
+                </button>
+                <button type="button" class="icon-btn" id="themeBtnDesk" data-toast="theme" aria-label="Мавзӯъ">
+                  <i data-ic="moon"></i>
+                </button>
+                <div class="upd-wrap">
+                  <button type="button" class="icon-btn" id="updBtn" aria-label="Навсозӣ" aria-haspopup="true" aria-expanded="false">
+                    <i data-ic="refresh"></i>
+                  </button>
+                  <div class="upd-pop" id="updPop" hidden>
+                    <button type="button" class="upd-row" data-upd="app">
+                      <span class="upd-ico"><i data-ic="refresh"></i></span>
+                      <span><b data-t="updApp">Навсозии барнома</b><span data-t="updAppSub">v2.4.0 · тафтиши навсозӣ</span></span>
+                    </button>
+                    <button type="button" class="upd-row" data-upd="exe">
+                      <span class="upd-ico"><i data-ic="download"></i></span>
+                      <span><b data-t="updExe">Боргирӣ барои Windows (.exe)</b><span>64-bit · 24 MB</span></span>
+                    </button>
+                    <div class="upd-note" data-t="updNote">Охирин тафтиш: имрӯз, 20:17</div>
+                  </div>
+                </div>
+                <button type="button" class="profile-chip" data-panel="profile">
+                  <span class="avatar">ХА</span>
+                  <span class="who"><b data-t="userName">Худойдод А.</b><span data-t="userRole">Директор</span></span>
+                  <i data-ic="chevronDown"></i>
+                </button>
+              </div>
+            </header>
+
+            <div class="scroll">
+              <div class="app-body">
+
+                <!-- ===== LEFT: DOCUMENTS ===== -->
+                <aside class="doc-card card">
+                  <div class="side-head">
+                    <h3><i data-ic="folder"></i><span data-t="docs">Ҳуҷҷатҳо</span></h3>
+                    <button type="button" class="icon-btn" data-panel="docs"><i data-ic="maximize"></i></button>
+                  </div>
+
+                  <div class="doc-search">
+                    <i data-ic="search"></i>
+                    <input type="search" data-tp="docSearch" placeholder="Ҷустуҷӯи ҳуҷҷат…">
+                  </div>
+
+                  <div class="seg" role="tablist">
+                    <button type="button" class="on" data-t="segCat">Категория</button>
+                    <button type="button" data-t="segFav">Интихобшуда</button>
+                    <button type="button" data-t="segFolders">Папкаҳо</button>
+                  </div>
+
+                  <div class="tree" id="docTree">
+                    <div class="tree-row open" data-folder>
+                      <i data-ic="chevronRight" class="chev"></i>
+                      <i data-ic="folder" class="f-ico"></i>
+                      <span class="lbl" data-t="fPlan">Нақшаи солона</span>
+                      <span class="count">1</span>
+                    </div>
+                    <div class="tree-row child-1 open" data-folder>
+                      <i data-ic="chevronRight" class="chev"></i>
+                      <i data-ic="folder" class="f-ico"></i>
+                      <span class="lbl" data-t="fPlanMonth">Нақшаи моҳона</span>
+                      <span class="count">1</span>
+                    </div>
+                    <div class="tree-row child-2 file active" data-file>
+                      <i data-ic="fileText" class="d-ico"></i>
+                      <span class="lbl" data-t="fPlanFile">Нақша</span>
+                      <span class="row-acts">
+                        <button type="button" class="mini-btn star-on" data-toast="star"><i data-ic="star"></i></button>
+                        <button type="button" class="mini-btn" data-toast="addto"><i data-ic="folderPlus"></i></button>
+                      </span>
+                    </div>
+                    <div class="tree-row" data-folder>
+                      <i data-ic="chevronRight" class="chev"></i>
+                      <i data-ic="folder" class="f-ico"></i>
+                      <span class="lbl" data-t="fReports">Ҳисоботҳо</span>
+                      <span class="count">3</span>
+                    </div>
+                    <div class="tree-row" data-folder>
+                      <i data-ic="chevronRight" class="chev"></i>
+                      <i data-ic="folder" class="f-ico"></i>
+                      <span class="lbl" data-t="fStaff">Варақаи кормандон</span>
+                      <span class="count">12</span>
+                    </div>
+                    <div class="tree-row" data-folder>
+                      <i data-ic="chevronRight" class="chev"></i>
+                      <i data-ic="folder" class="f-ico"></i>
+                      <span class="lbl" data-t="fOrders">Қарорҳо</span>
+                      <span class="count">4</span>
+                    </div>
+                    <div class="tree-row" data-folder>
+                      <i data-ic="chevronRight" class="chev"></i>
+                      <i data-ic="folder" class="f-ico"></i>
+                      <span class="lbl" data-t="fSchedule">Ҷадвали дарсӣ</span>
+                      <span class="count">6</span>
+                    </div>
+                  </div>
+
+                  <button type="button" class="new-doc" data-panel="docnew"><i data-ic="plus"></i><span data-t="newDoc">Ҳуҷҷати нав</span></button>
+
+                  <div class="usage">
+                    <div class="usage-head"><b data-t="usage">Ҳадди нигаҳдорӣ</b></div>
+                    <div class="usage-row"><span data-t="uFolders">Пакет: 0/20</span><em>0%</em><span class="bar"><i style="width:4%"></i></span></div>
+                    <div class="usage-row"><span data-t="uDrafts">Лоиҳа: 0/50</span><em>0%</em><span class="bar gold"><i style="width:3%"></i></span></div>
+                    <button type="button" class="pro-btn" data-panel="pro"><i data-ic="rocket"></i><span data-t="pro">+10 сом/моҳ · PRO</span></button>
+                  </div>
+
+                  <div class="recent">
+                    <div class="recent-head"><b data-t="recentHead">Охирин ҳуҷҷатҳо</b></div>
+                    <div class="recent-row" data-panel="docfile"><i data-ic="fileText"></i><span>Нақшаи солона.docx</span><em>09:12</em></div>
+                    <div class="recent-row" data-panel="docfile"><i data-ic="fileText"></i><span>Ҳисоботи чорякӣ.pdf</span><em data-t="yesterday">дирӯз</em></div>
+                    <div class="recent-row" data-panel="docfile"><i data-ic="fileText"></i><span>Қарори №12.docx</span><em>2 рӯз</em></div>
+                    <div class="rgrow"></div>
+                    <div class="recent-row" data-panel="docfile"><i data-ic="fileText"></i><span>Ҳисоботи солона 2026.xlsx</span><em>5 рӯз</em></div>
+                    <div class="recent-row" data-panel="docfile"><i data-ic="fileText"></i><span>Варақаи кормандон.docx</span><em>1 ҳафта</em></div>
+                  </div>
+                </aside>
+
+                <!-- ===== CENTER: KITOBKHONA + METRICS + TASKS ===== -->
+                <main class="col-main">
+
+                  <div class="bind outlined" id="bindBox">
+                    <span class="bind-tag"><i data-ic="pin"></i><span data-t="bindTag">Китобхона — тарҳи аслии шумо</span></span>
+
+                    <section class="hub" aria-label="Китобхона" id="kkHub" data-lang="tg">
+                      <div class="kk-search">
+                        <label class="in">
+                          <i data-ic="search"></i>
+                          <input type="search" data-tp="kkSearch" placeholder="Китоб ё муаллифро ҷустуҷӯ намоед">
+                        </label>
+                        <button type="button" class="kk-go" data-toast="kkgo"><i data-ic="search"></i><span data-t="search">Ҷустуҷӯ</span></button>
+                      </div>
+
+                      <div class="kk-tabs" role="tablist">
+                        <button type="button" class="kk-tab" data-toast="tab"><i data-ic="newspaper"></i><span data-t="ktPresNews">Хабарҳои Президент</span></button>
+                        <button type="button" class="kk-tab" data-toast="tab"><i data-ic="landmark"></i><span data-t="ktOfficial">Ахбори расмӣ</span></button>
+                        <button type="button" class="kk-tab" data-toast="tab"><i data-ic="books"></i><span data-t="ktPresBooks">Китобҳои Президент</span></button>
+                        <button type="button" class="kk-tab on" aria-selected="true"><i data-ic="bookOpen"></i><span data-t="ktLib">Китобхона</span></button>
+                      </div>
+
+                      <div class="kk-slider" id="kkSlider">
+                        <div class="kk-arrows">
+                          <button type="button" class="kk-arr" id="kkPrev" aria-label="Пеш"><i data-ic="chevronLeft"></i></button>
+                          <button type="button" class="kk-arr" id="kkNext" aria-label="Бад"><i data-ic="chevronRight"></i></button>
+                        </div>
+                        <div class="kk-track" id="kkTrack">
+                          <div class="kk-slide">
+                            <div class="txt">
+                              <span class="o" data-t="slide1o">Суханҳои Пешвои муаззами миллат дар бораи ваҳдат</span>
+                              <p class="t" data-t="slide1t">Агар дар Ҷомеа ваҳдат, ҳамдигарфаҳмӣ, сулҳу суботи устувор ва волоияти қонун набошад, мо ба ягон ҳадафи неки худ намерасем…</p>
+                            </div>
+                            <div class="pic"><img src="__S1__" alt=""></div>
+                          </div>
+                          <div class="kk-slide">
+                            <div class="txt">
+                              <span class="o" data-t="slide2o">Маҷлиси навбатии Шӯрои олимон</span>
+                              <p class="t" data-t="slide2t">Дар толори конференсия ҷаласа оид ба рушди забони давлатӣ баргузор гардид. Иштирокчиён лоиҳаҳои навро баррасӣ карданд…</p>
+                            </div>
+                            <div class="pic"><img src="__S2__" alt=""></div>
+                          </div>
+                          <div class="kk-slide">
+                            <div class="txt">
+                              <span class="o" data-t="slide3o">Озмуни ҷумҳуриявии китобхонӣ</span>
+                              <p class="t" data-t="slide3t">Даври якуми озмуни «Фурӯғи субҳи доноӣ китоб аст» аз 10 то 27 феврали соли 2027 доир мешавад. Бақайдгирӣ кушода аст…</p>
+                            </div>
+                            <div class="pic"><img src="__S3__" alt=""></div>
+                          </div>
+                        </div>
+                        <div class="kk-dots" id="kkDots"><i class="on"></i><i></i><i></i></div>
+                      </div>
+
+                      <div class="kk-subrow">
+                        <div class="kk-chips">
+                          <button type="button" class="kk-chip on" data-toast="chip"><span class="em">📰</span><span data-t="cNews">Хабарҳо</span></button>
+                          <button type="button" class="kk-chip" data-toast="chip"><span class="em">💛</span><span data-t="cMeets">Вохӯриҳо</span></button>
+                          <button type="button" class="kk-chip" data-toast="chip"><span class="em">🎤</span><span data-t="cTalks">Суҳбатҳо</span></button>
+                          <button type="button" class="kk-chip" data-toast="chip"><span class="em">✈️</span><span data-t="cTrips">Сафарҳо</span></button>
+                        </div>
+                        <button type="button" class="kk-viewall" data-panel="card"><span data-t="more">Хамаашро бинед</span><i data-ic="chevronRight"></i></button>
+                      </div>
+
+                      <div class="kk-feed">
+                        <button type="button" class="kk-item" data-panel="card">
+                          <span class="kk-thumb"><img src="__PLANE__" alt=""></span>
+                          <span>
+                            <span class="tt" data-t="f1">Оғози сафари корӣ дар Федератсияи Россия</span>
+                            <span class="mm"><b data-t="cTrips">Сафарҳо</b>· 27 рӯз пеш</span>
+                          </span>
+                          <span class="go"><i data-ic="chevronRight"></i></span>
+                        </button>
+
+                        <button type="button" class="kk-item award" data-panel="card">
+                          <span class="award-emblem">__EMBLEM__</span>
+                          <span>
+                            <span class="tt" data-t="f2">Озмуни ҷумҳуриявӣ «Фурӯғи субҳи доноӣ китоб аст»</span>
+                            <span class="mm">Пас аз 65 рӯз · Даври якум · 10–27 феврал 2027</span>
+                          </span>
+                          <span class="go"><i data-ic="chevronRight"></i></span>
+                        </button>
+
+                        <button type="button" class="kk-item" data-panel="card">
+                          <span class="kk-thumb"><span class="tile"><i data-ic="mic"></i></span></span>
+                          <span>
+                            <span class="tt" data-t="f3">Суханронӣ дар маҷлиси Пешвои миллат</span>
+                            <span class="mm"><b data-t="cTalks">Суҳбатҳо</b>· дирӯз</span>
+                          </span>
+                          <span class="go"><i data-ic="chevronRight"></i></span>
+                        </button>
+
+
+                        <button type="button" class="kk-item" data-panel="card">
+                          <span class="kk-thumb"><span class="tile"><i data-ic="landmark"></i></span></span>
+                          <span>
+                            <span class="tt" data-t="f4">Хабар аз сомонаи Вазорати маориф ва илм</span>
+                            <span class="mm"><b data-t="ktOfficial">Ахбори расмӣ</b>· 2 рӯз пеш</span>
+                          </span>
+                          <span class="go"><i data-ic="chevronRight"></i></span>
+                        </button>
+
+                        <button type="button" class="kk-item" data-panel="card">
+                          <span class="kk-thumb"><span class="tile"><i data-ic="graduationCap"></i></span></span>
+                          <span>
+                            <span class="tt" data-t="f5">Озмуни «Муаллими сол» — даври вилоятӣ</span>
+                            <span class="mm"><b data-t="ktOfficial">Ахбори расмӣ</b>· 3 рӯз пеш</span>
+                          </span>
+                          <span class="go"><i data-ic="chevronRight"></i></span>
+                        </button>
+
+                        <button type="button" class="kk-item" data-panel="card">
+                          <span class="kk-thumb"><span class="tile"><i data-ic="newspaper"></i></span></span>
+                          <span>
+                            <span class="tt" data-t="f6">Паём: рушди илму маориф дар соли 2027</span>
+                            <span class="mm"><b data-t="ktPresNews">Хабарҳои Президент</b>· 4 рӯз пеш</span>
+                          </span>
+                          <span class="go"><i data-ic="chevronRight"></i></span>
+                        </button>
+
+                        <button type="button" class="kk-item" data-panel="card">
+                          <span class="kk-thumb"><span class="tile"><i data-ic="bookOpen"></i></span></span>
+                          <span>
+                            <span class="tt" data-t="f7">Китобҳои нави дарсӣ барои синфҳои 5–9</span>
+                            <span class="mm"><b data-t="ktLib">Китобхона</b>· 5 рӯз пеш</span>
+                          </span>
+                          <span class="go"><i data-ic="chevronRight"></i></span>
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+
+                </main>
+
+                <!-- ===== RIGHT: MODULES ===== -->
+                <aside class="col-aside">
+                  <div class="aside-head">
+                    <h3 data-t="modules">Бахшҳои корӣ</h3>
+                    <span class="chip">7</span>
+                  </div>
+
+                  <button type="button" class="mod gold" data-panel="aliya">
+                    <span class="mi"><i data-ic="sparkles"></i></span>
+                    <span><span class="mn" data-t="aliya">Алия AI</span><span class="md" data-t="modAliya">Чат, нақша, таҳлили ҳуҷҷатҳо</span></span>
+                    <span class="mb">30 с</span>
+                  </button>
+                  <button type="button" class="mod" data-panel="students">
+                    <span class="mi"><i data-ic="graduationCap"></i></span>
+                    <span><span class="mn" data-t="modStudents">Феҳристи хонандагон</span><span class="md" data-t="modStudentsD">1 240 хонанда · 3 дархост</span></span>
+                    <span class="mb">3</span>
+                  </button>
+                  <button type="button" class="mod" data-panel="lessons">
+                    <span class="mi"><i data-ic="clock"></i></span>
+                    <span><span class="mn" data-t="modLessons">Соатҳои дарсӣ ва дараҷа</span><span class="md" data-t="modLessonsD">52 омӯзгор · 6 холӣ</span></span>
+                  </button>
+                  <button type="button" class="mod" data-panel="payroll">
+                    <span class="mi"><i data-ic="wallet"></i></span>
+                    <span><span class="mn" data-t="modPayroll">Маош, тарифҳо ва тақвим</span><span class="md" data-t="modPayrollD">Декабр: 96% пардохт</span></span>
+                  </button>
+                  <button type="button" class="mod" data-panel="grades">
+                    <span class="mi"><i data-ic="chartBar"></i></span>
+                    <span><span class="mn" data-t="modGrades">Баҳоҳои чорякӣ ва сифат</span><span class="md" data-t="modGradesD">Чоряки I · миёна 4.3</span></span>
+                  </button>
+                  <button type="button" class="mod" data-panel="charts">
+                    <span class="mi"><i data-ic="trendUp"></i></span>
+                    <span><span class="mn" data-t="modCharts">Диаграммаи сифат</span><span class="md" data-t="modChartsD">7 синф дар мониторинг</span></span>
+                  </button>
+                  <button type="button" class="mod" data-panel="users">
+                    <span class="mi"><i data-ic="users"></i></span>
+                    <span><span class="mn" data-t="modUsers">Корбарон</span><span class="md" data-t="modUsersD">52 корбар · 4 нав</span></span>
+                    <span class="mb">4</span>
+                  </button>
+
+                  <!-- metrics -->
+                  <section class="metrics card compact">
+                    <div class="card-head">
+                      <h3 data-t="mTitle">Нишондиҳандаҳои асосӣ</h3>
+                      <span class="chip" data-t="mChip">Соли таҳсил 2026–2027</span>
+                    </div>
+                    <div class="metric-grid">
+                      <div class="metric">
+                        <span class="lb" data-t="mStudents">Хонандагон</span>
+                        <span class="vv">1 240</span>
+                        <span class="dt"><i data-ic="trendUp"></i>+18</span>
+                        <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 19 L14 16 L28 17 L42 13 L56 14 L70 9 L84 10 L100 5" fill="none" stroke="#2f9e68" stroke-width="1.8" stroke-linecap="round"/></svg>
+                      </div>
+                      <div class="metric">
+                        <span class="lb" data-t="mTeachers">Омӯзгорон</span>
+                        <span class="vv">52</span>
+                        <span class="dt"><i data-ic="trendUp"></i>+2</span>
+                        <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 16 L14 17 L28 14 L42 15 L56 12 L70 13 L84 9 L100 10" fill="none" stroke="#2f9e68" stroke-width="1.8" stroke-linecap="round"/></svg>
+                      </div>
+                      <div class="metric">
+                        <span class="lb" data-t="mDocs">Ҳуҷҷатҳо</span>
+                        <span class="vv">12</span>
+                        <span class="dt"><i data-ic="trendUp"></i>+5</span>
+                        <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 20 L14 18 L28 19 L42 14 L56 15 L70 11 L84 12 L100 7" fill="none" stroke="#2f9e68" stroke-width="1.8" stroke-linecap="round"/></svg>
+                      </div>
+                      <div class="metric">
+                        <span class="lb" data-t="mPlan">Иҷрои нақша</span>
+                        <span class="vv">86%</span>
+                        <span class="dt"><i data-ic="trendUp"></i>+4%</span>
+                        <svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d="M0 18 L14 15 L28 16 L42 12 L56 13 L70 10 L84 8 L100 6" fill="none" stroke="#2f9e68" stroke-width="1.8" stroke-linecap="round"/></svg>
+                      </div>
+                    </div>
+                  </section>
+
+                  <!-- tasks -->
+                  <section class="tasks card compact">
+                    <div class="card-head">
+                      <h3 data-t="tasks">Вазифаҳои наздик</h3>
+                      <span class="chip">4</span>
+                    </div>
+                    <div class="task">
+                      <button type="button" class="tick" data-tick><i data-ic="check"></i></button>
+                      <span class="tt" data-t="t1">Тасдиқи ҳисоботи чорякӣ</span>
+                      <span class="due hot" data-t="today">Имрӯз</span>
+                    </div>
+                    <div class="task">
+                      <button type="button" class="tick" data-tick><i data-ic="check"></i></button>
+                      <span class="tt" data-t="t2">Ҷаласаи Шӯрои омӯзгорон</span>
+                      <span class="due warn">12 дек</span>
+                    </div>
+                    <div class="task">
+                      <button type="button" class="tick" data-tick><i data-ic="check"></i></button>
+                      <span class="tt" data-t="t3">Санҷиши ғизои мактаб</span>
+                      <span class="due">15 дек</span>
+                    </div>
+</section>
+
+
+                  <div class="sub-card">
+                    <div class="sub-top">
+                      <span class="sub-ic"><i data-ic="shield"></i></span>
+                      <span>
+                        <b data-t="subTitle">Обунаи мактабӣ</b>
+                        <span data-t="subDesc">Фаъол · то 12 январи 2027</span>
+                      </span>
+                      <span class="sub-pill" data-t="subDays">36 рӯз</span>
+                    </div>
+                    <span class="bar"><i style="width:72%"></i></span>
+                    <button type="button" class="sub-btn" data-panel="pay"><span data-t="subPay">Тамдид ё пардохт</span><i data-ic="chevronRight"></i></button>
+                  </div>
+                
+</aside>
+
+              </div>
+            </div>
+
+            <footer class="screen-foot">
+              <span><span class="f-dot"></span><b>Онлайн</b></span>
+              <span>v2.4 · Web</span>
+              <span class="f-links">
+                <span data-t="footHelp">Дастгирӣ</span>
+                <span data-t="footTerms">Шартҳо</span>
+                <span>© Парвиз Шарипов</span>
+              </span>
+            </footer>
+            <div class="panel-layer" id="deskPanelLayer" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- legend -->
+      <div class="legend">
+        <div class="lg"><span class="num">01 · СТРУКТУРА</span><b data-t="lg1">Се сутуни мувозинат</b><p data-t="lg1p">Ҳуҷҷатҳо → Китобхона + нишондиҳандаҳо → бахшҳои корӣ. Диққати асосӣ ба мобайн меравад.</p></div>
+        <div class="lg teal"><span class="num">02 · ЗАБОНИ ЯГОН</span><b data-t="lg2">4 гурӯҳи тугма</b><p data-t="lg2p">«Китобхона» тугмаи чорум буд — акнун ҳамчун сомонаи дохилӣ бо хатти тиллоӣ ҷудо шуд.</p></div>
+        <div class="lg gold"><span class="num">03 · КИТОБХОНА</span><b data-t="lg3">Ҳамон тарҳ, ҷои беҳтар</b><p data-t="lg3p">Ранги торик-тиллоӣ ва слайдерҳо тағйир наёфтанд. Танҳо андозаи хабарҳо ва суратҳо хубтар шуданд.</p></div>
+        <div class="lg"><span class="num">04 · ТЕЛЕФОН</span><b data-t="lg4">APK-и воқеӣ</b><p data-t="lg4p">Ҳамон иттилоот, вале барои ангушташ: 5 таб, FAB-и Алия дар марказ, safe-area.</p></div>
+      </div>
+    </section>
+
+    <!-- ---------- PHONE ---------- -->
+    <aside class="phone-col" aria-label="Phone concept">
+      <div class="phone-inner">
+        <div class="phone-cap">
+          <b data-t="phTitle">Телефон · APK</b>
+          <span data-t="phSub">390 × 844 · як даст</span>
+        </div>
+
+        <div class="scaler" id="phoneScaler">
+          <div class="frame-phone" id="phoneFrame">
+            <div class="p-screen" id="phoneScreen" data-theme="light" data-lang="tg">
+              <div class="island"></div>
+
+              <div class="p-status">
+                <span>9:41</span>
+                <span class="si">
+                  <i data-ic="signal"></i><i data-ic="wifi"></i><i data-ic="battery"></i>
+                </span>
+              </div>
+
+              <header class="p-hdr">
+                <img class="brand-mark" src="__BRAND__" alt="">
+                <span class="pt"><b data-t="dgTitle">Директор</b><span data-t="schoolShort">МТМУ №45 · Душанбе</span></span>
+                <span class="grow"></span>
+                <button type="button" class="p-ico" data-panel="upd" aria-label="Навсозӣ"><i data-ic="refresh"></i></button>
+                <button type="button" class="p-ico" data-panel="bell"><i data-ic="bell"></i><span class="dot"></span></button>
+                <button type="button" class="p-ava avatar" data-panel="profile">ХА</button>
+              </header>
+
+              <div class="p-body">
+                <div class="greet">
+                  <svg class="deco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg>
+                  <h2 data-t="greet">Салом, Худойдод! 👋</h2>
+                  <p><span data-t="greetDate">Душанбе, 7 декабр</span><i></i><span data-t="greetSchool">МТМУ №45</span></p>
+                  <span class="chip"><i data-ic="sunCloud"></i><span data-t="greetChip">Имрӯз: 3 вохӯрӣ · 1 гузориш</span></span>
+                </div>
+
+                <button type="button" class="p-aliya" data-panel="aliya">
+                  <span class="ai"><i data-ic="sparkles"></i></span>
+                  <span class="tx">
+                    <b data-t="aliya">Алия AI</b>
+                    <span data-t="phAliyaSub">Нақша, таҳлил ва чат — 30 сом/моҳ</span>
+                  </span>
+                  <span class="go"><i data-ic="chevronRight"></i></span>
+                </button>
+
+                <div class="p-sec">
+                  <h3 data-t="modules">Бахшҳои корӣ</h3>
+                  <a href="#" data-panel="docs"><span data-t="all">Ҳама</span><i data-ic="chevronRight"></i></a>
+                </div>
+                <div class="p-mods">
+                  <button type="button" class="p-mod" data-panel="students">
+                    <span class="mi"><i data-ic="graduationCap"></i></span>
+                    <span class="mn" data-t="modStudents">Феҳристи хонандагон</span>
+                    <span class="mb"><i></i>3 дархост</span>
+                  </button>
+                  <button type="button" class="p-mod" data-panel="lessons">
+                    <span class="mi"><i data-ic="clock"></i></span>
+                    <span class="mn" data-t="modLessons">Соатҳои дарсӣ ва дараҷа</span>
+                    <span class="mb"><i></i>Имрӯз</span>
+                  </button>
+                  <button type="button" class="p-mod" data-panel="payroll">
+                    <span class="mi"><i data-ic="wallet"></i></span>
+                    <span class="mn" data-t="modPayrollS">Маош ва тақвим</span>
+                    <span class="mb"><i></i>96%</span>
+                  </button>
+                  <button type="button" class="p-mod" data-panel="grades">
+                    <span class="mi"><i data-ic="chartBar"></i></span>
+                    <span class="mn" data-t="modGrades">Баҳоҳо ва сифат</span>
+                    <span class="mb"><i></i>4.3</span>
+                  </button>
+                  <button type="button" class="p-mod" data-panel="charts">
+                    <span class="mi"><i data-ic="trendUp"></i></span>
+                    <span class="mn" data-t="modCharts">Диаграммаи сифат</span>
+                    <span class="mb"><i></i>7 синф</span>
+                  </button>
+                </div>
+
+                <div class="p-sec">
+                  <h3 data-t="phKk">Китобхона</h3>
+                  <a href="#" data-panel="kkpage"><span data-t="all">Ҳама</span><i data-ic="chevronRight"></i></a>
+                </div>
+                <div class="p-news">
+                  <button type="button" class="p-news-card" data-panel="card">
+                    <span class="ph"><span class="em-over">__EMBLEM__</span><span class="tag" data-t="competition">ОЗМУН</span></span>
+                    <span class="bd">
+                      <b data-t="f2">Озмуни ҷумҳуриявӣ «Фурӯғи субҳи доноӣ китоб аст»</b>
+                      <span>Пас аз 65 рӯз · 10–27 феврал 2027</span>
+                    </span>
+                  </button>
+                  <button type="button" class="p-news-card" data-panel="card">
+                    <span class="ph"><img src="__PLANE__" alt=""><span class="tag" data-t="cTrips">САФАРҲО</span></span>
+                    <span class="bd">
+                      <b data-t="f1">Оғози сафари корӣ дар Федератсияи Россия</b>
+                      <span>27 рӯз пеш</span>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="p-sec">
+                  <h3 data-t="mTitle">Нишондиҳандаҳо</h3>
+                </div>
+                <div class="p-metrics">
+                  <div class="p-metric"><span class="lb" data-t="mStudents">Хонандагон</span><span class="vv">1 240</span><span class="dt">+18 ин моҳ</span></div>
+                  <div class="p-metric"><span class="lb" data-t="mTeachers">Омӯзгорон</span><span class="vv">52</span><span class="dt">+2 нав</span></div>
+                  <div class="p-metric"><span class="lb" data-t="mPlan">Иҷрои нақша</span><span class="vv">86%</span><span class="dt">+4%</span></div>
+                  <div class="p-metric"><span class="lb" data-t="mDocs">Ҳуҷҷатҳо</span><span class="vv">12</span><span class="dt">+5 нав</span></div>
+                </div>
+
+                <div class="p-sec">
+                  <h3 data-t="tasks">Вазифаҳои наздик</h3>
+                </div>
+                <div class="p-tasks">
+                  <div class="p-task">
+                    <button type="button" class="tick" data-tick><i data-ic="check"></i></button>
+                    <span class="tt" data-t="t1">Тасдиқи ҳисоботи чорякӣ</span>
+                    <span class="due hot" data-t="today">Имрӯз</span>
+                  </div>
+                  <div class="p-task">
+                    <button type="button" class="tick" data-tick><i data-ic="check"></i></button>
+                    <span class="tt" data-t="t2">Ҷаласаи Шӯрои омӯзгорон</span>
+                    <span class="due warn">12 дек</span>
+                  </div>
+                  <div class="p-task">
+                    <button type="button" class="tick" data-tick><i data-ic="check"></i></button>
+                    <span class="tt" data-t="t3">Санҷиши ғизои мактаб</span>
+                    <span class="due">15 дек</span>
+                  </div>
+                </div>
+
+                <div class="p-note">
+                  <i data-ic="shield"></i>
+                  <span data-t="phNote"><b>APK:</b> ҳамин экран дар Android WebView — safe-area, пас аз 30 сония нигоҳ доштани ҳолат ва тугмаҳои 44px.</span>
+                </div>
+              </div>
+
+              <nav class="p-nav" aria-label="Паймоиши асосӣ">
+                <button type="button" class="p-tab on" data-phone-home><i data-ic="home"></i><span data-t="navHome">Асосӣ</span></button>
+                <button type="button" class="p-tab" data-panel="docs"><i data-ic="folder"></i><span data-t="docs">Ҳуҷҷатҳо</span></button>
+                <button type="button" class="p-fab" data-panel="aliya" aria-label="Алия AI"><i data-ic="sparkles"></i></button>
+                <button type="button" class="p-tab" data-panel="kkpage"><i data-ic="bookOpen"></i><span data-t="ktLib">Китобхона</span></button>
+                <button type="button" class="p-tab" data-panel="profile"><i data-ic="sliders"></i><span data-t="navSettings">Танзимот</span></button>
+              </nav>
+              <div class="p-homebar"></div>
+              <div class="p-layer" id="phoneSheet" hidden></div>
+            </div>
+          </div>
+        </div>
+
+<!-- login card moved into the phone frame (see p-layer) -->
+
+        <div class="plist">
+          <div class="pitem"><span class="n">1</span><p data-t="a1"><b>Салом ва маълумоти мактаб</b> — ҳолати рӯз дар як нигоҳ; тугмаҳои зарурӣ дар як даст.</p></div>
+          <div class="pitem gold"><span class="n">2</span><p data-t="a2"><b>Алия AI</b> — байрақи тиллоӣ ҳамеша дар боло ва дар маркази паймоиш (FAB).</p></div>
+          <div class="pitem"><span class="n">3</span><p data-t="a3"><b>Модулҳо як қатор</b> — 5 бахши асосӣ бо swipe, ҳар яке ≥128px барои ангушташ.</p></div>
+          <div class="pitem"><span class="n">4</span><p data-t="a4"><b>Китобхона</b> — ҳамон кортҳои торик; клик → саҳифаи пурраи Китобхона дар APK.</p></div>
+          <div class="pitem"><span class="n">5</span><p data-t="a5"><b>Паймоиши 5-таба</b> + safe-area; ҳолат нигоҳ дошта мешавад, блокҳо нопадид намешаванд.</p></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="foot-note">
+    <i data-ic="info"></i>
+    <span data-t="footnote"><b>Эзоҳ:</b> ин намунаи статикӣ аст — маълумот намунавӣ мебошад. Барои татбиқ дар лоиҳаи аслӣ ин тарҳ ба <code>shared/cabinets.css</code> ва <code>shared/workspace-page.mjs</code> гузаронида мешавад (ниг. README дар папкаи <code>redesign</code>).</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"><i data-ic="check"></i><span id="toastText"></span></div>
+
+<script>/*__JS__*/</script>
+</body>
+</html>

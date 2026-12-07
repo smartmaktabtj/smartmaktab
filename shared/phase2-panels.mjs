@@ -257,7 +257,9 @@ export function setupPhase2Panels(article, docs, school, views) {
     const body = document.createElement('span');
     body.className = 'sm-mod-body';
     const st = document.createElement('strong');
-    body.append(st);
+    const description = document.createElement('small');
+    description.textContent = txt(descTg, descRu);
+    body.append(st, description);
     const badge = document.createElement('span');
     badge.className = 'sm-mod-badge';
     badge.hidden = true;
@@ -268,7 +270,7 @@ export function setupPhase2Panels(article, docs, school, views) {
       refreshPanelById(panelId);
     });
     docs.append(tile);
-    navEntries.push({ panelId, icon, labelTg, labelRu, descTg, descRu, st, tile });
+    navEntries.push({ panelId, icon, labelTg, labelRu, descTg, descRu, st, description, tile });
   }
 
   // Always show Aliya AI school assistant card in #smMainModules (gated by purchase on click)
@@ -284,7 +286,8 @@ export function setupPhase2Panels(article, docs, school, views) {
   const aliyaBody = document.createElement('span');
   aliyaBody.className = 'sm-mod-body';
   const aliyaTitleEl = document.createElement('strong');
-  aliyaBody.append(aliyaTitleEl);
+  const aliyaDesc = document.createElement('small');
+  aliyaBody.append(aliyaTitleEl, aliyaDesc);
   const aliyaBadge = document.createElement('span');
   aliyaBadge.className = 'sm-mod-badge';
   aliyaTile.append(aliyaIcon, aliyaBody, aliyaBadge);
@@ -296,6 +299,9 @@ export function setupPhase2Panels(article, docs, school, views) {
       aliyaEnabled: detail?.aliyaEnabled,
     });
     aliyaTitleEl.textContent = txt('Алия AI', 'Алия ИИ');
+    aliyaDesc.textContent = access.allowed
+      ? txt('Чат, нақша, таҳлили ҳуҷҷатҳо', 'Чат, планы, анализ документов')
+      : txt('Нақша, таҳлил ва чат — 30 сом/моҳ', 'Планы, анализ и чат — 30 сом/мес.');
     aliyaTile.title = access.allowed
       ? txt('Алия AI · Чат, нақшаи солона/моҳона ва Китобхона', 'Алия ИИ · Чат, планы, анализ и Китобхона')
       : txt('Алия AI · 30 сом./моҳ · Чат, таҳлили ҳуҷҷатҳо ва Китобхона', 'Алия ИИ · 30 сом./мес. · Чат, разбор документов и Китобхона');
@@ -434,7 +440,9 @@ export function setupPhase2Panels(article, docs, school, views) {
     };
 
     renderStudents = async ({ refresh = true, preserveWorking = false } = {}) => {
-      if (!refresh && stuInFlight > 0) return;
+      // Import/edit already has a working draft. Do not leave it invisible while
+      // an older roster request (invalidated by stuSeq) is still finishing.
+      if (!refresh && stuInFlight > 0 && !preserveWorking) return;
       if (refresh) {
         const mySeq = ++stuSeq;
         stuInFlight += 1;
@@ -3463,6 +3471,7 @@ export function setupPhase2Panels(article, docs, school, views) {
     for (const item of navEntries) {
       const label = txt(item.labelTg, item.labelRu);
       item.st.textContent = label;
+      item.description.textContent = txt(item.descTg, item.descRu);
       if (item.tile) item.tile.title = `${label} — ${txt(item.descTg, item.descRu)}`;
     }
     refreshAll(false);

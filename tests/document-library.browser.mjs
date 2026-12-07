@@ -492,9 +492,8 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
       const sb = document.getElementById('smDocSidebar');
       return { width: sb?.getBoundingClientRect().width || 0, text: sb?.innerText || '' };
     });
-    // Current desktop contract: clamp(320px, 23vw, 370px). At this
-    // 1280px viewport the minimum is 320px, not the retired 325px threshold.
-    assert.equal(sidebarMetrics.width, 320, 'document sidebar follows the current desktop width contract');
+    // Supplied v5: clamp(235px, 20vw, 284px), 256px at this 1280px viewport.
+    assert.equal(sidebarMetrics.width, 256, 'document sidebar follows the v5 width contract');
     assert.doesNotMatch(sidebarMetrics.text, /(?<!\p{L})(абр\p{L}*|облак\p{L}*|облач\p{L}*)/iu);
 
     // 1. Check collapse/expand toggle on #smDocSidebar and subcategory collapse on click
@@ -510,7 +509,8 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     await subDet.locator('summary').click();
     assert.equal(await subDet.evaluate(el => el.open), true);
 
-    // 2. Switch Teacher right-column segmented switcher to «Папкаҳои ман ва ҳуҷҷатҳо» and verify cloud folder chip
+    await page.locator('#smPersonalLibraryToggle').click();
+    // 2. Switch Teacher dedicated library view segmented switcher to «Папкаҳои ман ва ҳуҷҷатҳо» and verify cloud folder chip
     if (await page.locator('[data-right-tab="folders"]').count()) {
       await page.locator('[data-right-tab="folders"]').click();
     }

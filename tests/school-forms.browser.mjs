@@ -21,7 +21,7 @@ test('Tajik-only UI, copyright, and no demo UI across all 24 pages',async()=>{
  }finally{await browser.close();}
 });
 
-test('legacy Варақаҳои корӣ / Маълумотнома DOCX are removed and desktop Home renders 50/50 split (Kitobkhona left, title-adapted buttons right)',async()=>{
+test('legacy Варақаҳои корӣ / Маълумотнома DOCX are removed and desktop Home renders the v5 three-column shell (documents, Kitobkhona, modules)',async()=>{
  const browser=await chromium.launch();try{
   const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce',serviceWorkers:'block'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -58,13 +58,11 @@ test('legacy Варақаҳои корӣ / Маълумотнома DOCX are rem
       hubH:hub?.height??0,dualY:dual?.y??0,rightY:right?.y??0,
      };
     });
-    assert.ok(geom.leftW>=270&&geom.leftW<=420,`left narrow Kitobkhona column expected 270..420px, got ${geom.leftW}px`);
-    assert.ok(geom.centerX>=geom.leftX+geom.leftW-2,'center textbooks/folders column sits to the right of Kitobkhona');
-    assert.ok(geom.centerW>=300,`center textbooks/folders column should fill middle width, got ${geom.centerW}px`);
-    assert.ok(geom.rightX>=geom.centerX+geom.centerW-2,'right module buttons column sits to the right of center column');
-    assert.ok(geom.rightW>=190&&geom.rightW<=290,`right module buttons column should be compact, got ${geom.rightW}px`);
-    assert.ok(Math.abs(geom.dualY-geom.rightY)<24,'textbooks/folders card must align at the top of center column, NOT stacked below right buttons');
+    assert.ok(geom.leftW>=400,`v5 gives the portal the central width, got ${geom.leftW}px`);
+    assert.ok(geom.rightX>=geom.leftX+geom.leftW-2,'compact modules sit to the right of Kitobkhona');
+    assert.ok(geom.rightW>=250&&geom.rightW<=310,`v5 module column is compact, got ${geom.rightW}px`);
     assert.ok(geom.hubH>=480,`Kitobkhona hub should be full height, got ${geom.hubH}px`);
+    assert.equal(await page.locator('#smPersonalLibraryPanel .sm-home-center-col').count(),1,'books/folders stay in a dedicated view');
    }
   }
   assert.deepEqual(errors,[]);

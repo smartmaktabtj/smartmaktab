@@ -4,6 +4,13 @@ import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
+async function selectWorkspace(page,id){
+ if(!await page.locator('#workspaceSwitch').isVisible()){
+  if(!await page.locator('#workspaceSettings').isVisible())await page.locator('#workspaceSettingsToggle').click();
+  await page.locator('[data-profile-tab="settings"]').click();
+ }
+ await page.locator('#workspaceSwitch').selectOption(id);
+}
 
 test('startup: auth screen, 20 school roles, compatibility matrix, Aliya add-on, unified profile and clean module grid',async()=>{
  const browser=await chromium.launch();
@@ -84,7 +91,7 @@ test('startup: auth screen, 20 school roles, compatibility matrix, Aliya add-on,
 
   // Cabinet view: unified Profile drawer + Update icon + clean header workspace switcher
   await page.waitForURL(`**/cabinets/school/director.html?school=${TEST_SCHOOL_UUID_88}&lang=tg`);
-  await page.locator('#workspaceSwitch').waitFor();
+  await page.locator('#workspaceSwitch').waitFor({state:'attached'});
   assert.deepEqual(await page.locator('#workspaceSwitch option').evaluateAll(nodes=>nodes.map(node=>node.value)),['school-director',a,b]);
   assert.equal(await page.locator('#workspaceSchool').textContent(),'МТМУ № 88');
   assert.equal(await page.locator('#workspaceSettings').isVisible(),false);
@@ -100,9 +107,9 @@ test('startup: auth screen, 20 school roles, compatibility matrix, Aliya add-on,
   if(await page.locator('#directorPersonnelSummary').isVisible())assert.match(await page.locator('#directorPersonnelValues').textContent(),/Нав|Озмоишӣ/);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 
-  await page.locator('#workspaceSwitch').selectOption(b);
+  await selectWorkspace(page,b);
   await page.waitForURL(`**/cabinets/school/five-method-groups.html?school=${TEST_SCHOOL_UUID_88}&lang=tg`);
-  await page.locator('#workspaceSwitch').selectOption('school-director');
+  await selectWorkspace(page,'school-director');
   await page.waitForURL(`**/cabinets/school/director.html?school=${TEST_SCHOOL_UUID_88}&lang=tg`);
   assert.ok(requests.every(url=>!decodeURI(url).includes('Озмоишӣ')));
   assert.deepEqual(errors,[]);
@@ -182,7 +189,7 @@ test('teacher marks multiple workplaces and class profiles stay separate across 
   await page.locator('details[data-acc-target="teacherWorkplaces"] > summary').click();
   await page.locator('#teacherSchoolLinks a').click();
   await page.waitForURL('**/teacher.html?school=demo-b&lang=tg');
-  await page.locator('#workspaceSwitch').selectOption('school-library-head');
+  await selectWorkspace(page,'school-library-head');
   await page.waitForURL(`**/library-head.html?school=${TEST_SCHOOL_UUID_1}&lang=tg`);
   assert.equal(await page.locator('#workspaceSettings').isVisible(),false);
  }finally{await browser.close();}
@@ -208,7 +215,7 @@ test('current version has no archive routes and the night setting persists acros
   await page.locator('#begin').click();
   await page.waitForURL(`**/academic-deputy.html?school=${TEST_SCHOOL_UUID_1}&lang=tg`);
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  assert.equal(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor),'rgb(17, 26, 23)');
+  assert.equal(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor),'rgb(13, 23, 18)');
   await page.reload();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.locator('#themeToggle').click();
   await page.locator('.brand').click();

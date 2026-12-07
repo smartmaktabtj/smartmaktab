@@ -48,19 +48,20 @@ for (const width of [320, 390, 768, 1024, 1280, 1440]) {
             return {
               buttons: [...document.querySelectorAll('#smMainModules button')].map(rect),
               tabs: [...document.querySelectorAll('.sm-right-seg-tabs .sm-doc-tab')].map(el => ({ ...rect(el), scroll: el.scrollWidth, client: el.clientWidth })),
-              center: rect(document.querySelector('.sm-home-center-col')),
+              carousel: document.querySelector('#smMainModules').scrollWidth > document.querySelector('#smMainModules').clientWidth,
+              libraryScreen: !!document.querySelector('#smPersonalLibraryPanel .sm-home-center-col'),
             };
           });
           assert.ok(metrics.buttons.length >= 1);
-          if (width >= 360 && width <= 520 && metrics.buttons.length >= 2) {
-            assert.ok(metrics.buttons[1].x > metrics.buttons[0].x, `${path}: compact phone dashboard uses two columns`);
+          if (width <= 960 && metrics.buttons.length >= 2) {
+            assert.ok(metrics.buttons[1].x > metrics.buttons[0].x, `${path}: v5 module rail uses a horizontal row`);
           }
           for (const button of metrics.buttons) {
-            assert.ok(button.x >= -1 && button.right <= width + 1, `${path}: module not clipped by sidebar`);
+            if (width > 960) assert.ok(button.x >= -1 && button.right <= width + 1, `${path}: module not clipped by sidebar`);
             assert.ok(button.height >= 40 && button.width >= 100, `${path}: readable module`);
           }
-          assert.ok(metrics.center.height >= 44, `${path}: books/folders section must not collapse to zero height`);
-          for (const tab of metrics.tabs) {
+          assert.ok(metrics.libraryScreen, `${path}: bookshelf/folders remain available in their own view`);
+          for (const tab of metrics.tabs.filter(tab => tab.width > 0)) {
             assert.ok(tab.scroll <= tab.client + 1, `${path}: full Tajik tab label fits`);
             assert.ok(tab.height >= 44);
           }

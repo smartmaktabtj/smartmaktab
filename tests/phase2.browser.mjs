@@ -127,7 +127,7 @@ test('Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll,
     assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(), 0);
     assert.equal(await page.locator('#smHomeDualGrid').count(), 1);
     assert.equal(await page.locator('#smKitobkhonaHub').count(), 1);
-    assert.equal(await page.locator('#smMainModules .sm-module-card small:visible').count(), 0);
+    assert.ok(await page.locator('#smMainModules .sm-module-card small:visible').count() > 0, 'v5 desktop modules show their real descriptions');
     assert.equal(await page.locator('#cabinetHome > article > footer.ownership-notice').count(), 0);
     await page.locator('#workspaceSettingsToggle').click();
     assert.equal(await page.locator('#workspaceSettings .sm-prof-ownership-footer').count(), 1);
@@ -699,6 +699,7 @@ test('Stage 2 browser: Per-kind device quota lock allows self-unlink on lock scr
     // Open cloud panel & check "Дастгоҳҳои ман" shows Android App (mobile)
     await homeView(page);
     await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('[data-profile-tab="settings"]').click();
     await page.locator('[data-cloud-panel-trigger]').click();
     await page.locator('#cloudDevicesBox:not([hidden])').waitFor();
     assert.match(await page.locator('#cloudDevicesList').innerText(), /Android App/);

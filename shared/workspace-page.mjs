@@ -1,4 +1,5 @@
 import {smIcon,setBtnLoading} from './sm-icons.mjs';
+import {mountDesignV5} from './design-v5.mjs';
 import {setupUnifiedUpdateMenu} from './native-shell.mjs';
 import {initWorkspaceViews} from './workspace-view.mjs';
 import {setupCloudWorkspace} from './cloud-workspace-ui.mjs';
@@ -743,14 +744,34 @@ export function setupWorkspace({configured,school}){
  filterBar.className='sm-prof-tabs no-print';
  filterBar.setAttribute('role','tablist');
  let activeFilter='all';
+ let profileTab='info';
+ const primaryTabs=document.createElement('div');primaryTabs.className='sm-v5-profile-tabs';
+ primaryTabs.setAttribute('role','tablist');primaryTabs.setAttribute('aria-label',label('Профиль и настройки','Профил ва танзимот'));
+ const primaryDefs=[{id:'info',icon:'info',ru:'Информация',tj:'Маълумот'},{id:'settings',icon:'sliders',ru:'Настройки',tj:'Танзимот'},{id:'subscription',icon:'creditCard',ru:'Подписка',tj:'Обуна'}];
+ for(const def of primaryDefs){
+  const b=document.createElement('button');b.type='button';b.className='sm-v5-profile-tab';b.dataset.profileTab=def.id;b.setAttribute('role','tab');
+  b.addEventListener('click',()=>{profileTab=def.id;applyProfFilter(def.id==='info'?'all':def.id==='settings'?'account':'subscription');});
+  primaryTabs.append(b);
+ }
+ primaryTabs.addEventListener('keydown',event=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  const buttons=[...primaryTabs.children],index=buttons.indexOf(document.activeElement);if(index<0)return;
+  const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
+  event.preventDefault();buttons[next].focus();buttons[next].click();
+ });
+ profTopBar.after(primaryTabs,profProgressWrap);
  const filterDefs=[
-  {id:'all',icon:'grid',ru:'Все разделы',tj:'Ҳамаи бахшҳо'},
-  {id:'personal',icon:'user',ru:'Личные данные',tj:'Маълумоти шахсӣ'},
-  {id:'school',icon:'building',ru:'Учреждение',tj:'Муассиса ва вазифа'},
-  {id:'account',icon:'shieldCheck',ru:'Аккаунт и доступ',tj:'Ҳисоб ва дастрасӣ'},
+  {id:'all',icon:'grid',ru:'Все',tj:'Ҳама'},
+  {id:'personal',icon:'user',ru:'Личные',tj:'Шахсӣ'},
+  {id:'school',icon:'building',ru:'Учреждение',tj:'Муассиса'},
+  {id:'account',icon:'sliders',ru:'Настройки',tj:'Танзимот'},
  ];
  function applyProfFilter(nextFilter){
   activeFilter=nextFilter;
+  profileTab=nextFilter==='account'?'settings':nextFilter==='subscription'?'subscription':'info';
+  for(const b of primaryTabs.children)b.setAttribute('aria-selected',String(b.dataset.profileTab===profileTab));
+  filterBar.hidden=profileTab!=='info';
+  profProgressWrap.hidden=profileTab!=='info';
   filterBar.querySelectorAll('[data-prof-filter]').forEach(btn=>{
    const on=btn.dataset.profFilter===activeFilter;
    btn.classList.toggle('active',on);
@@ -759,10 +780,12 @@ export function setupWorkspace({configured,school}){
   drawer.querySelectorAll('[data-prof-group]').forEach(sec=>{
    if(sec.id==='smProfileDangerZone'&&sec.dataset.canShow==='false'){sec.hidden=true;return;}
    if(sec.classList.contains('sm-prof-ownership-footer')){sec.hidden=activeFilter!=='account';return;}
-   sec.hidden=activeFilter!=='all'&&sec.dataset.profGroup!==activeFilter;
+   if(sec.id==='smProfSubBtn'){sec.hidden=profileTab!=='subscription';return;}
+   sec.hidden=activeFilter==='subscription'||(activeFilter==='all'?sec.dataset.profGroup==='account':sec.dataset.profGroup!==activeFilter);
   });
  }
  function syncFilterBar(){
+  for(const [i,b] of [...primaryTabs.children].entries()){const def=primaryDefs[i];b.innerHTML=`${smIcon(def.icon,15)}<span>${label(def.ru,def.tj)}</span>`;b.setAttribute('aria-selected',String(profileTab===def.id));}
   filterBar.replaceChildren();
   for(const def of filterDefs){
    const b=document.createElement('button');
@@ -778,7 +801,7 @@ export function setupWorkspace({configured,school}){
  }
  drawer.append(filterBar);
 
- const profCard=createProfileManager(cabinetId,tg,label,()=>syncProfTopBar());
+ const profCard=createProfileManager(cabinetId,tg,label,()=>{syncProfTopBar();document.dispatchEvent(new CustomEvent('sm:v5-identity-updated'));});
  profCard.cloudHost.dataset.profGroup='account';
  drawer.append(profCard.cloudHost);
 
@@ -1690,8 +1713,9 @@ export function setupWorkspace({configured,school}){
  const mobHomeBtn=document.createElement('button');mobHomeBtn.type='button';mobHomeBtn.className='sm-mob-tab';mobHomeBtn.dataset.mobTab='home';
  const mobDocsBtn=document.createElement('button');mobDocsBtn.type='button';mobDocsBtn.className='sm-mob-tab';mobDocsBtn.dataset.mobTab='docs';
  const mobAliyaBtn=document.createElement('button');mobAliyaBtn.type='button';mobAliyaBtn.className='sm-mob-tab';mobAliyaBtn.dataset.mobTab='aliya';
+ const mobLibraryBtn=document.createElement('button');mobLibraryBtn.type='button';mobLibraryBtn.className='sm-mob-tab';mobLibraryBtn.dataset.mobTab='library';
  const mobSettingsBtn=document.createElement('button');mobSettingsBtn.type='button';mobSettingsBtn.className='sm-mob-tab';mobSettingsBtn.dataset.mobTab='settings';
- mobileBar.append(mobHomeBtn,mobDocsBtn,mobAliyaBtn,mobSettingsBtn);
+ mobileBar.append(mobHomeBtn,mobDocsBtn,mobAliyaBtn,mobLibraryBtn,mobSettingsBtn);
  workspaceShell.after(mobileBar);
 
  let docDrawerOpen=false;
@@ -1703,10 +1727,12 @@ export function setupWorkspace({configured,school}){
    ? 'aliya'
    : docDrawerOpen
     ? 'docs'
+    : curScreen==='smPersonalLibraryPanel'
+     ? 'library'
     : curScreen==='workspaceSettings'
      ? 'settings'
      : 'home';
-  for(const btn of [mobHomeBtn,mobDocsBtn,mobAliyaBtn,mobSettingsBtn]){
+  for(const btn of [mobHomeBtn,mobDocsBtn,mobAliyaBtn,mobLibraryBtn,mobSettingsBtn]){
    btn.classList.toggle('is-active',btn.dataset.mobTab===activeTab);
   }
  }
@@ -1724,6 +1750,10 @@ export function setupWorkspace({configured,school}){
  mobAliyaBtn.addEventListener('click',()=>{
   document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
   void openAliyaSchoolModal({orgId:school?.()?.id||'',activePosition:cabinetId,trigger:mobAliyaBtn});
+ });
+ mobLibraryBtn.addEventListener('click',()=>{
+  document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
+  design.openLibrary(mobLibraryBtn);
  });
  mobSettingsBtn.addEventListener('click',()=>{
   document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
@@ -1758,6 +1788,7 @@ export function setupWorkspace({configured,school}){
   mobHomeBtn.innerHTML=`${smIcon('home',18)}<span>${label('Главная','Асосӣ')}</span>`;
   mobDocsBtn.innerHTML=`${smIcon('folder',18)}<span>${label('Документы','Ҳуҷҷатҳо')}</span>`;
   mobAliyaBtn.innerHTML=`${smIcon('sparkles',18)}<span>${label('Алия ИИ','Алия AI')}</span>`;
+  mobLibraryBtn.innerHTML=`${smIcon('bookOpen',18)}<span>${label('Книги','Китобҳо')}</span>`;
   mobSettingsBtn.innerHTML=`${smIcon('sliders',18)}<span>${label('Настройки','Танзимот')}</span>`;
 
   heading.textContent=label('Профиль и настройки','Профил ва танзимот');
@@ -1767,7 +1798,7 @@ export function setupWorkspace({configured,school}){
   const syncDangerZone=()=>{
    const hasCloudSession=Boolean(readJsonStore(cloudSessionKey)?.access_token);
    const isSuperAdmin=readJsonStore(profileKey)?.isSuperAdmin===true;
-   const shouldShow=hasCloudSession&&!isSuperAdmin&&(activeFilter==='all'||activeFilter==='account');
+   const shouldShow=hasCloudSession&&!isSuperAdmin&&activeFilter==='account';
    dangerZone.hidden=!shouldShow;
    dangerZone.dataset.canShow=String(hasCloudSession&&!isSuperAdmin);
    dangerInfo.textContent=label(
@@ -1779,6 +1810,7 @@ export function setupWorkspace({configured,school}){
    }
   };
   syncFilterBar();
+  applyProfFilter(activeFilter);
   syncDangerZone();
   const badge=$('workspaceSchool');
   if(badge)badge.textContent=school()?.name||label('Не выбрано','Интихоб нашудааст');
@@ -1788,6 +1820,7 @@ export function setupWorkspace({configured,school}){
   renderBell();
   views.refresh();
   syncMobileBarState();
+  document.dispatchEvent(new CustomEvent('sm:v5-identity-updated'));
  }
  toggle.addEventListener('click',()=>setSettings(views.current()!=='workspaceSettings'));
  close.addEventListener('click',()=>setSettings(false));
@@ -1878,6 +1911,7 @@ export function setupWorkspace({configured,school}){
  document.addEventListener('cabinet:language',sync);
  document.addEventListener('cabinet:school',()=>{profCard.loadData();sync();});
  document.addEventListener('sm:cloud-context-changed',()=>{syncProfTopBar();syncProfSubBar();sync();});
+ const design=mountDesignV5({article,views,school,store:persistentStore});
  sync();
  if(!configured)views.open('workspaceSettings',toggle,{focus:false});
  document.documentElement.classList.add('sm-workspace-ready');
