@@ -307,8 +307,10 @@ if(updMenu){
      ?`Бастаи ${result.version} дар равзанаи озмоишии бе интернет кушода шуд. Воридшавӣ ҳоло омода нест.`
      :result?.status==='preview_failed'
      ?'Баста захира шуд, аммо равзанаи озмоишӣ кушода нашуд.'
+     :result?.status==='staged'&&result.selected
+     ?`Бастаи имзошудаи ${result.version} санҷида ва барои истифодаи ояндаи офлайн омода шуд. Он худкор оғоз карда намешавад.`
      :result?.status==='staged'
-     ?`Бастаи ${result.version} санҷида ва захира шуд, вале ҳоло интихоб нашудааст. Барои кушодан онро аз нав интихоб кунед.`
+     ?`Бастаи ${result.version} санҷида ва захира шуд, вале интихоб нашудааст.`
      :'Баста захира нашуд. Файл ва имзои онро санҷед.';
    }catch{updStatusLine.hidden=false;updStatusLine.textContent='Қабули баста ноком шуд.';}
    finally{importBtn.disabled=false;}
@@ -318,7 +320,7 @@ if(updMenu){
   const offlineBtn=$('updOfflineDownloadBtn');
   if(offlineBtn){offlineBtn.hidden=false;offlineBtn.addEventListener('click',()=>{
    updMenu.open=false;
-   globalThis.SmartMaktabAndroid.postMessage(JSON.stringify({action:'downloadOfflineWindows',lang}));
+   globalThis.SmartMaktabAndroid.postMessage(JSON.stringify({action:'downloadOfflineWindowsForSync',lang}));
   });}
  }
 

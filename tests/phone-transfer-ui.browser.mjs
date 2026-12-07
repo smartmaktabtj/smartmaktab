@@ -74,6 +74,7 @@ async function start(profileDir, { documents, account = OWNER, org = SCHOOL, ses
     let lastTransferId = '';
     globalThis.SmartMaktabPhoneTransfer = {
       available: () => true,
+      exchangeDirectDocSync: () => JSON.stringify({ ok: false, reason: 'test_not_used' }),
       pendingStatus: () => JSON.stringify({ ok: true, pending: queuedCount, transferId: lastTransferId }),
       async pickTransferFile() {
         picked = raw;
@@ -126,7 +127,8 @@ test('the phone screen opens the computer file only with the code from the scree
   const { context, page, built } = await start(dir, { documents: [{ id: 'doc-1', title: 'Дарси 1', html: '<p>матини телефон</p>', hash: 'abcdef0123456789' }] });
   try {
     const hasReceiveButton = await page.locator('#smLocalPhoneReceive').isVisible().catch(() => false);
-    const hasDirectSyncButton = await page.locator('#smDirectDocSync').isVisible().catch(() => false);
+    const hasDirectSyncButton = await page.locator('#cabinetDirectSyncTrigger').isVisible().catch(() => false);
+    const hasLocalPaneSyncButton = await page.locator('#smDirectDocSync').isVisible().catch(() => false);
     const mounted = await page.evaluate(async () => {
       const module = await import('/shared/phone-transfer-ui.mjs');
       const screen = module.mountPhoneTransferScreen({ lang: 'ru' });
@@ -134,7 +136,8 @@ test('the phone screen opens the computer file only with the code from the scree
       return { present: Boolean(screen), hasCodeField: Boolean(document.getElementById('smPhoneTransferCode')) };
     });
     assert.equal(hasReceiveButton, false, 'the old file-import entrypoint is removed from the Android local-doc pane');
-    assert.equal(hasDirectSyncButton, true, 'the USB-tether action remains visible in the local-doc pane');
+    assert.equal(hasDirectSyncButton, true, 'the USB-tether action is beside the update control in the workspace header');
+    assert.equal(hasLocalPaneSyncButton, false, 'native sync is no longer hidden inside the local-doc pane');
     assert.equal(mounted.present, true);
     assert.equal(mounted.hasCodeField, true);
 

@@ -16,16 +16,23 @@ test('local documents exposes the direct USB-tether action on both native client
   assert.match(sidebar, /chooseSyncDirection\(t\)/);
   assert.match(sidebar, /smDirectSyncQr/);
   assert.match(sidebar, /BarcodeDetector/);
-  assert.match(sidebar, /sm:open-sync-offline-options/);
   assert.match(sidebar, /smartmaktab\.direct-sync-pair\.v1/);
+  assert.match(sidebar, /promptDirectSyncCode/);
+  assert.match(sidebar, /normalizeAccessCode\(input\.value\)/);
+  assert.match(sidebar, /raw\.match\(\/\.\{1,3\}\/g\)\?\.join\('-'\)/);
+  assert.match(sidebar, /document\.addEventListener\('sm:launch-direct-sync'/);
+  assert.doesNotMatch(sidebar, /syncOfflineOptions:/, 'offline options are separated from the send/receive chooser');
   assert.match(sidebar, /direction_mismatch/);
   assert.match(sidebar, /smLocalSyncProgress/);
   assert.match(sidebar, /directSyncTransferring/);
 });
 
 test('the offline grant workflow is reachable from the unified sync entry but still gated by approved membership', async () => {
-  assert.match(sidebar, /syncOfflineOptions:/);
   assert.match(cloudUi, /sm:open-sync-offline-options/);
+  const shell = await readFile(new URL('../shared/native-shell.mjs', import.meta.url), 'utf8');
+  assert.match(shell, /cabinetDirectSyncTrigger/);
+  assert.match(shell, /sm:launch-direct-sync/);
+  assert.match(shell, /downloadOfflineWindowsForSync/);
   assert.match(cloudUi, /openSystemPanel\(\)/);
   assert.match(cloudUi, /const canPair=Boolean\(client\.session\?\.access_token/);
   assert.match(cloudUi, /stageOfflinePackage\(\)/, 'Windows retains the signature-checked staging path');
@@ -41,10 +48,15 @@ test('the offline grant workflow is reachable from the unified sync entry but st
   assert.match(windows, /stageFromPaths\(bundle\.package\.archivePath, bundle\.package\.signaturePath, \{ select: false \}\)/);
 });
 
-test('the local-doc pane no longer exposes the obsolete file-transfer controls but keeps cloud sync in the unified entry', () => {
+test('the local-doc pane no longer exposes the obsolete file-transfer controls but keeps cloud sync in the unified entry', async () => {
   assert.doesNotMatch(sidebar, /smLocalPhone(?:Send|Answer|Receive)/);
   assert.doesNotMatch(sidebar, /phone-transfer-ui\.mjs/);
   assert.doesNotMatch(sidebar, /id = 'smLocalSyncSend'/, 'cloud upload is no longer a separate sidebar button');
-  assert.match(sidebar, /sendLocalDocuments\(\)/, 'cloud upload remains reachable from the unified sync entry');
-  assert.match(sidebar, /chooseSyncTarget\(t\)/, 'sending lets the user choose nearby device or cloud system');
+  assert.match(sidebar, /sendLocalDocuments\(\)/, 'browser-only cloud upload remains available');
+  assert.match(sidebar, /runSimpleSyncWorkflow\(\)/, 'native sync is launched through the simple send/receive flow');
+  assert.match(sidebar, /desktopBridge && !phoneBridge\) syncBar\.appendChild\(direct\)|!desktopBridge && !phoneBridge\) syncBar\.appendChild\(direct\)/);
+  const main = await readFile(new URL('../native/windows/main.cjs', import.meta.url), 'utf8');
+  assert.match(main, /const selected = await selectPackage\(offlineStoreRoot\(\),result\.sha256,offlinePublicKey\)/);
+  assert.doesNotMatch(main, /showOpenDialog\(win,\{title:'Ҷузвдон барои ZIP ва SIG'/, 'online package download no longer asks for an export folder');
+  assert.match(main, /activated:false/);
 });
