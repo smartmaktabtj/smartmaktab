@@ -1,5 +1,8 @@
 /* Production adapter for the supplied v5 design. No prototype data, auth or API. */
 import {smIcon} from './sm-icons.mjs';
+import {appRoot} from './cabinet-runtime.mjs';
+import {openKitobkhonaNewsModal} from './kitobkhona-feed-hub.mjs';
+import {mountV5Panels} from './design-v5-panels.mjs';
 import {openDocumentEditorModal} from './doc-word-editor.mjs';
 import {escapeHtml,sanitizeDocHtml} from './doc-template-engine.mjs';
 
@@ -57,11 +60,60 @@ export function mountDesignV5({article,views,school,store}){
  const tasksTitle=make('h3'),tasksText=make('p'),tasksButton=make('button');tasksButton.type='button';
  tasksButton.addEventListener('click',()=>$('smBellBtn')?.click());
  tasks.append(tasksTitle,tasksText,tasksButton);right?.append(tasks);
+ const homeSubscription=make('button','sm-v5-home-sub');homeSubscription.type='button';
+ homeSubscription.addEventListener('click',()=>$('smProfSubBtn')?.click());right?.append(homeSubscription);
+ const copySubscription=()=>{const source=$('smProfSubBtn');if(!source)return;homeSubscription.replaceChildren(...[...source.children].map(n=>n.cloneNode(true)));homeSubscription.disabled=source.disabled;};
+ if($('smProfSubBtn'))new MutationObserver(copySubscription).observe($('smProfSubBtn'),{childList:true,subtree:true,characterData:true});copySubscription();
 
+
+ // v5 phone home has news cards, not a cropped desktop portal. Keep the
+ // original portal iframe intact and move that same node to its own phone page.
+ const portalPanel=make('section','section sm-screen');portalPanel.id='smV5KitobkhonaPanel';
+ portalPanel.append(make('h2','','Китобхона'));
+ const myBooks=make('button','button alt sm-v5-portal-books',word('Китобҳои ман ва папкаҳо','Мои книги и папки'));myBooks.type='button';
+ myBooks.addEventListener('click',()=>views.open(personal.id,myBooks));portalPanel.append(myBooks);article.append(portalPanel);
+ const portal=$('smKitobkhonaHub'),portalAnchor=document.createComment('v5 desktop library position');if(portal)portal.before(portalAnchor);
+ const placePortal=()=>{if(!portal)return;if(phoneLayout.matches||views.current()===portalPanel.id)portalPanel.append(portal);else portalAnchor.after(portal);};
+ phoneLayout.addEventListener('change',placePortal);
+ new MutationObserver(placePortal).observe(article,{attributes:true,attributeFilter:['data-sm-screen']});placePortal();
+ const phoneNews=make('section','sm-v5-phone-news');
+ const newsHead=make('div','sm-v5-news-heading'),newsTitle=make('h3','','Китобхона'),allNews=make('button','',word('Ҳама →','Все →'));
+ allNews.type='button';allNews.addEventListener('click',()=>views.open(portalPanel.id,allNews));newsHead.append(newsTitle,allNews);
+ const newsList=make('div','sm-v5-news-list');phoneNews.append(newsHead,newsList);summary.before(phoneNews);
+ const feedUrl=new URL('kitobkhona/portal/news.json',appRoot);
+ const safeHttp=value=>{if(!String(value||'').trim())return '';try{const u=new URL(value,feedUrl);return /^https?:$/.test(u.protocol)?u.href:'';}catch{return '';}};
+ fetch(feedUrl).then(r=>{if(!r.ok)throw new Error('news unavailable');return r.json();}).then(feed=>{
+  for(const item of (Array.isArray(feed.items)?feed.items:[]).slice(0,5)){
+   const url=safeHttp(item.url);if(!url)continue;
+   const button=make('button','sm-v5-news-card');button.type='button';
+   const photo=make('span','sm-v5-news-photo'),image=safeHttp(item.site||item.image||'');
+   if(image){const img=make('img');img.src=image;img.alt='';img.loading='lazy';img.addEventListener('error',()=>{img.remove();photo.innerHTML=smIcon('bookOpen',30);},{once:true});photo.append(img);}else photo.innerHTML=smIcon('bookOpen',30);
+   button.append(photo,make('b','',String(item.title||'')),make('small','',String(item.source||'')));
+   button.addEventListener('click',()=>openKitobkhonaNewsModal({url,title:item.title,siteId:item.source}));newsList.append(button);
+  }
+  if(!newsList.children.length)newsList.append(make('p','small',word('Хабар дастрас нест. Китобхонаро кушоед.','Новости недоступны. Откройте Китобхона.')));
+ }).catch(()=>newsList.append(make('p','small',word('Барои хабарҳо Китобхонаро кушоед.','Откройте Китобхона для просмотра новостей.'))));
+ const templates=make('section','section sm-screen');templates.id='smV5TemplatesPanel';
+ const templateTitle=make('h2','','Қолабҳои ҳуҷҷатҳо');
+ const templateSearch=make('input','sm-v5-template-search');templateSearch.type='search';
+ templateSearch.setAttribute('aria-label',word('Ҷустуҷӯи қолаб','Поиск шаблона'));templateSearch.placeholder=templateSearch.getAttribute('aria-label');
+ const templateGrid=make('div','sm-v5-template-grid');templates.append(templateTitle,templateSearch,templateGrid);article.append(templates);
+ function renderTemplates(){
+  const entries=(window.__smDocSidebarApi?.getEntries?.()||[]).filter(entry=>entry.kind==='doc'&&`${entry.title} ${entry.subtitle}`.toLocaleLowerCase().includes(templateSearch.value.toLocaleLowerCase()));
+  templateGrid.replaceChildren();
+  for(const entry of entries){
+   const b=make('button','sm-v5-template-card');b.type='button';
+   const icon=make('span','sm-v5-template-icon');icon.innerHTML=smIcon('fileText',21);
+   b.append(icon,make('b','',entry.title),make('small','',entry.subtitle));b.addEventListener('click',()=>entry.run());templateGrid.append(b);
+  }
+  if(!entries.length)templateGrid.append(make('p','notice',word('Қолаби дастрас ёфт нашуд. Барои қолабҳои вазифаи худ ба система ворид шавед.','Доступные шаблоны не найдены. Войдите для просмотра шаблонов вашей должности.')));
+ }
+ templateSearch.addEventListener('input',renderTemplates);
+ const openTemplates=()=>{renderTemplates();views.open(templates.id);};
  document.addEventListener('sm:new-blank-document',()=>{
   const title=word('Ҳуҷҷати нав','Новый документ');
   openDocumentEditorModal({
-   title,initialHtml:'<p><br></p>',editMode:'full',cabinetId:article.dataset.cabinetId,orgId:school?.()?.id||'',
+   title,initialHtml:'<p><br></p>',editMode:'full',onChooseTemplate:openTemplates,cabinetId:article.dataset.cabinetId,orgId:school?.()?.id||'',
    localOnly:true,localNote:word('Сабт — боргирии файли HTML ба дастгоҳ; Чоп — коғаз ё PDF. Ба сервер фиристода намешавад.','Сохранить — скачать HTML на устройство; печать — на бумагу или в PDF. На сервер не отправляется.'),
    onSave:async({html})=>{
     const blob=new Blob([`<!doctype html><html lang="tg"><meta charset="utf-8"><title>${escapeHtml(title)}</title><body>${sanitizeDocHtml(html)}</body></html>`],{type:'text/html;charset=utf-8'});
@@ -89,6 +141,11 @@ export function mountDesignV5({article,views,school,store}){
   const name=String(profile?.fullName||[profile?.person?.last,profile?.person?.first].filter(Boolean).join(' ')||word('Корбар','Пользователь'));
   const initials=name.trim().split(/\s+/).slice(0,2).map(x=>[...x][0]||'').join('').toUpperCase();
   const role=document.querySelector('header.top h1.crumb')?.textContent?.trim()||'';
+  const meta=document.querySelector('.sm-prof-meta');
+  if(meta){
+   let email=meta.querySelector('.sm-v5-prof-email');if(!email){email=make('small','sm-v5-prof-email');meta.append(email);}
+   const value=profile?.person?.email||profile?.email||'';email.hidden=!value;if(email.textContent!==value)email.textContent=value;
+  }
   const trigger=$('workspaceSettingsToggle');
   if(trigger){
    const avatar=make('span','sm-v5-header-avatar',initials);avatar.setAttribute('aria-hidden','true');
@@ -123,13 +180,34 @@ export function mountDesignV5({article,views,school,store}){
  }
  // v5 phone cards reuse the actual table controls; no second form, no cloned IDs.
  function decorateTables(){
-  for(const panelId of ['smStudentsPanel','smTeacherWorkloadPanel','smUsersPanel']){
-   for(const table of $(panelId)?.querySelectorAll('table')||[]){
+  for(const panel of article.querySelectorAll('.sm-screen')){
+   for(const table of panel.querySelectorAll('table')){
+    if(table.closest('.print-card'))continue;
     table.classList.add('sm-v5-card-table');
     const headings=[...table.querySelectorAll('thead tr:first-child th')].map(th=>th.textContent.trim());
     for(const row of table.querySelectorAll('tbody tr')){
-     if(row.cells.length!==headings.length)continue;
-     [...row.cells].forEach((cell,index)=>{if(cell.dataset.label!==headings[index])cell.dataset.label=headings[index];});
+     const cells=[...row.cells].filter(cell=>!cell.classList.contains('sm-v5-row-summary'));
+     if(cells.length!==headings.length)continue;
+     cells.forEach((cell,index)=>{if(cell.dataset.label!==headings[index])cell.dataset.label=headings[index];});
+     if(!['smStudentsPanel','smTeacherWorkloadPanel','smUsersPanel'].includes(panel.id))continue;
+     const nameField=row.querySelector('[data-stu-field="full_name"]');
+     const nameCell=nameField?.closest('td')||cells.find(cell=>cell.querySelector('strong'));
+     if(!nameCell)continue;
+     let summary=row.querySelector('.sm-v5-row-summary');
+     if(!summary){
+      summary=make('td','sm-v5-row-summary');summary.colSpan=headings.length;
+      const avatar=make('span','sm-v5-row-avatar');avatar.setAttribute('aria-hidden','true');
+      const info=make('span','sm-v5-row-info');info.append(make('b'),make('small'));
+      const open=make('button','button alt sm-v5-row-open');open.type='button';open.setAttribute('aria-expanded','false');
+      open.addEventListener('click',()=>{const expanded=row.classList.toggle('sm-v5-row-expanded');open.setAttribute('aria-expanded',String(expanded));});
+      summary.append(avatar,info,open);row.prepend(summary);
+      row.addEventListener('input',refresh);row.addEventListener('change',refresh);
+     }
+     const name=nameField?.value||nameCell.textContent.trim();
+     const meta=[row.querySelector('[data-stu-field="class_code"]')?.value,row.querySelector('[data-stu-field="birth_date"]')?.value].filter(Boolean).join(' · ');
+     const initials=name.split(/\s+/).slice(0,2).map(x=>[...x][0]||'').join('');
+     const set=(selector,value)=>{const node=summary.querySelector(selector);if(node.textContent!==value)node.textContent=value;};
+     set('.sm-v5-row-avatar',initials);set('b',name);set('small',meta);set('button',word('Кушодан','Открыть'));
     }
    }
   }
@@ -138,7 +216,7 @@ export function mountDesignV5({article,views,school,store}){
  let scheduled=false;
  const refresh=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;syncMetrics();decorateTables();});};
  const observer=new MutationObserver(refresh);
- for(const id of ['smStudentsPanel','smTeacherWorkloadPanel','smUsersPanel'])if($(id))observer.observe($(id),{childList:true,subtree:true,characterData:true});
+ for(const id of ['smStudentsPanel','smTeacherWorkloadPanel','smUsersPanel','smGradesPanel','smPayrollPanel','smAnalyticsPanel','smRoleWorkspacePanel'])if($(id))observer.observe($(id),{childList:true,subtree:true,characterData:true});
  document.addEventListener('cabinet:language',sync);
  document.addEventListener('cabinet:school',sync);
  document.addEventListener('sm:cloud-context-changed',sync);
@@ -151,6 +229,7 @@ export function mountDesignV5({article,views,school,store}){
  themeButton.dataset.profGroup='account';
  themeButton.addEventListener('click',()=>$('themeToggle')?.click());
  $('workspaceSettings')?.append(themeButton);
+ mountV5Panels({article,views,store});
  sync();
- return {syncIdentity,openLibrary:trigger=>views.open(personal.id,trigger)};
+ return {syncIdentity,openLibrary:trigger=>views.open(personal.id,trigger),openKitobkhona:trigger=>views.open(portalPanel.id,trigger)};
 }

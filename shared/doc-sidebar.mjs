@@ -1054,7 +1054,7 @@ export function setupDocumentSidebar({
     const mClose = document.createElement('button');
     mClose.type = 'button';
     mClose.className = 'sm-doc-mobile-close';
-    mClose.innerHTML = smIcon('x', 16);
+    mClose.innerHTML = `${smIcon('arrowLeft', 15)}<span>${lang === 'ru' ? 'Назад' : 'Бозгашт'}</span>`;
     mClose.title = t.closeDrawer;
     mClose.setAttribute('aria-label', t.closeDrawer);
     mClose.addEventListener('click', () => {

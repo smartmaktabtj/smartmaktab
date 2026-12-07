@@ -43,7 +43,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         assert.equal(saved.org, TEST_SCHOOL_UUID_1);
         await current.locator('#workspaceSettingsToggle').click();
         await current.locator('#workspaceSettings').waitFor();
-        await current.locator('#closeWorkspaceSettings').click();
+        await current.locator('.sm-view-bar>button').click();
         assert.deepEqual(errors, []);
       };
 

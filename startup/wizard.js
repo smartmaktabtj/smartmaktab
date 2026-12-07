@@ -223,6 +223,7 @@ function removeStoreItem(k){
 // Top-bar Update icon menu (Windows + Android + Web)
 const updMenu=$('startupUpdateMenu'),updDot=$('startupUpdateDot'),updStatusLine=$('updStatusLine');
 if(updMenu){
+ $('startupUpdateBack')?.addEventListener('click',()=>{updMenu.open=false;$('startupUpdateBtn')?.focus();});
  const downloadNotice=document.createElement('div');
  downloadNotice.hidden=true;downloadNotice.setAttribute('role','status');
  Object.assign(downloadNotice.style,{position:'fixed',right:'12px',bottom:'12px',zIndex:'9999',padding:'10px',background:'#e8f5ed',color:'#18372c',border:'1px solid #86ae98',borderRadius:'8px'});

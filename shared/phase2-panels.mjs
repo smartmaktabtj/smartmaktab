@@ -134,6 +134,7 @@ function setPanelHtml(panel, html) {
     }
   }
   panel.innerHTML = html;
+  document.dispatchEvent(new CustomEvent('sm:v5-panel-rendered', { detail: { id: panel.id } }));
   for (const [elId, st] of saved.entries()) {
     const el = panel.querySelector(`#${escapeIdSelector(elId)}`);
     if (!el) continue;

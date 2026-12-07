@@ -29,8 +29,8 @@ test('legacy Варақаҳои корӣ / Маълумотнома DOCX are rem
   for(const cab of ['director','records-clerk','class-teacher','academic-deputy','education-quality']){
    await page.goto(route(cab));
    await homeView(page);
-   if(await page.locator('#closeWorkspaceSettings').isVisible()){
-    await page.locator('#closeWorkspaceSettings').click();
+   if(await page.locator('.sm-view-bar>button').isVisible()){
+    await page.locator('.sm-view-bar>button').click();
    }
    await page.locator('#smMainModules').waitFor({state:'visible'});
    await page.locator('#smKitobkhonaHub').waitFor({state:'visible'});
