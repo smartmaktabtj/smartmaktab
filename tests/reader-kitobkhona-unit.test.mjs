@@ -1,3 +1,4 @@
+import {readCabinetAssets} from './helpers/cabinet-assets.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -55,12 +56,9 @@ test('pdf-reader defines 12 paper colors and curl module is bundled into teacher
   const src = await readFile(new URL('../shared/pdf-reader.mjs', import.meta.url), 'utf8');
   const matches = src.match(/\{\s*id:\s*'[a-z]+'/g) || [];
   assert.equal(matches.length, 12);
-  const teacherHtml = await readFile(new URL('../cabinets/school/teacher.html', import.meta.url), 'utf8');
-  assert.ok(teacherHtml.includes('reader-paper-tint'));
-  assert.ok(teacherHtml.includes('reader-curl-layer'));
-  const m = teacherHtml.match(/id="sm-inline-source"\s+data-code="([^"]+)"/);
-  assert.ok(m, 'inline script bundle missing in teacher.html');
-  const decodedJs = Buffer.from(m[1], 'base64').toString('utf8');
+  const {css,js: decodedJs}=await readCabinetAssets('cabinets/school/teacher.html');
+  assert.ok(css.includes('reader-paper-tint'));
+  assert.ok(css.includes('reader-curl-layer'));
   assert.ok(decodedJs.includes('sharipovip-aliya-gateway.hf.space'));
   assert.ok(decodedJs.includes('word/header1.xml'));
   assert.ok(decodedJs.includes('reader-curl-surface'));

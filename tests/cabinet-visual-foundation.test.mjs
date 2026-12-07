@@ -1,3 +1,4 @@
+import {readCabinetAssets} from './helpers/cabinet-assets.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -7,7 +8,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 test('published cabinet bundles include the responsive shared workspace foundation', async () => {
   const [sourceCss, cabinet] = await Promise.all([
     read('../shared/cabinets.css'),
-    read('../cabinets/school/teacher.html'),
+    readCabinetAssets('cabinets/school/teacher.html').then(({css})=>css),
   ]);
 
   for (const styles of [sourceCss, cabinet]) {
