@@ -172,6 +172,15 @@ const SIDEBAR_CSS = `
   .sm-doc-mini-btn{min-width:34px;height:34px}
 }
 
+@media screen and (max-width:820px){
+  html.sm-native-android .sm-doc-mobile-trigger,html.sm-native-android .sm-doc-file{min-height:48px}
+  html.sm-native-android .sm-doc-chip{min-height:44px;display:inline-flex;align-items:center}
+  html.sm-native-android .sm-doc-mini-btn{min-width:44px;height:44px}
+  html.sm-native-android .sm-doc-dialog-backdrop{align-items:flex-end;padding:0}
+  html.sm-native-android .sm-doc-dialog{width:100%;max-width:none;max-height:90dvh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px))}
+  html.sm-native-android .sm-doc-dialog :is(button,input,select,textarea){min-height:48px;font-size:16px}
+}
+
 `;
 
 function ensureSidebarStyles() {
