@@ -1,0 +1,218 @@
+[
+  {
+    "page": "index.html",
+    "role": "startup",
+    "pageTitle": "Вход и регистрация",
+    "controls": 61,
+    "windows": 4,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/director.html",
+    "role": "school-director",
+    "pageTitle": "Директор",
+    "controls": 247,
+    "windows": 33,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/academic-deputy.html",
+    "role": "school-academic-deputy",
+    "pageTitle": "Муовини таълимӣ",
+    "controls": 157,
+    "windows": 27,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/upbringing-deputy.html",
+    "role": "school-upbringing-deputy",
+    "pageTitle": "Муовини тарбиягӣ",
+    "controls": 141,
+    "windows": 25,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/primary-deputy.html",
+    "role": "school-primary-deputy",
+    "pageTitle": "Муовини ибтидоӣ",
+    "controls": 147,
+    "windows": 25,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/military-preparation-deputy.html",
+    "role": "school-military-preparation-deputy",
+    "pageTitle": "Муовини ҳарбӣ",
+    "controls": 116,
+    "windows": 21,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/sozmon.html",
+    "role": "school-sozmon",
+    "pageTitle": "Созмон",
+    "controls": 129,
+    "windows": 23,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/facilities-head.html",
+    "role": "school-facilities-head",
+    "pageTitle": "Мудири хоҷагӣ",
+    "controls": 114,
+    "windows": 21,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/library-head.html",
+    "role": "school-library-head",
+    "pageTitle": "Мудири китобхона",
+    "controls": 133,
+    "windows": 25,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/canteen-head.html",
+    "role": "school-canteen-head",
+    "pageTitle": "Мудири ошхона",
+    "controls": 114,
+    "windows": 21,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/education-quality.html",
+    "role": "school-education-quality",
+    "pageTitle": "Сифати таҳсилот",
+    "controls": 145,
+    "windows": 25,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/psychologist.html",
+    "role": "school-psychologist",
+    "pageTitle": "Равоншинос",
+    "controls": 129,
+    "windows": 23,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/records-clerk.html",
+    "role": "school-records-clerk",
+    "pageTitle": "Коргаргузор",
+    "controls": 129,
+    "windows": 23,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/accountant.html",
+    "role": "school-accountant",
+    "pageTitle": "Бухгалтер",
+    "controls": 162,
+    "windows": 22,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/class-teacher.html",
+    "role": "school-class-teacher",
+    "pageTitle": "Роҳбари синф",
+    "controls": 159,
+    "windows": 25,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/girls-council-chair.html",
+    "role": "school-girls-council-chair",
+    "pageTitle": "Раиси Шӯрои духтарон",
+    "controls": 127,
+    "windows": 23,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/upper-class-method-group.html",
+    "role": "school-upper-class-method-group",
+    "pageTitle": "Иттиҳодияи методии роҳбарони синфҳои 5-11",
+    "controls": 116,
+    "windows": 21,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/lower-class-method-group.html",
+    "role": "school-lower-class-method-group",
+    "pageTitle": "Иттиҳодияи методии роҳбарони синфҳои 1-4",
+    "controls": 116,
+    "windows": 21,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/five-method-groups.html",
+    "role": "school-five-method-groups",
+    "pageTitle": "Иттиҳодияи методӣ",
+    "controls": 114,
+    "windows": 21,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/subject-room-head.html",
+    "role": "school-subject-room-head",
+    "pageTitle": "Мудири кабинети фаннӣ",
+    "controls": 114,
+    "windows": 21,
+    "errors": []
+  },
+  {
+    "page": "cabinets/school/teacher.html",
+    "role": "school-teacher",
+    "pageTitle": "Омӯзгор",
+    "controls": 308,
+    "windows": 31,
+    "errors": []
+  },
+  {
+    "page": "cabinets/maorif/head.html",
+    "role": "office-head",
+    "pageTitle": "Мудири маориф",
+    "controls": 115,
+    "windows": 22,
+    "errors": []
+  },
+  {
+    "page": "cabinets/maorif/clerk.html",
+    "role": "office-clerk",
+    "pageTitle": "Коргаргузори маориф",
+    "controls": 115,
+    "windows": 22,
+    "errors": []
+  },
+  {
+    "page": "cabinets/raesat/head.html",
+    "role": "raesat-head",
+    "pageTitle": "Сардори раёсат",
+    "controls": 116,
+    "windows": 23,
+    "errors": []
+  },
+  {
+    "page": "cabinets/raesat/clerk.html",
+    "role": "raesat-clerk",
+    "pageTitle": "Коргаргузори раёсат",
+    "controls": 115,
+    "windows": 22,
+    "errors": []
+  },
+  {
+    "page": "admin/index.html",
+    "role": "admin",
+    "pageTitle": "Админ-панель",
+    "controls": 580,
+    "windows": 25,
+    "errors": []
+  },
+  {
+    "page": "kitobkhona/portal/index.html",
+    "role": "portal",
+    "pageTitle": "Портал Kitobkhona",
+    "controls": 17,
+    "windows": 8,
+    "errors": []
+  }
+]
