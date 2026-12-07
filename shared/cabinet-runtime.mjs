@@ -379,7 +379,9 @@ export const cabinetPageURL=viewerContext?new URL(viewerContext.path, 'https://s
 if(viewerContext?.school)cabinetPageURL.searchParams.set('school',viewerContext.school);
 cabinetPageURL.searchParams.set('lang','tg');
 const fragment=cabinetPageURL.pathname.match(/^(.*\/)cabinets\//)?.[1]??'/';
-export const appRoot=new URL(fragment,cabinetPageURL);
+// A sandboxed srcdoc has an opaque `about:` URL; it cannot be used as a base for
+// resolving cabinet routes. Keep a harmless synthetic origin for that context.
+export const appRoot=new URL(fragment,cabinetPageURL.protocol==='about:'?'https://sm-preview.invalid/':cabinetPageURL);
 export function openCabinetView(url){
  if(!offlineViewer){location.assign(url);return;}
  if(embeddedViewer){tell({type:'open',path:url.pathname.replace(/^\//,''),school:url.searchParams.get('school')||'',lang:url.searchParams.get('lang')||'',hash:url.hash});return;}

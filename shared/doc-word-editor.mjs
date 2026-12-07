@@ -161,6 +161,7 @@ const WORD_CSS = `
 @media (max-width:720px){
   .sm-we-root{min-width:0;min-height:0}
   .sm-we-root>*{min-width:0}
+  .sm-we-tabs,.sm-we-ribbon,.sm-we-tajik-bar,.sm-we-tags-bar{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
   .sm-we-topbar{padding:5px 8px}
   .sm-we-actions{gap:4px}
   .sm-we-tabs-row{min-width:0;overflow-x:auto;padding:0 6px}
@@ -172,6 +173,13 @@ const WORD_CSS = `
   .sm-we-workspace{display:block;min-height:0;padding:8px 6px 24px;overscroll-behavior:contain}
   .sm-we-sheet-wrap{width:max-content;margin:0 auto;transform:none!important;transition:none}
   .sm-we-statusbar{padding:3px 8px;gap:4px;font-size:11px}
+}
+
+@media screen and (max-width:820px){
+  html.sm-native-android .sm-we-tab,html.sm-native-android .sm-we-tj-btn{min-height:44px}
+  html.sm-native-android .sm-we-color{width:44px;height:44px;min-width:44px}
+  html.sm-native-android .sm-we-popover input{min-height:44px;font-size:16px}
+  html.sm-native-android .sm-we-ribbon,html.sm-native-android .sm-we-tajik-bar,html.sm-native-android .sm-we-tags-bar{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 }
 
 /* Print frame: clean white A4, zero browser header/footer */

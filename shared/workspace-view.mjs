@@ -35,6 +35,11 @@ export function initWorkspaceViews(article){
  function show(focus){
   while(stack.length){const target=document.getElementById(idOf());if(target&&!target.closest('[hidden]'))break;stack.pop();}
   const id=idOf(),panel=document.getElementById(id);article.dataset.smScreen=id;
+  const activeTrigger=stack.at(-1)?.trigger;
+  article.querySelectorAll('.sm-shortcut,.sm-module-card[data-open-phase2]').forEach(button=>{
+   if(button===activeTrigger)button.setAttribute('aria-current','page');
+   else button.removeAttribute('aria-current');
+  });
   article.querySelectorAll('.sm-screen-current,.sm-preview-parent,.sm-preview-content').forEach(el=>el.classList.remove('sm-screen-current','sm-preview-parent','sm-preview-content'));
   if(panel){let root=panel;while(root.parentElement!==article)root=root.parentElement;root.classList.add('sm-screen-current');if(panel!==root&&panel.matches('.print-card')){panel.parentElement.classList.add('sm-preview-parent');panel.classList.add('sm-preview-content');}}
   bar.hidden=!panel;frame.scrollTop=0;

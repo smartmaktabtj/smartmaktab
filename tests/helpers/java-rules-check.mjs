@@ -21,6 +21,7 @@ const TRANSFER = read('native/android/app/src/main/java/tj/smartmaktab/app/PcPho
 const DB = read('native/android/app/src/main/java/tj/smartmaktab/app/SmartMaktabDb.java');
 const KEYS = read('native/android/app/src/main/java/tj/smartmaktab/app/KeyRules.java');
 const ACTIVITY = read('native/android/app/src/main/java/tj/smartmaktab/app/MainActivity.java');
+const WORKSPACE = read('shared/workspace-page.mjs');
 const UI = read('shared/phone-transfer-ui.mjs');
 const TEST = read('tests/java/tj/smartmaktab/app/PcPhoneTransferTest.java');
 
@@ -63,25 +64,16 @@ check(DB.includes('KeyRules.valid(key)'), 'the store no longer uses the key rule
 check(DB.includes('KeyRules.validRoute(route)'), 'the store no longer uses the route rules');
 check(queueSlotSample.length < 480, 'a real queue key fits the rule');
 
-// 5. The screen and the bridge speak the same four calls and nothing else.
+// 5. The retired transfer screen and its WebView bridge are not wired into the cloud workspace.
+//    The encrypted Java protocol classes remain independently testable, but no UI action or
+//    JavaScript bridge makes USB/QR transfer available in this release.
+check(!WORKSPACE.includes('phone-transfer-ui'), 'the cloud workspace still imports the retired transfer screen');
+check(!WORKSPACE.includes('setupPhoneTransfer'), 'the cloud workspace still mounts the retired transfer screen');
+check(!ACTIVITY.includes('\"SmartMaktabPhoneTransfer\"'), 'the retired phone-transfer bridge is still registered');
+check(!ACTIVITY.includes('PhoneTransferBridge'), 'the retired phone-transfer bridge class is still exposed');
 for (const call of ['pickTransferFile', 'acceptTransferFile', 'sendPending', 'saveAnswerFile']) {
-  check(UI.includes(`native.${call}(`), `the screen does not call ${call}`);
-  check(ACTIVITY.includes(`public String ${call}(`) || ACTIVITY.includes(`public boolean ${call}(`), `the Android bridge does not expose ${call}`);
+  check(!ACTIVITY.includes(`public String ${call}(`) && !ACTIVITY.includes(`public boolean ${call}(`), `the Android bridge still exposes ${call}`);
 }
-check(ACTIVITY.includes('"SmartMaktabPhoneTransfer"'), 'the bridge is not registered under the name the screen uses');
-check(ACTIVITY.includes('PhoneTransferBridge'), 'the bridge class is missing');
-// Every public method of the bridge starts from `allowed()`, which is the origin check.
-const bridgeBody = ACTIVITY.slice(ACTIVITY.indexOf('private final class PhoneTransferBridge'), ACTIVITY.indexOf('private final class SqliteBridge'));
-const bridgeMethods = [...bridgeBody.matchAll(/@JavascriptInterface public \w+ (\w+)\(/g)].map(match => match[1]);
-check(bridgeMethods.length >= 5, 'the bridge exposes fewer calls than expected');
-check(/private boolean allowed\(\)\{return trustedOrigin/.test(bridgeBody), 'the origin check is not the first condition');
-for (const method of bridgeMethods.filter(name => name !== 'available')) {
-  const start = bridgeBody.indexOf(`public String ${method}(`) >= 0 ? bridgeBody.indexOf(`public String ${method}(`) : bridgeBody.indexOf(`public boolean ${method}(`);
-  const body = bridgeBody.slice(start, start + 400);
-  check(body.includes('allowed()'), `${method} does not check the origin before doing anything`);
-}
-check(ACTIVITY.includes('TRANSFER_NAME'), 'the file name of a transfer is not checked before reading');
-check(ACTIVITY.includes('displayName(uri)'), 'the chosen file is read without checking its name');
 
 // 6. The answer the computer reads is the answer the phone writes: same fields, same names.
 for (const field of ['transferId', 'accepted', 'refused', 'scope']) {

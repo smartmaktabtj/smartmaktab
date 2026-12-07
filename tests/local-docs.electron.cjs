@@ -5,11 +5,10 @@
 // separate processes:
 //
 //   1. `tests/helpers/local-docs-first-run.cjs` — opens the signed packaged web program the way
-//      native/windows/main.cjs does, creates a folder and a document through the interface,
-//      types text, saves, and then really quits.
+//      native/windows/main.cjs does, seeds a previously saved folder/document record, and quits.
 //   2. `tests/helpers/local-docs-second-run.cjs` — a new process, the same profile directory on
-//      disk, nothing re-seeded and no network. It must show the folder and the document, and
-//      open the saved text in our Word.
+//      disk, nothing re-seeded and no network. It must preserve the exact folder/document bytes
+//      while the retired local/offline pane remains absent.
 //
 // This file is the parent: it builds and signs the package once with an ephemeral key, starts
 // both processes in turn, waits for the first one to exit before starting the second, and fails
@@ -62,7 +61,7 @@ async function main() {
 
     // ---- process 1: write, save, quit ------------------------------------------------------
     const first = runProcess('first run', 'tests/helpers/local-docs-first-run.cjs', optionsFile);
-    assert.match(first.output, /first run: saved "Дарси информатика"/, first.output);
+    assert.match(first.output, /first run: preserved "Дарси информатика"/, first.output);
     const report = JSON.parse(fs.readFileSync(path.join(dir, 'first-run.json'), 'utf8'));
     assert.equal(report.folders.length, 1);
     assert.ok(report.versions >= 1);
@@ -74,7 +73,7 @@ async function main() {
     // ---- process 2: a new process, same profile, no seeding, no network ---------------------
     const second = runProcess('second run', 'tests/helpers/local-docs-second-run.cjs', optionsFile);
     assert.match(second.output, /second run: "Дарси информатика"/, second.output);
-    assert.match(second.output, /opened with its text, offline/, second.output);
+    assert.match(second.output, /remained stored with its text, offline/, second.output);
 
     console.log('Two separate Electron processes: the document and its text survived a full restart');
     console.log(`  first process ${first.seconds.toFixed(1)}s, second process ${second.seconds.toFixed(1)}s`);
