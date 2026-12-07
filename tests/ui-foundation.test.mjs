@@ -14,6 +14,7 @@ test('shared UI foundation defines accessible controls and a separate touch-firs
   ]);
 
   assert.match(styles, /SmartMaktab UI foundation — shared desktop shell \+ touch-first Android layer/);
+  assert.match(styles, /:root:not\(\[data-theme="dark"\]\)/);
   assert.match(styles, /--sm-focus:/);
   assert.match(styles, /\.button:focus-visible/);
   assert.match(styles, /prefers-reduced-motion:reduce/);
