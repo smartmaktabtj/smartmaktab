@@ -1,5 +1,5 @@
-// Sending local documents to the account from the real interface: the button, a dead network, a
-// retried send, a refusal, and a conflict with both versions kept.
+// The retired local-documents interface stays hidden while previously queued documents can
+// still sync to the account automatically when connectivity returns.
 //
 // The browser talks to a stand-in server in this process that answers exactly the way
 // `sync_local_document_push` does. That function itself is checked against a real database in
@@ -103,15 +103,14 @@ function server() {
   return api;
 }
 
-async function start(profileDir) {
+async function start(profileDir, { online = false } = {}) {
   const fake = server();
+  fake.state.online = online;
   const context = await launchPersistent(profileDir, {
     viewport: { width: 1000, height: 900 }, serviceWorkers: 'block', reducedMotion: 'reduce',
   });
   const page = context.pages()[0] ?? await context.newPage();
   page.setDefaultTimeout(20000);
-  // The cloud itself is unreachable: the cabinet has to work without it, and one dead host must
-  // not be confused with the sync host.
   await page.route('https://waorfkkavzzpbrsvjjln.supabase.co/**', route => route.abort('failed'));
   await page.route(`${SYNC_ORIGIN}/**`, async route => {
     const url = new URL(route.request().url());
@@ -122,64 +121,25 @@ async function start(profileDir) {
       const answer = fake.handle(match[1], args);
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) });
     } catch (error) {
-      // A dead network is a thrown fetch on this side too, exactly like a real one.
       if (!fake.state.online) return route.abort('failed');
       return route.fulfill({ status: error.status || 400, contentType: 'application/json', body: JSON.stringify({ message: error.message }) });
     }
   });
   await page.goto(`${base}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
-  await page.evaluate(({ SCHOOL, OWNER, origin }) => {
+  await page.evaluate(async ({ SCHOOL, OWNER, origin }) => {
     localStorage.clear();
     localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': SCHOOL }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
     localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: OWNER, organizationId: SCHOOL, primaryPosition: 'school-teacher' }));
     localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'offline-test', user: { id: OWNER }, expires_at: Math.floor(Date.now() / 1000) + 3600 }));
     localStorage.setItem('sm:cloud-config-override', JSON.stringify({ url: origin, publishableKey: 'test-key' }));
+    const { createLocalDocs } = await import('/shared/local-docs.mjs');
+    const docs = createLocalDocs({ storage: localStorage, scope: { userId: OWNER, organizationId: SCHOOL, cabinetId: 'school-teacher' } });
+    const created = docs.createDocument({ title: 'Queued legacy document', html: '<p>saved before retiring the local pane</p>' });
+    if (!created.ok) throw new Error(`seed_failed:${created.reason}`);
   }, { SCHOOL, OWNER, origin: SYNC_ORIGIN });
   await page.reload();
   await page.waitForTimeout(2500);
-  await page.evaluate(() => document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar', { detail: { open: true } })));
-  await page.waitForTimeout(800);
-  await page.locator('.sm-doc-tabs .sm-doc-tab').nth(3).click();
-  await page.locator('#smLocalNewDoc').waitFor();
   return { context, page, fake };
-}
-
-async function nameIt(page, value) {
-  await page.locator('.sm-dlg-input').last().waitFor();
-  await page.locator('.sm-dlg-input').last().fill(value);
-  await page.locator('.sm-dlg-btn.primary').last().click();
-  await page.waitForTimeout(600);
-}
-
-// A document written the way a person writes one: through the interface, in our Word. A save
-// that the editor reports as failed (it says so in its own status line) must fail the test.
-async function writeDocument(page, { title, text, edit = false }) {
-  if (edit) {
-    await page.locator('[data-open-doc]').first().click();
-  } else {
-    await page.locator('#smLocalNewDoc').click();
-    await nameIt(page, title);
-  }
-  await page.locator('.sm-we-topbar').waitFor();
-  await page.locator('[contenteditable="true"]').first().click();
-  await page.keyboard.type(text);
-  await page.locator('[data-we-save]').click();
-  await page.waitForTimeout(1500);
-  // Back to the list with the document in the store. The editor's own close button, then an
-  // Escape as a safety net, so the list is really reachable again.
-  await closeEditor(page);
-  const state = await localStore(page);
-  assert.ok(state?.documents?.length, 'the document is in the local store after saving');
-}
-
-async function closeEditor(page) {
-  const modal = page.locator('.sm-we-modal');
-  if (await modal.count()) {
-    await page.locator('[data-we-close]').last().click({ force: true }).catch(() => {});
-    await page.waitForTimeout(700);
-    if (await modal.count()) await page.keyboard.press('Escape');
-    await page.waitForTimeout(500);
-  }
 }
 
 const localStore = page => page.evaluate(() => {
@@ -187,158 +147,38 @@ const localStore = page => page.evaluate(() => {
   return key ? JSON.parse(localStorage.getItem(key)) : null;
 });
 
-const noteText = page => page.locator('#smLocalSyncNote').innerText().catch(() => '');
-const sendViaUnifiedSync = async page => {
-  await page.locator('#smDirectDocSync').click();
-  await page.getByRole('button', { name: /Фиристодан|Отправить/ }).click();
-};
-
-test('with no connection the press sends nothing, and the interface says so instead of claiming success', async () => {
-  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-sync-ui-offline-'));
+test('the retired local-documents pane is hidden, but previously saved documents remain intact', async () => {
+  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-sync-hidden-pane-'));
   let run = null;
   try {
     run = await start(profileDir);
-    await writeDocument(run.page, { title: 'Дарси 1', text: 'матни якум' });
-    assert.match(await run.page.locator('#smLocalPending').innerText(), /1/, 'the unified sync entry shows the queued document');
-
-    run.fake.state.online = false;
-    await sendViaUnifiedSync(run.page);
-    await run.page.waitForTimeout(1500);
-    assert.match(await noteText(run.page), /фиристода нашуд|не удалось отправить/i, 'the failure is named');
+    assert.equal(await run.page.locator('.sm-doc-tabs').getByText('Дар ин компютер').count(), 0);
+    assert.equal(await run.page.locator('#smLocalPane, #smLocalNewDoc, #smLocalNewFolder, #smLocalCloudSync').count(), 0);
     const store = await localStore(run.page);
     assert.equal(store.documents.length, 1);
-    assert.equal(store.documents[0].remoteId, null, 'it is not marked as sent');
-    assert.equal(run.fake.rows.size, 0, 'the server received nothing');
+    assert.match(store.documents[0].html, /saved before retiring the local pane/);
   } finally {
     if (run) await run.context.close().catch(() => {});
     await rm(profileDir, { recursive: true, force: true });
   }
 });
 
-test('when the connection returns the press sends the document once, and a second press creates nothing', async () => {
-  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-sync-ui-retry-'));
+test('queued local edits automatically sync when the connection returns', async () => {
+  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-sync-auto-'));
   let run = null;
   try {
-    run = await start(profileDir);
-    await writeDocument(run.page, { title: 'Дарси 1', text: 'матни якум' });
-    run.fake.state.online = false;
-    await sendViaUnifiedSync(run.page);
-    await run.page.waitForTimeout(1200);
+    run = await start(profileDir, { online: false });
+    assert.ok(run.fake.calls.some(call => call.fn === 'sync_local_document_push'), 'the app retried the saved queue on startup');
+    assert.equal(run.fake.rows.size, 0, 'a failed request is not marked sent');
 
     run.fake.state.online = true;
-    await sendViaUnifiedSync(run.page);
-    await run.page.waitForTimeout(2500);
-    assert.equal(run.fake.rows.size, 1, 'one document on the server');
-    const store = await localStore(run.page);
-    assert.ok(store.documents[0].remoteId, 'the computer now knows the server has it');
-    assert.equal(store.documents[0].contentHash, store.documents[0].remoteHash);
-    assert.match(await noteText(run.page), /Ҳама фиристода шуд|Всё отправлено/i);
-    assert.equal(await run.page.locator('#smLocalPending').count(), 0, 'nothing is left to send');
-
-    // A second sync through the same entry sends nothing: the queue is derived from the
-    // documents, and the server has already acknowledged them.
-    const pushesBefore = run.fake.calls.filter(call => call.fn === 'sync_local_document_push').length;
-    await sendViaUnifiedSync(run.page);
-    await run.page.waitForTimeout(800);
-    assert.equal(run.fake.rows.size, 1, 'a second press cannot send a second copy');
-    assert.equal(run.fake.calls.filter(call => call.fn === 'sync_local_document_push').length, pushesBefore, 'no further send was attempted');
-  } finally {
-    if (run) await run.context.close().catch(() => {});
-    await rm(profileDir, { recursive: true, force: true });
-  }
-});
-
-test('a refusal from the server is shown as a refusal, and the document is not marked as sent', async () => {
-  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-sync-ui-refused-'));
-  let run = null;
-  try {
-    run = await start(profileDir);
-    await writeDocument(run.page, { title: 'Дарси 1', text: 'матни якум' });
-    run.fake.state.refuse = true;
-    await sendViaUnifiedSync(run.page);
-    await run.page.waitForTimeout(1500);
-    assert.match(await noteText(run.page), /scope denied/i, 'the server\'s own words, not a guess');
-    const store = await localStore(run.page);
-    assert.equal(store.documents[0].remoteId, null);
-    assert.equal(run.fake.rows.size, 0);
-  } finally {
-    if (run) await run.context.close().catch(() => {});
-    await rm(profileDir, { recursive: true, force: true });
-  }
-});
-
-test('a conflict keeps both versions and asks the person; choosing the computer version sends it', async () => {
-  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-sync-ui-conflict-'));
-  let run = null;
-  try {
-    run = await start(profileDir);
-    await writeDocument(run.page, { title: 'Дарси 1', text: 'версия як' });
-    assert.match(await run.page.locator('#smLocalPending').innerText(), /1/, 'the written document is waiting to be sent');
-    await sendViaUnifiedSync(run.page);
-    await run.page.waitForTimeout(1500);
-    assert.equal(run.fake.rows.size, 1);
-
-    // The other device writes a newer text straight to the server.
-    const docId = (await localStore(run.page)).documents[0].id;
-    run.fake.setRow(docId, '<p>версия ду (телефон)</p>', 'aaaaaaaaaaaaaaaa');
-
-    // This computer edits its copy and sends it: the server must not take it blindly.
-    await writeDocument(run.page, { edit: true, text: ' версия се (компьютер)' });
-    // The editor keeps the newest text in memory; the list behind it has to show what the save
-    // actually wrote, otherwise a press would send the text from before the edit.
-    await run.page.evaluate(() => document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar', { detail: { open: true } })));
-    await run.page.waitForTimeout(1200);
-    assert.match(await run.page.locator('#smLocalPending').innerText(), /1/, 'the edited text is waiting to be sent');
-    await sendViaUnifiedSync(run.page);
-    await run.page.waitForTimeout(2200);
-
-    const row = [...run.fake.rows.values()][0];
-    assert.match(row.html, /версия ду/, 'the server kept its own text');
-    assert.match(row.conflict_html, /версия се/, 'and kept ours beside it');
-    assert.equal(run.fake.rows.size, 1, 'no second document was created');
-
-    // Both versions are on this computer too, and the interface asks which one to keep.
-    const choices = run.page.locator('[data-conflict-for]');
-    await choices.first().waitFor();
-    assert.equal(await choices.count(), 1, 'the choice is offered');
-    const versions = await run.page.evaluate(() => {
+    await run.page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await run.page.waitForFunction(() => {
       const key = Object.keys(localStorage).find(k => k.startsWith('smartmaktab.offline.docs.v1.'));
-      return JSON.parse(localStorage.getItem(key)).versions.map(v => v.html);
+      const store = key && JSON.parse(localStorage.getItem(key));
+      return Boolean(store?.documents?.[0]?.remoteId);
     });
-    assert.ok(versions.some(html => /версия ду/.test(html)), 'the server text is recoverable here');
-    assert.ok(versions.some(html => /версия се/.test(html)), 'and so is ours');
-
-    // The person keeps the computer version: it is sent, and the history keeps both.
-    assert.equal(await run.page.locator('#smLocalPending').count(), 0, 'a conflict waits for the choice, it is not re-sent');
-    await run.page.locator('[data-conflict-for] [data-resolve="local"]').first().click();
-    await run.page.waitForTimeout(2500);
-    const after = [...run.fake.rows.values()][0];
-    assert.match(after.html, /версия се/, 'the chosen text is now the current one in the account');
-    assert.equal(after.revision, 3);
-    assert.ok(run.fake.calls.some(call => call.fn === 'sync_local_document_resolve_checked' && call.args.p_choice === 'device'));
-    assert.equal(await run.page.locator('[data-conflict-for]').count(), 0, 'the question is answered');
-  } finally {
-    if (run) await run.context.close().catch(() => {});
-    await rm(profileDir, { recursive: true, force: true });
-  }
-});
-
-test('the direct-sync action is visible in local documents and legacy file-transfer buttons are removed', async () => {
-  const profileDir = await mkdtemp(path.join(tmpdir(), 'sm-direct-sync-ui-'));
-  let run = null;
-  try {
-    run = await start(profileDir);
-    const direct = run.page.locator('#smDirectDocSync');
-    await direct.waitFor();
-    assert.equal(await direct.getAttribute('data-platform'), 'unsupported', 'a browser preview explains that native app bridges are required');
-    assert.equal(await direct.innerText(), 'Ҳамоҳангсозӣ / Синхронизация');
-    assert.equal(await run.page.locator('#smLocalPhoneSend').count(), 0, 'the old export-file button is no longer shown');
-    assert.equal(await run.page.locator('#smLocalPhoneAnswer').count(), 0, 'the old answer-file button is no longer shown');
-    assert.equal(await run.page.locator('#smLocalPhoneReceive').count(), 0, 'the old phone file-import button is no longer shown');
-    await direct.click();
-    await run.page.getByRole('button', { name: /Гирифтан|Получить/ }).click();
-    await run.page.waitForFunction(() => /барномаи навшудаи SmartMaktab/.test(document.getElementById('smLocalSyncNote')?.textContent || ''));
-    assert.equal(await run.page.locator('#smLocalSyncSend').count(), 0, 'cloud upload is not a separate sidebar button');
+    assert.equal(run.fake.rows.size, 1, 'the queued edit is sent without a button press');
   } finally {
     if (run) await run.context.close().catch(() => {});
     await rm(profileDir, { recursive: true, force: true });
