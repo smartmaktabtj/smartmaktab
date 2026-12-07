@@ -66,6 +66,7 @@ jobs:
             fi
             echo "$out"
           }
+          run_bt test:runtime:browser
           run_bt test:startup:browser
           run_bt test:cabinets:browser
           run_bt test:director:browser
