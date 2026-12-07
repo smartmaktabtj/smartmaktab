@@ -578,6 +578,7 @@ export function setupCloudWorkspace(article, group, school) {
   });
   let ctx = null;
   let selectedOrgId = safeReadKey(persistentStore, LAST_ORG_KEY);
+  let panelFocusMode = 'system';
   let statusMessage = t('signedOut');
   let verificationSubmitting = false;
   let roleTariffs = [...POSITION_CATALOG];

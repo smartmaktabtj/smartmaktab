@@ -1,7 +1,6 @@
 'use strict';
-// First process of the restart test: open the real Windows application, create a folder and a
-// document, type into it, save it, and then quit. Nothing is asserted about persistence here;
-// the point is that a complete application writes its profile and exits.
+// First process of the restart test: open the real Windows application, preserve a pre-existing
+// local folder/document record without rendering the retired offline pane, and then quit.
 //
 // Started by tests/local-docs.electron.cjs as `electron tests/helpers/local-docs-first-run.cjs`.
 const { app } = require('electron');
@@ -11,15 +10,10 @@ const h = require('./electron-session.cjs');
 async function run() {
   const { options } = await h.prepare(process.argv[process.argv.length - 1]);
   const session = await h.runSession({ electron: require('electron'), options });
-  await h.openLocalTab(session.win, { seed: true });
-  await h.js(session.win, `document.getElementById('smLocalNewFolder').click(); true`);
-  await h.answerDialog(session.win, 'Нақшаҳои дарсӣ');
-  await h.waitFor(session.win, 'document.querySelectorAll("[data-folder-id]:not([data-local-root])").length === 1', 'the local folder');
-
-  await h.writeDocument(session.win, { title: 'Дарси информатика', text: 'Матни дарс аз рӯи барнома' });
+  await h.openCabinet(session.win, { seed: true });
   const saved = await h.storedDocuments(session.win);
-  if (!saved || saved.documents.length !== 1) throw new Error('the document was not stored on this computer');
-  await h.closeEditor(session.win);
+  if (!saved || saved.documents.length !== 1 || saved.folders.length !== 1) throw new Error('the existing local document was not stored on this computer');
+  if (!/Матни дарс аз рӯи барнома/.test(saved.documents[0].html)) throw new Error('the existing document text changed');
 
   // What this process leaves behind, for the second process to read back.
   const report = {
@@ -31,7 +25,7 @@ async function run() {
     userData: options.userData,
   };
   require('node:fs').writeFileSync(path.join(options.userData, '..', 'first-run.json'), JSON.stringify(report));
-  console.log(`first run: saved "${report.title}" (revision ${report.revision}) in ${report.folders.length} folder(s)`);
+  console.log(`first run: preserved "${report.title}" (revision ${report.revision}) in ${report.folders.length} folder(s)`);
   await h.quit(session.runtime, session.ses, session.win);
 }
 
