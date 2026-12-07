@@ -1348,3 +1348,28 @@ html.sm-native-android .sm-hub-article-dialog{max-height:calc(100dvh - 24px)}
   .sm-app-layout .control>.button{min-height:44px;white-space:normal}
   .sm-app-layout .sm-view-bar>span{min-width:0;overflow-wrap:anywhere}
 }
+
+/* Compact phone dashboard: two useful columns instead of oversized full-width
+   cards. Keep 44px targets and full labels; leave desktop geometry untouched. */
+@media screen and (max-width:520px){
+  .sm-app-layout .sm-module-grid,
+  .sm-app-layout .sm-home-right-col .sm-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .sm-app-layout .sm-module-card,
+  .sm-app-layout .sm-home-right-col .sm-shortcut{min-height:48px;padding:7px 8px;gap:6px;border-radius:10px}
+  .sm-app-layout .sm-mod-icon{width:24px;height:24px;flex-basis:24px;border-radius:7px}
+  .sm-app-layout .sm-mod-body strong{font-size:.76rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+  .sm-app-layout .sm-mod-badge{padding:2px 4px;font-size:.62rem}
+  .sm-app-layout .sm-prof-tabs{flex-wrap:wrap;overflow:visible;gap:5px;padding-bottom:6px}
+  .sm-app-layout .sm-prof-tab{min-height:36px;padding:6px 10px;font-size:.76rem;white-space:normal}
+  .sm-app-layout .sm-prof-accordion{padding:6px 10px;margin:7px 0;border-radius:10px}
+  .sm-app-layout .sm-prof-acc-summary{min-height:36px;font-size:.83rem;line-height:1.35;overflow-wrap:anywhere}
+  .sm-app-layout .workspace-settings{padding:10px;min-width:0}
+  .sm-app-layout .workspace-settings .steps{grid-template-columns:minmax(0,1fr)}
+  .sm-app-layout .sm-prof-page-head h2{font-size:1rem;min-width:0}
+}
+@media screen and (max-width:359px){
+  .sm-app-layout .sm-module-grid,
+  .sm-app-layout .sm-home-right-col .sm-shortcuts{grid-template-columns:minmax(0,1fr)}
+  .sm-app-layout .sm-module-card,
+  .sm-app-layout .sm-home-right-col .sm-shortcut{min-height:44px}
+}
