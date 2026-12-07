@@ -8,7 +8,8 @@ const offlineNative=globalThis.SmartMaktabOffline||null;
 const offlineNativeContext=offlineNative?offlineNative.context():null;
 export const viewerContext=ctxNode?JSON.parse(ctxNode.textContent):(offlineNativeContext||null);
 const embeddedViewer=!!ctxNode;
-export const offlineViewer=!!viewerContext||!!offlineNative||window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
+// Offline cabinet launch is retired; cached shell assets never grant cabinet access.
+export const offlineViewer=false;
 const memory=new Map(Object.entries(viewerContext?.store??{}));
 const canPostKey=key=>key===OFFLINE_OWNERSHIP_KEY||key===OFFLINE_DEVICE_ACCOUNT_KEY||key===OFFLINE_FOREIGN_KEY||/^smartmaktab\.(?:demo|profile|cloud|active-cabinet|rw)\.[a-z0-9_.-]{2,140}$/.test(key)||/^smartmaktab\.offline\.docs\.(?:v1|queue\.v1|sync\.v1|1)\.[A-Za-z0-9._:-]{10,420}$/.test(key)||/^smartmaktab\.v2\.[A-Za-z0-9._:-]{10,512}$/.test(key);
 const activeKey='smartmaktab.active-cabinet.v1';

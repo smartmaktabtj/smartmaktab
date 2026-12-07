@@ -10,11 +10,8 @@ import {
 import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor.mjs';
 import { createLocalDocs } from './local-docs.mjs';
 import { createLocalDocsSync } from './local-docs-sync.mjs';
-import { makeAccessCode, normalizeAccessCode } from './pc-to-phone.mjs';
-import { decryptDirectDocSnapshot, encryptDirectDocSnapshot, mergeDirectDocSnapshot } from './direct-doc-sync.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
 import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
-import qrcode from 'qrcode-generator';
 
 const RECENT_DOCS_KEY = 'smartmaktab.ui.recent_docs.v1';
 const SIDEBAR_TAB_KEY = 'smartmaktab.ui.doc_tab.v1';
@@ -175,40 +172,6 @@ const SIDEBAR_CSS = `
   .sm-doc-mini-btn{min-width:34px;height:34px}
 }
 
-.sm-doc-local-head{display:flex;justify-content:flex-end;padding:4px 0 8px}
-.sm-doc-local-new{border:1px solid var(--sm-border,#ced9d2);background:#0f766e;color:#fff;border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer}
-.sm-doc-local-new.ghost{background:#fff;color:#0f766e;margin-right:6px}
-.sm-doc-local-sync{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid var(--sm-border,#e3e9e5)}
-.sm-doc-local-new.sync{background:#0b5d57}
-.sm-doc-local-new.sync:disabled{background:#e6ebe8;color:#7b8a83;border-color:#dbe3df;cursor:not-allowed}
-.sm-doc-local-sync-note{margin:0;font-size:11.5px;line-height:1.35;color:#5b6b64}
-.sm-doc-sync-progress{flex:1 0 100%;height:7px;accent-color:#0f766e;border-radius:999px}
-.sm-doc-local-sync-note[data-state="no-session"]{color:#8a5a1c}
-.sm-doc-local-sync-note[data-state="pending"]{color:#0f766e}
-.sm-phone-code-overlay{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;background:#04231dcc;padding:18px}
-.sm-phone-code-card{background:#fff;color:#18332a;border-radius:14px;padding:20px 22px;max-width:420px;width:100%;box-shadow:0 20px 60px #0006;font:14px/1.45 system-ui,sans-serif}
-.sm-phone-code-card h4{margin:0 0 6px;font-size:16px}
-.sm-phone-code-card p{margin:0 0 10px;color:#4b5b54}
-.sm-phone-code-value{font:600 26px/1.3 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.14em;text-align:center;background:#f2f7f4;border:1px dashed #9dbfb2;border-radius:10px;padding:12px 8px;margin:6px 0 12px;user-select:all}
-.sm-phone-code-warn{font-size:12px;color:#8a5a1c}
-.sm-phone-code-card button{margin-top:4px}
-.sm-doc-local-folders{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}
-.sm-doc-local-folder{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--sm-border,#ced9d2);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;max-width:100%}
-.sm-doc-local-folder b{color:#0f766e}
-.sm-doc-local-folder.active{border-color:#0f766e;background:#e6f4ef}
-.sm-doc-local-list{display:flex;flex-direction:column;gap:6px}
-.sm-doc-local-row{display:flex;align-items:center;gap:6px;border:1px solid var(--sm-border,#e2e8e4);border-radius:9px;padding:6px 8px;background:#fff}
-.sm-doc-local-open{flex:1;display:inline-flex;align-items:center;gap:6px;border:0;background:none;text-align:left;font-size:13px;cursor:pointer;color:inherit;min-width:0}
-.sm-doc-local-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sm-doc-local-meta{font-size:11px;padding:2px 7px;border-radius:999px;white-space:nowrap}
-.sm-doc-local-meta[data-state="local"]{background:#fef3c7;color:#92400e}
-.sm-doc-local-meta[data-state="synced"]{background:#dcfce7;color:#166534}
-.sm-doc-local-meta[data-state="conflict"]{background:#fee2e2;color:#991b1b}
-.sm-doc-local-meta[data-state="deleted"]{background:#ffedd5;color:#9a3412}
-.sm-doc-local-choice{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:2px 0 8px 4px}
-.sm-doc-local-choice-note{flex:1 1 100%;margin:0;font-size:11.5px;color:#7f1d1d}
-.sm-doc-local-pending{margin:0 0 8px;font-size:11.5px;color:#92400e;background:#fef3c7;border-radius:8px;padding:5px 9px}
-.sm-doc-local-delete{border:0;background:none;color:#991b1b;cursor:pointer;padding:2px;display:inline-flex}
 `;
 
 function ensureSidebarStyles() {
@@ -285,68 +248,6 @@ function getTexts(lang = 'tg') {
       expandDocs: 'Раскрыть документы',
       collapseDocs: 'Свернуть документы',
       closeDrawer: 'Закрыть панель',
-      tabLocal: 'На этом компьютере',
-      localTitle: 'Документы на этом компьютере',
-      localEmpty: 'На этом компьютере пока нет документов. Создайте папку и документ — они сохранятся без интернета.',
-      localNewDoc: '+ Новый документ',
-      localNewDocTitle: 'Новый документ',
-      localNewDocPrompt: 'Название документа:',
-      localSaved: 'Сохранено на этом компьютере',
-      localSavedHint: 'Документ сохранён на этом компьютере и отправится в систему, когда появится интернет.',
-      localOpenFolder: 'Открыть папку',
-      localConflict: 'Есть две версии — нужно выбрать',
-      localDelete: 'Удалить',
-      localDeleteConfirm: 'Удалить документ с этого компьютера? Если он синхронизирован и есть соединение, он также будет удалён из облака. Предыдущая версия останется в истории.',
-      localVersions: 'Версии',
-      localKeepLocal: 'Оставить версию с компьютера',
-      localKeepRemote: 'Взять версию из системы',
-      localConflictNote: 'Обе версии сохранены на этом компьютере. Ничего не перезаписано.',
-      localPending: 'не отправлено: ',
-      localOnly: 'только на этом компьютере',
-      localSyncSending: 'Отправляю…',
-      localSyncDone: 'Всё отправлено. Копия есть в системе.',
-      localSyncPending: 'осталось отправить: ',
-      localSyncConflictCount: 'нужно выбрать версию: ',
-      localSyncFailed: 'не удалось отправить: ',
-      localSyncSignIn: 'Отправка станет доступна после входа в аккаунт. Документы остаются на компьютере.',
-      localSyncOffline: 'Нет связи. Документы сохранены и будут отправлены при подключении.',
-      directSyncButton: 'Ҳамоҳангсозӣ / Синхронизация',
-      directSyncPcButton: 'Ҳамоҳангсозӣ / Синхронизация',
-      directSyncPhoneButton: 'Ҳамоҳангсозӣ / Синхронизация',
-      syncSendChoice: 'Отправить',
-      syncReceiveChoice: 'Получить',
-      syncDirectionHint: 'Выберите направление. Подключите устройства к одной локальной сети или USB-модему; доступ к данным не передаётся вместе с файлами.',
-      syncScan: 'Сканировать QR-код',
-      syncCameraUnavailable: 'Сканирование недоступно в этой версии. Введите данные подключения вручную.',
-      syncCameraDenied: 'Разрешите камеру для сканирования QR-кода.',
-      syncCameraClose: 'Закрыть камеру',
-      syncInterfacePrompt: 'Выберите сетевой интерфейс, к которому подключён телефон.',
-      directSyncStart: 'Запустить на ПК',
-      directSyncJoin: 'Подключиться с телефона',
-      directSyncHostPrompt: 'Введите IPv4-адрес и порт, показанные на ПК (например, 192.168.42.10:53124). USB-модем должен быть включён.',
-      directSyncCodePrompt: 'Введите код с экрана компьютера',
-      directSyncCodeFormatHint: 'Можно сканировать QR-код или ввести код вручную. Буквы станут заглавными, дефисы добавятся автоматически.',
-      directSyncCodeInvalid: 'Проверьте код: нужно 9 символов, например ABC-234-DEF.',
-      directSyncPreparing: 'Подготовка защищённой синхронизации…',
-      directSyncTransferring: 'Передача зашифрованных данных…',
-      directSyncCodeHint: 'На телефоне отсканируйте QR-код: адрес и код заполнятся автоматически. Если сканирование недоступно, введите их вручную. Код нужен для защиты синхронизации и не передаётся открыто по сети.',
-      directSyncIncoming: 'Телефон просит синхронизировать локальные документы и папки. Данные передаются зашифрованно. При расхождениях обе версии сохраняются отдельно; удаления между устройствами не передаются. Подтвердите, если это ваш телефон.',
-      directSyncDone: 'Синхронизация завершена. Добавлено: ',
-      directSyncConflicts: ' · сохранено конфликтных копий: ',
-      directSyncFailed: 'Синхронизация не завершена: ',
-      directSyncStopped: 'Ожидание синхронизации остановлено.',
-      directSyncNoInterface: 'Не найден локальный IPv4-адрес. Включите USB-модем и подключите телефон к кабелю.',
-      directSyncNotSupported: 'Для синхронизации по USB-модему откройте обновлённое приложение SmartMaktab для Windows или Android. В браузере и старой версии эта функция недоступна.',
-      directSyncClose: 'Закрыть',
-      localDeletedEdited: 'Документ удалён из облака, но на этом компьютере сохранились новые правки. Выберите: восстановить его как новый документ в системе или удалить локальную копию.',
-      localServerDeletedBadge: 'Удалён в облаке — есть правки',
-      localServerDeletedNote: 'Облачная копия была удалена, но локальные изменения сохранены на этом компьютере. Восстановить как новый документ или удалить локальную копию?',
-      localRecoverAsNew: 'Восстановить как новый документ',
-      localRecoverDone: 'Документ восстановлен как новый и сохранён.',
-      localRecoverSavedOffline: 'Документ подготовлен как новый на этом компьютере и отправится при подключении.',
-      localDiscardDeleted: 'Удалить локальную копию',
-      localDiscardDeletedConfirm: 'Удалить локальную копию с несохранёнными в облаке правками? Предыдущая версия останется только в локальной истории этого компьютера.',
-      localDeleteConflict: 'В системе есть более новая версия этого документа. Удаление отменено — сначала откройте документ и выберите нужную версию.',
     };
   }
   return {
@@ -387,68 +288,6 @@ function getTexts(lang = 'tg') {
     expandDocs: 'Кушодани ҳуҷҷатҳо',
     collapseDocs: 'Пӯшидани паҳлӯпанел',
     closeDrawer: 'Пӯшидани паҳлӯпанел',
-    tabLocal: 'Дар ин компютер',
-    localTitle: 'Ҳуҷҷатҳо дар ин компютер',
-    localEmpty: 'Дар ин компютер ҳоло ҳуҷҷат нест. Папка ва ҳуҷҷат созед — онҳо бе интернет захира мешаванд.',
-    localNewDoc: '+ Ҳуҷҷати нав',
-    localNewDocTitle: 'Ҳуҷҷати нав',
-    localNewDocPrompt: 'Номи ҳуҷҷат:',
-    localSaved: 'Дар ин компютер захира шуд',
-    localSavedHint: 'Ҳуҷҷат дар ин компютер захира шуд ва ҳангоми пайдо шудани интернет ба система фиристода мешавад.',
-    localOpenFolder: 'Кушодани папка',
-    localConflict: 'Ду нусха ҳаст — интихоб лозим аст',
-    localDelete: 'Нест кардан',
-    localDeleteConfirm: 'Ҳуҷҷатро аз ин компютер нест мекунед? Агар он ҳамоҳанг шуда бошад ва пайвастшавӣ дастрас бошад, аз абр ҳам нест мешавад. Нусхаи қаблӣ дар таърих мемонад.',
-    localVersions: 'Нусхаҳо',
-    localKeepLocal: 'Нусхаи компютерро нигоҳ доред',
-    localKeepRemote: 'Нусхаи системаро гиред',
-    localConflictNote: 'Ҳар ду нусха дар ин компютер нигоҳ дошта шуданд. Ҳеҷ чиз аз нав навишта нашуд.',
-    localPending: 'фиристода нашуда: ',
-    localOnly: 'танҳо дар ин компютер',
-    localSyncSending: 'Мефиристам…',
-    localSyncDone: 'Ҳама фиристода шуд. Нусха дар система ҳаст.',
-    localSyncPending: 'боқӣ мондааст фиристодан: ',
-    localSyncConflictCount: 'нусха интихоб кардан лозим: ',
-    localSyncFailed: 'фиристода нашуд: ',
-    localSyncSignIn: 'Фиристодан баъди ба аккаунт даромадан дастрас мешавад. Ҳуҷҷатҳо дар компютер мемонанд.',
-    localSyncOffline: 'Алоқа нест. Ҳуҷҷатҳо захира шудаанд ва ҳангоми пайваст шудан фиристода мешаванд.',
-    directSyncButton: 'Ҳамоҳангсозӣ / Синхронизация',
-    directSyncPcButton: 'Ҳамоҳангсозӣ / Синхронизация',
-    directSyncPhoneButton: 'Ҳамоҳангсозӣ / Синхронизация',
-    syncSendChoice: 'Фиристодан / Отправить',
-    syncReceiveChoice: 'Гирифтан / Получить',
-    syncDirectionHint: 'Самтро интихоб кунед. Дастгоҳҳоро ба як шабакаи маҳаллӣ ё USB-модем пайваст кунед; иҷозати дастрасӣ бо файлҳо дода намешавад.',
-    syncScan: 'QR-рамзро скан кардан',
-    syncCameraUnavailable: 'Сканкунӣ дар ин версия дастрас нест. Маълумоти пайвастшавиро дастӣ ворид кунед.',
-    syncCameraDenied: 'Барои скан кардани QR-рамз иҷозати камера диҳед.',
-    syncCameraClose: 'Камераро пӯшидан',
-    syncInterfacePrompt: 'Интерфейси шабакаеро интихоб кунед, ки телефон ба он пайваст аст.',
-    directSyncStart: 'Дар компютер оғоз кардан',
-    directSyncJoin: 'Аз телефон пайваст шудан',
-    directSyncHostPrompt: 'Суроғаи IPv4 ва портро аз компютер нависед (масалан, 192.168.42.10:53124). USB-модем бояд фаъол бошад.',
-    directSyncCodePrompt: 'Рамзи дар компютер нишон додашударо ворид кунед',
-    directSyncCodeFormatHint: 'QR-рамзро скан кунед ё рамзро дастӣ нависед. Ҳарфҳо калон ва дефисҳо худкор мешаванд.',
-    directSyncCodeInvalid: 'Рамзро санҷед: 9 аломат лозим аст, мисол ABC-234-DEF.',
-    directSyncPreparing: 'Ҳамоҳангсозии рамзгузоришуда омода мешавад…',
-    directSyncTransferring: 'Маълумоти рамзгузоришуда фиристода мешавад…',
-    directSyncCodeHint: 'Дар телефон QR-рамзро скан кунед: суроға ва рамз худкор ворид мешаванд. Агар скан дастрас набошад, онҳоро дастӣ ворид кунед. Рамз ҳамоҳангсозиро муҳофизат мекунад ва кушода аз шабака фиристода намешавад.',
-    directSyncIncoming: 'Телефон ҳамоҳангсозии ҳуҷҷатҳоро дархост мекунад. Маълумот рамзгузорӣ шудааст; агар ин телефони шумо бошад, тасдиқ кунед.',
-    directSyncDone: 'Ҳамоҳангсозӣ анҷом ёфт. Илова шуд: ',
-    directSyncConflicts: ' · нусхаҳои баҳсӣ нигоҳ дошта шуд: ',
-    directSyncFailed: 'Ҳамоҳангсозӣ анҷом нашуд: ',
-    directSyncStopped: 'Интизории ҳамоҳангсозӣ қатъ шуд.',
-    directSyncNoInterface: 'Суроғаи маҳаллии IPv4 ёфт нашуд. USB-модемро фаъол карда, телефонро бо кабел пайваст кунед.',
-    directSyncNotSupported: 'Барои ҳамоҳангсозӣ тавассути USB-модем барномаи навшудаи SmartMaktab барои Windows ё Android-ро кушоед. Дар браузер ва нусхаи кӯҳна ин амал дастрас нест.',
-    directSyncClose: 'Пӯшидан',
-    localDeletedEdited: 'Ҳуҷҷат аз абр нест шуд, вале дар ин компютер тағйироти нав нигоҳ дошта шуданд. Интихоб кунед: онро ҳамчун ҳуҷҷати нав дар система барқарор кунед ё нусхаи маҳаллиро нест намоед.',
-    localServerDeletedBadge: 'Дар абр нест шуд — тағйирот ҳаст',
-    localServerDeletedNote: 'Нусхаи абрӣ нест карда шуд, вале тағйироти маҳаллӣ дар ин компютер нигоҳ дошта шуданд. Ҳамчун ҳуҷҷати нав барқарор кунем ё нусхаи маҳаллиро нест кунем?',
-    localRecoverAsNew: 'Барқарор кардан ҳамчун ҳуҷҷати нав',
-    localRecoverDone: 'Ҳуҷҷат ҳамчун ҳуҷҷати нав барқарор ва захира шуд.',
-    localRecoverSavedOffline: 'Ҳуҷҷат дар ин компютер ҳамчун нав омода шуд ва ҳангоми пайваст шудан фиристода мешавад.',
-    localDiscardDeleted: 'Нест кардани нусхаи маҳаллӣ',
-    localDiscardDeletedConfirm: 'Нусхаи маҳаллиро бо тағйироти ба абр нафиристода нест мекунед? Нусхаи қаблӣ танҳо дар таърихи ҳамин компютер мемонад.',
-    localDeleteConflict: 'Дар система нусхаи навтари ин ҳуҷҷат ҳаст. Нест кардан бекор шуд — аввал ҳуҷҷатро кушоед ва нусхаи лозимиро интихоб кунед.',
   };
 }
 
@@ -467,7 +306,9 @@ export function setupDocumentSidebar({
   const savedPins = readLocalUiJson(SIDEBAR_PIN_KEY, {});
   const savedOpenCats = readLocalUiJson(OPEN_CATS_KEY, {});
 
-  let activeTab = ['categories', 'favorites', 'folders', 'local'].includes(savedTabs?.[cabinetId]) ? savedTabs[cabinetId] : 'categories';
+  // Retire the standalone "On this computer" pane. Its old records remain in storage and the
+  // background sync worker may still deliver queued records; nothing is cleared here.
+  let activeTab = ['categories', 'favorites', 'folders'].includes(savedTabs?.[cabinetId]) ? savedTabs[cabinetId] : 'categories';
   let searchQuery = '';
   let userPinnedState = typeof savedPins?.[cabinetId] === 'boolean' ? savedPins[cabinetId] : null; // null = auto, true = collapsed, false = expanded
   let collapsed = userPinnedState === true;
@@ -482,9 +323,6 @@ export function setupDocumentSidebar({
   let localDocs = null;
   let localError = '';
   let activeLocalFolder = '';
-  let directSyncSession = null;
-  let directSyncUnsubscribe = null;
-  let directSyncDialogResolve = null;
   function localScope() {
     if (viewerContext?.personal === true && /^[0-9a-f-]{36}$/i.test(viewerContext.userId || '') &&
         /^[0-9a-f-]{36}$/i.test(viewerContext.organizationId || '') && viewerContext.cabinetId === cabinetId) {
@@ -496,14 +334,6 @@ export function setupDocumentSidebar({
     const organizationId = resolveCloudOrgId() || profile?.organizationId || '';
     if (!/^[0-9a-f-]{36}$/i.test(userId) || !/^[0-9a-f-]{36}$/i.test(organizationId) || !cabinetId) return null;
     return { userId, organizationId, cabinetId };
-  }
-  function directSyncDesktopBridge() {
-    return globalThis.SmartMaktabWindows?.startDirectDocSync ? globalThis.SmartMaktabWindows
-      : globalThis.SmartMaktabOffline?.startDirectDocSync ? globalThis.SmartMaktabOffline : null;
-  }
-  function directSyncPhoneBridge() {
-    return typeof globalThis.SmartMaktabPhoneTransfer?.exchangeDirectDocSync === 'function'
-      ? globalThis.SmartMaktabPhoneTransfer : null;
   }
   function getLocalDocs() {
     if (localDocs) return localDocs;
@@ -527,7 +357,7 @@ export function setupDocumentSidebar({
   // is null when there is nothing to send with, and the interface then says so instead of
   // pretending the documents are on their way.
   let localSync = null;
-  let localSyncNote = '';
+  let automaticSyncInFlight = false;
   function getLocalSync() {
     const docs = getLocalDocs();
     if (!docs) return null;
@@ -712,9 +542,6 @@ export function setupDocumentSidebar({
     loading = true;
     loadError = '';
     render();
-    // The local tab lives on this computer and must not wait for, or fail because of, the
-    // cloud request. It is rendered straight away and keeps working if that request fails.
-    if (activeTab === 'local') render();
     try {
       const orgId = resolveCloudOrgId();
       const subjectCodes = resolveTeacherSubjectCodes();
@@ -1101,28 +928,6 @@ export function setupDocumentSidebar({
       left.appendChild(titleEl);
     }
 
-    // Without a cloud session the bar shows the folders that live on this computer, and the
-    // button creates one here. This is the path that works with no internet.
-    if (!hasSession) {
-      const local = getLocalDocs();
-      for (const f of (local?.folders() || []).slice(0, 8)) {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'sm-doc-chip';
-        chip.dataset.localFolderId = f.id;
-        chip.style.cssText = 'display:inline-flex;align-items:center;gap:5px;';
-        chip.innerHTML = `${smIcon('folder', 13)}<span>${escapeHtml(f.name)}</span>`;
-        chip.addEventListener('click', () => {
-          collapsed = false;
-          activeTab = 'local';
-          saveTabPref(activeTab);
-          activeLocalFolder = f.id;
-          render();
-        });
-        left.appendChild(chip);
-      }
-    }
-
     if (hasSession && library?.folders?.length) {
       for (const f of library.folders.slice(0, 8)) {
         const chip = document.createElement('button');
@@ -1142,15 +947,17 @@ export function setupDocumentSidebar({
       }
     }
 
-    const createBtn = document.createElement('button');
-    createBtn.type = 'button';
-    createBtn.className = 'button alt sm-compact-btn';
-    createBtn.id = 'smMainCreateFolderBtn';
-    createBtn.textContent = t.createFolder;
-    // Offline, a folder is created here; online, the cloud is asked as before.
-    createBtn.addEventListener('click', () => { void (hasSession ? handleCreateFolder() : createLocalFolder()); });
-
-    topRow.append(left, createBtn);
+    if (hasSession) {
+      const createBtn = document.createElement('button');
+      createBtn.type = 'button';
+      createBtn.className = 'button alt sm-compact-btn';
+      createBtn.id = 'smMainCreateFolderBtn';
+      createBtn.textContent = t.createFolder;
+      createBtn.addEventListener('click', () => { void handleCreateFolder(); });
+      topRow.append(left, createBtn);
+    } else {
+      topRow.append(left);
+    }
     bar.append(topRow);
 
     if (inSwitcher) {
@@ -1257,7 +1064,6 @@ export function setupDocumentSidebar({
       ['categories', 'library', t.tabCategories],
       ['favorites', 'star', t.tabFavorites],
       ['folders', 'folder', t.tabFolders],
-      ['local', 'save', t.tabLocal],
       ['search', 'search', t.searchPlaceholder],
     ]) {
       const rb = document.createElement('button');
@@ -1290,24 +1096,6 @@ export function setupDocumentSidebar({
     if (!hasSession) {
       const scrollZone = document.createElement('div');
       scrollZone.className = 'sm-doc-scroll-zone';
-      // Local documents need the account on this computer, not a cloud session: an offline
-      // cabinet must still be able to open and create its own documents.
-      if (getLocalDocs()) {
-        const localSwitch = document.createElement('button');
-        localSwitch.type = 'button';
-        localSwitch.className = 'sm-doc-tab active';
-        localSwitch.id = 'smLocalTabOffline';
-        localSwitch.textContent = t.tabLocal;
-        scrollZone.appendChild(localSwitch);
-        const localHost = document.createElement('div');
-        localHost.className = 'sm-doc-local-pane';
-        localHost.id = 'smLocalPane';
-        scrollZone.appendChild(localHost);
-        renderLocalPane(localHost, t, getLang());
-        body.appendChild(scrollZone);
-        sidebarHost.appendChild(body);
-        return;
-      }
       const hint = document.createElement('p');
       hint.className = 'sm-doc-empty';
       hint.textContent = t.signInHint;
@@ -1368,7 +1156,7 @@ export function setupDocumentSidebar({
 
     const tabs = document.createElement('div');
     tabs.className = 'sm-doc-tabs';
-    for (const [id, lbl] of [['categories', t.tabCategories], ['favorites', t.tabFavorites], ['folders', t.tabFolders], ['local', t.tabLocal]]) {
+    for (const [id, lbl] of [['categories', t.tabCategories], ['favorites', t.tabFavorites], ['folders', t.tabFolders]]) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `sm-doc-tab${activeTab === id ? ' active' : ''}`;
@@ -1412,878 +1200,26 @@ export function setupDocumentSidebar({
     sidebarHost.appendChild(footerZone);
   }
 
-  // ---------------------------------------------------------------------------
-  // The local tab: folders and documents that live on this computer. Everything here works
-  // with no network. A save that cannot be verified is reported as a failure, never as a
-  // success, and no local action ever deletes or rewrites a cloud document.
-  // ---------------------------------------------------------------------------
-  async function openLocalDocument(documentId) {
-    const docs = getLocalDocs();
-    const lang = getLang();
-    const t = getTexts(lang);
-    if (!docs) { await smAlert({ title: t.errorTitle, message: t.signInHint }); return; }
-    const doc = docs.documents().find(item => item.id === documentId);
-    if (!doc) { await smAlert({ title: t.errorTitle, message: t.errorTitle }); return; }
-    openDocumentEditorModal({
-      title: doc.title,
-      orgId: resolveCloudOrgId(),
-      cabinetId,
-      initialHtml: doc.html,
-      pageOrientation: doc.pageOrientation || 'portrait',
-      pageMarginsMm: doc.pageMarginsMm || DEFAULT_PAGE_MARGINS_MM,
-      editMode: 'full',
-      localOnly: true,
-      // The local save path: written to this computer, verified by reading back, and only
-      // then reported. The cloud is not involved, so it works with no internet at all.
-      onSave: async ({ html, title }) => {
-        const result = docs.saveDocument({ documentId: doc.id, html, title: title || doc.title });
-        if (!result.ok) throw new Error(localSaveError(lang, result.reason));
-        // A save can happen with the sidebar hidden behind the editor, so redrawing the pane is
-        // not enough: the tab has to be told that what is waiting to be sent has changed.
-        afterLocalChange();
-        return { local: true, revision: result.document?.revision ?? doc.revision, quota: null };
-      },
-      onReset: () => {
-        const current = docs.documents().find(item => item.id === doc.id);
-        return current ? current.html : doc.html;
-      },
-    });
-  }
-
-  function localSaveError(lang, reason) {
-    const map = lang === 'ru'
-      ? { write_diverged: 'Не удалось проверить запись: документ не сохранён. Освободите место и повторите.', unreadable: 'Хранилище этого компьютера недоступно или повреждено. Документ не сохранён.', too_large: 'Документ слишком большой для этого компьютера.' }
-      : { write_diverged: 'Сабт тасдиқ нашуд: ҳуҷҷат захира нашудааст. Ҷой озод кунед ва такрор кунед.', unreadable: 'Анбори ин компютер дастрас нест ё вайрон шудааст. Ҳуҷҷат захира нашудааст.', too_large: 'Ҳуҷҷат барои ин компютер хеле калон аст.' };
-    return map[reason] || (lang === 'ru' ? 'Документ не сохранён.' : 'Ҳуҷҷат захира нашудааст.');
-  }
-
-  async function createLocalDocument() {
-    const lang = getLang();
-    const t = getTexts(lang);
-    const docs = getLocalDocs();
-    if (!docs) { await smAlert({ title: t.signInTitle, message: t.signInHint }); return; }
-    const name = await smPrompt({
-      title: t.localNewDocTitle,
-      label: t.localNewDocPrompt,
-      placeholder: lang === 'ru' ? 'Например: План урока' : 'Масалан: Нақшаи дарс',
-      confirmLabel: t.save,
-      cancelLabel: t.cancel,
-      maxLength: 180,
-    });
-    if (!name || !name.trim()) return;
-    const created = docs.createDocument({ title: name.trim(), folderId: activeLocalFolder, html: '<p><br></p>' });
-    if (created.ok) afterLocalChange();
-    if (!created.ok) {
-      await smAlert({ title: t.errorTitle, message: localSaveError(lang, created.reason) });
-      return;
-    }
-    render();
-    await openLocalDocument(created.document.id);
-  }
-
-  async function createLocalFolder() {
-    const lang = getLang();
-    const t = getTexts(lang);
-    const docs = getLocalDocs();
-    if (!docs) { await smAlert({ title: t.signInTitle, message: t.signInHint }); return; }
-    const name = await smPrompt({
-      title: t.folderTitle, label: t.folderPrompt, placeholder: t.folderPlaceholder,
-      confirmLabel: t.save, cancelLabel: t.cancel, maxLength: 80,
-    });
-    if (!name || !name.trim()) return;
-    const created = docs.createFolder(name.trim());
-    if (!created.ok) { await smAlert({ title: t.errorTitle, message: localSaveError(lang, created.reason) }); return; }
-    activeLocalFolder = created.folder?.id || '';
-    render();
-  }
-
-  async function deleteLocalDocument(documentId) {
-    const lang = getLang();
-    const t = getTexts(lang);
-    const docs = getLocalDocs();
-    if (!docs) return;
-    const doc = docs.documents().find(item => item.id === documentId);
-    if (doc?.serverDeleted && !doc.serverDeleted.resolvedAt) {
-      await discardLocalDeletedDocument(documentId);
-      return;
-    }
-    const ok = await smConfirm({ title: t.localDelete, message: t.localDeleteConfirm, confirmLabel: t.localDelete, cancelLabel: t.cancel, danger: true });
-    if (!ok) return;
+  // Send pre-existing local drafts through the cloud sync pipeline only. The retired
+  // local-documents pane is no longer rendered; its persisted records are left untouched.
+  async function syncPendingWhenOnline() {
+    if (automaticSyncInFlight || globalThis.navigator?.onLine === false) return;
     const sync = getLocalSync();
-    // A document that already exists in the account is deleted there too, and only then here:
-    // if the server holds a newer version the deletion is refused instead of destroying it.
-    if (sync && doc?.remoteId) {
-      const remote = await sync.deleteEverywhere(documentId);
-      if (!remote.ok) {
-        render();
-        await smAlert({ title: t.errorTitle, message: remote.reason === 'server_deleted_local_changed' ? t.localDeletedEdited : remote.status === 'conflict' ? t.localDeleteConflict : localSaveError(lang, remote.reason || remote.status) });
-        return;
-      }
-      refreshLocalQueue();
-      render();
-      return;
-    }
-    const result = docs.deleteDocument(documentId);
-    if (!result.ok) { await smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason) }); return; }
-    refreshLocalQueue();
-    render();
+    if (!sync || sync.status().pending < 1) return;
+    automaticSyncInFlight = true;
+    try { await sync.sendPending(); } catch {}
+    finally { automaticSyncInFlight = false; }
   }
 
-  // The queue is derived from the documents themselves, so it is rebuilt on every change and
-  // cannot drift from them. Writing it down keeps "not sent" visible after a restart; a queue
-  // that cannot be written does not make a save fail, because the documents are already on the
-  // computer and the plan can be rebuilt at any time.
-  // Every local change rebuilds the pending queue and refreshes the shared sync status. The
-  // sidebar may be closed at that moment, so it is re-rendered for when it is opened again.
-  function afterLocalChange() {
-    refreshLocalQueue();
-    const docs = getLocalDocs();
-    const lang = getLang();
-    if (!docs) return;
-    try {
-      const pending = localSyncState().pending;
-      const note = document.getElementById('smLocalSyncNote');
-      if (note && !localSyncNote) {
-        note.textContent = sync ? `${getTexts(lang).localPending}${pending}` : getTexts(lang).localSyncSignIn;
-        note.dataset.state = sync ? 'pending' : 'no-session';
-      }
-    } catch {}
-    render();
-  }
-
-  function refreshLocalQueue() {
-    const docs = getLocalDocs();
-    if (!docs) return;
-    try {
-      const plan = docs.planSync();
-      docs.setQueue(plan.upload.map(item => ({ documentId: item.documentId, title: item.title, reason: item.reason, addedAt: new Date().toISOString() })));
-    } catch {}
-  }
-
-  function privateEndpoint(value) {
-    const match = /^(10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}):(\d{4,5})$/.exec(String(value || '').trim());
-    if (!match) return null;
-    const octets = match[1].split('.');
-    if (octets.some(part => !/^(?:0|[1-9]\d{0,2})$/.test(part))) return null;
-    const ip = octets.map(Number);
-    if (ip.some(part => part > 255)) return null;
-    const port = Number(match[2]);
-    if (port < 1024 || port > 65535) return null;
-    return { host: match[1], port };
-  }
-
-  async function handleDirectSyncRequest(payload) {
-    const session = directSyncSession;
-    const desktop = directSyncDesktopBridge();
-    const docs = getLocalDocs();
-    const t = getTexts(getLang());
-    if (!session || !desktop || !docs || !payload?.requestId || !payload?.envelope) return;
-    const accepted = await smConfirm({ title: t.directSyncButton, message: t.directSyncIncoming, confirmLabel: t.directSyncStart, cancelLabel: t.cancel });
-    if (!accepted) {
-      await desktop.replyDirectDocSync(payload.requestId, { ok: false, reason: 'refused' });
-      directSyncSession = null;
-      closeDirectSyncDialog(false);
-      localSyncNote = t.directSyncStopped;
-      render();
-      return;
-    }
-    try {
-      localSyncNote = t.directSyncTransferring; render();
-      const opened = await decryptDirectDocSnapshot(payload.envelope, docs.scope, session.code);
-      if (!opened.ok) throw new Error(opened.reason);
-      const phoneDirection = session.direction === 'send' ? 'receive' : 'send';
-      if (opened.direction !== phoneDirection) throw new Error('direction_mismatch');
-      const current = docs.read();
-      if (!current.ok) throw new Error(current.reason || 'local_store_unreadable');
-      if (session.direction === 'send') {
-        const outgoing = await encryptDirectDocSnapshot(current.store, docs.scope, 'windows-device', { code: session.code, direction: 'send' });
-        if (!outgoing.ok) throw new Error(outgoing.reason);
-        const replied = await desktop.replyDirectDocSync(payload.requestId, outgoing.envelope);
-        if (!replied?.ok) throw new Error(replied?.reason || 'reply_failed');
-        localSyncNote = `${t.directSyncDone}${current.store.documents.length}`;
-        render();
-        return;
-      }
-      const before = JSON.stringify(current.store);
-      const merged = mergeDirectDocSnapshot(current.store, opened.envelope.snapshot, { scope: docs.scope, peerLabel: 'телефон' });
-      if (!merged.ok) throw new Error(merged.reason);
-      const sealed = await encryptDirectDocSnapshot(merged.store, docs.scope, 'windows-device', { code: session.code });
-      if (!sealed.ok) throw new Error(sealed.reason);
-      const latest = docs.read();
-      if (!latest.ok || JSON.stringify(latest.store) !== before) throw new Error('local_changed_during_sync_retry');
-      const saved = docs.replaceStore(merged.store);
-      if (!saved.ok) throw new Error(saved.reason);
-      const replied = await desktop.replyDirectDocSync(payload.requestId, sealed.envelope);
-      if (!replied?.ok) throw new Error(replied?.reason || 'reply_failed');
-      localSyncNote = `${t.directSyncDone}${merged.summary.imported}${merged.summary.conflicts ? `${t.directSyncConflicts}${merged.summary.conflicts}` : ''}`;
-      refreshLocalQueue();
-      render();
-    } catch (error) {
-      await desktop.replyDirectDocSync(payload.requestId, { ok: false, reason: 'sync_refused' }).catch?.(() => {});
-      localSyncNote = `${t.directSyncFailed}${error?.message || 'error'}`;
-      render();
-    } finally {
-      directSyncSession = null;
-      closeDirectSyncDialog(false);
-    }
-  }
-
-  function chooseSyncInterface(interfaces, t) {
-    if (interfaces.length === 1) return Promise.resolve(interfaces[0]);
-    return new Promise(resolve => {
-      const overlay = document.createElement('div'); overlay.className = 'sm-phone-code-overlay';
-      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
-      const title = document.createElement('h4'); title.textContent = t.directSyncButton;
-      const hint = document.createElement('p'); hint.textContent = t.syncInterfacePrompt;
-      const controls = document.createElement('div'); controls.style.cssText = 'display:flex;flex-direction:column;gap:8px';
-      const finish = value => { overlay.remove(); resolve(value); };
-      for (const item of interfaces) {
-        const button = document.createElement('button'); button.type = 'button'; button.className = 'sm-doc-local-new';
-        button.textContent = `${item.name} · ${item.address}`; button.addEventListener('click', () => finish(item)); controls.append(button);
-      }
-      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'sm-doc-local-new ghost'; cancel.textContent = t.cancel;
-      cancel.addEventListener('click', () => finish(null)); card.append(title, hint, controls, cancel); overlay.append(card); document.body.append(overlay);
-    });
-  }
-
-  async function startDesktopDirectSync(direction = 'send') {
-    const bridge = directSyncDesktopBridge();
-    const docs = getLocalDocs();
-    const t = getTexts(getLang());
-    if (!bridge || !docs) return { ok: false, reason: 'unavailable' };
-    const interfaces = await bridge.directDocSyncInterfaces().catch(() => []);
-    if (!interfaces.length) {
-      localSyncNote = t.directSyncNoInterface;
-      render();
-      return { ok: false, reason: 'no_interface' };
-    }
-    const selectedInterface = await chooseSyncInterface(interfaces, t);
-    if (!selectedInterface) return { ok: false, reason: 'cancelled' };
-    const host = selectedInterface.address;
-    const code = makeAccessCode();
-    const started = await bridge.startDirectDocSync(host, code);
-    if (started?.status !== 'listening') {
-      localSyncNote = `${t.directSyncFailed}${started?.reason || started?.status || 'listen_failed'}`;
-      render();
-      return { ok: false, reason: started?.reason || started?.status };
-    }
-    directSyncSession = { code, host: started.host, port: started.port, direction };
-    if (!directSyncUnsubscribe && typeof bridge.onDirectDocSyncRequest === 'function') {
-      directSyncUnsubscribe = bridge.onDirectDocSyncRequest(payload => { void handleDirectSyncRequest(payload); });
-    }
-    localSyncNote = `${t.directSyncPreparing} ${started.host}:${started.port}`;
-    render();
-    const pairing = { format: 'smartmaktab.direct-sync-pair.v1', host: started.host, port: started.port, code, direction };
-    await showDirectSyncCode(pairing, `${started.host}:${started.port}`, code, t);
-    return { ok: true, status: 'listening', host: started.host, port: started.port };
-  }
-
-  function promptDirectSyncCode(t, initial = '', endpoint = '') {
-    return new Promise(resolve => {
-      const overlay = document.createElement('div'); overlay.className = 'sm-phone-code-overlay'; overlay.id = 'smDirectSyncCodePrompt';
-      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
-      const title = document.createElement('h4'); title.textContent = t.directSyncCodePrompt;
-      const hint = document.createElement('p'); hint.textContent = t.directSyncCodeFormatHint;
-      const endpointHint = document.createElement('p'); endpointHint.textContent = endpoint ? `${t.directSyncJoin}: ${endpoint}` : '';
-      const input = document.createElement('input'); input.type = 'text'; input.inputMode = 'text'; input.autocomplete = 'off';
-      input.autocapitalize = 'characters'; input.spellcheck = false; input.maxLength = 11;
-      input.placeholder = 'ABC-234-DEF'; input.setAttribute('aria-label', t.directSyncCodePrompt);
-      input.style.cssText = 'width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid #9bb9a8;border-radius:10px;font:700 22px/1.2 ui-monospace,monospace;letter-spacing:.08em;text-align:center;text-transform:uppercase';
-      const error = document.createElement('p'); error.setAttribute('role', 'alert'); error.style.color = '#b42318';
-      const buttons = document.createElement('div'); buttons.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
-      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'sm-doc-local-new ghost'; cancel.textContent = t.cancel;
-      const submit = document.createElement('button'); submit.type = 'button'; submit.className = 'sm-doc-local-new'; submit.textContent = t.directSyncJoin;
-      let done = false;
-      const finish = value => { if (done) return; done = true; overlay.remove(); resolve(value); };
-      const format = value => {
-        const raw = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 9);
-        return raw.match(/.{1,3}/g)?.join('-') || '';
-      };
-      input.value = format(initial);
-      input.addEventListener('input', () => { const formatted = format(input.value); if (input.value !== formatted) input.value = formatted; error.textContent = ''; });
-      submit.addEventListener('click', () => {
-        const code = normalizeAccessCode(input.value);
-        if (!code) { error.textContent = t.directSyncCodeInvalid; input.focus(); return; }
-        finish(code);
-      });
-      cancel.addEventListener('click', () => finish(null));
-      input.addEventListener('keydown', event => { if (event.key === 'Enter') submit.click(); if (event.key === 'Escape') finish(null); });
-      buttons.append(cancel, submit); card.append(title, endpointHint, hint, input, error, buttons); overlay.append(card); document.body.append(overlay);
-      requestAnimationFrame(() => { input.focus(); input.select(); });
-    });
-  }
-
-  async function scanDirectSyncQr(t, phoneDirection) {
-    if (typeof globalThis.BarcodeDetector === 'function' && globalThis.navigator?.mediaDevices?.getUserMedia) {
-      const overlay = document.createElement('div');
-      overlay.className = 'sm-phone-code-overlay';
-      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
-      const title = document.createElement('h4'); title.textContent = t.syncScan;
-      const video = document.createElement('video'); video.autoplay = true; video.playsInline = true;
-      video.style.cssText = 'width:100%;max-height:55vh;object-fit:cover;border-radius:10px;background:#10231c';
-      const status = document.createElement('p'); status.textContent = t.syncDirectionHint;
-      const close = document.createElement('button'); close.type = 'button'; close.className = 'sm-doc-local-new'; close.textContent = t.syncCameraClose;
-      card.append(title, video, status, close); overlay.append(card); document.body.append(overlay);
-      let stream = null, stopped = false;
-      const finish = value => { stopped = true; stream?.getTracks().forEach(track => track.stop()); overlay.remove(); resolve(value); };
-      let resolve;
-      const result = new Promise(done => { resolve = done; });
-      close.addEventListener('click', () => finish(null));
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-        video.srcObject = stream;
-        await video.play().catch(() => {});
-        const detector = new BarcodeDetector({ formats: ['qr_code'] });
-        const scan = async () => {
-          if (stopped) return;
-          try {
-            const codes = await detector.detect(video);
-            if (codes.length) {
-              const parsed = JSON.parse(codes[0].rawValue);
-              if (parsed?.format === 'smartmaktab.direct-sync-pair.v1' && privateEndpoint(`${parsed.host}:${parsed.port}`)) {
-                const scannedCode = typeof parsed.code === 'string' ? normalizeAccessCode(parsed.code) : null;
-                return finish({ ...parsed, code: scannedCode || '' });
-              }
-            }
-          } catch {}
-          if (!stopped) requestAnimationFrame(scan);
-        };
-        requestAnimationFrame(scan);
-      } catch {
-        status.textContent = t.syncCameraDenied;
-        setTimeout(() => finish(null), 1600);
-      }
-      return result;
-    }
-    const endpointText = await smPrompt({ title: t.directSyncButton, message: t.syncCameraUnavailable, label: 'IPv4:порт', placeholder: '192.168.42.10:53124', maxLength: 32, required: true, requiredError: t.directSyncFailed, confirmLabel: t.directSyncJoin, cancelLabel: t.cancel });
-    const endpoint = privateEndpoint(endpointText);
-    if (!endpoint) return null;
-    const code = await promptDirectSyncCode(t);
-    return code ? { ...endpoint, code, direction: phoneDirection === 'receive' ? 'send' : 'receive' } : null;
-  }
-
-  async function joinDesktopDirectSync(phoneDirection = 'receive') {
-    const bridge = directSyncPhoneBridge();
-    const docs = getLocalDocs();
-    const t = getTexts(getLang());
-    if (!bridge || !docs) return { ok: false, reason: 'unavailable' };
-    const pairing = await scanDirectSyncQr(t, phoneDirection);
-    if (!pairing) return { ok: false, reason: 'cancelled' };
-    const expectedPhoneDirection = pairing.direction === 'send' ? 'receive' : pairing.direction === 'receive' ? 'send' : '';
-    if (phoneDirection !== expectedPhoneDirection) {
-      localSyncNote = `${t.directSyncFailed}direction_mismatch`;
-      render();
-      return { ok: false, reason: 'direction_mismatch' };
-    }
-    const endpoint = privateEndpoint(`${pairing.host}:${pairing.port}`);
-    if (!endpoint) return { ok: false, reason: 'invalid_pairing' };
-    const codeInput = await promptDirectSyncCode(t, pairing.code || '', `${endpoint.host}:${endpoint.port}`);
-    if (!codeInput) return { ok: false, reason: 'refused' };
-    const current = docs.read();
-    if (!current.ok) {
-      localSyncNote = `${t.directSyncFailed}${current.reason}`;
-      render();
-      return { ok: false, reason: current.reason };
-    }
-    const before = JSON.stringify(current.store);
-    try {
-      localSyncNote = t.directSyncPreparing; render();
-      const outgoing = await encryptDirectDocSnapshot(current.store, docs.scope, globalThis.crypto?.randomUUID?.() || `android-${Date.now()}`, { code: codeInput, direction: phoneDirection });
-      if (!outgoing.ok) throw new Error(outgoing.reason);
-      localSyncNote = t.directSyncTransferring; render();
-      let raw;
-      let packageSent = false;
-      if (phoneDirection === 'send' && typeof bridge.hasOfflinePackageForSync === 'function' &&
-          bridge.hasOfflinePackageForSync() && typeof bridge.exchangeDirectSyncBundle === 'function') {
-        const includePackage = await smConfirm({ title: t.directSyncButton,
-          message: 'Дар хотираи хусусии телефон бастаи ZIP/SIG-и имзошуда ҳаст. Онро дар ҳамин QR-сеанс ба компютер фиристода, дар Windows санҷидан ва марҳилабандӣ кунед?',
-          confirmLabel: 'ZIP/SIG-ро ҳам фиристодан', cancelLabel: 'Танҳо ҳуҷҷатҳо' });
-        if (includePackage) {
-          raw = await bridge.exchangeDirectSyncBundle(endpoint.host, endpoint.port, JSON.stringify(outgoing.envelope), codeInput);
-          packageSent = true;
-        }
-      }
-      if (!raw) raw = await bridge.exchangeDirectDocSync(endpoint.host, endpoint.port, JSON.stringify(outgoing.envelope));
-      const answer = JSON.parse(raw || '{}');
-      if (!answer || answer.ok === false) throw new Error(answer?.reason || 'connection_failed');
-      const documentResponse = packageSent ? answer.documents : answer;
-      if (!documentResponse || documentResponse.ok === false) throw new Error(documentResponse?.reason || 'connection_failed');
-      const opened = await decryptDirectDocSnapshot(documentResponse, docs.scope, codeInput);
-      if (!opened.ok) throw new Error(opened.reason);
-      const latest = docs.read();
-      if (!latest.ok || JSON.stringify(latest.store) !== before) throw new Error('local_changed_during_sync_retry');
-      const saved = docs.replaceStore(opened.envelope.snapshot);
-      if (!saved.ok) throw new Error(saved.reason);
-      const imported = Math.max(0, opened.envelope.snapshot.documents.length - current.store.documents.length);
-      const priorConflictIds = new Set(current.store.documents.filter(doc => doc.directSyncConflict).map(doc => doc.id));
-      const conflicts = opened.envelope.snapshot.documents.filter(doc => doc.directSyncConflict && !priorConflictIds.has(doc.id)).length;
-      const packageStatus = packageSent ? answer.offlinePackage?.status : '';
-      const packageNote = packageStatus === 'staged'
-        ? (getLang() === 'ru' ? ' ZIP/SIG проверены и подготовлены, но не активированы.' : ' ZIP/SIG санҷида ва омода шуд, вале фаъол нашуд.')
-        : packageStatus === 'declined'
-          ? (getLang() === 'ru' ? ' ZIP/SIG отклонены на ПК.' : ' ZIP/SIG дар компютер рад шуд.')
-          : packageSent ? (getLang() === 'ru' ? ' ZIP/SIG не прошли проверку импорта.' : ' ZIP/SIG аз санҷиши воридот нагузашт.') : '';
-      localSyncNote = `${t.directSyncDone}${imported}${conflicts ? `${t.directSyncConflicts}${conflicts}` : ''}${packageNote}`;
-      refreshLocalQueue();
-      render();
-      return { ok: true, status: 'synced', imported, conflicts };
-    } catch (error) {
-      localSyncNote = `${t.directSyncFailed}${error?.message || 'error'}`;
-      render();
-      return { ok: false, reason: error?.message || 'error' };
-    }
-  }
-
-  function closeDirectSyncDialog(stop = false) {
-    const overlay = document.getElementById('smDirectSyncDialog');
-    if (overlay) {
-      overlay.querySelectorAll('.sm-phone-code-value').forEach(node => { node.textContent = ''; });
-      overlay.remove();
-    }
-    if (stop) void directSyncDesktopBridge()?.stopDirectDocSync?.();
-    if (directSyncDialogResolve) {
-      const resolve = directSyncDialogResolve;
-      directSyncDialogResolve = null;
-      resolve(false);
-    }
-  }
-
-  function showDirectSyncCode(pairing, endpoint, code, t) {
-    return new Promise(resolve => {
-      directSyncDialogResolve = resolve;
-      const overlay = document.createElement('div');
-      overlay.className = 'sm-phone-code-overlay';
-      overlay.id = 'smDirectSyncDialog';
-      const card = document.createElement('div');
-      card.className = 'sm-phone-code-card';
-      const title = document.createElement('h4');
-      title.textContent = t.directSyncButton;
-      const instructions = document.createElement('p');
-      instructions.textContent = t.directSyncCodeHint;
-      const qr = document.createElement('canvas');
-      qr.id = 'smDirectSyncQr';
-      qr.width = 240; qr.height = 240;
-      qr.style.cssText = 'display:block;width:min(240px,70vw);height:auto;margin:8px auto;background:white;padding:8px;border-radius:10px';
-      const endpointValue = document.createElement('div');
-      endpointValue.className = 'sm-phone-code-value'; endpointValue.textContent = endpoint;
-      const codeValue = document.createElement('div');
-      codeValue.className = 'sm-phone-code-value'; codeValue.textContent = code;
-      const close = document.createElement('button');
-      close.type = 'button'; close.className = 'sm-doc-local-new'; close.textContent = t.directSyncClose;
-      close.addEventListener('click', () => {
-        directSyncSession = null; closeDirectSyncDialog(true); localSyncNote = t.directSyncStopped; render();
-      });
-      card.append(title, instructions, qr, endpointValue, codeValue, close);
-      overlay.appendChild(card); document.body.appendChild(overlay);
-      try {
-        const matrix = qrcode(0, 'M'); matrix.addData(JSON.stringify(pairing)); matrix.make();
-        const ctx = qr.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, qr.width, qr.height);
-        const count = matrix.getModuleCount(), cell = Math.floor(qr.width / (count + 8)), offset = Math.floor((qr.width - count * cell) / 2);
-        ctx.fillStyle = '#10231c';
-        for (let row = 0; row < count; row += 1) for (let col = 0; col < count; col += 1) {
-          if (matrix.isDark(row, col)) ctx.fillRect(offset + col * cell, offset + row * cell, cell, cell);
-        }
-      } catch { instructions.textContent = t.directSyncFailed + 'qr_generation_failed'; }
-    });
-  }
-
-  function chooseSyncDirection(t) {
-    return new Promise(resolve => {
-      const overlay = document.createElement('div'); overlay.className = 'sm-phone-code-overlay'; overlay.id = 'smSyncDirectionDialog';
-      const card = document.createElement('div'); card.className = 'sm-phone-code-card';
-      const title = document.createElement('h4'); title.textContent = t.directSyncButton;
-      const hint = document.createElement('p'); hint.textContent = t.syncDirectionHint;
-      const choices = document.createElement('div'); choices.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap';
-      const send = document.createElement('button'); send.type = 'button'; send.className = 'sm-doc-local-new'; send.textContent = t.syncSendChoice;
-      const receive = document.createElement('button'); receive.type = 'button'; receive.className = 'sm-doc-local-new'; receive.textContent = t.syncReceiveChoice;
-      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'sm-doc-local-new ghost'; cancel.textContent = t.cancel;
-      const finish = value => { overlay.remove(); resolve(value); };
-      send.addEventListener('click', () => finish('send')); receive.addEventListener('click', () => finish('receive'));
-      cancel.addEventListener('click', () => finish(null));
-      choices.append(send, receive); card.append(title, hint, choices, cancel); overlay.append(card); document.body.append(overlay);
-    });
-  }
-
-  async function runSimpleSyncWorkflow() {
-    const desktopBridge = directSyncDesktopBridge();
-    const phoneBridge = directSyncPhoneBridge();
-    const docs = getLocalDocs();
-    const t = getTexts(getLang());
-    const hasDirect = Boolean(desktopBridge || phoneBridge);
-    const hasCloud = Boolean(getLocalSync());
-    if (!docs) { localSyncNote = t.localSyncSignIn; render(); return { ok: false, reason: 'no_scope' }; }
-    if (!hasDirect && !hasCloud) { localSyncNote = t.directSyncNotSupported; render(); return { ok: false, reason: 'unavailable' }; }
-    const direction = await chooseSyncDirection(t);
-    if (!direction) return { ok: false, reason: 'cancelled' };
-    if (direction === 'send' && !hasDirect && hasCloud) return sendLocalDocuments();
-    if (!hasDirect) { localSyncNote = t.directSyncNotSupported; render(); return { ok: false, reason: 'unavailable' }; }
-    if (desktopBridge) return startDesktopDirectSync(direction);
-    return joinDesktopDirectSync(direction);
-  }
-
-  async function sendLocalDocuments() {
-    const docs = getLocalDocs();
-    const lang = getLang();
-    const t = getTexts(lang);
-    if (!docs) return { ok: false, status: 'no_scope' };
-    const sync = getLocalSync();
-    if (!sync) {
-      localSyncNote = t.localSyncSignIn;
-      render();
-      return { ok: false, status: 'no_session' };
-    }
-    localSyncNote = t.localSyncSending;
-    render();
-    let result;
-    try {
-      result = await sync.sendPending();
-    } catch (error) {
-      localSyncNote = `${t.localSyncFailed}${error?.message || ''}`;
-      render();
-      return { ok: false, status: 'error', reason: error?.message || 'error' };
-    }
-    const state = sync.status();
-    localSyncNote = state.pending === 0 && state.conflicts === 0
-      ? t.localSyncDone
-      : `${t.localSyncPending}${state.pending}${state.conflicts ? ` · ${t.localSyncConflictCount}${state.conflicts}` : ''}${state.lastError ? ` · ${t.localSyncFailed}${state.lastError}` : ''}`;
-    refreshLocalQueue();
-    render();
-    return result;
-  }
-
-  async function resolveLocalConflict(documentId, choice) {
-    const docs = getLocalDocs();
-    const lang = getLang();
-    const t = getTexts(lang);
-    if (!docs) return;
-    const sync = getLocalSync();
-    // With an account, the choice is recorded on the server as well, and the version the person
-    // kept still has to be sent. Offline, the choice is kept here and the text stays queued.
-    if (sync) {
-      const result = await sync.resolveConflict({ documentId, choice });
-      if (!result.ok && result.status === 'network_error') {
-        localSyncNote = `${t.localSyncFailed}${result.reason || ''}`;
-        render();
-        return;
-      }
-      if (!result.ok) { void smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason || result.status) }); return; }
-      localSyncNote = result.status === 'kept_server' ? t.localSyncDone : t.localSyncPending + (sync.status().pending || 0);
-      refreshLocalQueue();
-      render();
-      return;
-    }
-    const result = docs.resolveConflict({ documentId, choice });
-    if (!result.ok) { void smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason) }); return; }
-    render();
-  }
-
-  async function recoverLocalDeletedDocument(documentId) {
-    const docs = getLocalDocs();
-    const lang = getLang();
-    const t = getTexts(lang);
-    if (!docs) return;
-    const sync = getLocalSync();
-    if (sync) {
-      const result = await sync.recoverDeletedDocument(documentId);
-      if (!result.ok && result.localRecovered) {
-        localSyncNote = `${t.localRecoverSavedOffline} (${result.reason || ''})`;
-        refreshLocalQueue();
-        render();
-        return;
-      }
-      if (!result.ok) {
-        await smAlert({ title: t.errorTitle, message: localSaveError(lang, result.reason || result.status) });
-        return;
-      }
-      localSyncNote = t.localRecoverDone;
-      refreshLocalQueue();
-      render();
-      return;
-    }
-    const localResult = docs.reidentifyDeletedDocument({ documentId });
-    if (!localResult.ok) {
-      await smAlert({ title: t.errorTitle, message: localSaveError(lang, localResult.reason) });
-      return;
-    }
-    localSyncNote = t.localRecoverSavedOffline;
-    refreshLocalQueue();
-    render();
-  }
-
-  async function discardLocalDeletedDocument(documentId) {
-    const docs = getLocalDocs();
-    const lang = getLang();
-    const t = getTexts(lang);
-    if (!docs) return;
-    const doc = docs.documents().find(item => item.id === documentId);
-    if (!doc) return;
-    const ok = await smConfirm({
-      title: t.localDiscardDeleted,
-      message: t.localDiscardDeletedConfirm,
-      confirmLabel: t.localDiscardDeleted,
-      cancelLabel: t.cancel,
-      danger: true,
-    });
-    if (!ok) return;
-    const sync = getLocalSync();
-    const result = sync
-      ? sync.discardDeletedDocument(documentId, { expectedRevision: doc.revision })
-      : docs.deleteDocument(documentId);
-    if (!result.ok) {
-      await smAlert({
-        title: t.errorTitle,
-        message: result.reason === 'local_version_changed' ? t.localDeletedEdited : localSaveError(lang, result.reason || result.status),
-      });
-      render();
-      return;
-    }
-    refreshLocalQueue();
-    render();
-  }
-
-  // What still has to go to the cloud, counted from the local store only. Nothing is sent
-  // here: the plan is a statement, not an action.
-  // What the pane counts as waiting. It is the same list the sender uses, so the counter and
-  // the button can never disagree: a document the account never had, or one whose text changed
-  // since the account last acknowledged it. A document with an unresolved conflict is counted
-  // separately — it is not sent until a person chooses, so it must not inflate the queue.
-  function localSyncState() {
-    const docs = getLocalDocs();
-    if (!docs) return { pending: 0, conflicts: 0, deletedOnServer: 0 };
-    try {
-      const sync = getLocalSync();
-      if (sync) return sync.status();
-      const state = docs.read();
-      if (!state.ok) return { pending: 0, conflicts: 0, deletedOnServer: 0 };
-      const documents = state.store.documents;
-      const conflicts = documents.filter(doc => doc.conflict && !doc.conflict.resolvedAt).length;
-      const deletedOnServer = documents.filter(doc => doc.serverDeleted && !doc.serverDeleted.resolvedAt).length;
-      const pending = documents
-        .filter(doc => !(doc.conflict && !doc.conflict.resolvedAt))
-        .filter(doc => !(doc.serverDeleted && !doc.serverDeleted.resolvedAt))
-        .filter(doc => !doc.remoteId || doc.contentHash !== doc.remoteHash || typeof doc.remoteTitle !== 'string' || doc.title !== doc.remoteTitle).length;
-      return { pending, conflicts, deletedOnServer };
-    } catch {
-      return { pending: 0, conflicts: 0, deletedOnServer: 0 };
-    }
-  }
-
-  function localPendingCount() {
-    return localSyncState().pending;
-  }
-
-  function renderLocalPane(host, t, lang) {
-    if (localError || !getLocalDocs()) {
-      const p = document.createElement('p');
-      p.className = 'sm-doc-empty';
-      p.id = 'smLocalDocsError';
-      p.textContent = localError || t.signInHint;
-      host.appendChild(p);
-      return;
-    }
-    const docs = getLocalDocs();
-    const state = docs.read();
-    if (!state.ok) {
-      // A store that cannot be read is never shown as an empty one: saying "no documents"
-      // here would invite a save that overwrites somebody's work.
-      const p = document.createElement('p');
-      p.className = 'sm-doc-empty';
-      p.id = 'smLocalDocsError';
-      p.textContent = localSaveError(lang, state.reason);
-      host.appendChild(p);
-      return;
-    }
-
-    const head = document.createElement('div');
-    head.className = 'sm-doc-local-head';
-    const newDoc = document.createElement('button');
-    newDoc.type = 'button';
-    newDoc.className = 'sm-doc-local-new';
-    newDoc.id = 'smLocalNewDoc';
-    newDoc.textContent = t.localNewDoc;
-    newDoc.addEventListener('click', () => { void createLocalDocument(); });
-    const newFolder = document.createElement('button');
-    newFolder.type = 'button';
-    newFolder.className = 'sm-doc-local-new ghost';
-    newFolder.id = 'smLocalNewFolder';
-    newFolder.textContent = t.createFolder;
-    newFolder.addEventListener('click', () => { void createLocalFolder(); });
-    head.append(newFolder, newDoc);
-    host.appendChild(head);
-
-    // Native users launch sync from the always-visible top-bar shortcut. The local-pane button
-    // remains only as a browser fallback for cloud sync.
-    const syncState = localSyncState();
-    const waiting = syncState.pending;
-    const syncBar = document.createElement('div');
-    syncBar.className = 'sm-doc-local-sync';
-    syncBar.id = 'smLocalSyncBar';
-    const desktopBridge = directSyncDesktopBridge();
-    const phoneBridge = directSyncPhoneBridge();
-    const direct = document.createElement('button');
-    direct.type = 'button';
-    direct.className = 'sm-doc-local-new sync';
-    direct.id = 'smDirectDocSync';
-    direct.dataset.platform = desktopBridge ? 'desktop' : phoneBridge ? 'phone' : 'unsupported';
-    direct.textContent = desktopBridge ? t.directSyncPcButton : phoneBridge ? t.directSyncPhoneButton : t.directSyncButton;
-    direct.title = direct.textContent;
-    direct.addEventListener('click', () => { void runSimpleSyncWorkflow(); });
-    if (!desktopBridge && !phoneBridge) syncBar.appendChild(direct);
-
-    if (localSyncNote || waiting > 0) {
-      const note = document.createElement('p');
-      note.className = 'sm-doc-local-sync-note';
-      note.id = 'smLocalSyncNote';
-      // Without a session the reason is said plainly instead of leaving a dead button.
-      note.textContent = localSyncNote || (getLocalSync() ? `${t.localPending}${waiting}` : t.localSyncSignIn);
-      note.dataset.state = getLocalSync() ? (localSyncNote ? 'info' : 'pending') : 'no-session';
-      syncBar.appendChild(note);
-      if ([t.localSyncSending, t.directSyncPreparing, t.directSyncTransferring].includes(localSyncNote)) {
-        const progress = document.createElement('progress'); progress.className = 'sm-doc-sync-progress';
-        progress.id = 'smLocalSyncProgress'; progress.max = 100; progress.setAttribute('aria-label', localSyncNote);
-        syncBar.appendChild(progress);
-      }
-    }
-    if (syncBar.childNodes.length) host.appendChild(syncBar);
-
-    const folders = docs.folders();
-    if (folders.length) {
-      const box = document.createElement('div');
-      box.className = 'sm-doc-local-folders';
-      box.id = 'smLocalFolders';
-      for (const folder of folders) {
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = `sm-doc-local-folder${activeLocalFolder === folder.id ? ' active' : ''}`;
-        row.dataset.folderId = folder.id;
-        const count = docs.contents(folder.id).length;
-        row.innerHTML = `${smIcon('folder', 14)}<span>${escapeHtml(folder.name)}</span><b>${count}</b>`;
-        row.addEventListener('click', () => {
-          activeLocalFolder = activeLocalFolder === folder.id ? '' : folder.id;
-          render();
-        });
-        box.appendChild(row);
-      }
-      const root = document.createElement('button');
-      root.type = 'button';
-      root.className = `sm-doc-local-folder${activeLocalFolder === '' ? ' active' : ''}`;
-      root.dataset.localRoot = '1';
-      root.textContent = lang === 'ru' ? 'Все документы' : 'Ҳамаи ҳуҷҷатҳо';
-      root.addEventListener('click', () => { activeLocalFolder = ''; render(); });
-      box.appendChild(root);
-      host.appendChild(box);
-    }
-
-    const pending = localPendingCount();
-    if (pending > 0) {
-      const note = document.createElement('p');
-      note.className = 'sm-doc-local-pending';
-      note.id = 'smLocalPending';
-      note.textContent = `${t.localPending}${pending}`;
-      host.appendChild(note);
-    }
-
-    const items = docs.contents(activeLocalFolder);
-    if (!items.length) {
-      const p = document.createElement('p');
-      p.className = 'sm-doc-empty';
-      p.id = 'smLocalEmpty';
-      p.textContent = t.localEmpty;
-      host.appendChild(p);
-      return;
-    }
-    const list = document.createElement('div');
-    list.className = 'sm-doc-local-list';
-    list.id = 'smLocalList';
-    for (const item of items) {
-      const row = document.createElement('div');
-      row.className = 'sm-doc-local-row';
-      row.dataset.docId = item.id;
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.className = 'sm-doc-local-open';
-      open.dataset.openDoc = item.id;
-      open.innerHTML = `${smIcon('doc', 14)}<span>${escapeHtml(item.title)}</span>`;
-      open.addEventListener('click', () => { void openLocalDocument(item.id); });
-      const meta = document.createElement('span');
-      meta.className = 'sm-doc-local-meta';
-      // The truth about this document, in one word: only here, or already sent.
-      meta.textContent = item.hasConflict
-        ? t.localConflict
-        : item.hasServerDeleted
-          ? t.localServerDeletedBadge
-          : (item.localOnly ? t.localOnly : t.localSaved);
-      meta.dataset.state = item.hasConflict
-        ? 'conflict'
-        : item.hasServerDeleted
-          ? 'deleted'
-          : (item.localOnly ? 'local' : 'synced');
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'sm-doc-local-delete';
-      del.title = t.localDelete;
-      del.setAttribute('aria-label', t.localDelete);
-      del.innerHTML = smIcon('x', 13);
-      del.addEventListener('click', () => { void deleteLocalDocument(item.id); });
-      row.append(open, meta, del);
-      list.appendChild(row);
-      if (item.hasConflict) {
-        // Both texts are already kept as versions. This only records the person's choice,
-        // and the other text stays in the history either way.
-        const choiceBox = document.createElement('div');
-        choiceBox.className = 'sm-doc-local-choice';
-        choiceBox.dataset.conflictFor = item.id;
-        const note = document.createElement('p');
-        note.className = 'sm-doc-local-choice-note';
-        note.textContent = t.localConflictNote;
-        const keepLocal = document.createElement('button');
-        keepLocal.type = 'button';
-        keepLocal.className = 'sm-doc-local-new ghost';
-        keepLocal.dataset.resolve = 'local';
-        keepLocal.textContent = t.localKeepLocal;
-        keepLocal.addEventListener('click', () => resolveLocalConflict(item.id, 'local'));
-        const keepRemote = document.createElement('button');
-        keepRemote.type = 'button';
-        keepRemote.className = 'sm-doc-local-new';
-        keepRemote.dataset.resolve = 'remote';
-        keepRemote.textContent = t.localKeepRemote;
-        keepRemote.addEventListener('click', () => resolveLocalConflict(item.id, 'remote'));
-        choiceBox.append(note, keepLocal, keepRemote);
-        list.appendChild(choiceBox);
-      } else if (item.hasServerDeleted) {
-        const deletedBox = document.createElement('div');
-        deletedBox.className = 'sm-doc-local-choice';
-        deletedBox.dataset.serverDeletedFor = item.id;
-        const note = document.createElement('p');
-        note.className = 'sm-doc-local-choice-note';
-        note.textContent = t.localServerDeletedNote;
-        const recoverBtn = document.createElement('button');
-        recoverBtn.type = 'button';
-        recoverBtn.className = 'sm-doc-local-new';
-        recoverBtn.dataset.recoverDeleted = 'new';
-        recoverBtn.textContent = t.localRecoverAsNew;
-        recoverBtn.addEventListener('click', () => { void recoverLocalDeletedDocument(item.id); });
-        const discardBtn = document.createElement('button');
-        discardBtn.type = 'button';
-        discardBtn.className = 'sm-doc-local-new ghost';
-        discardBtn.dataset.recoverDeleted = 'discard';
-        discardBtn.textContent = t.localDiscardDeleted;
-        discardBtn.addEventListener('click', () => { void discardLocalDeletedDocument(item.id); });
-        deletedBox.append(note, recoverBtn, discardBtn);
-        list.appendChild(deletedBox);
-      }
-    }
-    host.appendChild(list);
-  }
+  globalThis.window?.addEventListener?.('online', () => { void syncPendingWhenOnline(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void syncPendingWhenOnline();
+  });
+  document.addEventListener('sm:cloud-context-changed', () => { void syncPendingWhenOnline(); });
+  void syncPendingWhenOnline();
 
   function renderContentPane(host, t, lang) {
     host.replaceChildren();
-    // The local tab never depends on the cloud request: a cloud failure is not shown there,
-    // and a person's own documents stay reachable with no internet.
-    if (activeTab === 'local') {
-      renderLocalPane(host, t, lang);
-      return;
-    }
     if (loadError) {
       const err = document.createElement('p');
       err.className = 'sm-doc-empty';
@@ -2439,8 +1375,7 @@ export function setupDocumentSidebar({
     createBtn.style.justifyContent = 'center';
     createBtn.style.marginBottom = '8px';
     createBtn.textContent = t.createFolder;
-    // Offline, a folder is created here; online, the cloud is asked as before.
-    createBtn.addEventListener('click', () => { void (hasSession ? handleCreateFolder() : createLocalFolder()); });
+    createBtn.addEventListener('click', () => { void handleCreateFolder(); });
     host.appendChild(createBtn);
 
     if (!folders.length) {
@@ -2558,9 +1493,6 @@ export function setupDocumentSidebar({
       }
     }).observe(articleEl, { attributes: true, attributeFilter: ['data-sm-screen'] });
   }
-
-  // The same two-choice flow is reachable from the permanent top-bar shortcut.
-  document.addEventListener('sm:launch-direct-sync', () => { void runSimpleSyncWorkflow(); });
 
   // Event listeners for Mobile Bottom Bar & Quick Search
   document.addEventListener('sm:toggle-doc-sidebar', (ev) => {

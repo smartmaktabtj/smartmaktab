@@ -288,41 +288,6 @@ if(updMenu){
   }
  });
 
- if(globalThis.SmartMaktabWindows?.downloadRelease){
-  const offlinePcBtn=$('updOfflinePcDownloadBtn');
-  if(offlinePcBtn){offlinePcBtn.hidden=false;offlinePcBtn.addEventListener('click',()=>{updMenu.open=false;void downloadWindowsRelease('offline');});}
- }
- if(globalThis.SmartMaktabWindows?.offlinePackageStatus){
-  const importBtn=$('updOfflineImportBtn');
-  void globalThis.SmartMaktabWindows.offlinePackageStatus().then(status=>{
-   if(importBtn&&status?.available)importBtn.hidden=false;
-  }).catch(()=>{});
-  importBtn?.addEventListener('click',async()=>{
-   importBtn.disabled=true;
-   try{
-    const result=await globalThis.SmartMaktabWindows.stageOfflinePackage();
-    if(result?.status==='cancelled')return;
-    updStatusLine.hidden=false;
-    updStatusLine.textContent=result?.status==='preview'
-     ?`Бастаи ${result.version} дар равзанаи озмоишии бе интернет кушода шуд. Воридшавӣ ҳоло омода нест.`
-     :result?.status==='preview_failed'
-     ?'Баста захира шуд, аммо равзанаи озмоишӣ кушода нашуд.'
-     :result?.status==='staged'&&result.selected
-     ?`Бастаи имзошудаи ${result.version} санҷида ва барои истифодаи ояндаи офлайн омода шуд. Он худкор оғоз карда намешавад.`
-     :result?.status==='staged'
-     ?`Бастаи ${result.version} санҷида ва захира шуд, вале интихоб нашудааст.`
-     :'Баста захира нашуд. Файл ва имзои онро санҷед.';
-   }catch{updStatusLine.hidden=false;updStatusLine.textContent='Қабули баста ноком шуд.';}
-   finally{importBtn.disabled=false;}
-  });
- }
- if(globalThis.SmartMaktabAndroid){
-  const offlineBtn=$('updOfflineDownloadBtn');
-  if(offlineBtn){offlineBtn.hidden=false;offlineBtn.addEventListener('click',()=>{
-   updMenu.open=false;
-   globalThis.SmartMaktabAndroid.postMessage(JSON.stringify({action:'downloadOfflineWindowsForSync',lang}));
-  });}
- }
 
  // Passive non-blocking update indicator check on Windows
  if(globalThis.SmartMaktabWindows?.checkAppRelease){
@@ -1511,27 +1476,6 @@ $('begin').addEventListener('click',async()=>{
  }
 });
 
-async function hasValidOfflineLicense(active,session){
- try{
-  // Use the very same account-scoped personal-license cache as the cabinet.
-  // An old organisation-only cache must never unlock a different account.
-  const [routePath,routeQuery='']=String(active.route||'').split('?');
-  if(roster.get(active.role)?.path!==routePath||new URLSearchParams(routeQuery).get('school')!==active.school)return false;
-  const {mayResumeOffline}=await import('./startup/offline-resume.mjs');
-  const storage={
-   getItem(key){
-    try{const value=localStorage.getItem(key);if(value!==null)return value;}catch{}
-    try{return globalThis.SmartMaktabSqlite?.getItem?.(key)??null;}catch{return null;}
-   },
-   setItem(key,value){
-    try{localStorage.setItem(key,value);}catch{}
-    try{globalThis.SmartMaktabSqlite?.setItem?.(key,value);}catch{}
-   },
-  };
-  return mayResumeOffline({orgId:active.school,userId:session?.user?.id,cabinetId:active.role,storage});
- }catch{return false;}
-}
-
 function clearResumeSession(){
  removeStoreItem(activeCabinetKey);
  removeStoreItem(cloudSessionKey);
@@ -1541,14 +1485,6 @@ async function validateResumeAndNavigate(candidate){
  try{
   const {active,session}=candidate;
   const orgId=active.school||'';
-  if(navigator.onLine===false){
-   if(await hasValidOfflineLicense(active,session)){
-    location.replace('./'+active.route);
-    return;
-   }
-   document.documentElement.style.visibility='';
-   return;
-  }
   const ctrl=typeof AbortController==='function'?new AbortController():null;
   const timer=ctrl?setTimeout(()=>ctrl.abort(),10000):0;
   try{
@@ -1563,11 +1499,7 @@ async function validateResumeAndNavigate(candidate){
     document.documentElement.style.visibility='';
     return;
    }
-   if(!ctxRes.ok){
-    if(await hasValidOfflineLicense(active,session)){location.replace('./'+active.route);return;}
-    document.documentElement.style.visibility='';
-    return;
-   }
+   if(!ctxRes.ok){document.documentElement.style.visibility='';return;}
    const ctx=await ctxRes.json().catch(()=>null);
    if(ctx?.profile?.is_blacklisted&&!ctx?.is_super_admin){
     clearResumeSession();
@@ -1616,11 +1548,6 @@ async function validateResumeAndNavigate(candidate){
    const resumeDest=wantsShareReceipt?`${active.route}&share_receipt=1`:active.route;
    location.replace('./'+resumeDest);
   }catch{
-   if(await hasValidOfflineLicense(active,session)){
-    const resumeDest=wantsShareReceipt?`${active.route}&share_receipt=1`:active.route;
-    location.replace('./'+resumeDest);
-    return;
-   }
    document.documentElement.style.visibility='';
   }finally{
    if(timer)clearTimeout(timer);

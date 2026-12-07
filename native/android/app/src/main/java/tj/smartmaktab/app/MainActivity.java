@@ -20,32 +20,21 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 import androidx.webkit.*;
-import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 public final class MainActivity extends Activity {
  private static final String LIVE_HOST="smartmaktabtj.github.io", LIVE_ORIGIN="https://"+LIVE_HOST, LIVE_HOME=LIVE_ORIGIN+"/smartmaktab/", LIVE_MANIFEST=LIVE_HOME+"manifest.webmanifest", SUPABASE_HOST="waorfkkavzzpbrsvjjln.supabase.co";
  private static final long LIMIT=150L*1024*1024;
- private static final int PHONE_TRANSFER_PICK=39, SAVE_OFFLINE_TREE=40;
- private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35, SAVE_OFFLINE_ZIP=36, SAVE_OFFLINE_SIG=37, SAVE_PHONE_ANSWER=38;
- private static final long MAX_TRANSFER_FILE=12L*1024L*1024L;
- private static final java.util.regex.Pattern TRANSFER_NAME=java.util.regex.Pattern.compile("smartmaktab-[a-z0-9-]{1,80}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9_-]{1,32}(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.smphone(?:[ _]?\\([0-9]{1,3}\\)|_[0-9]{1,3})?\\.json");
+ private static final int PICK=30, SAVE=31, OPEN=32, SHARE=33, MEDIA=34, SAVE_WINDOWS=35;
  private WebView view;private FrameLayout contentRoot;private ValueCallback<Uri[]> picker;private PermissionRequest media;private String[] mediaResources;
  private File draft;private OutputStream draftOut;private long written,expected;private String fileName,fileMime;private JavaScriptReplyProxy finalReply;
  private File windowsFile;private boolean windowsBusy;
- private OfflineWebRelease offlineRelease;private OfflineWebRelease.DownloadedFiles offlineFiles;private boolean offlineBusy,offlineRetainForSync;
  private TransferDialog activeDownloadBanner;
  private final ReleaseDownloadService.Listener downloadListener = this::onDownloadServiceSnapshot;
  private SmartMaktabDb smartDb;
- private interface UriReader{void result(Uri uri,Exception error);}
- private UriReader pendingTransferRead;
- private File pendingAnswerFile;private String pendingAnswerName;
  private volatile boolean trustedOrigin = true;
  private volatile WebAssetRouting webRouting;
  private ConnectivityManager.NetworkCallback networkCallback;
@@ -146,7 +135,7 @@ public final class MainActivity extends Activity {
     }
     view.evaluateJavascript(WebAssetRouting.SAFE_TO_RELOAD_JS,raw->{
      if(isDestroyed()||isFinishing()||view==null||webRouting==null)return;
-     boolean safeNow=!windowsBusy&&!offlineBusy&&picker==null&&WebAssetRouting.parseSafeToReloadJsResult(raw);
+     boolean safeNow=!windowsBusy&&picker==null&&WebAssetRouting.parseSafeToReloadJsResult(raw);
      WebAssetRouting.TransitionDecision decision=webRouting.onProbeCompleted(epoch,true,safeNow);
      view.evaluateJavascript("window.dispatchEvent(new CustomEvent('sm:android-online-available'))",null);
      if(decision==WebAssetRouting.TransitionDecision.RELOAD_TO_LIVE_NOW){
@@ -171,7 +160,7 @@ public final class MainActivity extends Activity {
   view.evaluateJavascript(WebAssetRouting.SAFE_TO_RELOAD_JS,raw->{
    if(isDestroyed()||isFinishing()||view==null||webRouting==null)return;
    if(webRouting.desiredSource()!=WebAssetRouting.Source.LIVE||webRouting.activePageSource()!=WebAssetRouting.Source.BUNDLED)return;
-   boolean safeNow=!windowsBusy&&!offlineBusy&&picker==null&&WebAssetRouting.parseSafeToReloadJsResult(raw);
+   boolean safeNow=!windowsBusy&&picker==null&&WebAssetRouting.parseSafeToReloadJsResult(raw);
    if(safeNow){
     reloadCurrentRouteInLiveMode();
    }else if(activityResumed){
@@ -322,8 +311,9 @@ public final class MainActivity extends Activity {
   settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   settings.setMediaPlaybackRequiresUserGesture(true);
   settings.setJavaScriptCanOpenWindowsAutomatically(false);
-  settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
-  view.clearCache(true);
+  // Keep WebView's ordinary HTTP cache for the online shell and static assets. Local
+  // document data is stored separately in SQLite; authenticated API responses aren't cached.
+  settings.setCacheMode(WebSettings.LOAD_DEFAULT);
   WebView.setWebContentsDebuggingEnabled(false);
 
   webRouting=new WebAssetRouting(hasBundledWeb(),hasNetwork());
@@ -401,13 +391,13 @@ public final class MainActivity extends Activity {
   });
   view.addJavascriptInterface(new SqliteBridge(),"SmartMaktabSqlite");
   view.addJavascriptInterface(new NativeDocumentBridge(),"SmartMaktabNative");
-  view.addJavascriptInterface(new PhoneTransferBridge(),"SmartMaktabPhoneTransfer");
   if(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))WebViewCompat.addWebMessageListener(view,"SmartMaktabAndroid",Collections.singleton(LIVE_ORIGIN),(w,msg,origin,main,reply)->{
    if(!main||!ownOrigin(origin)||!own(Uri.parse(w.getUrl())))return; handle(msg.getData(),reply);
   });
-  String resumeRoute=smartDb.getResumeRoute();
   handleIncomingShareIntent(getIntent(), true);
-  view.loadUrl(LIVE_HOME+(resumeRoute!=null?resumeRoute:""));
+  // Always enter through the online sign-in/workspace check; never resume a cabinet
+  // directly from the device-local route while the network is unavailable.
+  view.loadUrl(LIVE_HOME);
   requestInitialPermissions();
  }
 
@@ -501,167 +491,6 @@ public final class MainActivity extends Activity {
   }
  }
 
- /**
-  * The phone half of the PC → phone transfer, exposed to the screen in shared/phone-transfer-ui.mjs.
-  *
-  * Only the trusted origin may call it, and every call reports what really happened: a file that
-  * was refused says why and changes nothing; an accepted file says how many documents were
-  * queued; a send reports the server's answer, never its own opinion.
-  */
- private final class PhoneTransferBridge {
-  private final java.util.Map<String,Integer> wrongCodeAttempts=new java.util.concurrent.ConcurrentHashMap<>();
-  private boolean allowed(){return trustedOrigin&&smartDb!=null&&!isDestroyed()&&!isFinishing();}
-
-  @JavascriptInterface public boolean available(){return allowed();}
-
-  @JavascriptInterface public String pendingStatus(String accountJson){
-   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\",\"pending\":0}";
-   try{
-    JSONObject account=new JSONObject(accountJson);
-    String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
-    int pendingCount=PcPhoneTransfer.pending(smartDb,userId,orgId,cabinetId).length();
-    String transferId=PcPhoneTransfer.latestTransferId(smartDb,userId,orgId,cabinetId);
-    JSONObject out=new JSONObject().put("ok",true).put("pending",pendingCount).put("transferId",transferId);
-    if(!transferId.isEmpty()){
-     JSONObject full=PcPhoneTransfer.answer(smartDb,userId,orgId,cabinetId,transferId);
-     JSONArray fullAccepted=full.optJSONArray("accepted"),fullRefused=full.optJSONArray("refused");
-     if((fullAccepted!=null&&fullAccepted.length()>0)||(fullRefused!=null&&fullRefused.length()>0)){
-      out.put("answer",PcPhoneTransfer.answerFile(fullAccepted,fullRefused,userId,orgId,cabinetId,transferId,System.currentTimeMillis()));
-     }
-    }
-    return out.toString();
-   }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\",\"pending\":0}";}
-  }
-
-  /** Reads the chosen file and returns its text, or "" when the person cancelled. */
-  @JavascriptInterface public String pickTransferFile(){
-   if(!allowed())return "";
-   final String[] result=new String[1];
-   final java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
-   runOnUiThread(()->{
-    try{
-     Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
-     pendingTransferRead=(uri,error)->{
-      if(uri==null){result[0]="";latch.countDown();return;}
-      new Thread(()->{
-       try{result[0]=readTransferText(uri);}catch(Exception ignored){result[0]="";}
-       latch.countDown();
-      }).start();
-     };
-     startActivityForResult(intent,PHONE_TRANSFER_PICK);
-    }catch(Exception error){result[0]="";latch.countDown();}
-   });
-   try{latch.await(120,TimeUnit.SECONDS);}catch(InterruptedException ignored){Thread.currentThread().interrupt();}
-   return result[0]==null?"":result[0];
-  }
-
-  /** Opens the file, checks the account and queues the documents. Nothing is sent here. */
-  @JavascriptInterface public String acceptTransferFile(String raw,String code,String accountJson){
-   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\"}";
-   if(raw==null||raw.length()>MAX_TRANSFER_FILE)return "{\"ok\":false,\"reason\":\"too_large\"}";
-   try{
-    String headerTransferId="";
-    try{
-     JSONObject parsed=new JSONObject(raw);
-     JSONObject hdr=parsed.optJSONObject("header");
-     if(hdr!=null)headerTransferId=hdr.optString("transferId","");
-    }catch(Exception ignored){}
-    if(!headerTransferId.isEmpty()){
-     Integer prior=wrongCodeAttempts.get(headerTransferId);
-     if(prior!=null&&prior>=5)return "{\"ok\":false,\"reason\":\"too_many_attempts\"}";
-    }
-    JSONObject account=new JSONObject(accountJson);
-    String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
-    PcPhoneTransfer.Acceptance accepted=PcPhoneTransfer.open(raw.getBytes(StandardCharsets.UTF_8),code,userId,orgId,cabinetId);
-    if(!accepted.ok&&"cannot_open".equals(accepted.reason)&&!headerTransferId.isEmpty()){
-     Integer prior=wrongCodeAttempts.get(headerTransferId);
-     wrongCodeAttempts.put(headerTransferId,(prior==null?0:prior)+1);
-    }
-    if(accepted.ok&&!headerTransferId.isEmpty())wrongCodeAttempts.remove(headerTransferId);
-    JSONObject result=PcPhoneTransfer.enqueue(smartDb,accepted,userId,orgId,cabinetId);
-    // The screen needs the transfer id to name the answer file; it comes from the file's header,
-    // which is readable on purpose, and it is only a label here.
-    if(accepted.ok&&accepted.transfer!=null)result.put("transferId",accepted.transfer.optString("transferId",""));
-    return result.toString();
-   }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\"}";}
-  }
-
-  /** Sends what is waiting through sync_local_document_push, and reports the server's answers. */
-  @JavascriptInterface public String sendPending(String accountJson,String configJson){
-   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\",\"sent\":0}";
-   try{
-    JSONObject account=new JSONObject(accountJson);
-    JSONObject config=new JSONObject(configJson==null||configJson.isEmpty()?"{}":configJson);
-    String userId=account.getString("userId"),orgId=account.getString("organizationId"),cabinetId=account.getString("cabinetId");
-    String url=config.optString("url",""),key=config.optString("publishableKey",""),token=config.optString("accessToken","");
-    PcPhoneTransfer.Transport transport=new PcPhoneTransfer.HttpsTransport(url,key,token);
-    JSONObject sent=PcPhoneTransfer.sendPending(smartDb,transport,userId,orgId,cabinetId,25);
-    String transferId=sent.optString("transferId","");
-    if(transferId.isEmpty())transferId=PcPhoneTransfer.latestTransferId(smartDb,userId,orgId,cabinetId);
-    if(!transferId.isEmpty()){
-     sent.put("transferId",transferId);
-     JSONObject full=PcPhoneTransfer.answer(smartDb,userId,orgId,cabinetId,transferId);
-     JSONArray fullAccepted=full.optJSONArray("accepted"),fullRefused=full.optJSONArray("refused");
-     if((fullAccepted!=null&&fullAccepted.length()>0)||(fullRefused!=null&&fullRefused.length()>0)){
-      JSONObject answer=PcPhoneTransfer.answerFile(fullAccepted,fullRefused,userId,orgId,cabinetId,transferId,System.currentTimeMillis());
-      sent.put("answer",answer);
-     }
-    }
-    return sent.toString();
-   }catch(Exception error){return "{\"ok\":false,\"reason\":\"error\",\"sent\":0}";}
-  }
-
-  /**
-   * Sends one already-encrypted document snapshot over the USB-tether private network and waits
-   * for the PC's encrypted merged snapshot. Plaintext documents and the one-time code never
-   * enter this Java bridge or the socket.
-   */
-  @JavascriptInterface public String exchangeDirectDocSync(String host,int port,String encryptedEnvelope){
-   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\"}";
-   try{return UsbTetherDocSync.exchange(host,port,encryptedEnvelope);}
-   catch(IllegalArgumentException error){return "{\"ok\":false,\"reason\":\"invalid_endpoint_or_size\"}";}
-   catch(Exception error){return "{\"ok\":false,\"reason\":\"connection_failed\"}";}
-  }
-
-  @JavascriptInterface public boolean hasOfflinePackageForSync(){
-   if(!allowed())return false;
-   return OfflineSyncPackageCache.hasReadyMarker(MainActivity.this);
-  }
-
-  @JavascriptInterface public String exchangeDirectSyncBundle(String host,int port,String encryptedEnvelope,String accessCode){
-   if(!allowed())return "{\"ok\":false,\"reason\":\"not_trusted\"}";
-   try{
-    OfflineSyncPackageCache.Pair pair=OfflineSyncPackageCache.read(MainActivity.this);
-    java.util.concurrent.atomic.AtomicLong lastUiUpdate=new java.util.concurrent.atomic.AtomicLong(0L);
-    return UsbTetherDocSync.exchangeBundle(host,port,encryptedEnvelope,accessCode,pair,(sent,total)->{
-     long now=android.os.SystemClock.elapsedRealtime(),previous=lastUiUpdate.get();
-     if(sent<total&&now-previous<250L||!lastUiUpdate.compareAndSet(previous,now))return;
-     int percent=total>0?(int)Math.min(100L,(sent*100L)/total):0;
-     runOnUiThread(()->publishDirectSyncProgressToWeb("running",percent,sent,total));
-    });
-   }catch(IllegalArgumentException error){return "{\"ok\":false,\"reason\":\"invalid_bundle\"}";}
-   catch(Exception error){return "{\"ok\":false,\"reason\":\"connection_failed\"}";}
-  }
-
-  /** Saves the answer file for the computer, through the same save dialog as a document. */
-  @JavascriptInterface public boolean saveAnswerFile(String text,String name){
-   if(!allowed()||text==null||text.isEmpty()||text.length()>4L*1024L*1024L)return false;
-   if(name==null||!name.matches("smartmaktab-answer-[A-Za-z0-9_-]{1,24}\\.json"))return false;
-   try{
-    if(pendingAnswerFile!=null){pendingAnswerFile.delete();pendingAnswerFile=null;}
-    File file=File.createTempFile("smartmaktab-answer-",".json",getCacheDir());
-    try(FileOutputStream out=new FileOutputStream(file)){out.write(text.getBytes(StandardCharsets.UTF_8));}
-    pendingAnswerFile=file;pendingAnswerName=name;
-    runOnUiThread(()->{
-     Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-       .setType("application/json").putExtra(Intent.EXTRA_TITLE,pendingAnswerName);
-     startActivityForResult(save,SAVE_PHONE_ANSWER);
-    });
-    return true;
-   }catch(Exception error){return false;}
-  }
- }
-
  private final class SqliteBridge {
   @JavascriptInterface public String getItem(String key){return trustedOrigin&&smartDb!=null&&!isDestroyed()?smartDb.getItem(key):null;}
   @JavascriptInterface public boolean setItem(String key,String value){return trustedOrigin&&smartDb!=null&&!isDestroyed()&&smartDb.setItem(key,value);}
@@ -680,18 +509,12 @@ public final class MainActivity extends Activity {
    switch(args.getString("action")){
     case "downloadWindows":
      confirmWindows();reply.postMessage("ok");return;
-    case "downloadOfflineWindows":
-     confirmOfflineDownload(false);reply.postMessage("ok");return;
-    case "downloadOfflineWindowsForSync":
-     confirmOfflineDownload(true);reply.postMessage("ok");return;
     case "openFile":case "shareFile":
      Intent file=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(file,args.getString("action").equals("shareFile")?SHARE:OPEN);reply.postMessage("ok");return;
     case "begin":
      if(draft!=null||finalReply!=null)throw new IOException("busy");expected=args.getLong("size");if(expected<1||expected>LIMIT)throw new IOException("limit");
      fileName=args.getString("name");if(fileName.length()>110||!fileName.matches("[A-Za-z0-9._-]+"))throw new IOException("name");
-     boolean offlineGrant=fileName.matches("SmartMaktab-[0-9a-fA-F-]{36}\\.grant\\.json");
-     boolean offlineData=fileName.matches("SmartMaktab-[0-9a-fA-F-]{36}\\.smdat");
-     fileMime=fileName.endsWith(".pdf")?"application/pdf":fileName.endsWith(".docx")?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":offlineGrant&&expected<=32768L?"application/json":offlineData&&expected<=50L*1024*1024?"application/octet-stream":null;
+     fileMime=fileName.endsWith(".pdf")?"application/pdf":fileName.endsWith(".docx")?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":null;
      if(fileMime==null)throw new IOException("type");
      draft=File.createTempFile("smartmaktab-",".tmp",getCacheDir());draftOut=new BufferedOutputStream(new FileOutputStream(draft));written=0;break;
     case "chunk":
@@ -713,14 +536,6 @@ public final class MainActivity extends Activity {
   if(id==PICK&&picker!=null){ValueCallback<Uri[]> selected=picker;picker=null;selected.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result,data));return;}
   Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
   if(id==SAVE_WINDOWS){saveWindows(uri);return;}
-  if(id==SAVE_PHONE_ANSWER){saveTextFile(uri);return;}
-  if(id==PHONE_TRANSFER_PICK){
-   UriReader reader=pendingTransferRead;pendingTransferRead=null;
-   if(reader!=null)reader.result(uri,null);
-   return;
-  }
-  if(id==SAVE_OFFLINE_TREE){saveOfflinePairToTree(uri);return;}
-  if(id==SAVE_OFFLINE_ZIP||id==SAVE_OFFLINE_SIG){saveOfflinePart(uri,id);return;}
   if(id==SAVE){JavaScriptReplyProxy reply=finalReply;finalReply=null;File file=draft;draft=null;
    if(uri==null||file==null){if(file!=null)file.delete();if(reply!=null)reply.postMessage("cancel");return;}
    new Thread(()->{String outcome="ok";try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
@@ -741,47 +556,6 @@ public final class MainActivity extends Activity {
  }
 
  private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}
-
- /**
-  * Reads a chosen file as text, refusing anything that is not obviously the transfer file. The
-  * size is bounded before reading, so a wrongly chosen file cannot fill the memory.
-  */
- private String readTransferText(Uri uri) throws IOException{
-  if(uri==null)throw new IOException("missing");
-  String name=displayName(uri);
-  if(name!=null&&name.length()>0&&!TRANSFER_NAME.matcher(name).matches())throw new IOException("name");
-  try(InputStream in=getContentResolver().openInputStream(uri)){
-   if(in==null)throw new IOException("unreadable");
-   ByteArrayOutputStream out=new ByteArrayOutputStream();
-   byte[] buffer=new byte[16384];long total=0;
-   for(int n;(n=in.read(buffer))!=-1;){
-    total+=n;if(total>MAX_TRANSFER_FILE)throw new IOException("limit");
-    out.write(buffer,0,n);
-   }
-   if(total==0)throw new IOException("empty");
-   return out.toString("UTF-8");
-  }
- }
-
- private String displayName(Uri uri){
-  try(Cursor cursor=getContentResolver().query(uri,null,null,null,null)){
-   if(cursor!=null&&cursor.moveToFirst()){
-    int index=cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-    if(index>=0)return cursor.getString(index);
-   }
-  }catch(Exception ignored){}
-  return null;
- }
-
- private void saveTextFile(Uri uri){
-  File file=pendingAnswerFile;pendingAnswerFile=null;
-  if(uri==null||file==null){if(file!=null)file.delete();return;}
-  new Thread(()->{
-   try(InputStream in=new FileInputStream(file);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
-    if(out!=null){byte[] bytes=new byte[8192];for(int n;(n=in.read(bytes))!=-1;)out.write(bytes,0,n);}
-   }catch(IOException ignored){}finally{file.delete();}
-  }).start();
- }
 
  private static String formatBytes(long bytes){
   if(bytes<0)return "—";
@@ -911,40 +685,20 @@ public final class MainActivity extends Activity {
      .putExtra(Intent.EXTRA_TITLE,ready.windowsRelease.name);
     try{startActivityForResult(save,SAVE_WINDOWS);}
     catch(ActivityNotFoundException error){saveWindows(null);windowsToast("Интихоби ҷузвдон кушода нашуд.");}
-   }else if(ReleaseDownloadService.KIND_OFFLINE.equals(ready.kind)&&ready.offlineFiles!=null&&ready.offlineRelease!=null){
-    offlineBusy=true;
-    offlineRelease=ready.offlineRelease;
-    offlineFiles=ready.offlineFiles;
-    if(offlineRetainForSync){
-     try{
-      OfflineSyncPackageCache.Pair cached=OfflineSyncPackageCache.store(this,offlineFiles,offlineRelease);
-      offlineRetainForSync=false;
-      publishDownloadProgressToWeb("prepared","offline",100,cached.archiveName);
-      clearOfflineDownload();
-      windowsToast("Бастаи имзошуда барои интиқоли QR омода аст. Ҳангоми ҳамоҳангсозии телефон → компютер он пешниҳод мешавад.");
-      return;
-     }catch(Exception cacheError){
-      offlineRetainForSync=false;
-      publishDownloadProgressToWeb("failed","offline",0,"cache_failed");
-      windowsToast("Нусхаи маҳаллӣ барои QR омода нашуд; файли ZIP/SIG-ро метавон тавассути ҷузвдони интихобшуда захира кард.");
-     }
-    }
-    promptOfflineFolderOrFallback();
+
    }
    return;
   }
   if(snap.state==ReleaseDownloadService.STATE_FAILED||snap.state==ReleaseDownloadService.STATE_CANCELLED){
    ReleaseDownloadService.acknowledgeTerminalState(this);
    windowsBusy=false;
-   offlineBusy=false;
-   offlineRetainForSync=false;
    publishDownloadProgressToWeb(snap.state==ReleaseDownloadService.STATE_CANCELLED?"cancelled":"failed",snap.kind,0,snap.message);
    if(snap.message!=null&&!snap.message.isEmpty())windowsToast(snap.message);
   }
  }
 
  private void confirmWindows(){
-  if(windowsBusy||offlineBusy||ReleaseDownloadService.isBusy()){
+  if(windowsBusy||ReleaseDownloadService.isBusy()){
    windowsToast("Боргирӣ аллакай дар ҷараён аст.");
    return;
   }
@@ -974,121 +728,6 @@ public final class MainActivity extends Activity {
   windowsBusy=false;if(isDestroyed())return;
   windowsToast(ok?"Файли EXE захира шуд. Онро тавассути USB ба компютер гузаронед.":"EXE захира нашуд. Ҷузвдон ва ҷойи холиро санҷед.");
  }
-
- private void confirmOfflineDownload(boolean forSync){
-  if(offlineBusy||windowsBusy||ReleaseDownloadService.isBusy()){
-   windowsToast("Боргирӣ аллакай дар ҷараён аст.");
-   return;
-  }
-  offlineBusy=true;offlineRetainForSync=forSync;
-  String message=forSync
-    ?"Пакети ZIP ва SIG боргирӣ шуда, дар хотираи хусусии барнома барои интиқоли QR нигоҳ дошта мешавад. Пас аз омодагӣ онро аз равзанаи ҳамоҳангсозӣ ба компютер фиристодан мумкин аст."
-    :"Телефон бастаи ZIP ва имзои SIG-ро дар замина бо нишон додани фоиз боргирӣ мекунад. Пас аз анҷом як ҷузвдонро интихоб кунед — ҳар ду файл якҷоя бе ивазкунии файлҳои мавҷуда захира мешаванд, то тавассути USB ба компютер гузаронед.";
-  AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Бастаи навсозӣ барои Windows")
-   .setMessage(message)
-   .setPositiveButton("Боргирӣ",(d,w)->{offlineBusy=false;ReleaseDownloadService.startDownload(this,ReleaseDownloadService.KIND_OFFLINE);})
-   .setNegativeButton("Бекор кардан",(d,w)->{offlineBusy=false;offlineRetainForSync=false;}).create();
-  prompt.setOnCancelListener(d->{offlineBusy=false;offlineRetainForSync=false;});prompt.show();
- }
-
- private void promptOfflineFolderOrFallback(){
-  if(offlineRelease==null||offlineFiles==null){clearOfflineDownload();return;}
-  Intent tree=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-   .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-  try{
-   windowsToast("Ҷузвдонро барои захира кардани ZIP ва SIG интихоб кунед.");
-   startActivityForResult(tree,SAVE_OFFLINE_TREE);
-  }catch(ActivityNotFoundException error){
-   promptOfflineSave(SAVE_OFFLINE_ZIP);
-  }
- }
-
- private boolean treeHasChildNamed(ContentResolver resolver,Uri treeUri,Uri parentDocUri,String wantedName){
-  Uri childrenUri=DocumentsContract.buildChildDocumentsUriUsingTree(treeUri,DocumentsContract.getDocumentId(parentDocUri));
-  try(Cursor c=resolver.query(childrenUri,new String[]{DocumentsContract.Document.COLUMN_DISPLAY_NAME},null,null,null)){
-   if(c==null)return false;
-   while(c.moveToNext()){
-    String existing=c.getString(0);
-    if(wantedName.equalsIgnoreCase(existing))return true;
-   }
-  }catch(Exception ignored){}
-  return false;
- }
-
- private void copyFileToNewDocument(ContentResolver resolver,Uri parentDocUri,String exactName,File src) throws IOException {
-  Uri created=DocumentsContract.createDocument(resolver,parentDocUri,"application/octet-stream",exactName);
-  if(created==null)throw new IOException("create_failed");
-  try(InputStream in=new FileInputStream(src);OutputStream out=resolver.openOutputStream(created,"w")){
-   if(out==null)throw new IOException("stream_failed");
-   byte[] buf=new byte[65536];
-   for(int n;(n=in.read(buf))!=-1;)out.write(buf,0,n);
-  }catch(IOException|RuntimeException err){
-   try{DocumentsContract.deleteDocument(resolver,created);}catch(Exception ignored){}
-   throw err instanceof IOException?(IOException)err:new IOException(err);
-  }
- }
-
- private void saveOfflinePairToTree(Uri treeUri){
-  final OfflineWebRelease rel=offlineRelease;
-  final OfflineWebRelease.DownloadedFiles files=offlineFiles;
-  if(treeUri==null||rel==null||files==null){
-   clearOfflineDownload();
-   windowsToast("Захира бекор шуд.");
-   return;
-  }
-  new Thread(()->{
-   boolean ok=false;
-   try{
-    ContentResolver resolver=getContentResolver();
-    Uri targetParent=DocumentsContract.buildDocumentUriUsingTree(treeUri,DocumentsContract.getTreeDocumentId(treeUri));
-    if(treeHasChildNamed(resolver,treeUri,targetParent,rel.archiveName)||treeHasChildNamed(resolver,treeUri,targetParent,rel.signatureName)){
-     String folderName="SmartMaktab-Web-"+rel.version+"-"+(System.currentTimeMillis()/1000L);
-     Uri subDir=DocumentsContract.createDocument(resolver,targetParent,DocumentsContract.Document.MIME_TYPE_DIR,folderName);
-     if(subDir==null)throw new IOException("mkdir_failed");
-     targetParent=subDir;
-    }
-    copyFileToNewDocument(resolver,targetParent,rel.archiveName,files.archive);
-    copyFileToNewDocument(resolver,targetParent,rel.signatureName,files.signature);
-    ok=true;
-   }catch(Exception ignored){ok=false;}
-   final boolean saved=ok;
-   runOnUiThread(()->{
-    if(isDestroyed()||isFinishing()){files.delete();return;}
-    if(saved){
-     clearOfflineDownload();
-     windowsToast("Ҳар ду файл (ZIP ва SIG) якҷоя захира шуданд. Онҳоро тавассути USB ба компютер гузаронед.");
-    }else{
-     promptOfflineSave(SAVE_OFFLINE_ZIP);
-    }
-   });
-  },"smartmaktab-offline-tree-save").start();
- }
-
- private void promptOfflineSave(int part){
-  if(offlineRelease==null||offlineFiles==null){clearOfflineDownload();return;}
-  String name=part==SAVE_OFFLINE_ZIP?offlineRelease.archiveName:offlineRelease.signatureName;
-  Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name);
-  try{startActivityForResult(save,part);}catch(ActivityNotFoundException error){clearOfflineDownload();windowsToast("Захира кардани файл кушода нашуд.");}
- }
- private void saveOfflinePart(Uri uri,int part){
-  final OfflineWebRelease.DownloadedFiles files=offlineFiles;
-  if(uri==null||files==null){clearOfflineDownload();windowsToast(part==SAVE_OFFLINE_SIG?"Имзо захира нашуд; ҳар ду файл лозим аст.":"Захира бекор шуд.");return;}
-  final File src=part==SAVE_OFFLINE_ZIP?files.archive:files.signature;
-  new Thread(()->{
-   boolean success=false;
-   try(InputStream in=new FileInputStream(src);OutputStream out=getContentResolver().openOutputStream(uri,"w")){
-    if(out==null)throw new IOException("destination");byte[] buffer=new byte[65536];for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);success=true;
-   }catch(IOException|RuntimeException ignored){success=false;}
-   final boolean ok=success;
-   runOnUiThread(()->{
-    if(isDestroyed()||isFinishing()){files.delete();return;}
-    if(!ok){clearOfflineDownload();windowsToast("Файл пурра захира нашуд. Онро санҷида, дубора боргирӣ кунед.");return;}
-    if(part==SAVE_OFFLINE_ZIP){windowsToast("Акнун имзоро дар ҳамон ҷузвдон захира кунед.");promptOfflineSave(SAVE_OFFLINE_SIG);}
-    else{clearOfflineDownload();windowsToast("Ҳар ду файл захира шуданд. Онҳоро тавассути USB ба компютер гузаронед.");}
-   });
-  },"smartmaktab-offline-save").start();
- }
- private void clearOfflineDownload(){if(offlineFiles!=null)offlineFiles.delete();offlineFiles=null;offlineRelease=null;offlineBusy=false;}
 
  private void windowsToast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
  private void clearDraft(){if(draftOut!=null)try{draftOut.close();}catch(IOException ignored){}draftOut=null;if(draft!=null)draft.delete();draft=null;}
@@ -1148,7 +787,6 @@ public final class MainActivity extends Activity {
   unregisterConnectivityCallback();
   // Background downloads in ReleaseDownloadService intentionally survive Activity destruction;
   // only clean up files already handed off to a cancelled local save dialog.
-  clearOfflineDownload();
   if(windowsFile!=null){windowsFile.delete();windowsFile=null;}
   clearDraft();if(picker!=null)picker.onReceiveValue(null);if(media!=null)media.deny();if(smartDb!=null)smartDb.close();view.destroy();super.onDestroy();
  }

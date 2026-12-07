@@ -1,5 +1,7 @@
-const useFileViewer=window.origin==='null'||!['http:','https:','smapp:'].includes(location.protocol);
-const openOfflineRoute=new URLSearchParams(location.search).get('offlineCabinet');
+// Standalone/offline cabinet launch is retired. The online app shell may cache its interface,
+// but cabinets still require the normal online sign-in and authorization flow.
+const useFileViewer=false;
+const openOfflineRoute=null;
 const embeddedStore=Object.create(null);
 const ownershipIndex=text=>{try{const value=JSON.parse(text);return Boolean(value)&&value.version===1&&Boolean(value.records)&&typeof value.records==='object'&&!Array.isArray(value.records);}catch{return false;}};
 let embeddedChannel='',embeddedFrame=null,packPromise=null,openSeq=0;

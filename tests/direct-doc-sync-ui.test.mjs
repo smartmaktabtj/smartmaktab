@@ -2,61 +2,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const sidebar = await readFile(new URL('../shared/doc-sidebar.mjs', import.meta.url), 'utf8');
-const cloudUi = await readFile(new URL('../shared/cloud-workspace-ui.mjs', import.meta.url), 'utf8');
+const read = relative => readFile(new URL(relative, import.meta.url), 'utf8');
 
-test('local documents exposes the direct USB-tether action on both native clients and explains browser limits', () => {
-  assert.match(sidebar, /directSyncPcButton:\s*'[^']+'/);
-  assert.match(sidebar, /directSyncPhoneButton:\s*'[^']+'/);
-  assert.match(sidebar, /direct\.textContent = desktopBridge \? t\.directSyncPcButton : phoneBridge \? t\.directSyncPhoneButton : t\.directSyncButton/);
-  assert.match(sidebar, /directSyncNotSupported:/);
-  assert.match(sidebar, /syncBar\.appendChild\(direct\)/);
-  assert.match(sidebar, /syncSendChoice:/);
-  assert.match(sidebar, /syncReceiveChoice:/);
-  assert.match(sidebar, /chooseSyncDirection\(t\)/);
-  assert.match(sidebar, /smDirectSyncQr/);
-  assert.match(sidebar, /BarcodeDetector/);
-  assert.match(sidebar, /smartmaktab\.direct-sync-pair\.v1/);
-  assert.match(sidebar, /promptDirectSyncCode/);
-  assert.match(sidebar, /normalizeAccessCode\(input\.value\)/);
-  assert.match(sidebar, /raw\.match\(\/\.\{1,3\}\/g\)\?\.join\('-'\)/);
-  assert.match(sidebar, /document\.addEventListener\('sm:launch-direct-sync'/);
-  assert.doesNotMatch(sidebar, /syncOfflineOptions:/, 'offline options are separated from the send/receive chooser');
-  assert.match(sidebar, /direction_mismatch/);
-  assert.match(sidebar, /smLocalSyncProgress/);
-  assert.match(sidebar, /directSyncTransferring/);
+test('local document sync is cloud-only, with automatic retry and no USB/QR entry points', async () => {
+  const sidebar = await read('../shared/doc-sidebar.mjs');
+  const shell = await read('../shared/native-shell.mjs');
+  const cloudUi = await read('../shared/cloud-workspace-ui.mjs');
+  const serviceWorker = await read('../sw.js');
+  assert.match(serviceWorker, /smartmaktab-shell-v1/);
+  assert.match(serviceWorker, /url\.origin !== self\.location\.origin/);
+  assert.match(serviceWorker, /!url\.pathname\.includes\('\/rest\/v1\/'\)/);
+  assert.match(serviceWorker, /cache\.match\('\.\/'\)/);
+  assert.match(sidebar, /syncPendingWhenOnline/);
+  assert.match(sidebar, /addEventListener\?\.\('online'/);
+  assert.match(sidebar, /addEventListener\('visibilitychange'/);
+  assert.match(sidebar, /sync\.sendPending\(\)/, 'previously queued records retain the cloud sync worker');
+  assert.doesNotMatch(sidebar, /\['local', t\.tabLocal\]|\['local', 'save', t\.tabLocal\]|smLocalPane|smLocalNewDoc|smLocalNewFolder|smLocalCloudSync|Дар ин компютер|Ҳамоҳангсозӣ \/ Синхронизация|ҳуҷҷат нест\. Папка ва ҳуҷҷат созед/, 'the local-doc pane and its controls, sync action, and empty-state copy are gone');
+  assert.doesNotMatch(sidebar, /sm:launch-direct-sync|smDirectSyncQr|BarcodeDetector/);
+  assert.doesNotMatch(shell, /cabinetDirectSyncTrigger|downloadOfflineWindowsForSync/);
+  assert.doesNotMatch(cloudUi, /offlinePairingBox|bindOfflinePairingActions|issueOfflineGrantAndBundle/);
 });
 
-test('the offline grant workflow is reachable from the unified sync entry but still gated by approved membership', async () => {
-  assert.match(cloudUi, /sm:open-sync-offline-options/);
-  const shell = await readFile(new URL('../shared/native-shell.mjs', import.meta.url), 'utf8');
-  assert.match(shell, /cabinetDirectSyncTrigger/);
-  assert.match(shell, /sm:launch-direct-sync/);
-  assert.match(shell, /downloadOfflineWindowsForSync/);
-  assert.match(cloudUi, /openSystemPanel\(\)/);
-  assert.match(cloudUi, /const canPair=Boolean\(client\.session\?\.access_token/);
-  assert.match(cloudUi, /stageOfflinePackage\(\)/, 'Windows retains the signature-checked staging path');
-  assert.match(cloudUi, /downloadOfflineWindowsForSync/, 'Android stores the signed ZIP/SIG pair in app-private storage for the QR transfer');
-  assert.match(cloudUi, /sm:android-download-progress/, 'Android download progress is reflected in the shared panel');
-  assert.match(sidebar, /hasOfflinePackageForSync/);
-  assert.match(sidebar, /exchangeDirectSyncBundle\(endpoint\.host, endpoint\.port/);
-  assert.match(sidebar, /offlinePackage\?\.status/);
-  const android = await readFile(new URL('../native/android/app/src/main/java/tj/smartmaktab/app/UsbTetherDocSync.java', import.meta.url), 'utf8');
-  assert.match(android, /smartmaktab\.direct-sync\.bundle\.v1/);
-  assert.match(android, /packageProof\(/);
-  const windows = await readFile(new URL('../native/windows/main.cjs', import.meta.url), 'utf8');
-  assert.match(windows, /stageFromPaths\(bundle\.package\.archivePath, bundle\.package\.signaturePath, \{ select: false \}\)/);
-});
-
-test('the local-doc pane no longer exposes the obsolete file-transfer controls but keeps cloud sync in the unified entry', async () => {
-  assert.doesNotMatch(sidebar, /smLocalPhone(?:Send|Answer|Receive)/);
-  assert.doesNotMatch(sidebar, /phone-transfer-ui\.mjs/);
-  assert.doesNotMatch(sidebar, /id = 'smLocalSyncSend'/, 'cloud upload is no longer a separate sidebar button');
-  assert.match(sidebar, /sendLocalDocuments\(\)/, 'browser-only cloud upload remains available');
-  assert.match(sidebar, /runSimpleSyncWorkflow\(\)/, 'native sync is launched through the simple send/receive flow');
-  assert.match(sidebar, /desktopBridge && !phoneBridge\) syncBar\.appendChild\(direct\)|!desktopBridge && !phoneBridge\) syncBar\.appendChild\(direct\)/);
-  const main = await readFile(new URL('../native/windows/main.cjs', import.meta.url), 'utf8');
-  assert.match(main, /const selected = await selectPackage\(offlineStoreRoot\(\),result\.sha256,offlinePublicKey\)/);
-  assert.doesNotMatch(main, /showOpenDialog\(win,\{title:'Ҷузвдон барои ZIP ва SIG'/, 'online package download no longer asks for an export folder');
-  assert.match(main, /activated:false/);
+test('retired offline/resume paths are not offered on startup and Windows load errors require internet', async () => {
+  const wizard = await read('../startup/wizard.js');
+  const fileViewer = await read('../startup/file-viewer.js');
+  const windows = await read('../native/windows/main.cjs');
+  const windowsPreload = await read('../native/windows/preload.cjs');
+  const android = await read('../native/android/app/src/main/java/tj/smartmaktab/app/MainActivity.java');
+  assert.doesNotMatch(wizard, /mayResumeOffline|hasValidOfflineLicense/);
+  assert.match(fileViewer, /const useFileViewer=false/);
+  assert.match(fileViewer, /const openOfflineRoute=null/);
+  assert.doesNotMatch(windowsPreload, /sm:offline|sm:direct-doc-sync/);
+  assert.doesNotMatch(android, /PhoneTransferBridge|exchangeDirectSyncBundle|downloadOfflineWindowsForSync/);
+  assert.match(android, /view\.loadUrl\(LIVE_HOME\)/);
+  assert.doesNotMatch(android, /LIVE_HOME\+\(resumeRoute/);
+  assert.doesNotMatch(wizard, /updOffline(?:Import|PcDownload|Download)Btn/);
+  assert.match(windows, /Барои ворид шудан ба интернет пайваст шавед/);
+  assert.doesNotMatch(windows, /Қабули бастаи ZIP ва имзо|Ворид кардани grant ва маълумот|Худкор пешниҳод кардани USB/);
 });

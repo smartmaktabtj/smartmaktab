@@ -1,4 +1,4 @@
-import { appRoot, clearActiveResume, openCabinetView, persistentStore, storeRestoredSnapshot, viewerContext, flushOfflineOwnershipWrites } from './cabinet-runtime.mjs';
+import { appRoot, clearActiveResume, openCabinetView, persistentStore, storeRestoredSnapshot, viewerContext } from './cabinet-runtime.mjs';
 import { createCloudClient } from './cloud-client.mjs';
 import { getCloudConfig } from './cloud-config.mjs';
 import { cacheVerifiedLicense, clearCachedLicense, detectDeviceKind, getOrCreateDeviceId, mountLicenseGate, readCachedLicenseForUser, evaluateLicenseState } from './license-guard.mjs';
@@ -27,10 +27,6 @@ import {
 } from './position-catalog.mjs';
 import { openWorkspaceView, closeWorkspaceView } from './workspace-view.mjs';
 import { smIcon, setBtnLoading } from './sm-icons.mjs';
-import { issueOfflineGrantAndBundle, readOfflinePairRequest, saveOfflineFile } from './offline-pairing.mjs';
-import { nativeSave } from './native-shell.mjs';
-import { bindOfflinePairingActions } from './offline-pairing-ui.mjs';
-import { OFFLINE_GRANT_PUBLIC_KEY } from './offline-trust.mjs';
 
 const LAST_ORG_KEY = 'smartmaktab.cloud.last_org.v1';
 
@@ -358,33 +354,6 @@ export function setupCloudWorkspace(article, group, school) {
   devicesList.id = 'cloudDevicesList';
   devicesBox.append(devicesTitle, devicesSummary, devicesList);
 
-  const offlinePairingBox = make('section', 'section');
-  offlinePairingBox.id = 'smOfflinePairingBox';
-  const offlinePairingTitle = make('h3');
-  const offlinePairingInfo = make('p', 'small');
-  const offlinePairingFile = make('input');
-  offlinePairingFile.type = 'file';
-  offlinePairingFile.accept = '.json,application/json';
-  offlinePairingFile.hidden = true;
-  const offlinePairingFileLabel = make('label', 'field');
-  const offlinePairingFileText = make('span');
-  offlinePairingFileLabel.append(offlinePairingFileText, offlinePairingFile);
-  const offlinePairingCode = make('input');
-  offlinePairingCode.type = 'text'; offlinePairingCode.inputMode = 'text'; offlinePairingCode.autocomplete = 'off';
-  offlinePairingCode.maxLength = 8; offlinePairingCode.pattern = '[A-Fa-f0-9]{8}';
-  const offlinePairingCodeLabel = make('label', 'field');
-  const offlinePairingCodeText = make('span');
-  offlinePairingCodeLabel.append(offlinePairingCodeText, offlinePairingCode);
-  const offlinePairingActions = make('div', 'control');
-  const offlineCreateRequestBtn = make('button', 'button alt'); offlineCreateRequestBtn.type = 'button';
-  const offlineChooseRequestBtn = make('button', 'button alt'); offlineChooseRequestBtn.type = 'button';
-  const offlineIssueGrantBtn = make('button', 'button'); offlineIssueGrantBtn.type = 'button'; offlineIssueGrantBtn.disabled = true;
-  const offlineImportGrantBtn = make('button', 'button alt'); offlineImportGrantBtn.type = 'button';
-  const offlinePackageBtn = make('button', 'button alt'); offlinePackageBtn.type = 'button';
-  const offlinePairingStatus = make('p', 'notice'); offlinePairingStatus.setAttribute('role', 'status');
-  offlinePairingActions.append(offlinePackageBtn, offlineCreateRequestBtn, offlineChooseRequestBtn, offlineIssueGrantBtn, offlineImportGrantBtn);
-  offlinePairingBox.append(offlinePairingTitle, offlinePairingInfo, offlinePairingFileLabel, offlinePairingCodeLabel, offlinePairingActions, offlinePairingStatus);
-  offlinePairingBox.hidden = true;
 
   const cloudList = make('ul');
 
@@ -577,7 +546,6 @@ export function setupCloudWorkspace(article, group, school) {
     verifStatusLine,
     actionRow,
     devicesBox,
-    offlinePairingBox,
     verifBox,
     reviewQueueBox,
     cloudList,
@@ -632,72 +600,6 @@ export function setupCloudWorkspace(article, group, school) {
   let manualAmountOverride = false;
   let pendingVerifQueue = [];
   let myDeviceSessions = [];
-  let offlinePairRequest = null;
-  let offlinePairingBusy = false;
-  let lastDeviceStats = { maxTotal: 2, maxPerKind: 1, activeTotal: 1, activeMobile: 0, activeDesktop: 0 };
-  let panelFocusMode = 'system';
-  const pairingActions=bindOfflinePairingActions({
-    fileInput:offlinePairingFile,codeInput:offlinePairingCode,chooseButton:offlineChooseRequestBtn,issueButton:offlineIssueGrantBtn,
-    createButton:offlineCreateRequestBtn,importButton:offlineImportGrantBtn,statusNode:offlinePairingStatus,
-    getPairRequest:()=>offlinePairRequest,
-    setPairRequest:value=>{offlinePairRequest=value;},
-    onStateChange:()=>{offlineIssueGrantBtn.disabled=!offlinePairRequest||offlinePairingCode.value.trim().toUpperCase()!==offlinePairRequest.confirmationCode||offlinePairingBusy;},
-    getContext:()=>{
-      const member=activeOrg();
-      const positions=[member?.primary_position,...(Array.isArray(member?.extra_positions)?member.extra_positions:[])].filter(Boolean);
-      return {accessToken:client.session?.access_token||'',organizationId:selectedOrgId,cabinetId,
-        memberAllowed:Boolean(['school','education_authority'].includes(member?.kind)&&member.account_active===true&&member.verification_status==='verified'&&positions.includes(cabinetId)),
-        issue:async({request,confirmationCode})=>{await flushOfflineOwnershipWrites();return issueOfflineGrantAndBundle({pairRequest:request,confirmationCode,accessToken:client.session?.access_token,
-          organizationId:selectedOrgId,cabinetId,entries:persistentStore.entries?.()||[],config:getCloudConfig(persistentStore),grantPublicKey:OFFLINE_GRANT_PUBLIC_KEY});},
-        nativeSave,saveFile:saveOfflineFile};
-    },
-  });
-  offlineCreateRequestBtn.hidden=!pairingActions.isWindows;
-  offlineImportGrantBtn.hidden=!pairingActions.isWindows;
-  offlinePairingFileLabel.hidden=pairingActions.isWindows;
-  offlinePairingCodeLabel.hidden=pairingActions.isWindows;
-  offlineChooseRequestBtn.hidden=pairingActions.isWindows;
-  offlineIssueGrantBtn.hidden=pairingActions.isWindows;
-  offlinePackageBtn.hidden=!(globalThis.SmartMaktabWindows?.stageOfflinePackage || globalThis.SmartMaktabAndroid?.postMessage);
-  globalThis.window?.addEventListener?.('sm:android-download-progress',event=>{
-    if(event.detail?.kind!=='offline')return;
-    const state=event.detail.state,detail=event.detail.detail||'',ru=document.documentElement.lang==='ru';
-    if(state==='running'||state==='preparing')offlinePairingStatus.textContent=detail||(ru?`Загрузка: ${event.detail.percent||0}%`:`Боргирӣ: ${event.detail.percent||0}%`);
-    else if(state==='prepared')offlinePairingStatus.textContent=ru?'Подписанный пакет сохранён в приватном хранилище телефона; при синхронизации «телефон → ПК» его можно отправить по QR.':'Бастаи имзошуда дар хотираи хусусии телефон нигоҳ дошта шуд; ҳангоми ҳамоҳангсозии телефон → ПК онро бо QR фиристодан мумкин аст.';
-    else if(state==='ready')offlinePairingStatus.textContent=ru?'Загрузка завершена; выберите папку для ZIP и SIG.':'Боргирӣ анҷом ёфт; ҷузвдонро барои ZIP ва SIG интихоб кунед.';
-    else if(state==='failed'||state==='cancelled')offlinePairingStatus.textContent=ru?'Загрузка офлайн-пакета не завершена.':'Боргирии бастаи офлайн анҷом наёфт.';
-  });
-  offlinePackageBtn.addEventListener('click',async()=>{
-    offlinePackageBtn.disabled=true;
-    try{
-      if(globalThis.SmartMaktabWindows?.stageOfflinePackage){
-        const result=await globalThis.SmartMaktabWindows.stageOfflinePackage();
-        const ru=document.documentElement.lang==='ru',version=result?.version||'';
-        const messages=ru?{
-          selected:`Подписанный пакет ${version} проверен и выбран для использования.`,
-          staged:`Подписанный пакет ${version} проверен и помещён в staging; он не активирован автоматически.`,
-          preview:`Подписанный пакет ${version} проверен; открыт автономный предпросмотр, приложение не активировано.`,
-          preview_failed:'Пакет проверен, но автономный предпросмотр не открылся.',
-          cancelled:'Приём отменён.',
-          invalid:'Пакет или его подпись не прошли проверку.',
-        }:{
-          selected:`Бастаи имзошудаи ${version} санҷида ва барои истифода интихоб шуд.`,
-          staged:`Бастаи имзошудаи ${version} санҷида ва марҳилабандӣ шуд; он худкор фаъол карда нашуд.`,
-          preview:`Бастаи имзошудаи ${version} санҷида шуд; пешнамоиши офлайн кушода шуд, барнома фаъол карда нашуд.`,
-          preview_failed:'Баста санҷида шуд, аммо пешнамоиши офлайн кушода нашуд.',
-          cancelled:'Қабул бекор карда шуд.',
-          invalid:'Баста ё имзои он санҷида нашуд.',
-        };
-        offlinePairingStatus.textContent=messages[result?.status]||messages.invalid;
-      }else{
-        const android=globalThis.SmartMaktabAndroid;
-        const lang=document.documentElement.lang==='ru'?'ru':'tg';
-        offlinePairingStatus.textContent=lang==='tg'?'Боргирии бастаи имзошуда оғоз шуд; фоиз дар огоҳиномаи Android нишон дода мешавад.':'Загрузка подписанного пакета началась; процент отображается в уведомлении Android.';
-        android.postMessage(JSON.stringify({action:'downloadOfflineWindowsForSync',lang}));
-      }
-    }catch{offlinePairingStatus.textContent='Амалиёти бастаи офлайн иҷро нашуд.';}
-    finally{offlinePackageBtn.disabled=false;}
-  });
 
   function activeOrg() {
     return (ctx?.memberships || []).find(m => m.organization_id === selectedOrgId) || null;
@@ -1344,14 +1246,7 @@ export function setupCloudWorkspace(article, group, school) {
     openWorkspaceView(panel.id, trigger);
   }
 
-  document.addEventListener('sm:open-sync-offline-options', event => {
-    event.preventDefault();
-    openSystemPanel();
-    setTimeout(() => {
-      if (!offlinePairingBox.hidden) offlinePairingBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      else panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 120);
-  });
+
 
   function openSubscriptionPanel() {
     panelFocusMode = 'payment';
@@ -1769,22 +1664,6 @@ export function setupCloudWorkspace(article, group, school) {
     ocrLbl.textContent = t('ocrText');
     sendReceiptBtn.textContent = t('sendReceipt');
     status.textContent = panelFocusMode === 'payment' ? '' : statusMessage;
-    const pairMember=activeOrg();
-    const pairPositions=[pairMember?.primary_position,...(Array.isArray(pairMember?.extra_positions)?pairMember.extra_positions:[])].filter(Boolean);
-    const canPair=Boolean(client.session?.access_token&&['school','education_authority'].includes(pairMember?.kind)&&pairMember.account_active===true&&pairMember.verification_status==='verified'&&pairPositions.includes(cabinetId));
-    offlinePairingBox.hidden=!canPair;
-    offlinePairingTitle.textContent=tg()?'Ҳамоҳангсозии офлайн ва навсозии баста':'Офлайн-синхронизация и обновление пакета';
-    offlinePackageBtn.textContent=tg()?'Қабул/омода кардани бастаи имзошуда':'Получить или принять подписанный пакет';
-    offlinePairingInfo.textContent=tg()?'Дархости офлайнро дар Windows созед ва дар телефон рамзи тасдиқро муқоиса кунед. Grant ва маълумоти рамзгузоришуда ҳанӯз бо файлҳои алоҳида интиқол меёбанд. Бастаи барнома навъи ҷудогона аст: ZIP/SIG имзо ва марҳилабандӣ санҷида мешавад. Парол ё токени абрӣ ба USB намегузарад.':'Создайте запрос офлайн-доступа в Windows и сверьте код подтверждения на телефоне. Grant и зашифрованные данные пока передаются отдельными файлами. Подписанный ZIP/SIG — отдельный тип данных: подпись проверяется перед стадированием. Пароль и облачный токен через USB не передаются.';
-    offlineCreateRequestBtn.textContent=tg()?'Сохтани дархости ин компютер':'Создать запрос этого компьютера';
-    offlineChooseRequestBtn.textContent=tg()?'Интихоби файли дархости ПК':'Выбрать файл запроса ПК';
-    offlineIssueGrantBtn.textContent=tg()?'Тасдиқ ва гирифтани grant + маълумот':'Подтвердить и получить grant + данные';
-    offlineImportGrantBtn.textContent=tg()?'Ворид кардани grant дар Windows':'Импортировать grant в Windows';
-    offlinePairingFileText.textContent=tg()?'Файли дархости Windows':'Файл запроса Windows';
-    offlinePairingCodeText.textContent=tg()?'Рамзи тасдиқ аз экрани Windows':'Код подтверждения с экрана Windows';
-    offlineIssueGrantBtn.disabled=!OFFLINE_GRANT_PUBLIC_KEY||!offlinePairRequest||offlinePairingCode.value.trim().toUpperCase()!==offlinePairRequest.confirmationCode||offlinePairingBusy;
-    if(!OFFLINE_GRANT_PUBLIC_KEY)offlinePairingStatus.textContent=tg()?'Занҷири калидҳои имзо ҳанӯз танзим нашудааст; ҳоло иҷозат додан мумкин нест.':'Ключи подписи ещё не настроены; выдача доступа пока отключена.';
-    else if(!offlinePairingStatus.textContent)offlinePairingStatus.textContent=tg()?'Пеш аз оғоз интернет ва воридшавӣ талаб мешаванд.':'Для начала нужны интернет и вход в аккаунт.';
     updateTariffSummary();
     publishExpiryReminder();
     renderMyDevices();
