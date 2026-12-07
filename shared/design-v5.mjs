@@ -81,13 +81,13 @@ export function mountDesignV5({article,views,school,store}){
  allNews.type='button';allNews.addEventListener('click',()=>views.open(portalPanel.id,allNews));newsHead.append(newsTitle,allNews);
  const newsList=make('div','sm-v5-news-list');phoneNews.append(newsHead,newsList);summary.before(phoneNews);
  const feedUrl=new URL('kitobkhona/portal/news.json',appRoot);
- const safeHttp=value=>{try{const u=new URL(value,feedUrl);return /^https?:$/.test(u.protocol)?u.href:'';}catch{return '';}};
+ const safeHttp=value=>{if(!String(value||'').trim())return '';try{const u=new URL(value,feedUrl);return /^https?:$/.test(u.protocol)?u.href:'';}catch{return '';}};
  fetch(feedUrl).then(r=>{if(!r.ok)throw new Error('news unavailable');return r.json();}).then(feed=>{
   for(const item of (Array.isArray(feed.items)?feed.items:[]).slice(0,5)){
    const url=safeHttp(item.url);if(!url)continue;
    const button=make('button','sm-v5-news-card');button.type='button';
-   const photo=make('span','sm-v5-news-photo'),image=safeHttp(item.image||item.site||'');
-   if(image){const img=make('img');img.src=image;img.alt='';img.loading='lazy';photo.append(img);}else photo.innerHTML=smIcon('bookOpen',30);
+   const photo=make('span','sm-v5-news-photo'),image=safeHttp(item.site||item.image||'');
+   if(image){const img=make('img');img.src=image;img.alt='';img.loading='lazy';img.addEventListener('error',()=>{img.remove();photo.innerHTML=smIcon('bookOpen',30);},{once:true});photo.append(img);}else photo.innerHTML=smIcon('bookOpen',30);
    button.append(photo,make('b','',String(item.title||'')),make('small','',String(item.source||'')));
    button.addEventListener('click',()=>openKitobkhonaNewsModal({url,title:item.title,siteId:item.source}));newsList.append(button);
   }
