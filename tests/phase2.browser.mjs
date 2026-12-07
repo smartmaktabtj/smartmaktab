@@ -720,7 +720,7 @@ test('Phase 2 browser: Роҳбари синф (class-teacher) adds/imports stud
     page.on('pageerror', e => errors.push(e.message));
 
     await page.goto(`${base}/cabinets/school/class-teacher.html?school=demo-88&lang=tg`);
-    await page.locator('#closeWorkspaceSettings').click();
+    await page.locator('.sm-view-bar>button').click();
     await page.locator('#smMainModules').waitFor();
     // Workload card must NOT appear on class-teacher; Kitobkhona hub MUST appear
     assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(), 0);

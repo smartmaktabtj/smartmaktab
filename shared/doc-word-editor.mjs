@@ -1248,6 +1248,7 @@ export function openDocumentEditorModal(options = {}) {
       <button type="button" class="sm-we-topbtn" data-we-aliya style="background:linear-gradient(135deg,#e8c96d,#c89b3b);border-color:#b88939;color:#0f172a;font-weight:700;">${smIcon('sparkles', 14)}<span>Алия AI</span></button>
       <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="Рӯз / Шаб">${renderWeThemeLabel(currentTheme)}</button>
       ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span></button>` : ''}
+      ${options.onChooseTemplate ? `<button type="button" class="sm-we-topbtn" data-we-template>${smIcon('fileText', 14)}<span>${document.documentElement.lang === 'ru' ? 'Из шаблона' : 'Аз қолаб'}</span></button>` : ''}
       ${options.hasDraft && options.onReset ? `<button type="button" class="sm-we-topbtn" data-we-reset>${smIcon('refresh', 14)}<span>${escapeHtml(t.reset)}</span></button>` : ''}
       <button type="button" class="sm-we-topbtn print" data-we-print>${smIcon('printer', 14)}<span>${escapeHtml(t.print)}</span></button>
       <button type="button" class="sm-we-topbtn" data-we-close>${smIcon('x', 14)}<span>${escapeHtml(t.close)}</span></button>
@@ -1456,6 +1457,10 @@ export function openDocumentEditorModal(options = {}) {
     options.onClose?.();
   };
 
+  topbar.querySelector('[data-we-template]')?.addEventListener('click', async () => {
+    await closeFn();
+    if (!modal.isConnected) options.onChooseTemplate?.();
+  });
   topbar.querySelector('[data-we-save]')?.addEventListener('click', onSaveClick);
   topbar.querySelector('[data-we-reset]')?.addEventListener('click', onResetClick);
   topbar.querySelector('[data-we-print]')?.addEventListener('click', onPrintClick);

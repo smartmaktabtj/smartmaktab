@@ -45,7 +45,7 @@ export function initWorkspaceViews(article){
   bar.hidden=!panel;frame.scrollTop=0;
   refresh();
   if(focus){
-   const target=panel?.querySelector('h2,h3')??document.querySelector('#smMainModules button, .sm-shortcuts button');
+   const target=panel?sectionName:document.querySelector('#smMainModules button, .sm-shortcuts button');
    if(target){if(!target.matches('button'))target.tabIndex=-1;target.focus({preventScroll:true});}
   }
  }

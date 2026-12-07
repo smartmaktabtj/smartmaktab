@@ -44,27 +44,31 @@ for(const width of [320,390,768,1024,1440]){
     const last=rail.locator('button').last();await last.scrollIntoViewIfNeeded();
     const rect=await last.boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=width+1,'last module reachable by scrolling');
     await page.locator('[data-mob-tab="library"]').click();
+    await page.locator('#smV5KitobkhonaPanel').waitFor();
+    await page.locator('.sm-v5-portal-books').click();
    }
    await page.locator('#smPersonalLibraryPanel').waitFor();
    assert.equal(await page.locator('#smPersonalLibraryPanel .sm-home-center-col').isVisible(),true);
    await page.locator('.sm-view-bar button').click();
+   if(width<=960)await page.locator('.sm-view-bar>button').click();
    await page.locator('#workspaceSettingsToggle').click();
    await page.locator('#workspaceSettings').waitFor();
    const tabs=page.locator('.sm-v5-profile-tabs button');assert.equal(await tabs.count(),3);
-   await page.locator('[data-acc-target="smUnifiedProfileCard"]>summary').click();
+   if(!await page.locator('[data-acc-target="smUnifiedProfileCard"]').evaluate(n=>n.open))await page.locator('[data-acc-target="smUnifiedProfileCard"]>summary').click();
    assert.equal(await page.locator('#profFirst').inputValue(),'Озмоиш','profile uses the existing data-bound field');
    await page.locator('[data-profile-tab="settings"]').click();
    assert.equal(await page.locator('#signOutWorkspaceBtn').isVisible(),true,'real sign out remains available');
    if(width<=960){
-    await page.locator('.sm-v5-profile-theme').click();
+    await page.locator('[data-v5-theme="dark"]').click();
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
    }
    await page.locator('[data-profile-tab="subscription"]').click();
    assert.equal(await page.locator('#smProfSubBtn').isVisible(),true,'real payment entry, not a prototype toast');
-   await page.locator('#closeWorkspaceSettings').click();
+   await page.locator('.sm-view-bar>button').click();
    await page.locator('[data-open-phase2="smStudentsPanel"]').scrollIntoViewIfNeeded();
    await page.locator('[data-open-phase2="smStudentsPanel"]').click();
    await page.locator('#smStudentsPanel').waitFor();
+   if(width<=960)await page.locator('[data-v5-registry-action="add"]').click();
    assert.equal(await page.locator('#smStuAddForm').isVisible(),true,'existing registry form mounted');
    assert.deepEqual(errors,[]);
   }finally{await browser.close();}

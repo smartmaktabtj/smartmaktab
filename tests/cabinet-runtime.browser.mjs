@@ -25,7 +25,7 @@ test('every shipped cabinet initializes without runtime errors or a blocking spl
         const profileTitles = await page.locator('.sm-prof-accordion').evaluateAll(nodes => nodes.flatMap(node => {
           const title = node.querySelector('h2,h3,h4,.eyebrow');
           const expected = title?.dataset.tg || title?.querySelector('[data-tg]')?.dataset.tg;
-          return expected ? [{ expected: expected.trim(), actual: node.querySelector('summary>span')?.textContent.trim() }] : [];
+          return expected ? [{ expected: expected.trim(), actual: node.querySelector('summary .sm-v5-acc-title')?.textContent.trim() }] : [];
         }));
         for (const title of profileTitles) assert.equal(title.actual, title.expected, `${cabinet.path}: translated profile accordion`);
         if (cabinet.id === 'school-director') {

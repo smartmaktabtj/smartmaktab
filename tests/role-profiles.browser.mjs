@@ -73,11 +73,12 @@ test('role home exposes unified profile drawer, Phase 2 cards, and role forms wi
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(`${base}/cabinets/school/class-teacher.html?school=demo-88&lang=tg`);
-  await page.getByRole('button',{name:/Профил/}).waitFor();
+  await page.locator('html.sm-workspace-ready').waitFor();
+  await page.locator('#workspaceSettings').waitFor();
   assert.equal(await page.locator('#workspaceDocs').count(),0);
   assert.equal(await page.locator('#workspaceMaterials').count(),0);
   assert.equal(await page.locator('.hero').count(),0);
-  await page.locator('#closeWorkspaceSettings').click();
+  await page.locator('.sm-view-bar>button').click();
   await page.locator('#smMainModules').waitFor();
   assert.equal(await page.locator('#smMainModules [data-open-phase2]').count(),5);
   assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(),0);

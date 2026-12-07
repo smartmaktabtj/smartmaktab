@@ -42,3 +42,14 @@
  #startupShell[data-screen="0"] #loginTitle{font-size:17px}
  #startupShell[data-screen="0"] #loginSubtitle{font-size:12px}
 }
+.startup-v5-update-heading{display:none}
+#startupShell #startupUpdateMenu[open]>div{background:var(--card);border-color:var(--line);border-radius:14px;box-shadow:var(--sh-md)}
+#startupShell #startupUpdateMenu[open]>div>.button{border:0;background:transparent;min-height:42px;font-size:12px;box-shadow:none}
+#startupShell #startupUpdateMenu[open]>div>.button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:960px){
+ #startupShell #startupUpdateMenu[open]>div{position:fixed!important;inset:0!important;transform:none!important;width:100vw;max-width:none;height:100dvh;max-height:none;box-sizing:border-box;z-index:1500;padding:0 14px 20px;border:0;border-radius:0;background:var(--bg);display:flex;flex-direction:column;justify-content:flex-start;gap:9px}
+ #startupShell .startup-v5-update-heading{display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 14px;box-sizing:border-box;margin:0 -14px 5px;background:var(--card);border-bottom:1px solid var(--line)}
+ #startupShell .startup-v5-update-heading .button{width:auto;min-height:32px;font-size:11px}
+ #startupShell .startup-v5-update-heading>b{font-size:14px}
+ #startupShell #startupUpdateMenu[open]>div>.button{width:100%;min-height:58px;border:1px solid var(--line);background:var(--card);border-radius:13px;padding:12px;text-align:left}
+}

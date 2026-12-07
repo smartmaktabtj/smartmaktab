@@ -1518,7 +1518,11 @@ export function setupWorkspace({configured,school}){
   titleEl.style.cssText='font-weight:700;font-size:.92rem;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;';
   const titleSpan=document.createElement('span');
   titleSpan.textContent=label(`Уведомления (${total})`,`Огоҳиномаҳо (${total})`);
-  titleEl.append(titleSpan);
+  titleEl.className='sm-v5-bell-heading';
+  const bellBack=document.createElement('button');bellBack.type='button';bellBack.className='button alt sm-v5-bell-back';
+  bellBack.innerHTML=`${smIcon('arrowLeft',15)}<span>${label('Назад','Бозгашт')}</span>`;
+  bellBack.addEventListener('click',()=>closeBellPopover(true));
+  titleEl.append(bellBack,titleSpan);
   if(total>0){
    const markBtn=document.createElement('button');
    markBtn.type='button';
@@ -1693,7 +1697,7 @@ export function setupWorkspace({configured,school}){
 
  function setSettings(open){
   if(open){
-   drawer.querySelectorAll('details.sm-prof-accordion').forEach(d=>{d.open=false;});
+   drawer.querySelectorAll('details.sm-prof-accordion').forEach((d,index)=>{d.open=globalThis.innerWidth<=960&&index===0;});
    applyProfFilter('all');
    views.open('workspaceSettings',toggle);
   }else{
@@ -1753,7 +1757,7 @@ export function setupWorkspace({configured,school}){
  });
  mobLibraryBtn.addEventListener('click',()=>{
   document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
-  design.openLibrary(mobLibraryBtn);
+  design.openKitobkhona(mobLibraryBtn);
  });
  mobSettingsBtn.addEventListener('click',()=>{
   document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}}));
@@ -1788,7 +1792,7 @@ export function setupWorkspace({configured,school}){
   mobHomeBtn.innerHTML=`${smIcon('home',18)}<span>${label('Главная','Асосӣ')}</span>`;
   mobDocsBtn.innerHTML=`${smIcon('folder',18)}<span>${label('Документы','Ҳуҷҷатҳо')}</span>`;
   mobAliyaBtn.innerHTML=`${smIcon('sparkles',18)}<span>${label('Алия ИИ','Алия AI')}</span>`;
-  mobLibraryBtn.innerHTML=`${smIcon('bookOpen',18)}<span>${label('Книги','Китобҳо')}</span>`;
+  mobLibraryBtn.innerHTML=`${smIcon('bookOpen',18)}<span>${label('Китобхона','Китобхона')}</span>`;
   mobSettingsBtn.innerHTML=`${smIcon('sliders',18)}<span>${label('Настройки','Танзимот')}</span>`;
 
   heading.textContent=label('Профиль и настройки','Профил ва танзимот');
