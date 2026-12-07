@@ -562,9 +562,9 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     // Row now shows active paid/granted status, Aliya badge, and Pro badge; issued password card remains hidden
     assert.equal(await page.locator('#issuedAccessCard').isHidden(), true);
     const testerRow = page.locator('#rolesTbody tr', { hasText: 'tester_no_pay' });
-    await testerRow.getByText('Доступ до', { exact: false }).waitFor({ state: 'visible' });
+    await testerRow.getByText('Дастрасӣ то', { exact: false }).waitFor({ state: 'visible' });
     const testerRowText = await testerRow.innerText();
-    assert.ok(testerRowText.includes('Доступ до'));
+    assert.ok(testerRowText.includes('Дастрасӣ то'));
     assert.ok(testerRowText.includes('✦ Алия'));
     assert.ok(testerRowText.includes('💾 Pro +50'));
 
@@ -586,7 +586,7 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     assert.equal(await page.locator('#roleModalRemoveMembershipBtn').isVisible(), true);
     await page.locator('#roleModalResetDevBtn').click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
-    await page.waitForFunction(() => /Операция могла выполниться/.test(document.getElementById('roleFormStatus')?.textContent || ''));
+    await page.waitForFunction(() => /Амалиёт шояд иҷро шуд/.test(document.getElementById('roleFormStatus')?.textContent || ''));
     assert.equal(deviceResetCalls.length, 1);
     await page.locator('#roleModalResetDevBtn').click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
@@ -598,14 +598,14 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     const oldExpiry = membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at;
     await page.locator('#roleTestSubscriptionBtn').click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
-    await page.waitForFunction(() => /Снять тестовую/.test(document.getElementById('roleTestSubscriptionBtn')?.textContent || ''));
+    await page.waitForFunction(() => /Аз маҳдудият гирифтан/.test(document.getElementById('roleTestSubscriptionBtn')?.textContent || ''));
     assert.equal(membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at, oldExpiry);
     assert.equal(await page.locator('#roleTestLockNotice').isVisible(), true);
-    assert.match(await page.locator('#roleTestLockNotice').innerText(), /ограничен/);
+    assert.match(await page.locator('#roleTestLockNotice').innerText(), /маҳдуд/);
     assert.equal(await page.locator('#roleTestSubscriptionBtn').evaluate(el => el.classList.contains('adm-test-unlock')), true);
     await page.locator('#roleTestSubscriptionBtn').click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
-    await page.waitForFunction(() => /Заблокировать для теста/.test(document.getElementById('roleTestSubscriptionBtn')?.textContent || ''));
+    await page.waitForFunction(() => /Маҳдуд кардан барои санҷиш/.test(document.getElementById('roleTestSubscriptionBtn')?.textContent || ''));
     assert.equal(await page.locator('#roleTestLockNotice').isHidden(), true);
     assert.equal(subscriptionCalls.at(-1).p_test_locked, false);
     assert.equal(membershipsState.find(m => m.id === 'mem-paid').subscription_expires_at, oldExpiry);

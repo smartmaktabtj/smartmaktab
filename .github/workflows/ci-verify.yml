@@ -73,6 +73,7 @@ jobs:
           }
           printf '| Browser suite | Result |\n| --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           run_bt test:runtime:browser
+          run_bt test:ui:browser
           run_bt test:startup:browser
           run_bt test:cabinets:browser
           run_bt test:director:browser

@@ -67,9 +67,10 @@ def assemble():
         source=source.replace('content="width=device-width,initial-scale=1"','content="width=device-width,initial-scale=1,interactive-widget=resizes-content"')
         # Cabinet pages are opened directly, not only through the startup screen.
         # Their favicon must resolve from nested routes and GitHub Pages subpaths.
+        favicon=posixpath.relpath('shared/brand-icon.png',posixpath.dirname(path))
+        source=source.replace(f'href="{favicon}"',f'href="{favicon}?v=2"')
         if not re.search(r'<link\b[^>]*\brel=[\"\'](?:shortcut )?icon[\"\']',source,re.I):
-            favicon=posixpath.relpath('shared/brand-icon.png',posixpath.dirname(path))
-            source=source.replace('</head>',f'<link rel="icon" type="image/png" href="{favicon}"></head>',1)
+            source=source.replace('</head>',f'<link rel="icon" type="image/png" href="{favicon}?v=2"></head>',1)
         if '<meta name="author"' not in source:
             source=source.replace('</head>', '<meta name="author" content="Парвиз Шарипов"></head>',1)
         assert '</body>' in source and '</head>' in source and '<body>' in source,path

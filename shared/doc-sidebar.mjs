@@ -867,7 +867,7 @@ export function setupDocumentSidebar({
       favBtn.type = 'button';
       favBtn.className = `sm-doc-mini-btn${isFav ? ' fav-on' : ''}`;
       favBtn.innerHTML = `${smIcon(isFav ? 'starFilled' : 'star', 13)}<i class="sm-inline-a11y">${isFav ? '★' : '☆'}</i>`;
-      favBtn.title = isFav ? 'Избранное' : 'В избранное';
+      favBtn.title = isFav ? 'Интихобшуда' : 'Ба интихобшудаҳо';
       favBtn.addEventListener('click', async () => {
         const { client } = getCloudSessionAndClient();
         if (!client) return;
@@ -888,7 +888,7 @@ export function setupDocumentSidebar({
       delBtn.type = 'button';
       delBtn.className = 'sm-doc-mini-btn';
       delBtn.innerHTML = smIcon('x', 13);
-      delBtn.setAttribute('aria-label', 'Удалить');
+      delBtn.setAttribute('aria-label', 'Нест кардан');
       delBtn.addEventListener('click', async () => {
         const { client } = getCloudSessionAndClient();
         if (!client) return;

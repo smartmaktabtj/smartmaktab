@@ -176,10 +176,16 @@ const WORD_CSS = `
 }
 
 @media screen and (max-width:820px){
-  html.sm-native-android .sm-we-tab,html.sm-native-android .sm-we-tj-btn{min-height:44px}
-  html.sm-native-android .sm-we-color{width:44px;height:44px;min-width:44px}
-  html.sm-native-android .sm-we-popover input{min-height:44px;font-size:16px}
-  html.sm-native-android .sm-we-ribbon,html.sm-native-android .sm-we-tajik-bar,html.sm-native-android .sm-we-tags-bar{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .sm-we-tab,.sm-we-tj-btn,.sm-we-topbtn,.sm-we-btn,.sm-we-select{min-height:44px;height:auto}
+  .sm-we-tj-btn,.sm-we-btn{min-width:44px}
+  .sm-we-topbtn{white-space:normal}
+  .sm-we-color{width:44px;height:44px;min-width:44px}
+  .sm-we-popover input{min-height:44px;font-size:16px}
+  .sm-we-ribbon,.sm-we-tajik-bar,.sm-we-tags-bar{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .sm-we-modal{animation:none}
 }
 
 /* Print frame: clean white A4, zero browser header/footer */
@@ -257,65 +263,65 @@ function resolveAppRootUrl() {
 
 function getEditorTexts() {
   return {
-    tabHome: 'Главная',
-    tabInsert: 'Вставка',
-    tabLayout: 'Макет',
-    grpHistory: 'Отмена',
-    grpFont: 'Шрифт',
-    grpParagraph: 'Абзац',
-    grpStyles: 'Стили',
-    grpTables: 'Таблица',
-    grpPageBreak: 'Страница',
-    grpPageSetup: 'Параметры листа',
-    save: 'Сохранить в систему',
-    saving: 'Сохранение…',
-    saved: 'Сохранено в системе ✓',
-    unsaved: 'Есть несохранённые изменения',
-    reset: 'Сбросить шаблон',
-    print: 'Печать',
-    close: 'Закрыть',
-    themeDay: 'День',
-    themeNight: 'Ночь',
-    tajikChars: 'Таджикские буквы:',
-    insertTag: 'Вставить авто-тег…',
-    insertTable: 'Вставить таблицу',
-    addTable: 'Создать таблицу',
-    rows: 'Строк',
-    cols: 'Столбцов',
-    withHeader: 'С шапкой',
-    rowAdd: '+ Строка',
-    rowDel: '− Строка',
-    colAdd: '+ Столбец',
-    colDel: '− Столбец',
-    pageBreak: 'Разрыв страницы',
-    portrait: 'Книжная А4',
-    landscape: 'Альбомная А4',
-    marginsNormal: 'Поля: Обычные',
-    marginsNarrow: 'Поля: Узкие',
-    marginsWide: 'Поля: Широкие',
-    styleNormal: 'Обычный текст',
-    styleH1: 'Заголовок 1',
-    styleH2: 'Заголовок 2',
-    styleH3: 'Заголовок 3',
-    words: 'Слов',
-    chars: 'Знаков',
-    draftsQuota: 'Черновики',
-    printBlocked: 'Скачивание и виртуальные PDF-принтеры запрещены политикой SmartMaktab.',
-    copyBlocked: 'Копирование за пределы SmartMaktab запрещено.',
-    privacyTitle: 'Документ скрыт для защиты от снимков экрана',
-    privacySub: 'Вернитесь в окно SmartMaktab, чтобы продолжить работу.',
-    strictNativeTitle: 'Требуется приложение SmartMaktab',
-    strictNativeBody: 'Этот документ разрешено открывать только в защищённом приложении SmartMaktab для Windows или Android.',
-    confirmCloseTitle: 'Закрыть документ?',
-    confirmClose: 'Есть несохранённые изменения. Закрыть редактор без сохранения в систему?',
-    confirmResetTitle: 'Сброс к шаблону',
-    confirmReset: 'Вернуть документ к исходному шаблону? Все правки текущего черновика будут удалены.',
-    confirmYes: 'Да, продолжить',
-    confirmCancel: 'Отмена',
-    pdfReadOnlyBadge: 'Только просмотр и печать',
-    pdfLoading: 'Загрузка защищённого PDF-документа…',
-    pdfPagesLabel: 'Страниц',
-    pdfError: 'Не удалось загрузить PDF-документ.',
+    tabHome: 'Асосӣ',
+    tabInsert: 'Воридкунӣ',
+    tabLayout: 'Тарҳбандӣ',
+    grpHistory: 'Бекор кардан',
+    grpFont: 'Ҳуруф',
+    grpParagraph: 'Сархат',
+    grpStyles: 'Услубҳо',
+    grpTables: 'Ҷадвал',
+    grpPageBreak: 'Саҳифа',
+    grpPageSetup: 'Танзими саҳифа',
+    save: 'Сабт дар система',
+    saving: 'Сабт шуда истодааст…',
+    saved: 'Дар система сабт шуд ✓',
+    unsaved: 'Тағйироти сабтнашуда мавҷуд аст',
+    reset: 'Барқарор кардани қолаб',
+    print: 'Чоп',
+    close: 'Пӯшидан',
+    themeDay: 'Рӯз',
+    themeNight: 'Шаб',
+    tajikChars: 'Ҳарфҳои тоҷикӣ:',
+    insertTag: 'Ворид кардани барчаспи худкор…',
+    insertTable: 'Ворид кардани ҷадвал',
+    addTable: 'Сохтани ҷадвал',
+    rows: 'Сатрҳо',
+    cols: 'Сутунҳо',
+    withHeader: 'Бо сарлавҳа',
+    rowAdd: '+ Сатр',
+    rowDel: '− Сатр',
+    colAdd: '+ Сутун',
+    colDel: '− Сутун',
+    pageBreak: 'Гузариш ба саҳифаи нав',
+    portrait: 'А4 амудӣ',
+    landscape: 'А4 уфуқӣ',
+    marginsNormal: 'Ҳошияҳо: муқаррарӣ',
+    marginsNarrow: 'Ҳошияҳо: танг',
+    marginsWide: 'Ҳошияҳо: васеъ',
+    styleNormal: 'Матни одӣ',
+    styleH1: 'Сарлавҳаи 1',
+    styleH2: 'Сарлавҳаи 2',
+    styleH3: 'Сарлавҳаи 3',
+    words: 'Калимаҳо',
+    chars: 'Аломатҳо',
+    draftsQuota: 'Сиёҳнависҳо',
+    printBlocked: 'Боргирӣ ва чопгарҳои маҷозии PDF мувофиқи қоидаҳои SmartMaktab иҷозат дода намешаванд.',
+    copyBlocked: 'Нусхабардорӣ берун аз SmartMaktab иҷозат дода намешавад.',
+    privacyTitle: 'Ҳуҷҷат барои муҳофизат аз акси экран пинҳон шуд',
+    privacySub: 'Барои идомаи кор ба равзанаи SmartMaktab баргардед.',
+    strictNativeTitle: 'Замимаи SmartMaktab лозим аст',
+    strictNativeBody: 'Ин ҳуҷҷат танҳо дар замимаи муҳофизатшудаи SmartMaktab барои Windows ё Android кушода мешавад.',
+    confirmCloseTitle: 'Ҳуҷҷат пӯшида шавад?',
+    confirmClose: 'Тағйироти сабтнашуда мавҷуд аст. Муҳаррир бе сабт дар система пӯшида шавад?',
+    confirmResetTitle: 'Барқарор кардани қолаб',
+    confirmReset: 'Ҳуҷҷат ба қолаби аввалия баргардонда шавад? Ҳамаи тағйироти сиёҳнависи ҷорӣ нест мешаванд.',
+    confirmYes: 'Бале, идома додан',
+    confirmCancel: 'Бекор кардан',
+    pdfReadOnlyBadge: 'Танҳо дидан ва чоп',
+    pdfLoading: 'Ҳуҷҷати муҳофизатшудаи PDF бор шуда истодааст…',
+    pdfPagesLabel: 'Саҳифаҳо',
+    pdfError: 'Бор кардани ҳуҷҷати PDF муяссар нашуд.',
   };
 }
 
@@ -419,20 +425,20 @@ export function mountWordEditor(container, options = {}) {
   ribbon.innerHTML = `
     <div class="sm-we-group" data-tab-grp="home">
       <div class="sm-we-group-controls">
-        <button type="button" class="sm-we-btn" data-cmd="undo" title="Отменить (Ctrl+Z)">↶</button>
-        <button type="button" class="sm-we-btn" data-cmd="redo" title="Повторить (Ctrl+Y)">↷</button>
+        <button type="button" class="sm-we-btn" data-cmd="undo" title="Бекор кардан (Ctrl+Z)">↶</button>
+        <button type="button" class="sm-we-btn" data-cmd="redo" title="Такрор кардан (Ctrl+Y)">↷</button>
       </div>
       <span class="sm-we-group-label">${escapeHtml(t.grpHistory)}</span>
     </div>
     <div class="sm-we-group" data-tab-grp="home">
       <div class="sm-we-group-controls">
-        <select class="sm-we-select" data-select="fontName" title="Шрифт">
+        <select class="sm-we-select" data-select="fontName" title="Ҳуруф">
           <option value="Times New Roman">Times New Roman</option>
           <option value="Arial">Arial</option>
           <option value="Calibri">Calibri</option>
           <option value="Georgia">Georgia</option>
         </select>
-        <select class="sm-we-select" data-select="fontSizePt" title="Размер шрифта">
+        <select class="sm-we-select" data-select="fontSizePt" title="Андозаи ҳуруф">
           <option value="10">10</option>
           <option value="11">11</option>
           <option value="12">12</option>
@@ -442,27 +448,27 @@ export function mountWordEditor(container, options = {}) {
           <option value="20">20</option>
           <option value="24">24</option>
         </select>
-        <button type="button" class="sm-we-btn" data-cmd="bold" title="Полужирный (Ctrl+B)"><b>Ж</b></button>
-        <button type="button" class="sm-we-btn" data-cmd="italic" title="Курсив (Ctrl+I)"><i>К</i></button>
-        <button type="button" class="sm-we-btn" data-cmd="underline" title="Подчёркнутый (Ctrl+U)"><u>Ч</u></button>
-        <button type="button" class="sm-we-btn" data-cmd="strikeThrough" title="Зачёркнутый"><s>S</s></button>
-        <input type="color" class="sm-we-color" data-color="foreColor" value="#111827" title="Цвет текста">
-        <input type="color" class="sm-we-color" data-color="hiliteColor" value="#fef08a" title="Выделение цветом">
-        <button type="button" class="sm-we-btn" data-cmd="removeFormat" title="Очистить формат">${smIcon('eraser', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="bold" title="Ғафс (Ctrl+B)"><b>Ғ</b></button>
+        <button type="button" class="sm-we-btn" data-cmd="italic" title="Моил (Ctrl+I)"><i>М</i></button>
+        <button type="button" class="sm-we-btn" data-cmd="underline" title="Зерхатдор (Ctrl+U)"><u>З</u></button>
+        <button type="button" class="sm-we-btn" data-cmd="strikeThrough" title="Хатзадашуда"><s>S</s></button>
+        <input type="color" class="sm-we-color" data-color="foreColor" value="#111827" title="Ранги матн">
+        <input type="color" class="sm-we-color" data-color="hiliteColor" value="#fef08a" title="Ҷудокунӣ бо ранг">
+        <button type="button" class="sm-we-btn" data-cmd="removeFormat" title="Тоза кардани формат">${smIcon('eraser', 15)}</button>
       </div>
       <span class="sm-we-group-label">${escapeHtml(t.grpFont)}</span>
     </div>
     <div class="sm-we-group" data-tab-grp="home">
       <div class="sm-we-group-controls">
-        <button type="button" class="sm-we-btn" data-cmd="justifyLeft" title="По левому краю">${smIcon('alignLeft', 15)}</button>
-        <button type="button" class="sm-we-btn" data-cmd="justifyCenter" title="По центру">${smIcon('alignCenter', 15)}</button>
-        <button type="button" class="sm-we-btn" data-cmd="justifyRight" title="По правому краю">${smIcon('alignRight', 15)}</button>
-        <button type="button" class="sm-we-btn" data-cmd="justifyFull" title="По ширине">${smIcon('alignJustify', 15)}</button>
-        <button type="button" class="sm-we-btn" data-cmd="insertUnorderedList" title="Маркированный список">•≡</button>
-        <button type="button" class="sm-we-btn" data-cmd="insertOrderedList" title="Нумерованный список">1.</button>
-        <button type="button" class="sm-we-btn" data-cmd="outdent" title="Уменьшить отступ">⇤</button>
-        <button type="button" class="sm-we-btn" data-cmd="indent" title="Увеличить отступ">⇥</button>
-        <select class="sm-we-select" data-select="lineHeight" title="Межстрочный интервал">
+        <button type="button" class="sm-we-btn" data-cmd="justifyLeft" title="Ба канори чап">${smIcon('alignLeft', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="justifyCenter" title="Ба марказ">${smIcon('alignCenter', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="justifyRight" title="Ба канори рост">${smIcon('alignRight', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="justifyFull" title="Аз рӯйи паҳно">${smIcon('alignJustify', 15)}</button>
+        <button type="button" class="sm-we-btn" data-cmd="insertUnorderedList" title="Рӯйхати нишонадор">•≡</button>
+        <button type="button" class="sm-we-btn" data-cmd="insertOrderedList" title="Рӯйхати рақамдор">1.</button>
+        <button type="button" class="sm-we-btn" data-cmd="outdent" title="Кам кардани фосила">⇤</button>
+        <button type="button" class="sm-we-btn" data-cmd="indent" title="Зиёд кардани фосила">⇥</button>
+        <select class="sm-we-select" data-select="lineHeight" title="Фосилаи байни сатрҳо">
           <option value="1.15">1.15</option>
           <option value="1.35" selected>1.35</option>
           <option value="1.5">1.5</option>
@@ -473,7 +479,7 @@ export function mountWordEditor(container, options = {}) {
     </div>
     <div class="sm-we-group" data-tab-grp="home">
       <div class="sm-we-group-controls">
-        <select class="sm-we-select" data-select="blockStyle" title="Стиль абзаца">
+        <select class="sm-we-select" data-select="blockStyle" title="Услуби сархат">
           <option value="p">${escapeHtml(t.styleNormal)}</option>
           <option value="h1">${escapeHtml(t.styleH1)}</option>
           <option value="h2">${escapeHtml(t.styleH2)}</option>
@@ -516,9 +522,9 @@ export function mountWordEditor(container, options = {}) {
           <option value="normal">${escapeHtml(t.marginsNormal)}</option>
           <option value="narrow">${escapeHtml(t.marginsNarrow)}</option>
           <option value="wide">${escapeHtml(t.marginsWide)}</option>
-          <option value="custom">Поля (вручную по линейке)</option>
+          <option value="custom">Ҳошияҳо (дастӣ бо хаткашак)</option>
         </select>
-        <button type="button" class="sm-we-btn active" data-action="toggleRulers" title="Показать/скрыть линейки со всех 4 сторон">📏 Линейки (4)</button>
+        <button type="button" class="sm-we-btn active" data-action="toggleRulers" title="Нишон додан ё пинҳон кардани хаткашакҳои чор тараф">📏 Хаткашакҳо (4)</button>
       </div>
       <span class="sm-we-group-label">${escapeHtml(t.grpPageSetup)}</span>
     </div>
@@ -670,9 +676,9 @@ export function mountWordEditor(container, options = {}) {
   rightStatus.style.gap = '6px';
   rightStatus.innerHTML = `
     <span data-save-state style="font-weight:600"></span>
-    <button type="button" class="sm-we-btn" data-zoom="out" title="Уменьшить">−</button>
+    <button type="button" class="sm-we-btn" data-zoom="out" title="Хурд кардан">−</button>
     <span data-zoom-label style="min-width:42px;text-align:center">100%</span>
-    <button type="button" class="sm-we-btn" data-zoom="in" title="Увеличить">+</button>
+    <button type="button" class="sm-we-btn" data-zoom="in" title="Калон кардан">+</button>
   `;
   statusBar.appendChild(leftStatus);
   statusBar.appendChild(rightStatus);
@@ -703,10 +709,10 @@ export function mountWordEditor(container, options = {}) {
       parts.push(`<span class="sm-we-rtick-h is-half" style="left:${pct.toFixed(3)}%"></span>`);
     }
     parts.push(`</div>`);
-    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="left" style="left:${leftPct.toFixed(3)}%" title="Левое поле: ${pageMarginsMm.left} мм"></div>`);
-    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="right" style="left:${(100 - rightPct).toFixed(3)}%" title="Правое поле: ${pageMarginsMm.right} мм"></div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="left" style="left:${leftPct.toFixed(3)}%" title="Ҳошияи чап: ${pageMarginsMm.left} мм"></div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="right" style="left:${(100 - rightPct).toFixed(3)}%" title="Ҳошияи рост: ${pageMarginsMm.right} мм"></div>`);
     if (withIndent) {
-      parts.push(`<div class="sm-we-ruler-handle is-indent" data-ruler-drag="indent" style="left:${indentPct.toFixed(3)}%" title="Красная строка (отступ первой строки): ${firstLineIndentMm} мм"></div>`);
+      parts.push(`<div class="sm-we-ruler-handle is-indent" data-ruler-drag="indent" style="left:${indentPct.toFixed(3)}%" title="Фосилаи сатри аввал: ${firstLineIndentMm} мм"></div>`);
     }
     return parts.join('');
   }
@@ -733,8 +739,8 @@ export function mountWordEditor(container, options = {}) {
       parts.push(`<span class="sm-we-rtick-v is-half" style="top:${pct.toFixed(3)}%"></span>`);
     }
     parts.push(`</div>`);
-    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="top" style="top:${topPct.toFixed(3)}%" title="Верхнее поле: ${pageMarginsMm.top} мм"></div>`);
-    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="bottom" style="top:${(100 - bottomPct).toFixed(3)}%" title="Нижнее поле: ${pageMarginsMm.bottom} мм"></div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="top" style="top:${topPct.toFixed(3)}%" title="Ҳошияи боло: ${pageMarginsMm.top} мм"></div>`);
+    parts.push(`<div class="sm-we-ruler-handle" data-ruler-drag="bottom" style="top:${(100 - bottomPct).toFixed(3)}%" title="Ҳошияи поён: ${pageMarginsMm.bottom} мм"></div>`);
     return parts.join('');
   }
 
@@ -771,8 +777,8 @@ export function mountWordEditor(container, options = {}) {
     if (orientSel) orientSel.value = pageOrientation;
     const pagePill = tabsRow.querySelector('[data-page-pill]');
     if (pagePill) {
-      const oTxt = pageOrientation === 'landscape' ? 'A4 · Альбомная' : 'A4 · Книжная';
-      pagePill.textContent = `${oTxt} · Поля: ${pageMarginsMm.left}/${pageMarginsMm.right}/${pageMarginsMm.top}/${pageMarginsMm.bottom} мм`;
+      const oTxt = pageOrientation === 'landscape' ? 'A4 · Уфуқӣ' : 'A4 · Амудӣ';
+      pagePill.textContent = `${oTxt} · Ҳошияҳо: ${pageMarginsMm.left}/${pageMarginsMm.right}/${pageMarginsMm.top}/${pageMarginsMm.bottom} мм`;
     }
     const zLbl = statusBar.querySelector('[data-zoom-label]');
     if (zLbl) zLbl.textContent = `${Math.round(zoom * 100)}%`;
@@ -802,14 +808,14 @@ export function mountWordEditor(container, options = {}) {
           guideV.style.left = `${(relX / rect.width) * 100}%`;
           if (dragKind === 'left') {
             pageMarginsMm.left = Math.max(5, Math.min(80, Math.min(wMm - pageMarginsMm.right - 40, mmFromLeft)));
-            tipText = `Левое поле: ${pageMarginsMm.left} мм (${(pageMarginsMm.left / 10).toFixed(1)} см)`;
+            tipText = `Ҳошияи чап: ${pageMarginsMm.left} мм (${(pageMarginsMm.left / 10).toFixed(1)} см)`;
           } else if (dragKind === 'right') {
             const mmFromRight = wMm - mmFromLeft;
             pageMarginsMm.right = Math.max(5, Math.min(80, Math.min(wMm - pageMarginsMm.left - 40, mmFromRight)));
-            tipText = `Правое поле: ${pageMarginsMm.right} мм (${(pageMarginsMm.right / 10).toFixed(1)} см)`;
+            tipText = `Ҳошияи рост: ${pageMarginsMm.right} мм (${(pageMarginsMm.right / 10).toFixed(1)} см)`;
           } else if (dragKind === 'indent') {
             firstLineIndentMm = Math.max(0, Math.min(50, mmFromLeft - pageMarginsMm.left));
-            tipText = `Отступ строки: ${firstLineIndentMm} мм (${(firstLineIndentMm / 10).toFixed(1)} см)`;
+            tipText = `Фосилаи сатр: ${firstLineIndentMm} мм (${(firstLineIndentMm / 10).toFixed(1)} см)`;
             const sel = window.getSelection();
             const anchorPara = sel?.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement)?.closest?.('p') : null;
             if (anchorPara && sheet.contains(anchorPara)) {
@@ -826,11 +832,11 @@ export function mountWordEditor(container, options = {}) {
           guideH.style.top = `${(relY / rect.height) * 100}%`;
           if (dragKind === 'top') {
             pageMarginsMm.top = Math.max(5, Math.min(80, mmFromTop));
-            tipText = `Верхнее поле: ${pageMarginsMm.top} мм (${(pageMarginsMm.top / 10).toFixed(1)} см)`;
+            tipText = `Ҳошияи боло: ${pageMarginsMm.top} мм (${(pageMarginsMm.top / 10).toFixed(1)} см)`;
           } else if (dragKind === 'bottom') {
             const mmFromBottom = effHMm - mmFromTop;
             pageMarginsMm.bottom = Math.max(5, Math.min(80, mmFromBottom));
-            tipText = `Нижнее поле: ${pageMarginsMm.bottom} мм (${(pageMarginsMm.bottom / 10).toFixed(1)} см)`;
+            tipText = `Ҳошияи поён: ${pageMarginsMm.bottom} мм (${(pageMarginsMm.bottom / 10).toFixed(1)} см)`;
           }
         }
         sheet.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm ${pageMarginsMm.bottom}mm ${pageMarginsMm.left}mm`;
@@ -878,7 +884,7 @@ export function mountWordEditor(container, options = {}) {
   function updateCounters() {
     const plain = htmlToPlainText(sheet.innerHTML);
     const words = plain ? plain.split(/\s+/).filter(Boolean).length : 0;
-    leftStatus.textContent = `Страница A4 · ${t.words}: ${words} · ${t.chars}: ${plain.length}`;
+    leftStatus.textContent = `Саҳифаи A4 · ${t.words}: ${words} · ${t.chars}: ${plain.length}`;
     const saveEl = statusBar.querySelector('[data-save-state]');
     if (saveEl && isDirty) {
       saveEl.textContent = `• ${t.unsaved}`;
@@ -1223,7 +1229,7 @@ export function openDocumentEditorModal(options = {}) {
 
   const topbar = document.createElement('div');
   topbar.className = 'sm-we-topbar';
-  const titleText = String(options.title || 'Документ SmartMaktab');
+  const titleText = String(options.title || 'Ҳуҷҷати SmartMaktab');
   const quotaText = options.quota
     ? `${t.draftsQuota}: ${options.quota.drafts_used ?? 0}/${options.quota.drafts_limit ?? 50}`
     : '';
@@ -1240,7 +1246,7 @@ export function openDocumentEditorModal(options = {}) {
     </div>
     <div class="sm-we-actions">
       <button type="button" class="sm-we-topbtn" data-we-aliya style="background:linear-gradient(135deg,#e8c96d,#c89b3b);border-color:#b88939;color:#0f172a;font-weight:700;">${smIcon('sparkles', 14)}<span>Алия AI</span></button>
-      <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="День / Ночь">${renderWeThemeLabel(currentTheme)}</button>
+      <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="Рӯз / Шаб">${renderWeThemeLabel(currentTheme)}</button>
       ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span></button>` : ''}
       ${options.hasDraft && options.onReset ? `<button type="button" class="sm-we-topbtn" data-we-reset>${smIcon('refresh', 14)}<span>${escapeHtml(t.reset)}</span></button>` : ''}
       <button type="button" class="sm-we-topbtn print" data-we-print>${smIcon('printer', 14)}<span>${escapeHtml(t.print)}</span></button>
@@ -1363,7 +1369,7 @@ export function openDocumentEditorModal(options = {}) {
       }
       showEditorToast(t.saved);
     } catch (err) {
-      showEditorToast(err?.message || 'Ошибка сохранения');
+      showEditorToast(err?.message || 'Хатои сабт');
     } finally {
       if (btn) { setBtnLoading(btn, false); btn.innerHTML = `${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span>`; }
     }
@@ -1517,7 +1523,7 @@ export async function openPdfDocumentModal(options = {}) {
 
   const topbar = document.createElement('div');
   topbar.className = 'sm-we-topbar';
-  const titleText = String(options.title || 'PDF-документ');
+  const titleText = String(options.title || 'Ҳуҷҷати PDF');
   const renderPdfThemeLabel = (modeName) => modeName === 'night'
     ? `${smIcon('sun', 14)}<span>${escapeHtml(t.themeDay)}</span>`
     : `${smIcon('moon', 14)}<span>${escapeHtml(t.themeNight)}</span>`;

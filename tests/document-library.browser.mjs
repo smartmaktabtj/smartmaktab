@@ -517,7 +517,7 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     await page.locator('#smMainFoldersBar').waitFor();
     assert.match(await page.locator('#smMainFoldersBar').innerText(), /Архив/);
 
-    // 3. Open editable autofilled document in full-screen Russian MS Word modal
+    // 3. Open editable autofilled document in full-screen Tajik document editor
     await page.locator('#smDocSidebar .sm-doc-file-open', { hasText: 'Рӯйхати хонандагони синф' }).click();
     await page.locator('#smWordEditorModal').waitFor();
     assert.equal(await page.locator('#smWordEditorModal .sm-we-watermark').count(), 0);
@@ -527,10 +527,10 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     }
     assert.ok((await page.locator('#smWordEditorModal [data-ruler-drag]').count()) >= 7);
     const editorHeaderText = await page.locator('#smWordEditorModal').innerText();
-    assert.match(editorHeaderText, /Главная/);
-    assert.match(editorHeaderText, /Вставка/);
-    assert.match(editorHeaderText, /Макет/);
-    assert.match(editorHeaderText, /Сохранить в систему/);
+    assert.match(editorHeaderText, /Асосӣ/);
+    assert.match(editorHeaderText, /Воридкунӣ/);
+    assert.match(editorHeaderText, /Тарҳбандӣ/);
+    assert.match(editorHeaderText, /Сабт дар система/);
     assert.doesNotMatch(editorHeaderText, /(?<!\p{L})(абр\p{L}*|облак\p{L}*|облач\p{L}*)/iu);
 
     // Toggle Day / Night theme in Word editor
