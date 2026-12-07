@@ -249,7 +249,6 @@ export function setupPhase2Panels(article, docs, school, views) {
     tile.type = 'button';
     tile.className = 'sm-module-card';
     tile.dataset.openPhase2 = panelId;
-    tile.setAttribute('aria-controls', panelId);
     const spIcon = document.createElement('span');
     spIcon.className = 'sm-mod-icon';
     spIcon.setAttribute('aria-hidden', 'true');

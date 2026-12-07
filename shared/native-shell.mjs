@@ -1,6 +1,5 @@
 import {smIcon} from './sm-icons.mjs';
 const bridge=globalThis.SmartMaktabAndroid;
-if(bridge||globalThis.SmartMaktabNative)document.documentElement.classList.add('sm-native-android');
 let pending=null,saving=false;
 if(bridge)bridge.onmessage=event=>{if(pending){const done=pending;pending=null;done(event.data);}};
 function send(args,timeout=15000){
