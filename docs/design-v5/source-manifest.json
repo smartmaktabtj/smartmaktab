@@ -1,0 +1,9 @@
+{
+  "attachment": "smartmaktab-v5.txt (ZIP by signature)",
+  "attachment_sha256": "5b8f66b054c0ea9f7cb793e3998b345fae98accfec706e5790c62eb92d689d9a",
+  "reference": {
+    "style.css": "e9ce097edf833b10a0a98bd643177a914261e71078b950dc73ada9e7242ef630",
+    "template.html": "93ec4999b41a9e5474ccc9647d1e83da4d1821aa320d34d3fdc24bffbe1aab8a"
+  },
+  "runtime": "Reference files are not executed. Only design tokens/layout are mapped to production controllers. Prototype app.js/panels.js and the extra root HTML injected script are not included."
+}

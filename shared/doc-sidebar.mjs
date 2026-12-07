@@ -1097,6 +1097,16 @@ export function setupDocumentSidebar({
     }
     topZone.appendChild(railNav);
     sidebarHost.appendChild(topZone);
+    const newDocument = document.createElement('button');
+    newDocument.type = 'button';
+    newDocument.className = 'sm-v5-new-document';
+    newDocument.innerHTML = `${smIcon('plus', 15)}<span>${lang === 'ru' ? 'Новый документ' : 'Ҳуҷҷати нав'}</span>`;
+    newDocument.addEventListener('click', () => {
+      mobileOpen = false;
+      syncShellClasses();
+      document.dispatchEvent(new CustomEvent('sm:new-blank-document'));
+    });
+    sidebarHost.append(newDocument);
 
     const body = document.createElement('div');
     body.className = 'sm-doc-sidebar-body';

@@ -32,7 +32,7 @@ def export_ui(destination):
             raise ValueError(f'Expected regular tracked file: {name}')
         selected.append(name)
     # Fail rather than quietly deliver only part of the requested HTML/CSS.
-    omitted = [name for name in names if name.endswith(('.html', '.css')) and name not in selected]
+    omitted = [name for name in names if name.endswith(('.html', '.css')) and name not in selected and not name.startswith('docs/design-v5/reference/')]
     if omitted:
         raise ValueError(f'Unclassified HTML/CSS: {omitted}')
     files = []

@@ -37,7 +37,7 @@ html.sm-workspace-ready #smBootSplash{opacity:0;visibility:hidden;pointer-events
 SPLASH_HTML='<!-- SMARTMAKTAB SPLASH START --><div id="smBootSplash" role="status" aria-label="Омодасозии утоқи корӣ"><svg class="sm-boot-art" aria-hidden="true" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid slice"><ellipse cx="500" cy="304" rx="368" ry="171" transform="rotate(-12 500 304)" pathLength="1"/><ellipse cx="500" cy="310" rx="408" ry="209" transform="rotate(13 500 310)" pathLength="1"/><circle cx="184" cy="308" r="4"/><circle cx="769" cy="175" r="3"/><circle cx="720" cy="419" r="2.6"/></svg><div class="sm-boot-card"><span class="sm-boot-kind">Барномаи идоракунии мактаб</span><strong class="sm-boot-word"><span>Smart</span><span class="accent">Maktab</span></strong><span class="sm-boot-caption">Ҷойи кории шумо дар як ҷо</span><span class="sm-boot-meter" aria-hidden="true"></span></div></div><!-- SMARTMAKTAB SPLASH END -->'
 
 def assemble():
-    css=(ROOT/'shared/cabinets.css').read_text(encoding='utf8')
+    css='\n'.join((ROOT/path).read_text(encoding='utf8') for path in ('shared/cabinets.css','shared/design-v5.css'))
     routes={}
     modes={'school-director':'cabinets/school/director.mjs','school-teacher':'cabinets/school/teacher.mjs','school-library-head':'cabinets/school/library-head.mjs'}
     paths={row['path']:modes.get(row['id'],'shared/cabinets.mjs') for row in REGISTRY}

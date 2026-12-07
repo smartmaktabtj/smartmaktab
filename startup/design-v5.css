@@ -1,0 +1,44 @@
+/* v5 login card: same supplied dark/green identity; real auth and signup forms. */
+#startupShell{font-family:var(--font);color:var(--ink)}
+#startupShell .top{background:var(--card);border-color:var(--line);box-shadow:none;border-radius:16px;padding:14px 18px}
+#startupShell .brand{color:var(--ink);font-size:17px;letter-spacing:-.025em}
+#startupShell .brand-badge{background:var(--tint);color:var(--brand);border:0;font-size:10px}
+#startupShell .panel{background:var(--card);border-color:var(--line);border-radius:18px;box-shadow:var(--sh-xs)}
+#startupShell .button{border-radius:11px;box-shadow:var(--sh-xs)}
+#startupShell .button.alt{background:var(--card);color:var(--ink-2);border-color:var(--line)}
+#startupShell .theme-toggle{background:var(--card);color:var(--ink-2);border-color:var(--line);border-radius:10px}
+#startupShell .field :is(input,select,textarea){border-radius:10px;background:var(--card);border-color:var(--line);color:var(--ink)}
+#startupShell[data-screen="0"]{max-width:540px;margin:clamp(20px,7vh,80px) auto;padding:0 18px;gap:16px}
+#startupShell[data-screen="0"] .brand-badge{display:none}
+#startupShell[data-screen="0"] #wizard{padding:0;background:transparent;border:0;box-shadow:none}
+#startupShell[data-screen="0"] .setup-step-body{background:none;padding:0;min-height:0}
+#startupShell[data-screen="0"] #loginForm{
+ max-width:none;width:100%;display:grid;gap:13px;padding:24px;border-radius:18px;
+ background:linear-gradient(145deg,#18271f,#111d17);border:1px solid #2c4136;
+ color:#eef6f0;box-shadow:0 24px 50px -24px rgba(8,30,18,.5);
+}
+#startupShell[data-screen="0"] .auth-card-head{gap:10px;margin-bottom:4px}
+#startupShell[data-screen="0"] .auth-emblem{background:#22362c;color:#a8dcbb;border-color:#2c4136;border-radius:12px}
+#startupShell[data-screen="0"] #loginTitle{font-size:19px;letter-spacing:-.02em;color:#eef6f0}
+#startupShell[data-screen="0"] #loginForm :is(.small,.field>span){color:#9fb4a7}
+#startupShell[data-screen="0"] #loginForm .field>span{font-size:12px;font-weight:750}
+#startupShell[data-screen="0"] #loginForm input{background:#101c16;color:#e9f3ec;border:1px solid #2c4136;border-radius:10px;min-height:44px;box-shadow:none;font-size:16px}
+#startupShell[data-screen="0"] #loginForm input:focus{border-color:#57c286;box-shadow:0 0 0 3px rgba(87,194,134,.15);outline:none}
+#startupShell[data-screen="0"] #loginForm input::placeholder{color:#7d948a}
+#startupShell[data-screen="0"] #loginForm .input-lead-ico,#startupShell[data-screen="0"] #loginForm .pass-eye{color:#8fa79a}
+#startupShell[data-screen="0"] #loginSubmit{background:linear-gradient(110deg,#117a50,#1b9968);color:#fff;border:1px solid #289869;min-height:44px;border-radius:10px;font-size:14px;box-shadow:0 3px 9px -4px #0008}
+#startupShell[data-screen="0"] #loginForm .button.alt{background:#1b2b23;border-color:#2c4136;color:#a8dcbb;border-radius:10px;min-height:40px;font-size:13px}
+#startupShell[data-screen="0"] #loginForm .auth-divider{color:#7d948a}
+#startupShell[data-screen="0"] #loginForm .auth-divider::before,#startupShell[data-screen="0"] #loginForm .auth-divider::after{background:#2c4136}
+#startupShell[data-screen="0"] #loginError{color:#fca5a5}
+@media(max-width:520px){
+ #startupShell[data-screen="0"]{margin:14px auto;padding:0 12px}
+ #startupShell .top{padding:12px;gap:8px}
+ #startupShell .brand{font-size:16px;gap:7px}
+ #startupShell .brand-logo{width:30px;height:30px}
+ #startupShell .startup-actions{gap:5px}
+ #startupShell .startup-actions .theme-toggle{font-size:11px;min-height:36px;padding:6px 8px}
+ #startupShell[data-screen="0"] #loginForm{padding:20px 17px;border-radius:16px;gap:12px}
+ #startupShell[data-screen="0"] #loginTitle{font-size:17px}
+ #startupShell[data-screen="0"] #loginSubtitle{font-size:12px}
+}

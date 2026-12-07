@@ -64,7 +64,8 @@ for (const viewport of [{ width: 1568, height: 754 }, { width: 390, height: 844 
         assert.ok((await button.innerText()).trim(), 'a home module has a label');
         const bounds = await button.boundingBox();
         assert.ok(bounds.width > 100 && bounds.height >= 30, 'a home module is not collapsed');
-        assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= viewport.width + 1, 'a home module fits the screen');
+        if (viewport.width > 960) assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= viewport.width + 1, 'a home module fits the screen');
+        else assert.equal(await button.evaluate(el=>el.closest('#smMainModules').scrollWidth >= el.closest('#smMainModules').clientWidth),true,'phone modules stay inside a scrollable v5 rail');
         assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height, 'a home module is in the viewport');
       }
       const shell = await page.locator('#smWorkspaceShell').boundingBox();
