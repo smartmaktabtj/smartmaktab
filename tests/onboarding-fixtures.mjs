@@ -224,7 +224,7 @@ export async function installMockSupabase(target,opts={}){
      region_name:org.region_name||'Суғд',
      district_name:org.district_name||'Хуҷанд',
      role:'staff',
-     primary_position:lastReg?.primary_position||'school-teacher',
+     primary_position:lastReg?.primary_position||opts.primaryPosition||'school-teacher',
      extra_positions:lastReg?.extra_positions||[],
      custom_method_name:lastReg?.custom_method_name||'',
      aliya_enabled:Boolean(lastReg?.include_aliya),
@@ -243,7 +243,7 @@ export async function installMockSupabase(target,opts={}){
    return json({configured:true,organization_id:org.id,status:'trial',effective_status:'trial',plan_code:'trial',expires_at:new Date(Date.now()+30*86400_000).toISOString(),server_now:new Date().toISOString(),grace_days:30,access_allowed:true,days_left:30,grace_days_left:30,verification_status:opts.verificationStatus??'verified'});
   }
   if(url.pathname.endsWith('/rest/v1/rpc/claim_device_session')){
-   return json({allowed:true,reason:'registered',verification_status:opts.verificationStatus??'verified',primary_position:lastReg?.primary_position||'school-teacher',extra_positions:lastReg?.extra_positions||[]});
+   return json({allowed:true,reason:'registered',verification_status:opts.verificationStatus??'verified',primary_position:lastReg?.primary_position||opts.primaryPosition||'school-teacher',extra_positions:lastReg?.extra_positions||[]});
   }
   return json([]);
  });

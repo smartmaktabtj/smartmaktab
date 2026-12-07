@@ -601,6 +601,8 @@ export function setupCloudWorkspace(article, group, school) {
   let manualAmountOverride = false;
   let pendingVerifQueue = [];
   let myDeviceSessions = [];
+  // Render safely before the asynchronous device/license check has completed.
+  let lastDeviceStats = { maxTotal: 2, maxPerKind: 1, activeTotal: 0, activeMobile: 0, activeDesktop: 0 };
 
   function activeOrg() {
     return (ctx?.memberships || []).find(m => m.organization_id === selectedOrgId) || null;
