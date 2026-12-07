@@ -1139,10 +1139,10 @@ html{scroll-behavior:smooth;scroll-padding-top:16px}
 
 /* Give the dashboard room to breathe when the document drawer is open on laptop widths. */
 @media (min-width:961px) and (max-width:1279px){
-  .sm-workspace-shell .sm-home-split-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:14px;align-items:start}
+  .sm-workspace-shell .sm-home-split-grid{grid-template-columns:minmax(220px,.9fr) minmax(280px,1.15fr) minmax(170px,.72fr)!important;gap:10px;align-items:start}
   .sm-home-left-col,.sm-home-center-col{height:auto;min-height:0;overflow:visible}
-  .sm-home-right-col{grid-column:1/-1;height:auto;min-height:0;overflow:visible;padding:0}
-  .sm-module-grid,.sm-home-right-col .sm-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:9px}
+  .sm-home-right-col{grid-column:auto;height:auto;min-height:0;overflow:visible;padding:0}
+  .sm-module-grid,.sm-home-right-col .sm-shortcuts{display:grid;grid-template-columns:1fr;gap:9px}
   .sm-module-card,.sm-home-right-col .sm-shortcut{min-height:54px;padding:10px 12px}
 }
 @media(max-width:899px){
@@ -1252,9 +1252,9 @@ html.sm-native-android .sm-hub-article-dialog{max-height:calc(100dvh - 24px)}
 
 /* Phase 1 — PC dashboard and daily-work surfaces. */
 @media screen and (min-width:900px) and (max-width:1279px){
-  .sm-workspace-shell .sm-home-split-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:14px;align-items:start}
-  .sm-workspace-shell .sm-home-right-col{grid-column:1/-1;height:auto;min-height:0;overflow:visible;padding:0}
-  .sm-workspace-shell .sm-module-grid,.sm-workspace-shell .sm-home-right-col .sm-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:9px}
+  .sm-workspace-shell .sm-home-split-grid{grid-template-columns:minmax(220px,.9fr) minmax(280px,1.15fr) minmax(170px,.72fr)!important;gap:10px;align-items:start}
+  .sm-workspace-shell .sm-home-right-col{grid-column:auto;height:auto;min-height:0;overflow:visible;padding:0}
+  .sm-workspace-shell .sm-module-grid,.sm-workspace-shell .sm-home-right-col .sm-shortcuts{display:grid;grid-template-columns:1fr;gap:9px}
   .sm-workspace-shell .sm-home-left-col,.sm-workspace-shell .sm-home-center-col{height:auto;min-height:0;overflow:visible}
 }
 @media screen and (min-width:900px) and (max-width:1279px) and (min-height:540px){
@@ -1262,11 +1262,11 @@ html.sm-native-android .sm-hub-article-dialog{max-height:calc(100dvh - 24px)}
   .sm-app-layout article[data-sm-screen=""]{display:block;overflow:visible;min-height:0}
   .sm-app-layout article[data-sm-screen=""]>#smHomeLayout,
   .sm-app-layout article[data-sm-screen=""] #smHomeMain{display:block;min-height:0}
-  .sm-app-layout article[data-sm-screen=""] .sm-home-split-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-auto-rows:auto;align-items:start;min-height:0}
+  .sm-app-layout article[data-sm-screen=""] .sm-home-split-grid{display:grid;grid-template-columns:minmax(220px,.9fr) minmax(280px,1.15fr) minmax(170px,.72fr)!important;grid-auto-rows:auto;align-items:start;min-height:0}
   .sm-app-layout article[data-sm-screen=""] .sm-home-left-col,
   .sm-app-layout article[data-sm-screen=""] .sm-home-center-col,
   .sm-app-layout article[data-sm-screen=""] .sm-home-right-col{height:auto;min-height:0;overflow:visible}
-  .sm-app-layout article[data-sm-screen=""] .sm-home-right-col{grid-column:1/-1}
+  .sm-app-layout article[data-sm-screen=""] .sm-home-right-col{grid-column:auto}
   .sm-app-layout article[data-sm-screen=""] .sm-kitobkhona-hub{height:auto;min-height:440px;max-height:680px}
   .sm-app-layout article[data-sm-screen=""] .sm-kitobkhona-portal-frame{height:100%;min-height:440px}
 }

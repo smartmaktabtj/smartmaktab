@@ -18,11 +18,12 @@ test('shared UI foundation defines accessible controls and a separate touch-firs
   assert.match(styles, /--sm-focus:/);
   assert.match(styles, /\.button:focus-visible/);
   assert.match(styles, /prefers-reduced-motion:reduce/);
-  assert.match(styles, /\.sm-workspace-shell \.sm-home-split-grid\{grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)!important/);
+  assert.match(styles, /\.sm-workspace-shell \.sm-home-split-grid\{grid-template-columns:minmax\(220px,\.9fr\) minmax\(280px,1\.15fr\) minmax\(170px,\.72fr\)!important/);
   assert.match(styles, /@media screen and \(min-width:1280px\)/);
   assert.match(styles, /three work zones/);
   assert.match(styles, /Tajik-first desktop density/);
   assert.match(styles, /Phase 1 — PC dashboard and daily-work surfaces/);
+  assert.match(styles, /grid-template-columns:minmax\(220px,\.9fr\) minmax\(280px,1\.15fr\) minmax\(170px,\.72fr\)!important/);
   assert.match(styles, /min-width:900px\) and \(max-width:1279px\)/);
   assert.match(styles, /white-space:normal;overflow-wrap:anywhere/);
   assert.match(styles, /html\.sm-native-android/);
