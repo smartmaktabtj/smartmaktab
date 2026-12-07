@@ -194,9 +194,6 @@ export function setupCloudWorkspace(article, group, school) {
   const t = k => copy[k][tg() ? 0 : 1];
   const make = (tag, cls) => { const x = document.createElement(tag); if (cls) x.className = cls; return x; };
   const cabinetId = article?.dataset?.cabinetId || '';
-  // Keep the selected panel local to this workspace. Labels are rendered during
-  // startup, before any of the buttons that change this mode can be clicked.
-  let panelFocusMode = 'system';
 
   const gateHost = make('div', 'no-print');
   gateHost.id = 'licenseGateBanner';
@@ -581,6 +578,7 @@ export function setupCloudWorkspace(article, group, school) {
   });
   let ctx = null;
   let selectedOrgId = safeReadKey(persistentStore, LAST_ORG_KEY);
+  let panelFocusMode = 'system';
   let statusMessage = t('signedOut');
   let verificationSubmitting = false;
   let roleTariffs = [...POSITION_CATALOG];

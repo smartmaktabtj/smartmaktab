@@ -6,7 +6,6 @@
 // This file is loaded by the per-run scripts below (first run / second run) so that "close the
 // application" really means "the process is gone", not "a window was destroyed". The second
 // process then reads the profile the first one left on disk.
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
@@ -59,13 +58,33 @@ async function waitFor(win, expression, what, timeout = 20000) {
   }
 }
 
-// The cabinet as it looks on a PC that has an account, opened on the local documents tab.
-async function openLocalTab(win, { seed = true } = {}) {
+// Open the current cloud cabinet UI and, on the first process only, seed a pre-existing local
+// document through the storage service. The local pane was retired; this test guards the data,
+// not a UI entry point that no longer exists.
+async function openCabinet(win, { seed = false } = {}) {
   if (seed) {
+    const { pathToFileURL } = require('node:url');
+    const { createLocalDocs, localDocsKey } = await import(pathToFileURL(path.join(ROOT, 'shared/local-docs.mjs')).href);
+    const values = new Map();
+    const storage = {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, String(value)),
+      removeItem: key => values.delete(key),
+    };
+    const scope = { userId: OWNER, organizationId: SCHOOL, cabinetId: 'school-teacher' };
+    const docs = createLocalDocs({ storage, scope });
+    const folder = docs.createFolder('Нақшаҳои дарсӣ');
+    if (!folder.ok) throw new Error(`folder_seed_failed:${folder.reason}`);
+    const document = docs.createDocument({ title: 'Дарси информатика', folderId: folder.folder.id, html: '<p>Нусхаи ибтидоӣ</p>' });
+    if (!document.ok) throw new Error(`document_seed_failed:${document.reason}`);
+    const saved = docs.saveDocument({ documentId: document.document.id, html: '<p>Матни дарс аз рӯи барнома</p>' });
+    if (!saved.ok) throw new Error(`document_save_failed:${saved.reason}`);
+    const key = localDocsKey(scope);
     await js(win, `(() => {
       localStorage.setItem('smartmaktab.demo.workspace.v1', JSON.stringify({ primary: 'school-teacher', schools: { 'school-teacher': '${SCHOOL}' }, roles: [{ id: 'school-teacher', path: 'cabinets/school/teacher.html' }] }));
       localStorage.setItem('smartmaktab.profile.v1', JSON.stringify({ userId: '${OWNER}', organizationId: '${SCHOOL}', primaryPosition: 'school-teacher' }));
       localStorage.setItem('smartmaktab.cloud.session.v1', JSON.stringify({ access_token: 'offline-test', user: { id: '${OWNER}' } }));
+      localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(values.get(key))});
       return true;
     })()`);
     await win.webContents.reload();
@@ -73,21 +92,9 @@ async function openLocalTab(win, { seed = true } = {}) {
   }
   await waitFor(win, '!!document.querySelector("[data-cabinet-id]")', 'the cabinet shell');
   await js(win, `document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar', { detail: { open: true } }))`);
-  await waitFor(win, 'document.querySelectorAll(".sm-doc-tabs .sm-doc-tab").length >= 4', 'the document drawer');
-  await js(win, `document.querySelectorAll('.sm-doc-tabs .sm-doc-tab')[3].click(); true`);
-  await waitFor(win, '!!document.getElementById("smLocalNewDoc")', 'the local tab');
-}
-
-async function answerDialog(win, value) {
-  await waitFor(win, '!!document.querySelector(".sm-dlg-input")', 'the name dialog');
-  await js(win, `(() => {
-    const input = document.querySelector('.sm-dlg-input');
-    input.value = ${JSON.stringify(value)};
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    document.querySelector('.sm-dlg-btn.primary').click();
-    return true;
-  })()`);
-  await new Promise(resolve => setTimeout(resolve, 500));
+  await waitFor(win, 'document.querySelectorAll(".sm-doc-tabs .sm-doc-tab").length === 3', 'the cloud document drawer');
+  const retiredPane = await js(win, `!!document.querySelector('#smLocalPane, #smLocalNewDoc, #smLocalNewFolder, #smLocalCloudSync')`);
+  if (retiredPane) throw new Error('a retired local/offline document pane was rendered');
 }
 
 // What is really in the store of this computer, read through the same API the interface uses.
@@ -104,29 +111,6 @@ async function storedDocuments(win) {
   })()`);
 }
 
-async function writeDocument(win, { title, text }) {
-  await js(win, `document.getElementById('smLocalNewDoc').click(); true`);
-  await answerDialog(win, title);
-  await waitFor(win, '!!document.querySelector(".sm-we-topbar")', 'our Word editor');
-  await js(win, `(() => { document.querySelector('[contenteditable="true"]').focus(); return true; })()`);
-  await win.webContents.insertText(text);
-  await js(win, `document.querySelector('[data-we-save]').click(); true`);
-  await waitFor(win, `(() => {
-    const key = Object.keys(localStorage).find(k => k.startsWith('smartmaktab.offline.docs.v1.'));
-    return !!key && /${text}/.test(localStorage.getItem(key));
-  })()`, 'the typed text to be saved');
-}
-
-async function closeEditor(win) {
-  await js(win, `(() => {
-    const buttons = [...document.querySelectorAll('[data-we-close]')];
-    const last = buttons[buttons.length - 1];
-    if (last) last.click();
-    return true;
-  })()`);
-  await new Promise(resolve => setTimeout(resolve, 600));
-}
-
 // The application is really closed: protocol detached, window destroyed, profile flushed to
 // disk, and the process exits by itself once `app.quit()` has run.
 async function quit(runtime, ses, win) {
@@ -137,6 +121,6 @@ async function quit(runtime, ses, win) {
 }
 
 module.exports = {
-  ROOT, SCHOOL, OWNER, prepare, runSession, openLocalTab, answerDialog, storedDocuments,
-  writeDocument, closeEditor, quit, waitFor, js,
+  ROOT, SCHOOL, OWNER, prepare, runSession, openCabinet, storedDocuments,
+  quit, waitFor, js,
 };
