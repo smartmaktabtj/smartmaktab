@@ -635,3 +635,11 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
 .sm-v5-home-sub .sm-prof-sub-left{font-size:11px;display:flex;align-items:center;gap:7px}
 .sm-v5-home-sub .sm-prof-sub-status{font-size:10px;line-height:1.5}
 @media(max-width:960px){.sm-v5-home-sub{display:none}}
+/* Tablet-sized desktop must constrain its flex chain too; otherwise adding the
+   real subscription card grows the page instead of scrolling the aside. */
+@media(min-width:961px){
+ html[data-sm-design=v5] .sm-workspace-center>.frame:has(>article[data-sm-screen=""]){display:flex;flex-direction:column;overflow:hidden;padding:10px 12px;scrollbar-gutter:auto}
+ html[data-sm-design=v5] .sm-workspace-center>.frame>article[data-sm-screen=""]{display:flex;flex-direction:column;flex:1 1 0;min-height:0;height:auto;overflow:hidden}
+ html[data-sm-design=v5] article[data-sm-screen=""]>#smHomeLayout,html[data-sm-design=v5] article[data-sm-screen=""] #smHomeMain{display:flex;flex-direction:column;flex:1 1 0;min-height:0;height:auto}
+ html[data-sm-design=v5] article[data-sm-screen=""] #smHomeSplitGrid{flex:1 1 0;min-height:0;height:100%}
+}
