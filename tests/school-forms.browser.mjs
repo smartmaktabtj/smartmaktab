@@ -7,17 +7,18 @@ import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 const route=(name,query='?school=demo-88&lang=tg')=>`${base}/cabinets/school/${name}.html${query}`;
 
-test('Tajik-only UI, copyright, and no demo UI across all 24 pages',async()=>{
+test('Tajik-only UI, author metadata without footer strips, and no demo UI across all 24 pages',async()=>{
  const browser=await chromium.launch();try{
   const page=await browser.newPage({reducedMotion:'reduce',serviceWorkers:'block'});await page.goto(base);
   assert.equal(await page.locator('html').getAttribute('lang'),'tg');
   assert.equal(await page.locator('#lang').count(),0);
-  assert.match(await page.locator('.ownership-notice').innerText(),/Парвиз Шарипов.*Ҳамаи .*ҳуқуқҳо/);
+  assert.equal(await page.locator('.ownership-notice,.sm-v5-footer').count(),0);
+  assert.equal(await page.locator('meta[name=author]').getAttribute('content'),'Парвиз Шарипов');
   await page.goto(route('records-clerk','?school=demo-88'));assert.equal(await page.locator('html').getAttribute('lang'),'tg');
   assert.equal(await page.locator('#cabinetLang').count(),0);
   const list=JSON.parse(await readFile(new URL('../shared/cabinet-registry.json',import.meta.url),'utf8'));
   assert.equal(list.length,24);
-  for(const row of list){const raw=(await readFile(new URL(`../${row.path}`,import.meta.url),'utf8')).split('<!-- SMARTMAKTAB INLINE START -->')[0];assert.match(raw,/© Парвиз Шарипов/);assert.doesNotMatch(raw,/(?:\bDEMO\b|\bДемо[-\s])/iu);}
+  for(const row of list){const raw=(await readFile(new URL(`../${row.path}`,import.meta.url),'utf8')).split('<!-- SMARTMAKTAB INLINE START -->')[0];assert.match(raw,/<meta name="author" content="Парвиз Шарипов">/);assert.doesNotMatch(raw,/<footer class="ownership-notice/);assert.doesNotMatch(raw,/(?:\bDEMO\b|\bДемо[-\s])/iu);}
  }finally{await browser.close();}
 });
 
