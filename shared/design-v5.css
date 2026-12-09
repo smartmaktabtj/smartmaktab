@@ -362,7 +362,7 @@ html[data-theme] body{background:var(--bg);color:var(--ink)}
  .sm-app-layout .sm-v5-greeting{order:-6;margin-bottom:0}
  .sm-app-layout .sm-module-card-aliya{order:-5;width:100%;margin:0;min-height:62px}
  .sm-app-layout .sm-v5-modules-title{order:-4;margin:0}
- .sm-app-layout .sm-module-grid{order:-3;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;overscroll-behavior-inline:contain;gap:8px;grid-template-columns:none;padding:1px 1px 5px;margin:0;max-width:100%;min-width:0}
+ .sm-app-layout .sm-module-grid{order:-3;display:flex;flex:0 0 auto;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;overscroll-behavior-inline:contain;gap:8px;grid-template-columns:none;padding:1px 1px 5px;margin:0;max-width:100%;min-width:0}
  .sm-app-layout #smMainModules>.sm-module-card{flex:0 0 120px;min-height:110px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:9px;gap:7px;scroll-snap-align:start;flex-wrap:nowrap}
  .sm-app-layout #smMainModules .sm-mod-body{flex:1}
  .sm-app-layout #smMainModules .sm-mod-body strong{font-size:11.5px;min-height:29px}
@@ -370,6 +370,8 @@ html[data-theme] body{background:var(--bg);color:var(--ink)}
  .sm-app-layout .sm-home-right-col>.sm-shortcuts{order:-2}
  .sm-app-layout .sm-home-left-col{order:0}
  .sm-app-layout #smV5Metrics{order:1;margin:0}
+ .sm-app-layout .sm-home-right-col>*{flex:0 0 auto}
+ .sm-app-layout .sm-shortcuts:empty{display:none!important}
  .sm-app-layout #smV5Tasks{order:2;margin:0}
  .sm-app-layout .sm-mobile-bottom-bar{z-index:35}
 }
@@ -551,10 +553,23 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
  .sm-v5-settings-row{padding:10px}
 }
 /* This preference actually changes density and is persisted on this device. */
+/* The saved "compact view" switch keeps the working screens denser: fewer
+   gaps between module cards, tighter registry rows and smaller section paddings. */
 .sm-v5-compact .sm-app-layout .sm-module-card{min-height:44px;padding-block:5px}
 .sm-v5-compact .sm-app-layout .sm-prof-accordion{padding-block:8px}
 .sm-v5-compact .sm-app-layout .sm-screen .sm-p2-grid{padding:10px;gap:8px}
 .sm-v5-compact .sm-app-layout .sm-screen td{padding-block:6px}
+.sm-v5-compact .sm-app-layout #smMainModules{gap:6px}
+.sm-v5-compact .sm-app-layout #smMainModules .sm-module-card{padding:6px 9px;gap:8px}
+.sm-v5-compact .sm-app-layout #smMainModules .sm-module-card small{display:none}
+.sm-v5-compact .sm-app-layout .sm-home-left-col .sm-doc-tab{padding-block:6px}
+.sm-v5-compact .sm-app-layout .sm-doc-cat{padding:4px 8px;margin-bottom:6px}
+.sm-v5-compact .sm-app-layout .sm-doc-file-row{padding-block:5px}
+.sm-v5-compact .sm-app-layout .sm-home-right-col .section{padding:10px 12px;margin-bottom:10px}
+.sm-v5-compact .sm-app-layout .sm-v5-metrics-grid{gap:4px}
+.sm-v5-compact .sm-app-layout .sm-v5-metric{padding:5px 7px}
+.sm-v5-compact .sm-app-layout .sm-home-main .section{padding:9px 11px}
+.sm-v5-compact .sm-app-layout .sm-v5-settings-row{padding-block:9px}
 @media(prefers-reduced-motion:reduce){.sm-v5-switch i{transition:none}}
 .sm-app-layout .sm-v5-profile-theme{display:none!important}
 .sm-v5-row-summary{display:none!important}
@@ -614,7 +629,7 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
 .sm-app-layout .sm-v5-portal-books{align-self:flex-start;flex:none}
 @media(max-width:960px){
  .sm-app-layout article[data-sm-screen=""] .sm-home-left-col{display:none}
- .sm-v5-phone-news{display:block;margin:15px 0 0}
+ .sm-v5-phone-news{display:block;margin:8px 0 0}
  .sm-v5-news-heading{display:flex;align-items:center;justify-content:space-between;margin:0 2px 8px}
  .sm-v5-news-heading h3{font-size:13px;font-weight:800;margin:0}
  .sm-v5-news-heading button{background:transparent;border:0;color:var(--brand);font:inherit;font-size:11px;font-weight:750;cursor:pointer}

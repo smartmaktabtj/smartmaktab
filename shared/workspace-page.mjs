@@ -1917,6 +1917,8 @@ export function setupWorkspace({configured,school}){
  document.addEventListener('sm:cloud-context-changed',()=>{syncProfTopBar();syncProfSubBar();sync();});
  const design=mountDesignV5({article,views,school,store:persistentStore});
  sync();
- if(!configured)views.open('workspaceSettings',toggle,{focus:false});
+ // Home is the default screen from v5 on. A new account that has not chosen a
+ // school yet keeps the real intake form reachable from the profile screen;
+ // opening that screen automatically made every first visit look like settings.
  document.documentElement.classList.add('sm-workspace-ready');
 }
