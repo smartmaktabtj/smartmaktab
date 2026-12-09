@@ -75,6 +75,7 @@ def assemble():
         f=ROOT/path
         raw=f.read_text(encoding='utf8')
         source=SPLASH_ASSETS.sub('',HEAD_ASSETS.sub('',ASSETS.sub('',OLD.sub('',raw))))
+        source=re.sub(r'<footer class="ownership-notice no-print">.*?</footer>','',source,flags=re.S)
         source=source.replace('content="width=device-width,initial-scale=1"','content="width=device-width,initial-scale=1,interactive-widget=resizes-content"')
         # Cabinet pages are opened directly, not only through the startup screen.
         # Their favicon must resolve from nested routes and GitHub Pages subpaths.

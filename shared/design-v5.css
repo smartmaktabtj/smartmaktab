@@ -100,11 +100,6 @@ html[data-theme] body{background:var(--bg);color:var(--ink)}
 .sm-v5-header-person b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 .sm-v5-header-person small{font-size:9px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-app-layout .sm-aliya-header-trigger{border-radius:99px!important;background:var(--gold-tint)!important;color:var(--gold-ink)!important;border:1px solid var(--gold-line)!important;box-shadow:var(--sh-xs)!important}
-.sm-v5-footer{display:flex;align-items:center;gap:10px;min-height:25px;padding:4px 18px;border-top:1px solid var(--line);background:var(--card);color:var(--ink-3);font-size:10px;flex:none}
-.sm-v5-connection{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--ink-2)}
-.sm-v5-connection::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--ok)}
-.sm-v5-connection[data-offline=true]::before{background:var(--gold)}
-.sm-v5-footer .sm-v5-credit{margin-left:auto}
 .sm-app-layout .sm-workspace-shell{padding:12px 18px 8px;gap:14px;background:var(--bg)}
 .sm-app-layout .sm-workspace-center{background:transparent}
 .sm-app-layout .sm-workspace-center>.frame{padding:0;background:transparent}
@@ -657,4 +652,73 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
  html[data-sm-design=v5] .sm-workspace-center>.frame>article[data-sm-screen=""]{display:flex;flex-direction:column;flex:1 1 0;min-height:0;height:auto;overflow:hidden}
  html[data-sm-design=v5] article[data-sm-screen=""]>#smHomeLayout,html[data-sm-design=v5] article[data-sm-screen=""] #smHomeMain{display:flex;flex-direction:column;flex:1 1 0;min-height:0;height:auto}
  html[data-sm-design=v5] article[data-sm-screen=""] #smHomeSplitGrid{flex:1 1 0;min-height:0;height:100%}
+}
+
+/* December redesign reference: a flat document tree, not stacked category cards.
+   The existing details/buttons keep their cloud-library/editor listeners. */
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-sidebar-body{order:1;flex:0 1 auto;min-height:110px;max-height:58%}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-scroll-zone{padding:0 10px 2px;scrollbar-width:thin}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-cat,:root[data-sm-design=v5] .sm-app-layout .sm-doc-cat[open]{background:transparent;border:0;border-radius:0;box-shadow:none;margin:0;padding:0}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-cat>summary,:root[data-sm-design=v5] .sm-app-layout .sm-doc-sub-details>summary{position:relative;min-height:29px;box-sizing:border-box;gap:6px;padding:4px 6px 4px 20px;border-radius:8px;font-size:12px;line-height:1.3;color:var(--ink-2)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-cat>summary::after,:root[data-sm-design=v5] .sm-app-layout .sm-doc-sub-details>summary::after{position:absolute;left:5px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--ink-3)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-cat>summary:hover,:root[data-sm-design=v5] .sm-app-layout .sm-doc-sub-details>summary:hover{background:var(--tint)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-cat-title{gap:7px;min-width:0}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-cat-title .sm-ico{color:var(--brand);width:14px;flex:none}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-count-pill{font-size:9px;font-weight:750;padding:1px 5px;line-height:1.3;background:var(--tint);color:var(--ink-3);flex:none}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-sub{border:0;margin:0 0 0 12px;padding:0}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-sub-details{margin:0}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-sub-list{padding:0 0 0 15px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-file{min-height:29px;box-sizing:border-box;padding:3px 5px;margin:0;gap:3px;border-radius:8px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-file-open{font-size:11.5px;line-height:1.35;font-weight:650}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-file-actions{opacity:1;gap:1px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-mini-btn{width:23px;min-width:23px;height:23px;border:0;background:transparent;border-radius:5px;color:var(--ink-3);padding:3px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-mini-btn:hover{background:var(--tint);color:var(--brand)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-mini-btn.fav-on{color:var(--gold)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-footer-zone{padding:9px 12px 0;border-top:1px dashed var(--line);margin:0 10px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-quota-info{display:grid;gap:6px}
+.sm-doc-usage-heading{font-size:9px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-3);margin-bottom:1px}
+.sm-doc-usage-row{display:grid;grid-template-columns:1fr auto;gap:3px;font-size:10px;font-weight:650;color:var(--ink-2)}
+.sm-doc-usage-row em{font-style:normal;font-size:9px;font-weight:800}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-quota-bar{grid-column:1/-1;height:3px;margin:0;background:var(--line);border-radius:4px;overflow:hidden}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-quota-fill{height:100%;background:var(--brand);border-radius:4px}
+.sm-doc-usage-row[data-quota-kind=drafts] .sm-doc-quota-fill{background:var(--gold)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-pro-link{min-height:28px;font-size:10px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-recent{order:4;flex:1 1 90px;min-height:55px;overflow:auto;background:transparent;box-shadow:none;border:0;border-top:1px dashed var(--line);border-radius:0;padding:10px 0 0;margin:10px 12px 12px;scrollbar-width:thin}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-recent-head{font-size:9px;letter-spacing:.09em;margin:0 0 6px;color:var(--ink-3)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-recent-clear{font-size:9px;letter-spacing:0;text-transform:none}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-recent-item{min-height:28px;padding:3px 0;margin:0;gap:3px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-recent-open{font-size:10.5px;color:var(--ink-2)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-recent-item .sm-doc-file-actions{display:none}
+.sm-doc-recent-empty{font-size:11px;color:var(--ink-3);line-height:1.5;margin:6px 0}
+:root[data-sm-design=v5] .sm-app-layout .sm-workspace-shell.sm-doc-collapsed .sm-doc-recent{display:none}
+@media(max-width:960px){
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-sidebar-body{flex:0 1 auto;max-height:55%;min-height:90px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-cat>summary,:root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-sub-details>summary{min-height:34px;font-size:13px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-file{min-height:34px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-mini-btn{width:30px;min-width:30px;height:30px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-recent{flex:1 1 80px;margin:8px 14px 14px;padding-top:10px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-footer-zone{margin:5px 14px 0;padding:10px 12px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-home-right-col>.sm-shortcuts{order:3;margin:0}
+ .sm-v5-phone-news{order:0;margin:0}
+ .sm-v5-news-card{flex:0 0 calc((100% - 10px)/2);min-width:142px}
+ .sm-v5-news-photo{height:94px}
+ .sm-v5-news-card>b{font-size:11px;padding:9px 9px 0}
+ .sm-v5-news-card>small{padding:6px 9px 9px}
+ :root[data-sm-design=v5] .sm-app-layout #smMainModules>.sm-module-card{flex-basis:calc((100% - 16px)/3);min-width:104px;min-height:102px}
+}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-quota{grid-template-columns:minmax(0,1fr);justify-content:stretch;width:100%}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-pro-link{width:100%;border:1px solid var(--gold-line);background:var(--gold-tint);color:var(--gold-ink)}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-tab{font-size:9px;padding:5px 2px}
+:root[data-sm-design=v5] .sm-app-layout .sm-doc-tab.active{background:var(--card);color:var(--ink);box-shadow:var(--sh-xs)}
+@media(max-width:960px){
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-file{background:transparent;border-color:transparent;border-radius:8px;box-shadow:none;padding:4px 5px;margin:0;min-height:34px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-file:hover{background:var(--tint);border-color:var(--line)}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-v5-new-document{border:1px dashed var(--line-2);background:transparent;color:var(--ink-2);min-height:34px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-footer-zone{border-radius:0;background:transparent;border:0;border-top:1px dashed var(--line);padding:10px 0 0}
+ :root[data-sm-design=v5] .sm-app-layout .sm-doc-mobile-open .sm-doc-tab{font-size:11px}
+ :root[data-theme=dark] .sm-app-layout #smAliyaModuleCard{background:linear-gradient(115deg,#302813,#1c2419);border-color:#58451d}
+ :root[data-theme=dark] .sm-app-layout #smAliyaModuleCard .sm-mod-icon{background:#302813;border-color:#58451d;color:#e8c76a}
+ :root[data-theme=dark] .sm-app-layout #smAliyaModuleCard .sm-mod-body strong{color:#e8c76a}
+ :root[data-theme=dark] .sm-app-layout #smAliyaModuleCard .sm-mod-body small{color:#b5a374}
+ :root[data-theme=dark] .sm-app-layout #smAliyaModuleCard .sm-mod-badge{color:#e8c76a;background:#302813;border-color:#58451d}
 }

@@ -124,17 +124,6 @@ export function mountDesignV5({article,views,school,store}){
   });
  });
 
- const footer=make('footer','sm-v5-footer no-print');
- const connection=make('span','sm-v5-connection'),edition=make('span','','SmartMaktab · Web'),credit=make('span','sm-v5-credit');
- credit.textContent='© Парвиз Шарипов';footer.append(connection,edition,credit);
- $('smMobileBottomBar')?.after(footer);
- const updateConnection=()=>{
-  // navigator.onLine is a connection hint, not a claim that the server is healthy.
-  const offline=navigator.onLine===false;connection.dataset.offline=String(offline);
-  connection.textContent=offline?word('Бе шабака','Без сети'):word('Шабака пайваст','Сеть подключена');
- };
- window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);
-
  // Present the real signed-in identity. Never import the prototype's person/school.
  function syncIdentity(){
   let profile=null;try{profile=JSON.parse(store?.getItem('smartmaktab.profile.v1')||'null');}catch{}
@@ -169,7 +158,7 @@ export function mountDesignV5({article,views,school,store}){
   tasksTitle.textContent=word('Вазифаҳои наздик','Ближайшие задачи');
   tasksText.textContent=word('Дархостҳо ва амалҳои интизор дар огоҳиномаҳо.','Заявки и ожидающие действия — в уведомлениях.');
   tasksButton.textContent=word('Дидани огоҳиномаҳо →','Посмотреть уведомления →');
-  updateConnection();syncIdentity();syncMetrics();decorateTables();
+  syncIdentity();syncMetrics();decorateTables();
  }
  function syncMetrics(){
   for(const metric of metricNodes){
