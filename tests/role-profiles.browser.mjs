@@ -5,6 +5,10 @@ import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {chromium} from './helpers/launch.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
+async function openProfileSection(page,id){
+ const section=page.locator(`details[data-acc-target="${id}"]`);
+ if(!await section.evaluate(node=>node.open))await section.locator(':scope > summary').click();
+}
 async function fillDirector(page){
  for(const [key,value] of Object.entries({directorFirst:'Демо',directorLast:'Озмоиш',directorBirth:'1980',directorEduYears:'20',directorLeadYears:'10',directorUniversity:'Донишгоҳи шартӣ',directorSpecialty:'Ихтисоси шартӣ'})) await page.locator(`#${key}`).fill(value);
  await page.locator('#directorDiploma').selectOption('master');
@@ -28,8 +32,14 @@ test('all 24 cabinets unlock a picker with the complete roster after their own p
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    for(const role of roster.filter((_,i)=>i%workers===worker)){
     await page.goto(`${base}/${role.path}?lang=tg`);
+    await page.locator('html.sm-workspace-ready').waitFor();
+    assert.equal(await page.locator('#workspaceSettings').isVisible(),false,'main keeps Home as the initial view');
+    await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('#workspaceSettings').waitFor();
     const picker=page.locator('#institutionPicker');assert.equal(await picker.isVisible(),false,role.id);
+    await openProfileSection(page,role.id==='school-director'?'directorPersonnel':'roleIntake');
     await (role.id==='school-director'?fillDirector:fillBasic)(page);
+    await openProfileSection(page,'institutionPicker');
     await picker.waitFor();
     const choices=await page.locator('#institutionChoice option').allTextContents();
     assert.deepEqual(choices.slice(1),Array.from({length:88},(_,i)=>`МТМУ № ${i+1}`),role.id);
@@ -38,6 +48,7 @@ test('all 24 cabinets unlock a picker with the complete roster after their own p
     await page.locator('#confirmInstitution').click();
     assert.equal(new URL(page.url()).searchParams.get('school'),'demo-88',role.id);
     if(role.id==='school-director'){
+     await openProfileSection(page,'directorProfilePanel');
      assert.match(await page.locator('#directorPersonnelValues').textContent(),/Донишгоҳи шартӣ/);
      assert.equal(await page.locator('#directorProfilePanel').isVisible(),true);
     }
@@ -74,6 +85,8 @@ test('role home exposes unified profile drawer, Phase 2 cards, and role forms wi
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(`${base}/cabinets/school/class-teacher.html?school=demo-88&lang=tg`);
   await page.locator('html.sm-workspace-ready').waitFor();
+  assert.equal(await page.locator('#workspaceSettings').isVisible(),false,'a new role opens Home, not settings');
+  await page.locator('#workspaceSettingsToggle').click();
   await page.locator('#workspaceSettings').waitFor();
   assert.equal(await page.locator('#workspaceDocs').count(),0);
   assert.equal(await page.locator('#workspaceMaterials').count(),0);
