@@ -1223,7 +1223,7 @@ export function setupWorkspace({configured,school}){
  homeRightCol.append(mainModules);
 
  const teacher=!!$('teacherSubjects');
- { // The personal bookshelf is shared by every role, including teachers.
+ if(!teacher){
   const centerCard=document.createElement('div');
   centerCard.className='sm-right-switcher-card sm-home-dual-grid no-print';
   centerCard.id='smHomeDualGrid';
@@ -1354,6 +1354,10 @@ export function setupWorkspace({configured,school}){
   tabFoldersBtn.addEventListener('click',()=>setCenterTab('folders'));
   syncCenterSegLabels();
   homeCenterCol.append(centerCard);
+ }else{
+  // Teacher entry mounts its existing subject-aware shelf here, including pinned books.
+  homeFolderBarHost.dataset.inSwitcher='1';
+  homeCenterCol.append(homeFolderBarHost);
  }
 
  homeSplitGrid.append(homeLeftCol,homeCenterCol,homeRightCol);

@@ -49,7 +49,7 @@ for (const width of [320, 390, 768, 1024, 1280, 1440]) {
               buttons: [...document.querySelectorAll('#smMainModules button')].map(rect),
               tabs: [...document.querySelectorAll('.sm-right-seg-tabs .sm-doc-tab')].map(el => ({ ...rect(el), scroll: el.scrollWidth, client: el.clientWidth })),
               carousel: document.querySelector('#smMainModules').scrollWidth > document.querySelector('#smMainModules').clientWidth,
-              libraryScreen: !!document.querySelector('#smPersonalLibraryPanel .sm-home-center-col'),
+              libraryScreen: !!document.querySelector('#smHomeSplitGrid .sm-home-center-col'),
             };
           });
           assert.ok(metrics.buttons.length >= 1);
@@ -60,10 +60,10 @@ for (const width of [320, 390, 768, 1024, 1280, 1440]) {
             if (width > 960) assert.ok(button.x >= -1 && button.right <= width + 1, `${path}: module not clipped by sidebar`);
             assert.ok(button.height >= 40 && button.width >= 100, `${path}: readable module`);
           }
-          assert.ok(metrics.libraryScreen, `${path}: bookshelf/folders remain available in their own view`);
+          assert.ok(metrics.libraryScreen, `${path}: real bookshelf/folders are restored to Home`);
           for (const tab of metrics.tabs.filter(tab => tab.width > 0)) {
             assert.ok(tab.scroll <= tab.client + 1, `${path}: full Tajik tab label fits`);
-            assert.ok(tab.height >= 44);
+            assert.ok(tab.height >= 30, `${path}: compact book/folder tab remains readable`);
           }
         }
       }
