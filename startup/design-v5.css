@@ -53,3 +53,34 @@
  #startupShell .startup-v5-update-heading>b{font-size:14px}
  #startupShell #startupUpdateMenu[open]>div>.button{width:100%;min-height:58px;border:1px solid var(--line);background:var(--card);border-radius:13px;padding:12px;text-align:left}
 }
+
+/* New supplied redesign: one compact brand/login card, not two large windows. */
+#startupShell[data-screen="0"]:not([hidden]){max-width:454px;height:auto;max-height:calc(100dvh - 40px);margin:20px auto;padding:0 12px;background:transparent;gap:0;overflow:visible}
+#startupShell[data-screen="0"]>.top{border:1px solid #2c4136;border-bottom:0;background:#141e19;border-radius:18px 18px 0 0;padding:14px 14px 10px;min-height:62px;gap:8px;flex-wrap:nowrap;color:#eef6f0}
+#startupShell[data-screen="0"] .brand{font-size:15px;gap:9px;color:#eef6f0;min-width:0}
+#startupShell[data-screen="0"] .brand-logo{width:30px;height:30px;border-radius:9px}
+#startupShell[data-screen="0"] .startup-actions{gap:5px;flex-wrap:nowrap}
+#startupShell[data-screen="0"] .startup-actions>.theme-toggle,#startupShell[data-screen="0"] #startupUpdateBtn{height:32px;min-height:32px;width:32px;padding:0;display:grid;place-items:center;background:#1b2b23;border:1px solid #2c4136;border-radius:9px;color:#a8dcbb}
+#startupShell[data-screen="0"] #startupUpdateBtn>span:not(.sm-upd-badge){display:none}
+#startupShell[data-screen="0"] #wizard{flex:0 1 auto;overflow:auto;border-radius:0 0 18px 18px;scrollbar-width:thin}
+#startupShell[data-screen="0"] .setup-step-body{justify-content:flex-start;overflow:visible;scrollbar-gutter:auto;flex:none}
+#startupShell[data-screen="0"] #loginForm{margin:0;padding:2px 14px 14px;gap:8px;border-radius:0 0 18px 18px;border-top:0;background:#141e19;box-shadow:none}
+#startupShell[data-screen="0"] .auth-card-head{margin:0 0 4px}
+#startupShell[data-screen="0"] #loginTitle{font-size:13px;line-height:1.4;margin:0;color:#eef6f0}
+#startupShell[data-screen="0"] #loginSubtitle{font-size:10px;line-height:1.4;margin:2px 0 0;color:#9fb4a7}
+#startupShell[data-screen="0"] #loginForm .field{gap:4px;margin:0}
+#startupShell[data-screen="0"] #loginForm .field>span{font-size:10.5px}
+#startupShell[data-screen="0"] #loginForm input{height:38px;min-height:38px;font-size:13px}
+#startupShell[data-screen="0"] #loginSubmit{height:40px;min-height:40px;font-size:12.5px;margin-top:3px}
+#startupShell[data-screen="0"] #loginForm .small{font-size:10px;line-height:1.5}
+#startupShell[data-screen="0"] #loginForm .auth-divider{margin:2px 0 6px;font-size:10px}
+#startupShell[data-screen="0"] .auth-actions-stack{grid-template-columns:1fr 1fr;gap:6px}
+#startupShell[data-screen="0"] #loginForm .button.alt{min-height:34px;font-size:10.5px;padding:6px;gap:5px}
+#startupShell[data-screen="0"] #loginError:empty{display:none}
+#startupShell[data-screen="0"] #loginForm .pass-eye{width:30px;height:30px;min-height:30px}
+@media(max-width:520px){
+ #startupShell[data-screen="0"]:not([hidden]){margin:16px auto;max-height:calc(100dvh - 32px)}
+ #startupShell[data-screen="0"] #loginForm input{font-size:16px}
+}
+@media(max-height:450px){#startupShell[data-screen="0"]:not([hidden]){margin:8px auto;max-height:calc(100dvh - 16px)}}
+#startupShell[data-screen="0"] #wizard>[data-step="0"]{animation:none;transform:none}

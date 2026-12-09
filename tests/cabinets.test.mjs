@@ -15,7 +15,8 @@ test('each planned cabinet is an individual document with its own identity',asyn
     assert.ok(html.includes(`data-cabinet-id="${row.id}"`),row.path);
     assert.ok(html.includes(`<h1 class="crumb">${row.title}</h1>`),row.path);
     assert.ok(html.includes('shared/brand-icon.png'),row.path);
-    assert.ok(html.includes('© Парвиз Шарипов. Ҳамаи ҳуқуқҳо ҳифз шудаанд.'),row.path);
+    assert.doesNotMatch(html,/<footer class="ownership-notice/);
+    assert.ok(html.includes('<meta name="author" content="Парвиз Шарипов">'),row.path);
     assert.doesNotMatch(html,/<span class="logo"/);
     assert.doesNotMatch(html,/Все права/);
     assert.doesNotMatch(html,/<aside class="rail">/);

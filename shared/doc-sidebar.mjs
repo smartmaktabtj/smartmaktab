@@ -11,7 +11,7 @@ import { openDocumentEditorModal, openPdfDocumentModal } from './doc-word-editor
 import { createLocalDocs } from './local-docs.mjs';
 import { createLocalDocsSync } from './local-docs-sync.mjs';
 import { smAlert, smConfirm, smPrompt } from './sm-dialog.mjs';
-import { smIcon, resolveCategoryIconName } from './sm-icons.mjs';
+import { smIcon } from './sm-icons.mjs';
 
 const RECENT_DOCS_KEY = 'smartmaktab.ui.recent_docs.v1';
 const SIDEBAR_TAB_KEY = 'smartmaktab.ui.doc_tab.v1';
@@ -264,7 +264,7 @@ function getTexts(lang = 'tg') {
     tabCategories: 'Категорияҳо',
     tabFavorites: 'Интихобшуда',
     tabFolders: 'Папкаҳо',
-    recentTitle: 'Ба наздикӣ',
+    recentTitle: 'Охирин ҳуҷҷатҳо',
     clearRecent: 'Тоза',
     searchPlaceholder: 'Ҷустуҷӯи ҳуҷҷат…',
     createFolder: '+ Сохтани папка',
@@ -853,7 +853,7 @@ export function setupDocumentSidebar({
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = isRecent ? 'sm-doc-recent-open' : 'sm-doc-file-open';
-    const iconName = isRecent ? 'history' : (tpl.strict_native_only ? 'shieldCheck' : (isPdf ? 'filePdf' : (hasDraft ? 'edit' : 'fileText')));
+    const iconName = isRecent ? 'fileText' : (tpl.strict_native_only ? 'shieldCheck' : (isPdf ? 'filePdf' : (hasDraft ? 'edit' : 'fileText')));
     openBtn.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">${smIcon(iconName, 14)}<span>${escapeHtml(title)}</span></span>${isPdf ? '<span class="sm-doc-fmt-tag">PDF</span>' : ''}`;
     openBtn.title = title;
     openBtn.addEventListener('click', () => openDocumentTemplate(tpl, item || rootItem));
@@ -1034,7 +1034,7 @@ export function setupDocumentSidebar({
     const head = document.createElement('div');
     head.className = 'sm-doc-head';
     const h2 = document.createElement('h2');
-    h2.innerHTML = `${smIcon('library', 17)}<span>${escapeHtml(t.docsTitle)}</span>`;
+    h2.innerHTML = `${smIcon('folder', 17)}<span>${escapeHtml(t.docsTitle)}</span>`;
 
     const headBtns = document.createElement('div');
     headBtns.className = 'sm-doc-head-btns';
@@ -1200,11 +1200,23 @@ export function setupDocumentSidebar({
     const quotaBox = document.createElement('div');
     quotaBox.className = 'sm-doc-quota';
     const dUsed = q.drafts_used ?? 0;
-    const dLim = Math.max(1, q.drafts_limit ?? 50);
-    const pct = Math.min(100, Math.round((dUsed / dLim) * 100));
     const quotaInfo = document.createElement('div');
     quotaInfo.className = 'sm-doc-quota-info';
-    quotaInfo.innerHTML = `<span>${escapeHtml(t.quotaLabel(q.folders_used ?? 0, q.folders_limit ?? 20, dUsed, dLim))}</span><div class="sm-doc-quota-bar"><div class="sm-doc-quota-fill" style="width:${pct}%"></div></div>`;
+    const quotaTitle = document.createElement('b');
+    quotaTitle.className = 'sm-doc-usage-heading';
+    quotaTitle.textContent = lang === 'ru' ? 'Лимит хранения' : 'Ҳадди нигаҳдорӣ';
+    quotaInfo.append(quotaTitle);
+    for (const [kind, label, used, limit] of [
+      ['folders', 'Пакет', q.folders_used ?? 0, q.folders_limit ?? 20],
+      ['drafts', lang === 'ru' ? 'Черновик' : 'Лоиҳа', dUsed, q.drafts_limit ?? 50],
+    ]) {
+      const percent = limit > 0 ? Math.min(100, Math.max(0, Math.round(used / limit * 100))) : 0;
+      const usage = document.createElement('div');
+      usage.className = 'sm-doc-usage-row';
+      usage.dataset.quotaKind = kind;
+      usage.innerHTML = `<span>${escapeHtml(label)}: ${Number(used)}/${Number(limit)}</span><em>${percent}%</em><div class="sm-doc-quota-bar" role="progressbar" aria-label="${escapeHtml(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><div class="sm-doc-quota-fill" style="width:${percent}%"></div></div>`;
+      quotaInfo.append(usage);
+    }
     const proBtn = document.createElement('button');
     proBtn.type = 'button';
     proBtn.className = 'sm-doc-pro-link';
@@ -1217,6 +1229,7 @@ export function setupDocumentSidebar({
     quotaBox.append(quotaInfo, proBtn);
     footerZone.appendChild(quotaBox);
     sidebarHost.appendChild(footerZone);
+    renderRecentDocuments();
   }
 
   // Send pre-existing local drafts through the cloud sync pipeline only. The retired
@@ -1237,6 +1250,37 @@ export function setupDocumentSidebar({
   document.addEventListener('sm:cloud-context-changed', () => { void syncPendingWhenOnline(); });
   void syncPendingWhenOnline();
 
+  function renderRecentDocuments() {
+    const lang = getLang(), t = getTexts(lang);
+    const templates = new Map((library?.templates || []).map(tpl => [tpl.id, tpl]));
+    const recent = getRecentDocIds().map(id => templates.get(id)).filter(Boolean).slice(0, 5);
+    let zone = sidebarHost.querySelector('.sm-doc-recent');
+    if (!zone) {
+      zone = document.createElement('section');
+      zone.className = 'sm-doc-recent';
+      sidebarHost.append(zone);
+    }
+    zone.replaceChildren();
+    const heading = document.createElement('div');
+    heading.className = 'sm-doc-recent-head';
+    const title = document.createElement('b');
+    title.textContent = t.recentTitle;
+    heading.append(title);
+    if (recent.length) {
+      const clear = document.createElement('button');
+      clear.type = 'button';clear.className = 'sm-doc-recent-clear';clear.textContent = t.clearRecent;
+      clear.addEventListener('click', () => { clearRecentDocs();renderRecentDocuments(); });
+      heading.append(clear);
+    }
+    zone.append(heading);
+    for (const tpl of recent) zone.append(renderFileRow(tpl, null, false, true));
+    if (!recent.length) {
+      const empty = document.createElement('p');empty.className = 'sm-doc-recent-empty';
+      empty.textContent = lang === 'ru' ? 'Вы ещё не открывали документы.' : 'Ҳанӯз ҳуҷҷат накушодаед.';
+      zone.append(empty);
+    }
+  }
+
   function renderContentPane(host, t, lang) {
     host.replaceChildren();
     if (loadError) {
@@ -1247,6 +1291,7 @@ export function setupDocumentSidebar({
       return;
     }
 
+    renderRecentDocuments();
     const cats = library?.categories || [];
     const subs = library?.subcategories || [];
     const tpls = library?.templates || [];
@@ -1261,33 +1306,6 @@ export function setupDocumentSidebar({
     };
 
     if (activeTab === 'categories') {
-      // Recent documents quick strip when not searching
-      if (!needle) {
-        const recentIds = getRecentDocIds();
-        const recentTpls = recentIds.map(id => tplById.get(id)).filter(Boolean);
-        if (recentTpls.length) {
-          const recBox = document.createElement('div');
-          recBox.className = 'sm-doc-recent';
-          const recHead = document.createElement('div');
-          recHead.className = 'sm-doc-recent-head';
-          recHead.innerHTML = `<span>${smIcon('history', 13)}<b>${escapeHtml(t.recentTitle)}</b></span>`;
-          const clr = document.createElement('button');
-          clr.type = 'button';
-          clr.className = 'sm-doc-recent-clear';
-          clr.textContent = t.clearRecent;
-          clr.addEventListener('click', () => {
-            clearRecentDocs();
-            renderContentPane(host, t, lang);
-          });
-          recHead.appendChild(clr);
-          recBox.appendChild(recHead);
-          for (const rt of recentTpls) {
-            recBox.appendChild(renderFileRow(rt, null, false, true));
-          }
-          host.appendChild(recBox);
-        }
-      }
-
       if (!cats.length || !tpls.length) {
         const p = document.createElement('p');
         p.className = 'sm-doc-empty';
@@ -1322,7 +1340,7 @@ export function setupDocumentSidebar({
           const subSum = document.createElement('summary');
           subSum.className = 'sm-doc-sub-summary';
           const sTitle = lang === 'ru' && sub.title_ru ? sub.title_ru : sub.title_tg;
-          subSum.textContent = `${sTitle} (${files.length})`;
+          subSum.innerHTML = `<span class="sm-doc-cat-title">${smIcon('folder', 14)}<span>${escapeHtml(sTitle)}</span></span><span class="sm-doc-count-pill">${files.length}</span>`;
           subDet.appendChild(subSum);
 
           const subList = document.createElement('div');
@@ -1348,7 +1366,7 @@ export function setupDocumentSidebar({
         });
         const sum = document.createElement('summary');
         const cTitle = lang === 'ru' && cat.title_ru ? cat.title_ru : cat.title_tg;
-        sum.innerHTML = `<span class="sm-doc-cat-title">${smIcon(resolveCategoryIconName(cat.icon), 15)}<span>${escapeHtml(cTitle)}</span></span><span class="sm-doc-cat-meta"><span class="sm-doc-count-pill">${catFileTotal}</span></span>`;
+        sum.innerHTML = `<span class="sm-doc-cat-title">${smIcon('folder', 15)}<span>${escapeHtml(cTitle)}</span></span><span class="sm-doc-cat-meta"><span class="sm-doc-count-pill">${catFileTotal}</span></span>`;
         det.appendChild(sum);
         for (const sb of subBlocks) det.appendChild(sb);
         host.appendChild(det);
