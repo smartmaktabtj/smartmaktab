@@ -838,3 +838,7 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
 }
 
 :root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-right-seg-tabs{display:none}
+/* Sidebar books need a full title above compact actions, not desktop ellipsis. */
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-hub-book-info{flex:1 0 100%;width:100%}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-hub-book-info :is(strong,small){white-space:normal;overflow-wrap:anywhere}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .teacher-book-actions{margin-left:auto}
