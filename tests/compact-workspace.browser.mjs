@@ -5,7 +5,7 @@ import {chromium} from './helpers/launch.mjs';
 import {installMockSupabase,TEST_SCHOOL_UUID_1} from './onboarding-fixtures.mjs';
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 for(const width of [320,390,768,1024,1440,1920]){
- test(`compact identity, real home bookshelf and Aliya dock at ${width}px`,async()=>{
+ test(`remembered document books, reference Home and Aliya dock at ${width}px`,async()=>{
   const browser=await chromium.launch();
   try{
    const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});page.setDefaultTimeout(7000);
@@ -27,18 +27,47 @@ for(const width of [320,390,768,1024,1440,1920]){
    assert.ok(header.height<=(width>960?52:66),JSON.stringify(header));
    assert.match(header.text,/SmartMaktab/);
    assert.ok(header.school.x>=header.role.right-1,'selected school immediately follows the role');
-   if(width>960){
-    assert.ok(header.role.x>=header.brand.right,'brand precedes role');
-    await page.locator('#smHomeSplitGrid #smHomeCenterCol .sm-center-book-row').waitFor();
-    const geometry=await page.locator('#smHomeSplitGrid').evaluate(el=>{const r=el.getBoundingClientRect(),b=el.querySelector('#smHomeCenterCol').getBoundingClientRect();return {total:r.width,books:b.width};});
-    if(width>=1440)assert.ok(geometry.books/geometry.total>=.47&&geometry.books/geometry.total<=.52,JSON.stringify(geometry));
-   }else{
-    await page.locator('#smHomeSplitGrid .sm-center-book-row').waitFor();
-    await page.locator('#smHomeCenterCol .sm-v5-books-heading button').click();
-    await page.locator('#smPersonalLibraryPanel .sm-center-book-row').waitFor();
-    await page.locator('.sm-view-bar>button').click();
-    await page.locator('#smHomeSplitGrid .sm-center-book-row').waitFor();
+   if(width>960)assert.ok(header.role.x>=header.brand.right,'brand precedes role');
+   // The supplied layout now keeps the shelf in the fourth documents tab.
+   assert.equal(await page.locator('#smHomeSplitGrid #smHomeCenterCol').count(),0);
+   await page.evaluate(()=>{window.__shelfNode=document.getElementById('smHomeCenterCol');document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:true}}));});
+   const tab=id=>page.locator(`#smDocSidebar [data-doc-tab="${id}"]`);
+   assert.equal(await page.locator('#smDocSidebar [data-doc-tab]').count(),4);
+   assert.equal(await tab('categories').textContent(),'Ҳуҷҷатҳо');
+   await tab('books').click();
+   await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
+   assert.equal(await page.evaluate(()=>window.__shelfNode===document.getElementById('smHomeCenterCol')),true);
+   const bookSearch=page.locator('#smDocSidebar .sm-doc-search');
+   await bookSearch.fill('ин китоб нест');
+   assert.equal(await page.locator('#smDocBooksHost .sm-center-book-row').isVisible(),false);
+   await bookSearch.fill('санҷишии');
+   await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
+   await bookSearch.fill('');
+   // The existing reader wrapper still receives the real stored book target.
+   await page.route('**/kitobkhona/reader.html?**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Synthetic reader document</title>'}));
+   await page.locator('#smDocBooksHost .sm-center-book-row .button:not(.alt)').click();
+   const reader=page.locator('iframe[title="Kitobkhona Reader"]');await reader.waitFor();
+   assert.match(await reader.getAttribute('src'),/name=/);
+   await page.locator('[data-close-reader]').click();
+   await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
+
+   // Both close/reopen and a real reload preserve the selected tab.
+   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}})));
+   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:true}})));
+   assert.equal(await tab('books').getAttribute('aria-pressed'),'true');
+   await page.reload();await page.locator('html.sm-workspace-ready').waitFor();
+   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:true}})));
+   await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
+   assert.equal(await tab('books').getAttribute('aria-pressed'),'true');
+   await mkdir('.cache/compact-workspace',{recursive:true});
+   await page.screenshot({path:`.cache/compact-workspace/books-${width}.png`});
+   for(const id of ['favorites','folders','categories']){
+    await tab(id).click();
+    await page.reload();await page.locator('html.sm-workspace-ready').waitFor();
+    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:true}})));
+    assert.equal(await tab(id).getAttribute('aria-pressed'),'true',`${id} survives reload`);
    }
+   if(width<=960)await page.locator('.sm-doc-mobile-close').click();
    await mkdir('.cache/compact-workspace',{recursive:true});
    await page.screenshot({path:`.cache/compact-workspace/home-${width}.png`});
    // Synthetic paid account only. The real gate/server RPC and iframe UI still execute.
@@ -50,10 +79,11 @@ for(const width of [320,390,768,1024,1440,1920]){
    const dock=page.locator('.sm-aliya-iframe-dialog[open]');await dock.waitFor();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
    if(width>960){
-    const geometry=await page.evaluate(()=>{const c=document.querySelector('.sm-workspace-center').getBoundingClientRect(),d=document.querySelector('.sm-aliya-iframe-dialog[open]').getBoundingClientRect(),g=document.querySelector('#smHomeSplitGrid').getBoundingClientRect();return {gap:d.left-c.right,center:c.width,dock:d.width,grid:g.width,tracks:getComputedStyle(document.querySelector('#smHomeSplitGrid')).gridTemplateColumns};});
+    const geometry=await page.evaluate(()=>{const c=document.querySelector('.sm-workspace-center').getBoundingClientRect(),d=document.querySelector('.sm-aliya-iframe-dialog[open]').getBoundingClientRect(),g=document.querySelector('#smHomeSplitGrid').getBoundingClientRect();return {gap:d.left-c.right,center:c.width,dock:d.width,grid:g.width,display:getComputedStyle(document.querySelector('#smHomeSplitGrid')).display,tracks:getComputedStyle(document.querySelector('#smHomeSplitGrid')).gridTemplateColumns};});
     assert.ok(geometry.gap>=0&&geometry.gap<=12,JSON.stringify(geometry));
     assert.ok(geometry.grid>geometry.center-40,JSON.stringify(geometry));
-    assert.ok(geometry.tracks.split(' ').length<=2,'no phantom third grid column');
+    if(geometry.display==='grid')assert.ok(geometry.tracks.split(' ').length<=2,'no phantom third grid column');
+    else assert.equal(geometry.display,'flex','narrow center uses a real single-column stack');
     await dock.locator('[data-toggle-aliya-mode]').click();
     const expanded=await dock.boundingBox();assert.ok(expanded.width>width*.9,'expand fills workspace');
     await dock.locator('[data-toggle-aliya-mode]').click();
@@ -63,11 +93,9 @@ for(const width of [320,390,768,1024,1440,1920]){
    await page.screenshot({path:`.cache/compact-workspace/aliya-${width}.png`});
    await dock.locator('[data-close-iframe]').click();
    if(width>960){
-    await page.locator('.sm-doc-collapse-btn').click();
-    await page.locator('#smHomeSplitGrid #smHomeCenterCol').waitFor();
+    await page.locator('#smPersonalLibraryToggle').click();
+    await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-    await page.locator('#smPersonalLibraryToggle').click();await page.locator('#smPersonalLibraryPanel .sm-center-book-row').waitFor();
-    await page.locator('.sm-view-bar>button').click();await page.locator('#smHomeSplitGrid .sm-center-book-row').waitFor();
    }
    assert.deepEqual(errors,[]);
   }finally{await browser.close();}

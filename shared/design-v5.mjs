@@ -11,12 +11,13 @@ export function mountDesignV5({article,views,school,store}){
  const word=(tg,ru)=>document.documentElement.lang==='ru'?ru:tg;
  const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
  document.documentElement.dataset.smDesign='v5';
- // Keep one real bookshelf: dock it on desktop Home and move it to its own
- // screen on phones or when explicitly expanded. Never clone data-bound nodes.
+ // Keep the real shelf in the remembered documents tab. Optional expansion
+ // reuses the same node; never clone data-bound books or their handlers.
  const personal=make('section','section sm-screen');personal.id='smPersonalLibraryPanel';
  const personalTitle=make('h2');
  personal.append(personalTitle);
- const center=$('smHomeCenterCol'),homeGrid=$('smHomeSplitGrid');
+ const center=$('smHomeCenterCol');
+ const openBooks=()=>window.__smDocSidebarApi?.openBooks?.();
  const context=document.querySelector('header.top .teacher-context');
  if(context){
   const details=make('div','sm-v5-context-details');
@@ -25,8 +26,8 @@ export function mountDesignV5({article,views,school,store}){
  }
  article.append(personal);
  const libraryButton=make('button','theme-toggle sm-v5-library-button');
- libraryButton.id='smPersonalLibraryToggle';libraryButton.type='button';libraryButton.setAttribute('aria-controls',personal.id);
- libraryButton.addEventListener('click',()=>views.open(personal.id,libraryButton));
+ libraryButton.id='smPersonalLibraryToggle';libraryButton.type='button';libraryButton.setAttribute('aria-controls','smDocSidebar');
+ libraryButton.addEventListener('click',()=>{views.closeAll?.();openBooks();});
  $('smQuickSearchBtn')?.before(libraryButton);
  const booksHeading=make('div','sm-v5-books-heading'),booksTitle=make('h2'),booksExpand=make('button');booksExpand.type='button';
  booksExpand.innerHTML=smIcon('maximize',15);booksExpand.setAttribute('aria-label',word('Китобҳои ман — васеъ кардан','Мои книги — развернуть'));
@@ -41,7 +42,7 @@ export function mountDesignV5({article,views,school,store}){
  greeting.append(greetName,greetDate,greetArt);
  right?.prepend(greeting,moduleTitle);
  const phoneLayout=window.matchMedia('(max-width:960px)');
- const placeBooks=()=>{if(!center)return;if(views.current()===personal.id)personal.append(center);else homeGrid?.append(center);};
+ const placeBooks=()=>{if(!center)return;if(views.current()===personal.id)personal.append(center);else $('smDocBooksHost')?.append(center);};
  phoneLayout.addEventListener('change',placeBooks);
  new MutationObserver(placeBooks).observe(article,{attributes:true,attributeFilter:['data-sm-screen']});placeBooks();
  const placeAliya=()=>{const tile=$('smAliyaModuleCard');if(!tile)return;if(phoneLayout.matches)moduleTitle.before(tile);else $('smMainModules')?.prepend(tile);};
@@ -83,7 +84,7 @@ export function mountDesignV5({article,views,school,store}){
  const portalPanel=make('section','section sm-screen');portalPanel.id='smV5KitobkhonaPanel';
  portalPanel.append(make('h2','','Китобхона'));
  const myBooks=make('button','button alt sm-v5-portal-books',word('Китобҳои ман ва папкаҳо','Мои книги и папки'));myBooks.type='button';
- myBooks.addEventListener('click',()=>views.open(personal.id,myBooks));portalPanel.append(myBooks);article.append(portalPanel);
+ myBooks.addEventListener('click',()=>{views.closeAll?.();openBooks();});portalPanel.append(myBooks);article.append(portalPanel);
  const portal=$('smKitobkhonaHub'),portalAnchor=document.createComment('v5 desktop library position');if(portal)portal.before(portalAnchor);
  const placePortal=()=>{if(!portal)return;if(phoneLayout.matches||views.current()===portalPanel.id)portalPanel.append(portal);else portalAnchor.after(portal);};
  phoneLayout.addEventListener('change',placePortal);
@@ -233,5 +234,5 @@ export function mountDesignV5({article,views,school,store}){
  $('workspaceSettings')?.append(themeButton);
  mountV5Panels({article,views,store});
  sync();
- return {syncIdentity,openLibrary:trigger=>views.open(personal.id,trigger),openKitobkhona:trigger=>views.open(portalPanel.id,trigger)};
+ return {syncIdentity,openLibrary:()=>{views.closeAll?.();openBooks();},openKitobkhona:trigger=>views.open(portalPanel.id,trigger)};
 }

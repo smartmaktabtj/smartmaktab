@@ -221,7 +221,8 @@ function getTexts(lang = 'tg') {
   if (lang === 'ru') {
     return {
       docsTitle: 'Документы',
-      tabCategories: 'Категории',
+      tabCategories: 'Документы',
+      tabBooks: 'Мои книги',
       tabFavorites: 'Избранное',
       tabFolders: 'Папки',
       recentTitle: 'Недавние',
@@ -261,7 +262,8 @@ function getTexts(lang = 'tg') {
   }
   return {
     docsTitle: 'Ҳуҷҷатҳо',
-    tabCategories: 'Категорияҳо',
+    tabCategories: 'Ҳуҷҷатҳо',
+    tabBooks: 'Китобҳои ман',
     tabFavorites: 'Интихобшуда',
     tabFolders: 'Папкаҳо',
     recentTitle: 'Охирин ҳуҷҷатҳо',
@@ -317,7 +319,10 @@ export function setupDocumentSidebar({
 
   // Retire the standalone "On this computer" pane. Its old records remain in storage and the
   // background sync worker may still deliver queued records; nothing is cleared here.
-  let activeTab = ['categories', 'favorites', 'folders'].includes(savedTabs?.[cabinetId]) ? savedTabs[cabinetId] : 'categories';
+  let activeTab = ['categories', 'favorites', 'folders', 'books'].includes(savedTabs?.[cabinetId]) ? savedTabs[cabinetId] : 'categories';
+  // Stable host: sidebar refreshes must not recreate the data-bound book shelf.
+  const booksHost = document.createElement('div');
+  booksHost.id = 'smDocBooksHost';
   let searchQuery = '';
   let userPinnedState = typeof savedPins?.[cabinetId] === 'boolean' ? savedPins[cabinetId] : null; // null = auto, true = collapsed, false = expanded
   let collapsed = userPinnedState === true;
@@ -1027,7 +1032,8 @@ export function setupDocumentSidebar({
     syncShellClasses();
     renderMainFolderBar(t);
 
-    sidebarHost.replaceChildren();
+    booksHost.hidden = activeTab !== 'books';
+    sidebarHost.replaceChildren(booksHost);
 
     const topZone = document.createElement('div');
     topZone.className = 'sm-doc-top-zone';
@@ -1073,6 +1079,7 @@ export function setupDocumentSidebar({
       ['categories', 'library', t.tabCategories],
       ['favorites', 'star', t.tabFavorites],
       ['folders', 'folder', t.tabFolders],
+      ['books', 'bookOpen', t.tabBooks],
       ['search', 'search', t.searchPlaceholder],
     ]) {
       const rb = document.createElement('button');
@@ -1111,31 +1118,6 @@ export function setupDocumentSidebar({
     const body = document.createElement('div');
     body.className = 'sm-doc-sidebar-body';
 
-    const { hasSession } = getCloudSessionAndClient();
-    if (!hasSession) {
-      const scrollZone = document.createElement('div');
-      scrollZone.className = 'sm-doc-scroll-zone';
-      const hint = document.createElement('p');
-      hint.className = 'sm-doc-empty';
-      hint.textContent = t.signInHint;
-      scrollZone.appendChild(hint);
-      body.appendChild(scrollZone);
-      sidebarHost.appendChild(body);
-      return;
-    }
-
-    if (loading && !library) {
-      const scrollZone = document.createElement('div');
-      scrollZone.className = 'sm-doc-scroll-zone';
-      const p = document.createElement('p');
-      p.className = 'sm-doc-empty';
-      p.textContent = '…';
-      scrollZone.appendChild(p);
-      body.appendChild(scrollZone);
-      sidebarHost.appendChild(body);
-      return;
-    }
-
     const controlsSub = document.createElement('div');
     controlsSub.className = 'sm-doc-controls-sub';
 
@@ -1147,7 +1129,7 @@ export function setupDocumentSidebar({
     const search = document.createElement('input');
     search.type = 'search';
     search.className = 'sm-doc-search';
-    search.placeholder = t.searchPlaceholder;
+    search.placeholder = activeTab === 'books' ? `${t.tabBooks}…` : t.searchPlaceholder;
     search.value = searchQuery;
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
@@ -1175,11 +1157,13 @@ export function setupDocumentSidebar({
 
     const tabs = document.createElement('div');
     tabs.className = 'sm-doc-tabs';
-    for (const [id, lbl] of [['categories', t.tabCategories], ['favorites', t.tabFavorites], ['folders', t.tabFolders]]) {
+    for (const [id, lbl] of [['categories', t.tabCategories], ['favorites', t.tabFavorites], ['folders', t.tabFolders], ['books', t.tabBooks]]) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `sm-doc-tab${activeTab === id ? ' active' : ''}`;
       b.textContent = lbl;
+      b.dataset.docTab = id;
+      b.setAttribute('aria-pressed', String(activeTab === id));
       b.addEventListener('click', () => {
         activeTab = id;
         saveTabPref(activeTab);
@@ -1283,6 +1267,19 @@ export function setupDocumentSidebar({
 
   function renderContentPane(host, t, lang) {
     host.replaceChildren();
+    booksHost.hidden = activeTab !== 'books';
+    host.append(booksHost);
+    if (activeTab === 'books') {
+      booksHost.querySelector('[data-right-tab=books]')?.click();
+      const needle = searchQuery.trim().toLocaleLowerCase();
+      for (const row of booksHost.querySelectorAll('.sm-center-book-row, #teacherShelf>ul>li')) row.hidden = !!needle && !row.textContent.toLocaleLowerCase().includes(needle);
+      return;
+    }
+    const { hasSession } = getCloudSessionAndClient();
+    if (!hasSession || (loading && !library)) {
+      const hint = document.createElement('p');hint.className = 'sm-doc-empty';
+      hint.textContent = hasSession ? '…' : t.signInHint;host.append(hint);return;
+    }
     if (loadError) {
       const err = document.createElement('p');
       err.className = 'sm-doc-empty';
@@ -1560,6 +1557,12 @@ export function setupDocumentSidebar({
   if (typeof window !== 'undefined') {
     window.__smDocSidebarApi = {
       isMobileOpen: () => mobileOpen,
+      openBooks: () => {
+        activeTab = 'books';saveTabPref(activeTab);
+        if (window.innerWidth <= 960) mobileOpen = true;
+        else { collapsed = false;savePinPref(false); }
+        render();
+      },
       getEntries: () => {
         const lang = getLang();
         const tpls = library?.templates || [];

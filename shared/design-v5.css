@@ -807,3 +807,38 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
 
 /* Keep single-line shelf tabs as usable as their wrapped narrow-screen variant. */
 :root[data-sm-design=v5] .sm-app-layout .sm-right-seg-tabs .sm-doc-tab{min-height:32px}
+
+/* Supplied redesign: books are the fourth remembered document tab, not a
+   separate Home column. Portal + vertical work aside match the desktop mock. */
+:root[data-sm-design=v5] .sm-app-layout #smDocSidebar .sm-doc-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+:root[data-sm-design=v5] .sm-app-layout #smDocSidebar .sm-doc-tab{min-height:29px;font-size:10px;padding:5px 2px;white-space:normal}
+:root[data-sm-design=v5] .sm-app-layout #smDocSidebar:has([data-doc-tab=books].active) .sm-doc-sidebar-body{flex:1 1 auto;max-height:none;min-height:150px}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost[hidden]{display:none!important}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost #smHomeCenterCol{display:flex!important;flex-direction:column;width:100%;height:auto;min-height:0;gap:0;overflow:visible}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-v5-books-heading{display:none}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-right-switcher-card{flex:none;height:auto;min-height:0;overflow:visible;border:0;border-radius:0;background:transparent;padding:0}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-center-book-row{flex-wrap:wrap;gap:6px;padding:8px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--card-2)}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-center-books-list{max-height:none;overflow:visible}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-center-books-panel{flex:none;overflow:visible}
+:root[data-sm-design=v5] .sm-app-layout .sm-kitobkhona-hub.sm-kitobkhona-portal-shell{background:#132330;border:1px solid #2c4251;border-radius:18px;overflow:hidden;box-shadow:var(--sh-xs);isolation:isolate}
+:root[data-sm-design=v5] .sm-app-layout .sm-kitobkhona-portal-frame{border:0;border-radius:0;background:#132330;display:block;width:100%}
+@media(min-width:961px){
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid{display:grid!important;grid-template-columns:minmax(0,1fr) clamp(255px,25vw,300px)!important;grid-template-rows:minmax(0,1fr);gap:14px;height:100%;overflow:hidden}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeLeftCol{grid-column:1;grid-row:1;height:100%;min-height:0}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeRightCol{grid-column:2;grid-row:1;height:100%;min-height:0;overflow:auto;gap:10px;padding:0 1px 4px}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeRightCol #smMainModules{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeRightCol .sm-module-card{min-height:53px;padding:8px 9px;border-radius:13px}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeRightCol .sm-module-card .sm-mod-body small{display:block}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeRightCol .sm-v5-card{padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh-xs)}
+}
+@container cabinet-center (max-width:620px){
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid{display:flex!important;flex-direction:column;overflow:auto;height:100%}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeLeftCol{order:0;flex:none;height:460px;min-height:460px}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeRightCol{order:1;flex:none;height:auto;min-height:180px;overflow:visible}
+}
+
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-right-seg-tabs{display:none}
+/* Sidebar books need a full title above compact actions, not desktop ellipsis. */
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-hub-book-info{flex:1 0 100%;width:100%}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .sm-hub-book-info :is(strong,small){white-space:normal;overflow-wrap:anywhere}
+:root[data-sm-design=v5] .sm-app-layout #smDocBooksHost .teacher-book-actions{margin-left:auto}
