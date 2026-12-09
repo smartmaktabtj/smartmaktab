@@ -22,7 +22,7 @@ test('Tajik-only UI, author metadata without footer strips, and no demo UI acros
  }finally{await browser.close();}
 });
 
-test('legacy Варақаҳои корӣ / Маълумотнома DOCX are removed and desktop Home renders the v5 three-column shell (documents, Kitobkhona, modules)',async()=>{
+test('legacy Варақаҳои корӣ / Маълумотнома DOCX are removed and desktop Home restores the real personal bookshelf beside Kitobkhona',async()=>{
  const browser=await chromium.launch();try{
   const page=await browser.newPage({viewport:{width:1366,height:800},reducedMotion:'reduce',serviceWorkers:'block'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -59,11 +59,14 @@ test('legacy Варақаҳои корӣ / Маълумотнома DOCX are rem
       hubH:hub?.height??0,dualY:dual?.y??0,rightY:right?.y??0,
      };
     });
-    assert.ok(geom.leftW>=400,`v5 gives the portal the central width, got ${geom.leftW}px`);
-    assert.ok(geom.rightX>=geom.leftX+geom.leftW-2,'compact modules sit to the right of Kitobkhona');
-    assert.ok(geom.rightW>=250&&geom.rightW<=310,`v5 module column is compact, got ${geom.rightW}px`);
-    assert.ok(geom.hubH>=480,`Kitobkhona hub should be full height, got ${geom.hubH}px`);
-    assert.equal(await page.locator('#smPersonalLibraryPanel .sm-home-center-col').count(),1,'books/folders stay in a dedicated view');
+    assert.ok(geom.leftW>=350,`portal remains readable, got ${geom.leftW}px`);
+    assert.ok(Math.abs(geom.centerW-geom.leftW)<2,'books occupy half of the usable Home grid');
+    assert.ok(geom.centerX>=geom.leftX+geom.leftW-2,'personal books sit beside the portal');
+    assert.ok(Math.abs(geom.rightX-geom.leftX)<2,'work modules use the portal column below it');
+    assert.ok(geom.rightY>=geom.dualY,'work modules do not overlap the bookshelf');
+    assert.ok(geom.hubH>=250,`portal keeps a usable height, got ${geom.hubH}px`);
+    assert.equal(await page.locator('#smHomeSplitGrid #smHomeCenterCol').count(),1,'one real bookshelf is restored to Home');
+
    }
   }
   assert.deepEqual(errors,[]);

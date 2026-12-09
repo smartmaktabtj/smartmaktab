@@ -1223,7 +1223,7 @@ export function setupWorkspace({configured,school}){
  homeRightCol.append(mainModules);
 
  const teacher=!!$('teacherSubjects');
- if(!teacher){
+ { // The personal bookshelf is shared by every role, including teachers.
   const centerCard=document.createElement('div');
   centerCard.className='sm-right-switcher-card sm-home-dual-grid no-print';
   centerCard.id='smHomeDualGrid';
@@ -1354,9 +1354,6 @@ export function setupWorkspace({configured,school}){
   tabFoldersBtn.addEventListener('click',()=>setCenterTab('folders'));
   syncCenterSegLabels();
   homeCenterCol.append(centerCard);
- }else{
-  homeFolderBarHost.dataset.inSwitcher='1';
-  homeCenterCol.append(homeFolderBarHost);
  }
 
  homeSplitGrid.append(homeLeftCol,homeCenterCol,homeRightCol);

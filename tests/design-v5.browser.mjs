@@ -24,12 +24,12 @@ for(const width of [320,390,768,1024,1440]){
    assert.equal(await page.locator('.sm-v5-header-person b').textContent(),'Санҷиш Озмоиш');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
    if(width>960){
-    const columns=await page.evaluate(()=>['#smDocSidebar','#smHomeLeftCol','#smHomeRightCol'].map(selector=>{
-     const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,height:r.height};
+    const columns=await page.evaluate(()=>['#smDocSidebar','#smHomeLeftCol','#smHomeCenterCol'].map(selector=>{
+     const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,height:r.height,width:r.width};
     }));
     assert.ok(columns[0].right<=columns[1].left);
-    assert.ok(columns[1].right<=columns[2].left);
-    assert.ok(columns[1].height>600,'portal stretches, not an empty central gap');
+    assert.ok(columns[2].height>=350,'real personal bookshelf is on Home');
+    if(width>=1440){assert.ok(columns[1].right<=columns[2].left);assert.ok(Math.abs(columns[1].width-columns[2].width)<2,'books have half the usable area');}
     const dimensions=await page.locator('main#cabinetHome').evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight}));
     assert.ok(dimensions.scroll<=dimensions.height+2,'desktop home does not vertically overflow');
     await page.locator('#themeToggle').click();
