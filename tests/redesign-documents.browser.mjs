@@ -72,6 +72,8 @@ for(const [width,theme] of [[320,'dark'],[390,'dark'],[768,'light'],[1024,'dark'
    for(const bar of await sidebar.locator('[role=progressbar]').all())assert.equal(await bar.getAttribute('aria-valuenow'),'10');
    assert.match(await sidebar.locator('.sm-doc-recent').innerText(),/Ҳанӯз ҳуҷҷат накушодаед/);
    await sidebar.locator('.sm-doc-search').fill('нест');
+   // Search is debounced: wait for filtering instead of racing the input handler.
+   await page.waitForFunction(()=>document.querySelectorAll('#smDocSidebar .sm-doc-file-open').length===0);
    assert.equal(await sidebar.locator('.sm-doc-file-open').count(),0);
    await sidebar.locator('.sm-doc-search-clear').click();
    await sidebar.locator('.sm-doc-file-open').first().waitFor();

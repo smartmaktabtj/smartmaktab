@@ -2098,3 +2098,88 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
  :root[data-theme=dark] .sm-app-layout #smAliyaModuleCard .sm-mod-body small{color:#b5a374}
  :root[data-theme=dark] .sm-app-layout #smAliyaModuleCard .sm-mod-badge{color:#e8c76a;background:#302813;border-color:#58451d}
 }
+
+/* Compact identity header: brand → role + selected school → tools. */
+:root[data-sm-design=v5] .sm-app-layout .top{min-height:48px;height:auto;padding:6px 14px;gap:10px;align-items:center;flex-wrap:nowrap}
+:root[data-sm-design=v5] .sm-app-layout .top .teacher-context{display:flex;flex:1 1 auto;align-items:center;justify-content:flex-start;gap:12px;min-width:0}
+.sm-v5-context-details{display:flex;align-items:center;gap:8px;min-width:0}
+:root[data-sm-design=v5] .sm-app-layout .top h1.crumb{margin:0;font-size:12px;line-height:1.3;white-space:nowrap;max-width:180px;padding-left:10px}
+:root[data-sm-design=v5] .sm-app-layout .top #workspaceSchool{margin:0;max-width:180px;flex:0 1 auto;font-size:10px;line-height:1.4}
+:root[data-sm-design=v5] .sm-app-layout .top .brand{font-size:15px;gap:7px}
+:root[data-sm-design=v5] .sm-app-layout .top .brand img{width:30px;height:30px}
+:root[data-sm-design=v5] .sm-app-layout .top .actions{gap:5px;flex:0 0 auto;align-items:center;flex-wrap:nowrap}
+:root[data-sm-design=v5] .sm-app-layout .top .actions :is(.theme-toggle,.sm-bell-btn,.sm-upd-summary){height:32px;min-height:32px;padding:5px 8px;font-size:11px}
+:root[data-sm-design=v5] .sm-app-layout .top :is(#themeToggle,#smBellBtn){width:32px;min-width:32px;padding:0}
+:root[data-sm-design=v5] .sm-app-layout .top #workspaceSettingsToggle{height:32px;min-height:32px;order:9;padding:2px 5px 2px 2px}
+:root[data-sm-design=v5] .sm-app-layout .top .sm-v5-header-avatar{width:26px;height:26px;font-size:10px}
+:root[data-sm-design=v5] .sm-app-layout .top .sm-v5-header-person{max-width:100px}
+:root[data-sm-design=v5] .sm-app-layout .top .sm-v5-header-person small{display:none}
+:root[data-sm-design=v5] .sm-app-layout .top .sm-aliya-header-btn{order:0}
+:root[data-sm-design=v5] .sm-app-layout .top #smPersonalLibraryToggle{order:1}
+:root[data-sm-design=v5] .sm-app-layout .top #smQuickSearchBtn{order:2}
+:root[data-sm-design=v5] .sm-app-layout .top .sm-bell-wrap{order:3}
+:root[data-sm-design=v5] .sm-app-layout .top :is(.sm-upd-menu,.sm-native-files){order:4}
+:root[data-sm-design=v5] .sm-app-layout .top #themeToggle{order:5}
+@media(min-width:961px) and (max-width:1250px){
+ :root[data-sm-design=v5] .sm-app-layout .top .sm-v5-header-person{display:none}
+ :root[data-sm-design=v5] .sm-app-layout .top #smPersonalLibraryToggle span{display:none}
+ :root[data-sm-design=v5] .sm-app-layout .top .sm-kbd-hint{display:none}
+ :root[data-sm-design=v5] .sm-app-layout .top #workspaceSchool{max-width:135px}
+}
+@media(max-width:960px){
+ :root[data-sm-design=v5] .sm-app-layout .top{min-height:58px;padding:6px 10px;gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout .top .teacher-context{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+ :root[data-sm-design=v5] .sm-app-layout .top .brand{display:flex;font-size:13px;gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout .top .brand img{width:23px;height:23px}
+ :root[data-sm-design=v5] .sm-app-layout .top .brand .brand-name{display:inline!important}
+ :root[data-sm-design=v5] .sm-app-layout .top h1.crumb{padding:0;border:0;font-size:10px;max-width:110px}
+ :root[data-sm-design=v5] .sm-app-layout .top #workspaceSchool{font-size:9px;max-width:120px;padding:0;background:none;color:var(--ink-3)}
+ :root[data-sm-design=v5] .sm-app-layout .top .sm-v5-context-details{max-width:100%;gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout .top .actions{gap:3px}
+}
+/* Home restores the real personal bookshelf to half of the usable desktop area.
+   Portal and work modules share the other half; no third, empty grid track. */
+@media(min-width:961px){
+ :root[data-sm-design=v5] .sm-app-layout .sm-workspace-center{flex:1 1 0;min-width:0;container-type:inline-size;container-name:cabinet-center}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) clamp(205px,31vh,260px);gap:12px;height:100%;min-height:0;align-items:stretch}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeLeftCol{grid-column:1;grid-row:1;display:flex;height:100%;min-height:0;overflow:hidden}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeCenterCol{grid-column:2;grid-row:1/span 2;display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;overflow:hidden}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeRightCol{grid-column:1;grid-row:2;display:flex;flex-direction:column;min-height:0;height:100%;overflow:auto;padding:0 2px 0 0}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-right-switcher-card{flex:1 1 0;min-height:0;height:100%;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-center-books-panel{flex:1;min-height:0;overflow:auto}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-center-books-list{overflow:auto;min-height:0}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeRightCol #smMainModules{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeRightCol .sm-module-card{min-height:52px;padding:7px;gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeRightCol .sm-module-card .sm-mod-body small{display:none}
+ :root[data-sm-design=v5] .sm-app-layout .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]){gap:10px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-workspace-shell>.sm-aliya-iframe-dialog.is-split[open]{flex:0 0 clamp(330px,40%,480px);width:clamp(330px,40%,480px);min-width:0;height:100%}
+ :root[data-sm-design=v5] .sm-app-layout .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) .sm-workspace-center>.frame{display:flex;overflow:hidden}
+ :root[data-sm-design=v5] .sm-app-layout .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) article[data-sm-screen=""]{display:flex;flex-direction:column;overflow:hidden}
+ :root[data-sm-design=v5] .sm-app-layout .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open]) #smHomeLeftCol>section{min-height:0!important}
+}
+@container cabinet-center (max-width:620px){
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto;height:auto;overflow:auto;display:flex!important;flex-direction:column}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeCenterCol{order:0;flex:none;height:350px;min-height:350px;grid-column:auto;grid-row:auto}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeLeftCol{order:1;flex:none;height:460px;min-height:460px;grid-column:auto;grid-row:auto}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeRightCol{order:2;flex:none;height:auto;min-height:180px;overflow:visible;grid-column:auto;grid-row:auto}
+}
+@media(min-width:961px) and (max-width:1250px){
+ :root[data-sm-design=v5] .sm-app-layout .sm-workspace-shell:has(>.sm-aliya-iframe-dialog.is-split[open])>#smDocSidebar{display:none!important}
+}
+:root[data-sm-design=v5] .sm-app-layout .top :is(details.sm-upd-menu,details.sm-native-files){padding:0;margin:0;border:0;align-self:center}
+:root[data-sm-design=v5] .sm-app-layout .sm-v5-books-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px 12px 0 0}
+.sm-v5-books-heading h2{font-size:12px;margin:0;font-weight:800}
+.sm-v5-books-heading button{border:1px solid var(--line);background:var(--card-2);color:var(--ink-2);border-radius:7px;min-height:26px;width:28px;display:grid;place-items:center;cursor:pointer}
+:root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-right-switcher-card{border-radius:0 0 12px 12px}
+@media(max-width:960px){
+ :root[data-sm-design=v5] .sm-app-layout .top .teacher-context .brand{align-self:flex-start}
+ :root[data-sm-design=v5] .sm-app-layout article[data-sm-screen=""] #smHomeCenterCol{display:flex!important;flex-direction:column;order:-1;flex:none;width:100%;min-width:0;height:280px;min-height:280px;overflow:hidden}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-right-switcher-card{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden;margin:0;border:1px solid var(--line);background:var(--card);padding:5px}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-center-books-panel{flex:1 1 0;min-height:0;overflow:auto}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-center-books-list{overflow:auto;max-height:none}
+ :root[data-sm-design=v5] .sm-app-layout #smHomeCenterCol .sm-doc-tab{font-size:10px;min-height:32px;white-space:normal}
+ :root[data-sm-design=v5] .sm-app-layout #smPersonalLibraryPanel #smHomeCenterCol{display:flex;flex-direction:column;min-height:400px}
+}
+
+/* Keep single-line shelf tabs as usable as their wrapped narrow-screen variant. */
+:root[data-sm-design=v5] .sm-app-layout .sm-right-seg-tabs .sm-doc-tab{min-height:32px}

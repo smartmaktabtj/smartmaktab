@@ -11,17 +11,26 @@ export function mountDesignV5({article,views,school,store}){
  const word=(tg,ru)=>document.documentElement.lang==='ru'?ru:tg;
  const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
  document.documentElement.dataset.smDesign='v5';
- // Retain the original bookshelf/folder nodes and listeners, but open them as a real
- // view rather than duplicating them beside the library portal on the home screen.
+ // Keep one real bookshelf: dock it on desktop Home and move it to its own
+ // screen on phones or when explicitly expanded. Never clone data-bound nodes.
  const personal=make('section','section sm-screen');personal.id='smPersonalLibraryPanel';
  const personalTitle=make('h2');
  personal.append(personalTitle);
- const center=$('smHomeCenterCol');if(center)personal.append(center);
+ const center=$('smHomeCenterCol'),homeGrid=$('smHomeSplitGrid');
+ const context=document.querySelector('header.top .teacher-context');
+ if(context){
+  const details=make('div','sm-v5-context-details');
+  const role=context.querySelector('h1.crumb'),badge=$('workspaceSchool');
+  if(role)details.append(role);if(badge)details.append(badge);context.append(details);
+ }
  article.append(personal);
  const libraryButton=make('button','theme-toggle sm-v5-library-button');
  libraryButton.id='smPersonalLibraryToggle';libraryButton.type='button';libraryButton.setAttribute('aria-controls',personal.id);
  libraryButton.addEventListener('click',()=>views.open(personal.id,libraryButton));
  $('smQuickSearchBtn')?.before(libraryButton);
+ const booksHeading=make('div','sm-v5-books-heading'),booksTitle=make('h2'),booksExpand=make('button');booksExpand.type='button';
+ booksExpand.innerHTML=smIcon('maximize',15);booksExpand.setAttribute('aria-label',word('Китобҳои ман — васеъ кардан','Мои книги — развернуть'));
+ booksExpand.addEventListener('click',()=>views.open(personal.id,booksExpand));booksHeading.append(booksTitle,booksExpand);center?.prepend(booksHeading);
 
  const right=$('smHomeRightCol');
  const moduleTitle=make('h2','sm-v5-modules-title');
@@ -32,6 +41,9 @@ export function mountDesignV5({article,views,school,store}){
  greeting.append(greetName,greetDate,greetArt);
  right?.prepend(greeting,moduleTitle);
  const phoneLayout=window.matchMedia('(max-width:960px)');
+ const placeBooks=()=>{if(!center)return;if(views.current()===personal.id)personal.append(center);else homeGrid?.append(center);};
+ phoneLayout.addEventListener('change',placeBooks);
+ new MutationObserver(placeBooks).observe(article,{attributes:true,attributeFilter:['data-sm-screen']});placeBooks();
  const placeAliya=()=>{const tile=$('smAliyaModuleCard');if(!tile)return;if(phoneLayout.matches)moduleTitle.before(tile);else $('smMainModules')?.prepend(tile);};
  const switchLabel=document.querySelector('.workspace-switch');
  const switchAnchor=document.createComment('v5 workspace switch position');
@@ -148,6 +160,7 @@ export function mountDesignV5({article,views,school,store}){
   greetDate.textContent=[document.documentElement.lang==='ru'?now.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'}):tajikDate,school?.()?.name].filter(Boolean).join(' · ');
  }
  function sync(){
+  booksTitle.textContent=word('Китобҳои ман','Мои книги');
   personalTitle.textContent=word('Китобҳои ман ва папкаҳо','Мои книги и папки');
   libraryButton.innerHTML=`${smIcon('bookOpen',16)}<span>${word('Китобҳои ман','Мои книги')}</span>`;
   moduleLabel.textContent=word('Бахшҳои корӣ','Рабочие разделы');

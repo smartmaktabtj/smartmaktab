@@ -1355,6 +1355,7 @@ export function setupWorkspace({configured,school}){
   syncCenterSegLabels();
   homeCenterCol.append(centerCard);
  }else{
+  // Teacher entry mounts its existing subject-aware shelf here, including pinned books.
   homeFolderBarHost.dataset.inSwitcher='1';
   homeCenterCol.append(homeFolderBarHost);
  }
