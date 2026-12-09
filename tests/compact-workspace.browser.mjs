@@ -11,6 +11,7 @@ for(const width of [320,390,768,1024,1440,1920]){
    const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});page.setDefaultTimeout(7000);
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await installMockSupabase(page,{primaryPosition:'school-director'});
+   await page.addInitScript(()=>localStorage.setItem('smartmaktab.theme.v1','dark'));
    await page.route('**/rest/v1/rpc/get_aliya_school_context',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({allowed:true,scope:'director',school:{id:TEST_SCHOOL_UUID_1,name:'Мактаби санҷишӣ'}})}));
    await page.goto(`${base}/?setup=1&lang=tg`);
    await page.locator('#loginIdentifier').fill('synthetic_director');await page.locator('#loginPassword').fill('Password123');await page.locator('#loginSubmit').click();
@@ -32,9 +33,11 @@ for(const width of [320,390,768,1024,1440,1920]){
     const geometry=await page.locator('#smHomeSplitGrid').evaluate(el=>{const r=el.getBoundingClientRect(),b=el.querySelector('#smHomeCenterCol').getBoundingClientRect();return {total:r.width,books:b.width};});
     if(width>=1440)assert.ok(geometry.books/geometry.total>=.47&&geometry.books/geometry.total<=.52,JSON.stringify(geometry));
    }else{
-    await page.locator('[data-mob-tab=library]').click();await page.locator('.sm-v5-portal-books').click();
+    await page.locator('#smHomeSplitGrid .sm-center-book-row').waitFor();
+    await page.locator('#smHomeCenterCol .sm-v5-books-heading button').click();
     await page.locator('#smPersonalLibraryPanel .sm-center-book-row').waitFor();
-    await page.locator('.sm-view-bar>button').click();await page.locator('.sm-view-bar>button').click();
+    await page.locator('.sm-view-bar>button').click();
+    await page.locator('#smHomeSplitGrid .sm-center-book-row').waitFor();
    }
    await mkdir('.cache/compact-workspace',{recursive:true});
    await page.screenshot({path:`.cache/compact-workspace/home-${width}.png`});
