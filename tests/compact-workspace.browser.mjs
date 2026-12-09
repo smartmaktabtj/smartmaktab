@@ -37,6 +37,20 @@ for(const width of [320,390,768,1024,1440,1920]){
    await tab('books').click();
    await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
    assert.equal(await page.evaluate(()=>window.__shelfNode===document.getElementById('smHomeCenterCol')),true);
+   const bookSearch=page.locator('#smDocSidebar .sm-doc-search');
+   await bookSearch.fill('ин китоб нест');
+   assert.equal(await page.locator('#smDocBooksHost .sm-center-book-row').isVisible(),false);
+   await bookSearch.fill('санҷишии');
+   await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
+   await bookSearch.fill('');
+   // The existing reader wrapper still receives the real stored book target.
+   await page.route('**/kitobkhona/reader.html?**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Synthetic reader document</title>'}));
+   await page.locator('#smDocBooksHost .sm-center-book-row .button:not(.alt)').click();
+   const reader=page.locator('iframe[title="Kitobkhona Reader"]');await reader.waitFor();
+   assert.match(await reader.getAttribute('src'),/name=/);
+   await page.locator('[data-close-reader]').click();
+   await page.locator('#smDocBooksHost .sm-center-book-row').waitFor();
+
    // Both close/reopen and a real reload preserve the selected tab.
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:false}})));
    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:toggle-doc-sidebar',{detail:{open:true}})));
