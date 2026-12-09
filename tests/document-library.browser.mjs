@@ -510,15 +510,12 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     assert.equal(await subDet.evaluate(el => el.open), true);
 
     await page.locator('#smPersonalLibraryToggle').click();
-    // 2. Switch Teacher dedicated library view segmented switcher to «Папкаҳои ман ва ҳуҷҷатҳо» and verify cloud folder chip
-    if (await page.locator('[data-right-tab="folders"]').count()) {
-      await page.locator('[data-right-tab="folders"]').click();
-    }
-    await page.locator('#smMainFoldersBar').waitFor();
-    assert.match(await page.locator('#smMainFoldersBar').innerText(), /Архив/);
-
-    // Inner v5 pages intentionally hide the home document rail. Return using Back.
-    await page.locator('.sm-view-bar>button').click();
+    // 2. The same teacher shelf is in Books; cloud folders have their own tab.
+    await page.locator('#smDocBooksHost #teacherShelf').waitFor();
+    await page.locator('#smDocSidebar [data-doc-tab=folders]').click();
+    await page.locator('#smDocSidebar .sm-doc-folder-row').waitFor();
+    assert.match(await page.locator('#smDocSidebar .sm-doc-folder-row').innerText(), /Архив/);
+    await page.locator('#smDocSidebar [data-doc-tab=categories]').click();
 
     // 3. Open editable autofilled document in full-screen Tajik document editor
     await page.locator('#smDocSidebar .sm-doc-file-open', { hasText: 'Рӯйхати хонандагони синф' }).click();
@@ -568,21 +565,20 @@ test('Stage 3 browser (Teacher Cabinet): #smDocSidebar, autofill Word editor, Pr
     await page.waitForFunction(() => (document.getElementById('smDocSidebar')?.textContent || '').includes('Рӯйхати хонандагони синф'));
 
     // 7. Create a personal folder via centered in-app modal (NO native window.prompt!) and copy template into it
-    await page.locator('#smPersonalLibraryToggle').click();
-    await page.locator('#smMainCreateFolderBtn').click();
+    await page.locator('#smDocSidebar [data-doc-tab=folders]').click();
+    await page.locator('#smDocSidebar .sm-doc-scroll-zone>.button').click();
     await page.locator('.sm-dlg-backdrop .sm-dlg-input').fill('Ҷадвалҳои ман');
     await page.locator('.sm-dlg-backdrop .sm-dlg-btn.primary').click();
     await page.waitForFunction(() => (document.getElementById('smMainFoldersBar')?.textContent || '').includes('Ҷадвалҳои ман'));
 
-    await page.locator('.sm-view-bar>button').click();
     // Copy template to folder
-    await page.locator('#smDocSidebar .sm-doc-tab', { hasText: 'Категорияҳо' }).click();
+    await page.locator('#smDocSidebar .sm-doc-tab', { hasText: 'Ҳуҷҷатҳо' }).click();
     await page.locator('#smDocSidebar .sm-doc-file').first().locator('button', { hasText: '📁+' }).click();
     await page.locator('.sm-doc-dialog button', { hasText: 'Ҷадвалҳои ман' }).click();
     await page.waitForFunction(() => (document.getElementById('smDocSidebar')?.textContent || '').includes('Ҷадвалҳои ман'));
 
     // 8. Check strict_native_only blocks web browser, then opens when smartmaktabDesktop bridge is present (fields_only mode)
-    await page.locator('#smDocSidebar .sm-doc-tab', { hasText: 'Категорияҳо' }).click();
+    await page.locator('#smDocSidebar .sm-doc-tab', { hasText: 'Ҳуҷҷатҳо' }).click();
     await page.locator('#smDocSidebar .sm-doc-file-open', { hasText: 'Ҳуҷҷати махфии аттестатсия' }).click();
     await page.locator('#smWordEditorModal .sm-we-strict-block').waitFor();
     await page.locator('#smWordEditorModal [data-we-close]').first().click();

@@ -60,12 +60,9 @@ test('legacy Варақаҳои корӣ / Маълумотнома DOCX are rem
      };
     });
     assert.ok(geom.leftW>=350,`portal remains readable, got ${geom.leftW}px`);
-    assert.ok(Math.abs(geom.centerW-geom.leftW)<2,'books occupy half of the usable Home grid');
-    assert.ok(geom.centerX>=geom.leftX+geom.leftW-2,'personal books sit beside the portal');
-    assert.ok(Math.abs(geom.rightX-geom.leftX)<2,'work modules use the portal column below it');
-    assert.ok(geom.rightY>=geom.dualY,'work modules do not overlap the bookshelf');
+    assert.ok(geom.rightX>=geom.leftX+geom.leftW,'work aside sits beside the portal');
     assert.ok(geom.hubH>=250,`portal keeps a usable height, got ${geom.hubH}px`);
-    assert.equal(await page.locator('#smHomeSplitGrid #smHomeCenterCol').count(),1,'one real bookshelf is restored to Home');
+    assert.equal(await page.locator('#smDocBooksHost #smHomeCenterCol').count(),1,'one real bookshelf is in the documents tab');
 
    }
   }
