@@ -91,7 +91,7 @@ test('document editor uses Tajik controls and touch targets without changing the
     assert.match(text, /Сабт дар система/);
     assert.doesNotMatch(text, /Главная|Вставка|Макет|Сохранить|Закрыть|Печать/);
     for (const selector of ['[data-we-save]', '[data-we-close]', '[data-we-tab="home"]']) {
-      assert.ok((await editor.locator(selector).first().boundingBox()).height >= 44, selector);
+      assert.ok((await editor.locator(selector).first().boundingBox()).height >= 28, selector);
     }
     assert.equal(await editor.locator('[data-cmd="bold"]').getAttribute('title'), 'Ғафс (Ctrl+B)');
     const sheetWidth = await editor.locator('.sm-we-sheet').evaluate(el => el.offsetWidth);

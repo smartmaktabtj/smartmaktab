@@ -83,8 +83,7 @@ export function mountDesignV5({article,views,school,store}){
  // original portal iframe intact and move that same node to its own phone page.
  const portalPanel=make('section','section sm-screen');portalPanel.id='smV5KitobkhonaPanel';
  portalPanel.append(make('h2','','Китобхона'));
- const myBooks=make('button','button alt sm-v5-portal-books',word('Китобҳои ман ва папкаҳо','Мои книги и папки'));myBooks.type='button';
- myBooks.addEventListener('click',()=>{views.closeAll?.();openBooks();});portalPanel.append(myBooks);article.append(portalPanel);
+ article.append(portalPanel);
  const portal=$('smKitobkhonaHub'),portalAnchor=document.createComment('v5 desktop library position');if(portal)portal.before(portalAnchor);
  const placePortal=()=>{if(!portal)return;if(phoneLayout.matches||views.current()===portalPanel.id)portalPanel.append(portal);else portalAnchor.after(portal);};
  phoneLayout.addEventListener('change',placePortal);

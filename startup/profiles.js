@@ -195,7 +195,6 @@ function formatSchoolAddress(s){
 function buildMergedSchoolCatalog(){
  const cloudReady=state.bootstrapStatus==='ready'&&Array.isArray(state.cloudSchools);
  const cloud=Array.isArray(state.cloudSchools)?state.cloudSchools:[];
- const localCustom=readLocalCustomSchools();
  const base=cloudReady
   ? cloud.map(s=>{
      const addr=formatSchoolAddress(s);
@@ -206,16 +205,7 @@ function buildMergedSchoolCatalog(){
       raw:s,
      };
     })
-  : (useFileViewer&&typeof schoolIds!=='undefined'&&typeof schoolNames!=='undefined'
-     ? schoolIds.map(id=>({id,name:schoolNames[id],isCloud:false,raw:{id,name:schoolNames[id]}}))
-     : []);
- const seen=new Set(base.map(b=>b.id));
- for(const c of localCustom){
-  if(c?.id&&!seen.has(c.id)){
-   const addr=formatSchoolAddress(c);
-   base.push({id:c.id,name:c.name+(addr?` (${addr})`:''),isCloud:false,raw:c});
-  }
- }
+  : []; // Only the registered system catalog is selectable.
  return base;
 }
 function filterMergedSchools(term){

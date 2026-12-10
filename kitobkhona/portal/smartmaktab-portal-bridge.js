@@ -70,6 +70,18 @@
     (document.head || document.documentElement).appendChild(st);
   }
   injectPortalStyles();
+  function syncHostViewport(){
+    try{document.documentElement.dataset.smHostDesktop=String(window.parent!==window && window.parent.innerWidth>960);}catch{document.documentElement.dataset.smHostDesktop='false';}
+  }
+  syncHostViewport();window.addEventListener('resize',syncHostViewport);
+  var readable=document.createElement('style');readable.textContent=`
+    html[data-sm-host-desktop="true"] .hero-quote-v3{font-size:16px!important;line-height:1.45!important;display:block!important;-webkit-line-clamp:unset!important;max-height:none!important;overflow:visible!important}
+    html[data-sm-host-desktop="true"] .hero-v3-left{max-height:100%;overflow:auto;scrollbar-width:thin}
+    html[data-sm-host-desktop="true"] .hero-kicker-v3{font-size:11px!important;line-height:1.4!important}
+    html[data-sm-host-desktop="true"] :is(.prez-title,.ozmun-title-v3,.gov-slide-title,.gov-title-v3,.news-title,.news-title-v3){font-size:15px!important;line-height:1.45!important}
+    html[data-sm-host-desktop="true"] :is(.prez-meta,.gov-slide-meta,.news-meta,.news-sub,.sec-link-v3){font-size:11px!important}
+  `;document.head.append(readable);
+
 
   function safeDecodeOnce(val) {
     var s = String(val || '').trim();

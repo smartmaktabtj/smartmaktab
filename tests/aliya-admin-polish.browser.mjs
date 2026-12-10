@@ -264,6 +264,7 @@ test('Aliya AI fail-closed gate, PDF overpayment warning, Kitobkhona reader ifra
 
     // Return to home view and verify Kitobkhona reader modal opens cleanly without rating stars or likes
     await homeView(page);
+    await page.locator('#smPersonalLibraryToggle').click();
     await page.locator('[data-teacher-library]').click();
     await page.locator('#teacherBooks [data-kitobkhona-reader]').first().click();
     const readerIframe = page.frameLocator('dialog.sm-aliya-iframe-dialog[open] iframe');
@@ -449,6 +450,7 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
       }
       if (url.includes('/functions/v1/admin-users')) {
         const body = JSON.parse(route.request().postData() || '{}');
+        if(body.action==='reset_password')return route.fulfill({status:200,headers,body:JSON.stringify({email:'synthetic@login.test',temporary_password:'Synthetic-Reset-123!'})});
         if (body.action === 'list_users') {
           return route.fulfill({ status: 200, headers, body: JSON.stringify({ users: authUsersList }) });
         }
@@ -568,6 +570,13 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     assert.ok(testerRowText.includes('✦ Алия'));
     assert.ok(testerRowText.includes('💾 Pro +50'));
 
+    await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).click();
+    await page.locator('#roleModalResetPassBtn').click();
+    await page.locator('#roleModalIssued').waitFor();
+    assert.match(await page.locator('#roleEditorModal #roleModalIssuedText').innerText(),/Synthetic-Reset-123!/);
+    await page.locator('#roleModalCloseBtn').click();
+    assert.equal(await page.locator('#roleModalIssuedText').textContent(),'');
+
     // 5) Clicking "+ Новый пользователь" opens modal in create mode & Cancel closes it
     await page.locator('#roleNewUserBtn').click();
     await page.locator('#roleEditorModal').waitFor({ state: 'visible' });
@@ -667,6 +676,7 @@ test('Cabinet settings: user self-deletes account with double confirm, wipes loc
     await homeView(page);
 
     await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('[data-profile-tab=settings]').click();
     await page.locator('#smProfileDangerZone').waitFor({ state: 'visible' });
     await page.locator('#deleteMyAccountBtn').click();
 

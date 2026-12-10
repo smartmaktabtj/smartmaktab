@@ -30,9 +30,9 @@ def entry(row):
         form=''.join(field(*args) for args in names+extras+work_context)
         roles=f'''<section class="section no-print" id="roleIntake"><h2>{txt('Варақаи вазифа','Варақаи вазифа')} · {escape(row['title'])}</h2><p class="small">{txt('Намуна барои ҳамин вазифа. Маълумоти воқеии шахсиро ворид накунед.','Намуна барои ҳамин вазифа. Маълумоти воқеии шахсиро ворид накунед.')}</p>
 <form id="roleIntakeForm" inert autocomplete="off"><div class="steps">{form}</div><div class="control"><button type="button" id="saveRoleIntake" class="button">{txt('Сабти варақа','Сабти варақа')}</button></div></form><p class="small" role="status" id="roleIntakeStatus"></p></section>'''
-    scope=('Рӯйхат намоишӣ аст. Интихоби муассиса минтақаи дастрасиро иваз намекунад.','Рӯйхат намоишӣ аст. Интихоби муассиса минтақаи дастрасиро иваз намекунад.')
+    scope=('Танҳо мактабҳои дар система сабтшуда. Пас аз тасдиқи маориф, мактабро худатон иваз карда наметавонед.','Танҳо мактабҳои дар система сабтшуда. Пас аз тасдиқи маориф, мактабро худатон иваз карда наметавонед.')
     picker=f'''<section class="section no-print" id="institutionPicker" hidden><h2>{txt('Интихоби мактаб','Интихоби мактаб')}</h2><p class="small">{txt(*scope)}</p><div class="steps">
-<label class="field">{txt('Ҷустуҷӯи мактаб аз рӯи рақам ё ном','Ҷустуҷӯи мактаб аз рӯи рақам ё ном')}<input id="institutionSearch" type="search" maxlength="80" autocomplete="off" placeholder="МТМУ № 88"></label>
+<label class="field">{txt('Ҷустуҷӯи мактаб аз рӯи рақам ё ном','Ҷустуҷӯи мактаб аз рӯи рақам ё ном')}<input id="institutionSearch" type="search" maxlength="80" autocomplete="off" placeholder="Ном ё рақами мактаб"></label>
 <label class="field">{txt('Мактаб','Мактаб')}<select id="institutionChoice"></select></label></div><div class="control"><button class="button" type="button" id="confirmInstitution">{txt('Интихоби мактаб','Интихоби мактаб')}</button></div><p class="small" role="status" id="institutionStatus"></p></section>'''
     return '<!-- ROLE-PROFILE START -->\n'+roles+'\n'+picker+'\n<!-- ROLE-PROFILE END -->'
 def header_html(row):

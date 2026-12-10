@@ -837,8 +837,11 @@ export function setupWorkspace({configured,school}){
  // Records that this device is holding back are also announced at the top of the page,
  // not only inside the settings: an update can hide a person's own work, and they must
  // see that immediately instead of discovering an empty cabinet.
+ let dismissedParkedBanner='';
  const parkedBanner=document.createElement('section');
  parkedBanner.id='smParkedBanner';
+ const parkedClose=document.createElement('button');parkedClose.type='button';parkedClose.className='sm-notice-close';parkedClose.textContent='×';parkedClose.setAttribute('aria-label','Пӯшидан');
+ parkedClose.addEventListener('click',()=>{dismissedParkedBanner=currentAccountId();parkedBanner.hidden=true;});parkedBanner.append(parkedClose);
  parkedBanner.className='section no-print';
  parkedBanner.setAttribute('role','status');
  parkedBanner.hidden=true;
@@ -864,6 +867,10 @@ export function setupWorkspace({configured,school}){
  profileRule.className='section no-print';
  profileRule.setAttribute('role','status');
  profileRule.hidden=true;
+ const profileRuleClose=document.createElement('button');
+ profileRuleClose.type='button';profileRuleClose.className='sm-notice-close';profileRuleClose.textContent='×';profileRuleClose.setAttribute('aria-label','Пӯшидан');
+ let dismissedProfileRule='';
+ profileRuleClose.addEventListener('click',()=>{dismissedProfileRule=currentAccountId();profileRule.hidden=true;});
  const profileRuleTitle=document.createElement('h3');
  const profileRuleText=document.createElement('p');
  profileRuleText.className='small';
@@ -872,7 +879,7 @@ export function setupWorkspace({configured,school}){
  profileRuleCopy.type='button';
  profileRuleCopy.className='button alt';
  profileRuleCopy.id='smProfileRuleCopy';
- profileRule.append(profileRuleTitle,profileRuleText,profileRuleCopy);
+ profileRule.append(profileRuleClose,profileRuleTitle,profileRuleText,profileRuleCopy);
 
  // One account per Windows profile: this is the release rule, so a second account on the
  // same profile is told plainly what happened to its data and what to do, instead of being
@@ -894,7 +901,7 @@ export function setupWorkspace({configured,school}){
  }
  function renderProfileRule(){
   const other=otherAccountOnProfile();
-  profileRule.hidden=!other;
+  profileRule.hidden=!other||dismissedProfileRule===currentAccountId();
   if(!other)return;
   profileRuleTitle.textContent=label('На этом профиле Windows уже работал другой аккаунт','Дар ин профили Windows аллакай ҳисоби дигар кор кардааст');
   profileRuleText.textContent=[
@@ -1091,7 +1098,7 @@ export function setupWorkspace({configured,school}){
   parkedCopyBtn.disabled=!summary.canExportCopy;
   // The same facts, stated at the top of the page without jargon.
   renderProfileRule();
-  parkedBanner.hidden=unproven+other+mine===0;
+  parkedBanner.hidden=unproven+other+mine===0||dismissedParkedBanner===currentAccountId();
   if(!parkedBanner.hidden){
    parkedBannerTitle.textContent=label('На этом компьютере есть записи без подтверждённого владельца','Дар ҳамин компютер сабтҳои бе соҳиби исботшуда ҳастанд');
    parkedBannerText.textContent=[

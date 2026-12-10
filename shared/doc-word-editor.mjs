@@ -14,6 +14,7 @@ import {
   showAliyaPurchaseGateDialog,
 } from './aliya-school-assistant.mjs';
 import { ensureWordAliyaStyles, mountWordAliyaPanel } from './aliya-word-assistant.mjs';
+import { downloadBytes } from './reader-doc-export.mjs';
 import { smIcon, setBtnLoading } from './sm-icons.mjs';
 
 const TAJIK_LETTERS = ['Ғ', 'ғ', 'Ӣ', 'ӣ', 'Қ', 'қ', 'Ӯ', 'ӯ', 'Ҳ', 'ҳ', 'Ҷ', 'ҷ'];
@@ -184,6 +185,14 @@ const WORD_CSS = `
   .sm-we-ribbon,.sm-we-tajik-bar,.sm-we-tags-bar{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 }
 
+@media screen and (max-width:820px){
+ .sm-we-topbar{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px 7px}
+ .sm-we-actions{display:flex;flex-wrap:wrap;min-width:0;max-width:100%;gap:4px;padding-bottom:3px}
+ .sm-we-topbtn{flex:0 0 auto;min-height:30px;height:30px;padding:4px 7px;font-size:10px;white-space:nowrap}
+ .sm-we-tab,.sm-we-tj-btn,.sm-we-btn,.sm-we-select{min-height:29px;height:29px;font-size:11px;padding:3px 6px}
+ .sm-we-tj-btn,.sm-we-btn{min-width:29px}.sm-we-color{min-width:29px;width:29px;height:29px}
+ .sm-we-doc-title{font-size:12px}.sm-we-group{padding:2px 4px}.sm-we-group-label{font-size:8px}
+}
 @media (prefers-reduced-motion:reduce){
   .sm-we-modal{animation:none}
 }
@@ -1248,6 +1257,7 @@ export function openDocumentEditorModal(options = {}) {
       <button type="button" class="sm-we-topbtn" data-we-aliya style="background:linear-gradient(135deg,#e8c96d,#c89b3b);border-color:#b88939;color:#0f172a;font-weight:700;">${smIcon('sparkles', 14)}<span>Алия AI</span></button>
       <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="Рӯз / Шаб">${renderWeThemeLabel(currentTheme)}</button>
       ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span></button>` : ''}
+      ${!options.strictNativeOnly && options.editMode !== 'fields_only' ? `<button type="button" class="sm-we-topbtn" data-we-save-device title="HTML · офлайн">${smIcon('download',14)}<span>Сабт дар дастгоҳ</span></button>` : ''}
       ${options.onChooseTemplate ? `<button type="button" class="sm-we-topbtn" data-we-template>${smIcon('fileText', 14)}<span>${document.documentElement.lang === 'ru' ? 'Из шаблона' : 'Аз қолаб'}</span></button>` : ''}
       ${options.hasDraft && options.onReset ? `<button type="button" class="sm-we-topbtn" data-we-reset>${smIcon('refresh', 14)}<span>${escapeHtml(t.reset)}</span></button>` : ''}
       <button type="button" class="sm-we-topbtn print" data-we-print>${smIcon('printer', 14)}<span>${escapeHtml(t.print)}</span></button>
@@ -1462,6 +1472,14 @@ export function openDocumentEditorModal(options = {}) {
     if (!modal.isConnected) options.onChooseTemplate?.();
   });
   topbar.querySelector('[data-we-save]')?.addEventListener('click', onSaveClick);
+  topbar.querySelector('[data-we-save-device]')?.addEventListener('click', () => {
+    const setup=editor.getPageSetup();
+    const margins=setup.pageMarginsMm;
+    const html=`<!doctype html><html lang="tg"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(titleText)}</title><style>@page{size:A4 ${setup.pageOrientation};margin:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm}body{font-family:"Times New Roman",serif;font-size:14pt;color:#111;background:#fff;line-height:1.4}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #555;padding:4px}img{max-width:100%}</style></head><body>${sanitizeDocHtml(editor.getHtml())}</body></html>`;
+    downloadBytes(new TextEncoder().encode(html),`SmartMaktab-document-${Date.now()}.html`,'text/html;charset=utf-8');
+    showEditorToast('Нусхаи HTML ба боргириҳои дастгоҳ фиристода шуд.');
+  });
+
   topbar.querySelector('[data-we-reset]')?.addEventListener('click', onResetClick);
   topbar.querySelector('[data-we-print]')?.addEventListener('click', onPrintClick);
   topbar.querySelectorAll('[data-we-close]').forEach((b) => b.addEventListener('click', closeFn));

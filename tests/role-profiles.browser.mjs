@@ -1,4 +1,4 @@
-import {openView,backView,homeView} from './onboarding-fixtures.mjs';
+import {installMockSupabase,TEST_SCHOOL_UUID_88,openView,backView,homeView} from './onboarding-fixtures.mjs';
 import {pickClass} from './onboarding-fixtures.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -29,6 +29,7 @@ test('all 24 cabinets unlock a picker with the complete roster after their own p
   await Promise.all(Array.from({length:workers},async(_,worker)=>{
    const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce'});
    page.setDefaultTimeout(12000);
+   await installMockSupabase(page);
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    for(const role of roster.filter((_,i)=>i%workers===worker)){
     await page.goto(`${base}/${role.path}?lang=tg`);
@@ -42,11 +43,11 @@ test('all 24 cabinets unlock a picker with the complete roster after their own p
     await openProfileSection(page,'institutionPicker');
     await picker.waitFor();
     const choices=await page.locator('#institutionChoice option').allTextContents();
-    assert.deepEqual(choices.slice(1),Array.from({length:88},(_,i)=>`МТМУ № ${i+1}`),role.id);
+    assert.deepEqual(choices.slice(1),['МТМУ № 1','МТМУ № 4','МТМУ № 88'],role.id);
     await page.locator('#institutionSearch').fill('МТМУ № 88');
-    assert.equal(await page.locator('#institutionChoice').inputValue(),'demo-88');
+    assert.equal(await page.locator('#institutionChoice').inputValue(),TEST_SCHOOL_UUID_88);
     await page.locator('#confirmInstitution').click();
-    assert.equal(new URL(page.url()).searchParams.get('school'),'demo-88',role.id);
+    assert.equal(new URL(page.url()).searchParams.get('school'),TEST_SCHOOL_UUID_88,role.id);
     if(role.id==='school-director'){
      await openProfileSection(page,'directorProfilePanel');
      assert.match(await page.locator('#directorPersonnelValues').textContent(),/Донишгоҳи шартӣ/);

@@ -1128,7 +1128,7 @@ function renderOrgParentOptions(explicitValue) {
   }
 }
 
-function showIssuedCredentials(data) {
+function showIssuedCredentials(data, {inModal=false}={}) {
   if (!data) {
     $('issuedAccessCard').hidden = true;
     return;
@@ -1149,6 +1149,13 @@ function showIssuedCredentials(data) {
   $('issuedAccessTitle').textContent = t('issuedTitle');
   $('issuedAccessText').textContent = lines.join('\n');
   $('issuedAccessCard').hidden = false;
+  if (inModal && !$('roleEditorModal').hidden) {
+    $('roleModalIssuedText').textContent=lines.join('\n');
+    $('roleModalIssued').hidden=false;
+    $('issuedAccessCard').hidden=true;$('issuedAccessText').textContent='';
+    $('roleModalIssued').scrollIntoView({block:'nearest'});
+    $('roleModalIssuedCopy').focus({preventScroll:true});
+  }
 }
 
 async function refreshAll() {
@@ -1462,6 +1469,8 @@ function openRoleEditorModal({ focusId = '' } = {}) {
 }
 
 function closeRoleEditorModal() {
+  $('roleModalIssuedText').textContent='';
+  $('roleModalIssued').hidden=true;
   const modal = $('roleEditorModal');
   if (modal) modal.hidden = true;
   setRoleFormStatus('');
@@ -1577,6 +1586,7 @@ function syncRoleEditorModeUi() {
 
 function selectUserForPermissions(userObj, m = null, { openModal = true } = {}) {
   if (!userObj) return;
+  $('roleModalIssuedText').textContent='';$('roleModalIssued').hidden=true;
   const loginName = displayLoginOfUser(userObj);
   selectedRoleUser = {
     userId: userObj.id,
@@ -3374,7 +3384,7 @@ $('roleModalResetPassBtn')?.addEventListener('click', async () => {
       primary_position: $('rolePrimaryPos').value,
       extra_positions: [...selectedExtraSet],
       max_devices: Number($('roleMaxDevices').value || 2),
-    });
+    },{inModal:true});
     setStatus(t('saved'));
     setRoleFormStatus(t('saved'));
   } catch (err) {
@@ -3893,3 +3903,5 @@ docsPanel = setupAdminDocumentsPanel({
 });
 applyTranslations();
 showTab('orgs');
+
+$('roleModalIssuedCopy')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('roleModalIssuedText').textContent);}catch{setRoleFormStatus(lang==='ru'?'Выделите и скопируйте данные.':'Маълумотро интихоб карда нусха бардоред.');}});
