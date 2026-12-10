@@ -1128,7 +1128,7 @@ function renderOrgParentOptions(explicitValue) {
   }
 }
 
-function showIssuedCredentials(data) {
+function showIssuedCredentials(data, {inModal=false}={}) {
   if (!data) {
     $('issuedAccessCard').hidden = true;
     return;
@@ -1149,9 +1149,12 @@ function showIssuedCredentials(data) {
   $('issuedAccessTitle').textContent = t('issuedTitle');
   $('issuedAccessText').textContent = lines.join('\n');
   $('issuedAccessCard').hidden = false;
-  if (!$('roleEditorModal').hidden) {
+  if (inModal && !$('roleEditorModal').hidden) {
     $('roleModalIssuedText').textContent=lines.join('\n');
     $('roleModalIssued').hidden=false;
+    $('issuedAccessCard').hidden=true;$('issuedAccessText').textContent='';
+    $('roleModalIssued').scrollIntoView({block:'nearest'});
+    $('roleModalIssuedCopy').focus({preventScroll:true});
   }
 }
 
@@ -3381,7 +3384,7 @@ $('roleModalResetPassBtn')?.addEventListener('click', async () => {
       primary_position: $('rolePrimaryPos').value,
       extra_positions: [...selectedExtraSet],
       max_devices: Number($('roleMaxDevices').value || 2),
-    });
+    },{inModal:true});
     setStatus(t('saved'));
     setRoleFormStatus(t('saved'));
   } catch (err) {

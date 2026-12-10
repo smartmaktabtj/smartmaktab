@@ -264,6 +264,7 @@ test('Aliya AI fail-closed gate, PDF overpayment warning, Kitobkhona reader ifra
 
     // Return to home view and verify Kitobkhona reader modal opens cleanly without rating stars or likes
     await homeView(page);
+    await page.locator('#smPersonalLibraryToggle').click();
     await page.locator('[data-teacher-library]').click();
     await page.locator('#teacherBooks [data-kitobkhona-reader]').first().click();
     const readerIframe = page.frameLocator('dialog.sm-aliya-iframe-dialog[open] iframe');
@@ -675,6 +676,7 @@ test('Cabinet settings: user self-deletes account with double confirm, wipes loc
     await homeView(page);
 
     await page.locator('#workspaceSettingsToggle').click();
+    await page.locator('[data-profile-tab=settings]').click();
     await page.locator('#smProfileDangerZone').waitFor({ state: 'visible' });
     await page.locator('#deleteMyAccountBtn').click();
 

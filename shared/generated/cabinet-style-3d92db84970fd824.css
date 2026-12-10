@@ -2223,9 +2223,10 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
 @media(max-width:960px){
  :root[data-sm-design=v5] .sm-app-layout .top{min-height:44px;padding:5px 8px;gap:5px}
  :root[data-sm-design=v5] .sm-app-layout .top .teacher-context{flex-direction:row;align-items:center;gap:7px}
- :root[data-sm-design=v5] .sm-app-layout .top .brand .brand-name{display:none!important}
- :root[data-sm-design=v5] .sm-app-layout .top .brand img{width:28px;height:28px}
- :root[data-sm-design=v5] .sm-app-layout .top .sm-v5-context-details{flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
+ :root[data-sm-design=v5] .sm-app-layout .top .brand .brand-name{display:inline!important}
+ :root[data-sm-design=v5] .sm-app-layout .top .brand{font-size:11px;gap:4px}
+ :root[data-sm-design=v5] .sm-app-layout .top .brand img{width:24px;height:24px}
+ :root[data-sm-design=v5] .sm-app-layout .top .sm-v5-context-details{flex-direction:column;align-items:flex-start;gap:1px;min-width:0;max-width:105px}
  :root[data-sm-design=v5] .sm-app-layout .top h1.crumb{font-size:11px;max-width:145px}
  :root[data-sm-design=v5] .sm-app-layout .top #workspaceSchool{font-size:9px;max-width:145px}
  :root[data-sm-design=v5] .sm-app-layout .top .actions :is(.theme-toggle,.sm-bell-btn,.sm-upd-summary,.sm-upd-trigger){width:28px;min-width:28px;height:28px;min-height:28px;padding:3px}
@@ -2246,3 +2247,7 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
 #smParkedBanner{position:relative;padding-right:44px;display:block}
 #smParkedBanner[hidden]{display:none!important}
 #smParkedBanner p{max-width:none;line-height:1.6}
+
+@media(max-width:960px){
+ :root[data-sm-design=v5] .sm-app-layout .top :is(#smBellBtn,#cabinetUpdateTrigger,#themeToggle){width:28px;min-width:28px;height:28px;min-height:28px;padding:3px}
+}

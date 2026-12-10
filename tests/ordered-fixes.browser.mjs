@@ -40,6 +40,36 @@ for(const width of [320,390,1440])test(`ordered fixes: compact header, real scho
   await mkdir('.cache/ordered-fixes',{recursive:true});await page.screenshot({path:`.cache/ordered-fixes/word-${width}.png`});
   await page.locator('[data-we-close]').click();
   await page.screenshot({path:`.cache/ordered-fixes/home-${width}.png`});
+  if(width<961){
+   await page.route('**/rest/v1/rpc/get_aliya_school_context',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({allowed:true,school:{id:TEST_SCHOOL_UUID_1,name:'Synthetic school'}})}));
+   await page.evaluate(org=>{
+    const k=`smartmaktab.license.v1.${org}`;const license=JSON.parse(localStorage.getItem(k)||'{}');license.aliya_enabled=true;localStorage.setItem(k,JSON.stringify(license));
+    const pk='smartmaktab.profile.v1',prof=JSON.parse(localStorage.getItem(pk)||'{}');prof.aliyaEnabled=true;localStorage.setItem(pk,JSON.stringify(prof));
+   },TEST_SCHOOL_UUID_1);
+   await page.locator('[data-mob-tab=aliya]').click();
+   const aliya=page.locator('body>.sm-aliya-iframe-dialog.is-aliya-hub[open]');await aliya.waitFor();
+   const bounds=await aliya.boundingBox();assert.equal(bounds.x,0);assert.equal(bounds.y,0);assert.equal(bounds.width,width);assert.equal(bounds.height,900);
+   await page.screenshot({path:`.cache/ordered-fixes/aliya-${width}.png`});await page.locator('[data-close-iframe]').click();
+  }
+
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ }finally{await browser.close();}
+});
+test('readable dark receipts and dismissible profile notice do not change data ownership',async()=>{
+ const browser=await chromium.launch();try{
+  const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block',reducedMotion:'reduce'});page.setDefaultTimeout(10000);
+  await installMockSupabase(page,{primaryPosition:'school-director'});
+  await page.route('**/rest/v1/rpc/get_my_payment_submissions',r=>r.fulfill({contentType:'application/json',body:JSON.stringify([{id:'synthetic-receipt',status:'verified',amount_declared:80,created_at:'2026-12-07T18:02:00Z',transaction_id:'synthetic-tx',subscription_expires_at:'2027-01-30T00:00:00Z'}])}));
+  await page.addInitScript(()=>{localStorage.setItem('smartmaktab.theme.v1','dark');localStorage.setItem('smartmaktab.offline.profile-accounts.v1',JSON.stringify({first:'foreign-user',accounts:[{userId:'foreign-user'}]}));});
+  await page.goto(`${base}/?setup=1&lang=tg`);await page.locator('#loginIdentifier').fill('synthetic_director');await page.locator('#loginPassword').fill('Password123');await page.locator('#loginSubmit').click();
+  await page.waitForURL('**/director.html?**');await page.locator('#smProfileRule').waitFor();
+  const before=await page.evaluate(()=>localStorage.getItem('smartmaktab.offline.profile-accounts.v1'));
+  await page.locator('#smProfileRule .sm-notice-close').click();assert.equal(await page.locator('#smProfileRule').isVisible(),false);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('smartmaktab.offline.profile-accounts.v1')),before);
+  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:open-payment-wizard')));
+  const receipt=page.locator('#cloudMyReceiptsList>li');await receipt.waitFor();
+  const colors=await receipt.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,fg:getComputedStyle(el).color}));
+  assert.notEqual(colors.bg,'rgb(255, 255, 255)');assert.notEqual(colors.fg,colors.bg);assert.match(await receipt.innerText(),/synthetic-tx/);
+  await mkdir('.cache/ordered-fixes',{recursive:true});await page.screenshot({path:'.cache/ordered-fixes/payment.png'});
  }finally{await browser.close();}
 });

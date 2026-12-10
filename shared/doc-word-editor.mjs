@@ -14,7 +14,7 @@ import {
   showAliyaPurchaseGateDialog,
 } from './aliya-school-assistant.mjs';
 import { ensureWordAliyaStyles, mountWordAliyaPanel } from './aliya-word-assistant.mjs';
-import { downloadBytes, safeSlug } from './reader-doc-export.mjs';
+import { downloadBytes } from './reader-doc-export.mjs';
 import { smIcon, setBtnLoading } from './sm-icons.mjs';
 
 const TAJIK_LETTERS = ['Ғ', 'ғ', 'Ӣ', 'ӣ', 'Қ', 'қ', 'Ӯ', 'ӯ', 'Ҳ', 'ҳ', 'Ҷ', 'ҷ'];
@@ -1476,7 +1476,7 @@ export function openDocumentEditorModal(options = {}) {
     const setup=editor.getPageSetup();
     const margins=setup.pageMarginsMm;
     const html=`<!doctype html><html lang="tg"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(titleText)}</title><style>@page{size:A4 ${setup.pageOrientation};margin:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm}body{font-family:"Times New Roman",serif;font-size:14pt;color:#111;background:#fff;line-height:1.4}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #555;padding:4px}img{max-width:100%}</style></head><body>${sanitizeDocHtml(editor.getHtml())}</body></html>`;
-    downloadBytes(new TextEncoder().encode(html),`${safeSlug(titleText)}.html`,'text/html;charset=utf-8');
+    downloadBytes(new TextEncoder().encode(html),`SmartMaktab-document-${Date.now()}.html`,'text/html;charset=utf-8');
     showEditorToast('Нусхаи HTML ба боргириҳои дастгоҳ фиристода шуд.');
   });
 
