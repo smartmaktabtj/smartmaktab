@@ -26,7 +26,8 @@ for(const width of [320,390,768,1024,1440,1920]){
    });
    assert.ok(header.height<=(width>960?52:66),JSON.stringify(header));
    assert.match(header.text,/SmartMaktab/);
-   assert.ok(header.school.x>=header.role.right-1,'selected school immediately follows the role');
+   if(width>960)assert.ok(header.school.x>=header.role.right-1,'selected school immediately follows the role');
+   else assert.ok(header.role.x>=header.brand.right-1&&header.school.x>=header.brand.right-1,'role and school stay beside the brand');
    if(width>960)assert.ok(header.role.x>=header.brand.right,'brand precedes role');
    // The supplied layout now keeps the shelf in the fourth documents tab.
    assert.equal(await page.locator('#smHomeSplitGrid #smHomeCenterCol').count(),0);

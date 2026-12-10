@@ -27,6 +27,9 @@ for(const width of [320,390,1440])test(`ordered fixes: compact header, real scho
    await page.locator('[data-mob-tab=library]').click();await page.locator('#smV5KitobkhonaPanel').waitFor();
    assert.equal(await page.locator('.sm-v5-portal-books').count(),0);
    assert.equal(await page.locator('header.top').isVisible(),false);
+   assert.ok((await page.locator('#smV5KitobkhonaPanel iframe').boundingBox()).height>=840,'library content fills phone, not the default 150px iframe');
+   await page.locator('#smV5KitobkhonaPanel iframe').contentFrame().locator('.home-jumpbar').waitFor();
+   await mkdir('.cache/ordered-fixes',{recursive:true});await page.screenshot({path:`.cache/ordered-fixes/library-${width}.png`});
    await page.locator('.sm-view-bar>button').click();
   }
   await page.evaluate(async()=>{
@@ -48,6 +51,7 @@ for(const width of [320,390,1440])test(`ordered fixes: compact header, real scho
    },TEST_SCHOOL_UUID_1);
    await page.locator('[data-mob-tab=aliya]').click();
    const aliya=page.locator('body>.sm-aliya-iframe-dialog.is-aliya-hub[open]');await aliya.waitFor();
+   await aliya.locator('iframe').contentFrame().locator('textarea, input, button').first().waitFor();
    const bounds=await aliya.boundingBox();assert.equal(bounds.x,0);assert.equal(bounds.y,0);assert.equal(bounds.width,width);assert.equal(bounds.height,900);
    await page.screenshot({path:`.cache/ordered-fixes/aliya-${width}.png`});await page.locator('[data-close-iframe]').click();
   }
