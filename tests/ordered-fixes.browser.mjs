@@ -68,7 +68,8 @@ test('readable dark receipts and dismissible profile notice do not change data o
   assert.equal(await page.evaluate(()=>localStorage.getItem('smartmaktab.offline.profile-accounts.v1')),before);
   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('sm:open-payment-wizard')));
   const receipt=page.locator('#cloudMyReceiptsList>li');await receipt.waitFor();
-  const colors=await receipt.evaluate(el=>({bg:getComputedStyle(el).backgroundColor,fg:getComputedStyle(el).color}));
+  await page.waitForFunction(()=>document.querySelector('#cloudMyReceiptsList>li')?.textContent.includes('synthetic-tx'));
+  const colors=await (await page.waitForFunction(()=>{const el=document.querySelector('#cloudMyReceiptsList>li');if(!el?.isConnected)return false;const css=getComputedStyle(el);return css.color?{bg:css.backgroundColor,fg:css.color}:false;})).jsonValue();
   assert.notEqual(colors.bg,'rgb(255, 255, 255)');assert.notEqual(colors.fg,colors.bg);assert.match(await receipt.innerText(),/synthetic-tx/);
   await mkdir('.cache/ordered-fixes',{recursive:true});await page.screenshot({path:'.cache/ordered-fixes/payment.png'});
  }finally{await browser.close();}
