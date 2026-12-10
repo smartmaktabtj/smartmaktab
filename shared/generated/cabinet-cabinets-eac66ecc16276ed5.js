@@ -727,7 +727,7 @@ ${c}`),I.textContent=ct("Ба ҳуҷҷат ворид шуд.","Добавлен
 
 @media screen and (max-width:820px){
  .sm-we-topbar{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:5px 7px}
- .sm-we-actions{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:3px}
+ .sm-we-actions{display:flex;flex-wrap:wrap;min-width:0;max-width:100%;gap:4px;padding-bottom:3px}
  .sm-we-topbtn{flex:0 0 auto;min-height:30px;height:30px;padding:4px 7px;font-size:10px;white-space:nowrap}
  .sm-we-tab,.sm-we-tj-btn,.sm-we-btn,.sm-we-select{min-height:29px;height:29px;font-size:11px;padding:3px 6px}
  .sm-we-tj-btn,.sm-we-btn{min-width:29px}.sm-we-color{min-width:29px;width:29px;height:29px}
