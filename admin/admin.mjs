@@ -1149,6 +1149,10 @@ function showIssuedCredentials(data) {
   $('issuedAccessTitle').textContent = t('issuedTitle');
   $('issuedAccessText').textContent = lines.join('\n');
   $('issuedAccessCard').hidden = false;
+  if (!$('roleEditorModal').hidden) {
+    $('roleModalIssuedText').textContent=lines.join('\n');
+    $('roleModalIssued').hidden=false;
+  }
 }
 
 async function refreshAll() {
@@ -1462,6 +1466,8 @@ function openRoleEditorModal({ focusId = '' } = {}) {
 }
 
 function closeRoleEditorModal() {
+  $('roleModalIssuedText').textContent='';
+  $('roleModalIssued').hidden=true;
   const modal = $('roleEditorModal');
   if (modal) modal.hidden = true;
   setRoleFormStatus('');
@@ -1577,6 +1583,7 @@ function syncRoleEditorModeUi() {
 
 function selectUserForPermissions(userObj, m = null, { openModal = true } = {}) {
   if (!userObj) return;
+  $('roleModalIssuedText').textContent='';$('roleModalIssued').hidden=true;
   const loginName = displayLoginOfUser(userObj);
   selectedRoleUser = {
     userId: userObj.id,
@@ -3893,3 +3900,5 @@ docsPanel = setupAdminDocumentsPanel({
 });
 applyTranslations();
 showTab('orgs');
+
+$('roleModalIssuedCopy')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('roleModalIssuedText').textContent);}catch{setRoleFormStatus(lang==='ru'?'Выделите и скопируйте данные.':'Маълумотро интихоб карда нусха бардоред.');}});

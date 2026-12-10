@@ -45,7 +45,10 @@ for(const width of [320,390,768,1024,1440]){
     const rect=await last.boundingBox();assert.ok(rect.x>=0&&rect.x+rect.width<=width+1,'last module reachable by scrolling');
     await page.locator('[data-mob-tab="library"]').click();
     await page.locator('#smV5KitobkhonaPanel').waitFor();
-    await page.locator('.sm-v5-portal-books').click();
+    assert.equal(await page.locator('.sm-v5-portal-books').count(),0);
+    await page.locator('.sm-view-bar>button').click();
+    await page.locator('[data-mob-tab=docs]').click();
+    await page.locator('[data-doc-tab=books]').click();
    }
    await page.locator('#smDocSidebar [data-doc-tab=books].active').waitFor();
    assert.equal(await page.locator('#smDocBooksHost .sm-home-center-col').isVisible(),true);

@@ -106,9 +106,7 @@ export function setupUnifiedUpdateMenu(anchor){
  const back=document.createElement('button');back.type='button';back.className='button alt';back.innerHTML=`${smIcon('arrowLeft',15)}<span>Бозгашт</span>`;
  back.addEventListener('click',()=>{details.open=false;summary.focus();});
  const title=document.createElement('b');title.textContent='Навсозӣ';mobileHead.append(back,title);
- const androidUnavailable=document.createElement('button');androidUnavailable.type='button';androidUnavailable.className='button alt';androidUnavailable.disabled=true;
- androidUnavailable.textContent='APK барои Android · ҳанӯз нашр нашудааст';
- menu.append(mobileHead,appUpdate,downloadWin,androidUnavailable,status);
+ menu.append(mobileHead,appUpdate,downloadWin,status);
  const progress=document.createElement('div');
  progress.hidden=true;
  progress.setAttribute('role','status');

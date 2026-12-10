@@ -1567,7 +1567,9 @@ export function setupCloudWorkspace(article, group, school) {
       return new Option(`${m.organization_name} (${posTxt})`, m.organization_id);
     }));
     const saved = safeReadKey(persistentStore, LAST_ORG_KEY);
-    const chosen = memberships.find(m => m.organization_id === saved) || memberships[0] || null;
+    const verifiedDirector=memberships.find(m=>m.primary_position==='school-director'&&m.verification_status==='verified');
+    const chosen = verifiedDirector || memberships.find(m => m.organization_id === saved) || memberships[0] || null;
+    orgSelect.disabled=Boolean(verifiedDirector&&!ctx?.is_super_admin);
     selectedOrgId = chosen?.organization_id || '';
     safeWriteKey(persistentStore, LAST_ORG_KEY, selectedOrgId);
     orgSelect.value = selectedOrgId;
@@ -1769,6 +1771,7 @@ export function setupCloudWorkspace(article, group, school) {
   });
 
   orgSelect.addEventListener('change', async () => {
+    if(!ctx?.is_super_admin&&activeOrg()?.primary_position==='school-director'&&activeOrg()?.verification_status==='verified'){orgSelect.value=selectedOrgId;return;}
     selectedOrgId = orgSelect.value;
     myDeviceSessions = [];
     safeWriteKey(persistentStore, LAST_ORG_KEY, selectedOrgId);
@@ -1945,7 +1948,7 @@ export function setupCloudWorkspace(article, group, school) {
     myReceiptsTitle.innerHTML = `${smIcon('creditCard', 16)}<span>${tg() ? 'Чекҳои тасдиқшудаи ман' : 'Мои подтверждённые чеки'}</span>`;
     const items = verifiedRows.slice(0, 8).map(r => {
       const li = make('li');
-      li.style.cssText = 'padding:10px 12px;border-radius:10px;border:1px solid var(--line,#cbd5e1);background:var(--surface,#fff);display:grid;gap:4px;font-size:13px;';
+      li.style.cssText = 'padding:10px 12px;border-radius:10px;border:1px solid var(--line,#cbd5e1);background:var(--card,var(--surface,#fff));color:var(--ink,#152e24);display:grid;gap:4px;font-size:13px;';
       const badge = tg()
         ? `✅ Тасдиқ шуд${r.subscription_expires_at ? ` (то ${formatDateShort(r.subscription_expires_at)})` : ''}`
         : `✅ Одобрен${r.subscription_expires_at ? ` (до ${formatDateShort(r.subscription_expires_at)})` : ''}`;
@@ -1954,7 +1957,7 @@ export function setupCloudWorkspace(article, group, school) {
       const planSpan = make('span');
       planSpan.textContent = `${describePlanLabel(r)}${r.amount_declared ? ` · ${r.amount_declared} TJS` : ''}`;
       const badgeSpan = make('span');
-      badgeSpan.style.color = '#047857';
+      badgeSpan.style.color = 'var(--brand,#047857)';
       badgeSpan.textContent = badge;
       top.append(planSpan, badgeSpan);
 

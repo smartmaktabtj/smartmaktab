@@ -1,3 +1,4 @@
+import {createCloudClient} from './cloud-client.mjs';
 import {getLanguage,saveLanguage} from './language.mjs';
 import {setupWorkspace} from './workspace-page.mjs';
 import {mountClassPicker} from './class-picker.mjs';
@@ -33,9 +34,14 @@ function readSavedProfile(){
 }
 const urlSchool=searchParams.get('school')||'';
 const savedProf=readSavedProfile();
+let verifiedSchoolId=savedProf?.verificationStatus==='verified'&&savedProf?.primaryPosition==='school-director'?savedProf.organizationId:'';
+let registeredSchools=[];let schoolCatalogError='';
+const schoolClient=createCloudClient({storage:persistentStore});
 let fromURL=validSchools.has(urlSchool)?urlSchool:(isUuid(urlSchool)?urlSchool:(isUuid(savedProf?.organizationId)?savedProf.organizationId:''));
+if(verifiedSchoolId)fromURL=verifiedSchoolId;
 function schoolDisplayName(id){
   if(!id)return '';
+  const registered=registeredSchools.find(s=>s.id===id);if(registered)return registered.name;
   if(schoolNames[id])return schoolNames[id];
   try{
     const customs=JSON.parse(persistentStore.getItem('smartmaktab.custom_schools.v1')||'[]');
@@ -199,11 +205,16 @@ export function enableInstitutionPicker(){
 }
 function renderSchools(){
   if(!picker)return;
-  const choice=$('institutionChoice'),previous=choice.value,ids=findDemoSchools($('institutionSearch').value);
-  choice.replaceChildren(new Option(rt('choose'),''),...ids.map(id=>new Option(schoolNames[id],id)));
+  const choice=$('institutionChoice'),previous=choice.value,needle=$('institutionSearch').value.trim().toLocaleLowerCase();
+  const rows=registeredSchools.filter(s=>`${s.name} ${s.school_code||''}`.toLocaleLowerCase().includes(needle));
+  choice.replaceChildren(new Option(rt('choose'),''),...rows.map(s=>new Option(s.name,s.id)));
+  const ids=rows.map(s=>s.id);
   choice.value=ids.includes(previous)?previous:(ids.includes(fromURL)?fromURL:(ids.length===1?ids[0]:''));
-  $('institutionStatus').textContent=!ids.length?rt('nothing'):fromURL?rt('selected')+schoolNames[fromURL]:'';
-  $('confirmInstitution').disabled=!choice.value;
+  const locked=Boolean(verifiedSchoolId&&cabinet?.dataset.cabinetId==='school-director');
+  choice.disabled=locked;$('institutionSearch').disabled=locked;
+  $('institutionStatus').textContent=locked?'Мактаб аз ҷониби маориф тасдиқ шудааст. Барои иваз кардан ба маориф муроҷиат кунед.':schoolCatalogError||(!rows.length?rt('nothing'):fromURL?rt('selected')+schoolDisplayName(fromURL):'');
+  $('confirmInstitution').disabled=locked||!choice.value;
+
 }
 function refreshRoleUI(){
   roleClassFields.forEach(({picker})=>picker.refresh());
@@ -232,6 +243,7 @@ if(roleForm){
 $('institutionSearch')?.addEventListener('input',renderSchools);
 $('institutionChoice')?.addEventListener('change',()=>{$('confirmInstitution').disabled=!$('institutionChoice').value;});
 export function chooseInstitution(id,{setAsWorkspace=true}={}){
+  if(verifiedSchoolId&&cabinet?.dataset.cabinetId==='school-director'&&id!==verifiedSchoolId){renderSchools();return false;}
   if((!validSchools.has(id)&&!isUuid(id))||id===fromURL)return;
   fromURL=id;selectedDemoSchool=Object.freeze({id,name:schoolDisplayName(id)});intakeReady=true;
   if(workspace&&setAsWorkspace){
@@ -269,3 +281,14 @@ document.addEventListener('sm:cloud-context-changed',()=>{
 const hasSelectedCloudSchool=Boolean(selectedDemoSchool&&isUuid(selectedDemoSchool.id));
 setupWorkspace({configured:(!!workspace||hasSelectedCloudSchool)&&!!selectedDemoSchool,school:()=>selectedDemoSchool});
 applyLanguage(); readHash();
+
+if(picker){
+ schoolClient.fetchRegistrationBootstrap().then(data=>{
+  registeredSchools=(Array.isArray(data?.schools)?data.schools:[]).filter(s=>isUuid(s?.id)&&!String(s.id).startsWith('custom-')&&typeof s.name==='string');
+  renderSchools();
+ }).catch(()=>{schoolCatalogError='Рӯйхати мактабҳо дастрас нест. Баъдтар дубора кӯшиш кунед.';renderSchools();});
+ if(schoolClient.session?.access_token)schoolClient.getWorkspaceContext().then(ctx=>{
+  const m=(ctx?.memberships||[]).find(m=>m.primary_position==='school-director'&&m.verification_status==='verified');
+  if(m){verifiedSchoolId=m.organization_id;if(fromURL!==verifiedSchoolId)chooseInstitution(verifiedSchoolId);renderSchools();}
+ }).catch(()=>{});
+}

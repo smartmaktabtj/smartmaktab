@@ -449,6 +449,7 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
       }
       if (url.includes('/functions/v1/admin-users')) {
         const body = JSON.parse(route.request().postData() || '{}');
+        if(body.action==='reset_password')return route.fulfill({status:200,headers,body:JSON.stringify({email:'synthetic@login.test',temporary_password:'Synthetic-Reset-123!'})});
         if (body.action === 'list_users') {
           return route.fulfill({ status: 200, headers, body: JSON.stringify({ users: authUsersList }) });
         }
@@ -567,6 +568,13 @@ test('Admin Users tab: lists all logins including unpaid, search by login, click
     assert.ok(testerRowText.includes('Дастрасӣ то'));
     assert.ok(testerRowText.includes('✦ Алия'));
     assert.ok(testerRowText.includes('💾 Pro +50'));
+
+    await page.locator('#rolesTbody .adm-login-btn', { hasText: 'tester_no_pay' }).click();
+    await page.locator('#roleModalResetPassBtn').click();
+    await page.locator('#roleModalIssued').waitFor();
+    assert.match(await page.locator('#roleEditorModal #roleModalIssuedText').innerText(),/Synthetic-Reset-123!/);
+    await page.locator('#roleModalCloseBtn').click();
+    assert.equal(await page.locator('#roleModalIssuedText').textContent(),'');
 
     // 5) Clicking "+ Новый пользователь" opens modal in create mode & Cancel closes it
     await page.locator('#roleNewUserBtn').click();

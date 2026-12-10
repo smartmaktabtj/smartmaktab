@@ -412,7 +412,7 @@ export async function openAliyaSchoolModal(options = {}) {
   stopThemeObs = bindLiveThemeForwarder(frameEl);
   document.addEventListener('keydown', onEsc);
 
-  if (shellHost) {
+  if (shellHost && !window.matchMedia('(max-width:960px)').matches) {
     shellHost.appendChild(dlg);
     dlg.show();
   } else {
