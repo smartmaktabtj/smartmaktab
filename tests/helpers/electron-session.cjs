@@ -1,9 +1,10 @@
 'use strict';
 // One run of the real Windows application for the Electron tests. The app used to open a
 // verified offline package; that package was removed on 2026-12-13 (the product now relies on
-// the browser cache, see docs/cache-instead-of-offline-package.md). So each run opens the live
-// site exactly the way native/windows/main.cjs does, in its own process, with its own userData
-// directory — and "closed the app" really means the process is gone.
+// the browser cache, see docs/cache-instead-of-offline-package.md). Each run therefore opens a
+// web address in its own process, with its own userData directory — and "closed the app" really
+// means the process is gone. The address is a local server started by the test, so nothing here
+// depends on the internet.
 //
 // The point of these tests is the user's data, not the transport: what matters is that a
 // document written in the first process is still there in the second one, read from the profile
@@ -15,7 +16,7 @@ const path = require('node:path');
 const SCHOOL = '11111111-1111-4111-8111-111111111001';
 const OWNER = '33333333-3333-4333-8333-33333333300a';
 const ROOT = path.resolve(__dirname, '..', '..');
-const LIVE_HOME = 'https://smartmaktabtj.github.io/smartmaktab/';
+
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 
@@ -44,7 +45,8 @@ async function runSession({ electron, options }) {
     show: false,
     webPreferences: { session: ses, contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-  await win.loadURL(`${LIVE_HOME}cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
+  if (typeof options.baseUrl !== 'string' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(options.baseUrl)) throw new Error('the test must pass a local baseUrl');
+  await win.loadURL(`${options.baseUrl}/cabinets/school/teacher.html?school=${SCHOOL}&lang=tg`);
   return { ses, win };
 }
 
@@ -121,6 +123,6 @@ async function quit(_runtime, ses, win) {
 }
 
 module.exports = {
-  ROOT, SCHOOL, OWNER, LIVE_HOME, prepare, runSession, openCabinet, storedDocuments,
+  ROOT, SCHOOL, OWNER, prepare, runSession, openCabinet, storedDocuments,
   quit, waitFor, js,
 };

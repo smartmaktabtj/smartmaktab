@@ -1,7 +1,8 @@
 'use strict';
-// Second process of the restart test: a brand-new application over the same profile directory,
-// with no network at all. It must preserve the old local folder/document data without rendering
-// the retired local/offline pane.
+// Second process of the restart test: a brand-new application over the same profile directory.
+// It must preserve the old local folder/document data without rendering the retired
+// local/offline pane, and it must not reach the cloud: the data comes from the profile on disk,
+// not from the network.
 //
 // Nothing is re-seeded here: the profile on disk is the only source of what it sees.
 const { app } = require('electron');
@@ -23,11 +24,12 @@ async function run() {
   if (!/Матни дарс аз рӯи барнома/.test(reopened.documents[0].html)) throw new Error('the text did not survive the restart');
   if (reopened.folders.length !== 1 || reopened.folders[0] !== 'Нақшаҳои дарсӣ') throw new Error('the folder did not survive the restart');
 
-  // No network left the application: the whole page came from the signed package.
-  const offline = await h.js(session.win, `fetch('https://example.com/').then(() => false, () => true)`);
-  if (!offline) throw new Error('the offline session reached the network');
+  // The cloud never answered (its requests were cancelled), yet the document is here: it came
+  // from the profile the first process left on disk.
+  const cloudBlocked = await h.js(session.win, `fetch('https://waorfkkavzzpbrsvjjln.supabase.co/rest/v1/', { method: 'GET' }).then(() => false, () => true)`);
+  if (!cloudBlocked) throw new Error('the cloud was reachable; this run did not prove local storage');
 
-  console.log(`second run: "${first.title}" (revision ${reopened.documents[0].revision}) remained stored with its text, offline`);
+  console.log(`second run: "${first.title}" (revision ${reopened.documents[0].revision}) remained stored with its text`);
   await h.quit(session.runtime, session.ses, session.win);
 }
 
