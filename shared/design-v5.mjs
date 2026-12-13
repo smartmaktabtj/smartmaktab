@@ -55,7 +55,13 @@ export function mountDesignV5({article,views,school,store}){
   if(phoneLayout.matches){switchLabel.dataset.profGroup='account';switchLabel.hidden=!document.querySelector('[data-profile-tab="settings"][aria-selected="true"]');$('workspaceSettings')?.append(switchLabel);}
   else{switchLabel.removeAttribute('data-prof-group');switchLabel.hidden=false;switchAnchor.after(switchLabel);}
  };
- phoneLayout.addEventListener('change',()=>{placeAliya();placeSwitcher();});placeAliya();placeSwitcher();
+ phoneLayout.addEventListener('change',()=>{placeAliya();placeSwitcher();placeHomeNewDoc();});placeAliya();placeSwitcher();
+ // The drawer's "Ҳуҷҷати нав" button is inside the drawer, and a phone lands on Home with the
+ // drawer closed. This is the same event, not a second implementation.
+ const homeNewDoc=make('button','sm-v5-home-new-doc');homeNewDoc.type='button';
+ homeNewDoc.innerHTML=`${smIcon('plus',15)}<span>${word('Ҳуҷҷати нав','Новый документ')}</span>`;
+ homeNewDoc.addEventListener('click',()=>document.dispatchEvent(new CustomEvent('sm:new-blank-document')));
+ const placeHomeNewDoc=()=>{if(!phoneLayout.matches){homeNewDoc.remove();return;}if(!homeNewDoc.isConnected)greeting.after(homeNewDoc);};
  const summary=make('section','sm-v5-card');summary.id='smV5Metrics';
  const summaryTitle=make('h3'),summaryGrid=make('div','sm-v5-metrics-grid'),summaryNote=make('p');
  const metrics=[
@@ -195,7 +201,7 @@ export function mountDesignV5({article,views,school,store}){
   booksTitle.textContent=word('Китобҳои ман','Мои книги');
   personalTitle.textContent=word('Китобҳои ман ва папкаҳо','Мои книги и папки');
   libraryButton.innerHTML=`${smIcon('bookOpen',16)}<span>${word('Китобҳои ман','Мои книги')}</span>`;
-  moduleLabel.textContent=word('Бахшҳои корӣ','Рабочие разделы');
+  moduleLabel.textContent=word('Бахшҳои корӣ','Рабочие разделы');placeHomeNewDoc();
   moduleCount.textContent=String(($('smMainModules')?.querySelectorAll('button').length||0)+(phoneLayout.matches?1:0));
   summaryTitle.textContent=word('Нишондиҳандаҳои асосӣ','Основные показатели');
   summaryNote.textContent=word('Аз феҳристҳои дастраси ҳамин утоқ.','Из доступных реестров этого кабинета.');

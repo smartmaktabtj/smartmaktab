@@ -15,6 +15,9 @@ async function signIn(page){
  await page.locator('#loginSubmit').click();
  await page.waitForURL('**/director.html?**');
  await page.locator('html.sm-workspace-ready').waitFor();
+ // The cabinet may still replace its own URL right after boot; measuring before that
+ // settles destroys the evaluation context instead of returning geometry.
+ await page.waitForLoadState('networkidle').catch(()=>{});
 }
 
 for(const width of [320,390,768,1024,1440]){
@@ -126,6 +129,57 @@ test('v5 new document is saved on the device and survives a reload',async()=>{
    await page.locator('#smWordEditorModal').waitFor();
    assert.match(await page.locator('#smWordEditorModal [contenteditable="true"]').first().innerText(),/Матни санҷишии тарҳи нав/);
    await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>!document.getElementById('smWordEditorModal'));
+   await page.close();
+  }
+ }finally{await browser.close();}
+});
+
+// Phone: the header tools are what a thumb reaches first, so they are real targets, and a
+// new document is reachable from Home where a phone actually lands.
+test('v5 phone header tools are touch-sized and Home offers a new document',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const width of [320,390]){
+   const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+   await installMockSupabase(page,{primaryPosition:'school-director'});
+   await signIn(page);
+   const geometry=await page.evaluate(()=>{
+    const box=el=>{const r=el.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height)};};
+    const title=document.querySelector('.sm-v5-modules-title');
+    const count=title?.querySelector('span');
+    const all=document.querySelector('.sm-v5-news-heading button');
+    return {
+     header:box(document.querySelector('header.top')),
+     tools:['#smBellBtn','#cabinetUpdateTrigger','#workspaceSettingsToggle'].map(selector=>{
+      const el=document.querySelector(selector);
+      if(!el)return {selector,missing:true};
+      const r=el.getBoundingClientRect();
+      const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return {selector,...box(el),hit:!!(t&&el.contains(t))};
+     }),
+     count:count?{...box(count),background:getComputedStyle(count).backgroundColor,text:count.textContent.trim()}:null,
+     allNews:all?box(all):null,
+     overflow:document.documentElement.scrollWidth-innerWidth
+    };
+   });
+   assert.ok(geometry.header.h<=56,`header stays one compact row: ${JSON.stringify(geometry)}`);
+   for(const tool of geometry.tools){
+    assert.ok(tool.w>=40&&tool.h>=40,`${width}px ${tool.selector} is a real touch target: ${JSON.stringify(tool)}`);
+    assert.equal(tool.hit,true,`${width}px ${tool.selector} is the node on top`);
+   }
+   // The module count is a pill, not a digit glued to the title.
+   assert.match(geometry.count.text,/^\d+$/);
+   assert.notEqual(geometry.count.background,'rgba(0, 0, 0, 0)');
+   assert.ok(geometry.allNews.h>=40,`"Ҳама →" is tappable: ${JSON.stringify(geometry.allNews)}`);
+   assert.equal(geometry.overflow,0);
+   const homeNewDoc=page.locator('.sm-v5-home-new-doc');
+   assert.equal(await homeNewDoc.isVisible(),true,'new document is reachable from Home');
+   const buttonBox=await homeNewDoc.boundingBox();
+   assert.ok(buttonBox.height>=40);
+   await homeNewDoc.click();
+   await page.locator('#smWordEditorModal').waitFor();
+   await page.locator('#smWordEditorModal [data-we-close]').click();
    await page.waitForFunction(()=>!document.getElementById('smWordEditorModal'));
    await page.close();
   }
