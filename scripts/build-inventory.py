@@ -36,20 +36,12 @@ def android_package():
     """The APK has no bundled web assets: it is a shell around the live site."""
     manifest = read('native/android/app/src/main/AndroidManifest.xml')
     activity = read('native/android/app/src/main/java/tj/smartmaktab/app/MainActivity.java')
-    assets = (ROOT / 'native/android/app/src/main/assets')
     home = re.search(r'LIVE_HOME=LIVE_ORIGIN\+"(/[^\"]*)"', activity)
-    # The staged web copy is a build product, not something committed: reading it here
-    # made the inventory change after every local packaging run. `web` is therefore
-    # counted only when a real staged build exists, and named as a build product.
-    staged = bool(assets.is_dir() and (assets / 'web' / 'index.html').is_file())
+    # The APK bundles nothing on its own: `assets/web`, `web-manifest.json` and
+    # `windows-release-repository.txt` are all produced by scripts/stage-native-web.py, are
+    # ignored by git and are recreated by packaging and by the tests. Counting them here made
+    # this inventory change after any local package run, so what is committed is what counts.
     names = []
-    if assets.is_dir():
-        names = sorted(
-            p.name + (' (build product)' if p.name == 'web' and staged else '')
-            for p in assets.glob('*')
-            if p.name == 'web' and staged
-            or p.name in ('web-manifest.json', 'windows-release-repository.txt') and p.is_file()
-        )
     return {
         'bundled_web_assets': names,
         'live_home': home.group(1) if home else '',
@@ -150,8 +142,10 @@ def render(data):
         lines.append(f"| `{name}` | {roles.get(name, '—')} |")
     apk = data['apk']
     lines += ['', '## 2. APK', '',
-              f"- встроенных веб-файлов: {len(apk['bundled_web_assets'])}"
-              + (f" ({', '.join(apk['bundled_web_assets'])})" if apk['bundled_web_assets'] else ' — APK открывает сайт из сети'),
+              # Three answers, not two: a release package stages a whole web copy, while a
+              # plain checkout has nothing bundled and opens the live site.
+              (f"- встроенных веб-файлов: {len(apk['bundled_web_assets'])} ({', '.join(apk['bundled_web_assets'])})"
+               if apk['bundled_web_assets'] else '- встроенных веб-файлов: 0 — APK открывает сайт из сети'),
               f"- домашний адрес: `{apk['live_home']}`",
               f"- разрешение INTERNET: {'да' if apk['internet_permission'] else 'нет'}",
               '- офлайн-возможности APK: SQLite `kv_store` (те же ключи, что в браузере) + скачанные книги',
