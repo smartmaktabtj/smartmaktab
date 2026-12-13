@@ -1,0 +1,154 @@
+-- SmartMaktab — schema snapshot, part 7: функции и процедуры.
+-- Источник: pg_proc живой базы waorfkkavzzpbrsvjjln (122 подпрограммы в public и smartmaktab_private),
+-- снято только чтением 2026-12-13.
+--
+-- ПОЧЕМУ ЗДЕСЬ ТОЛЬКО СИГНАТУРЫ
+-- Тела всех функций уже лежат в репозитории в supabase/migrations/*.sql
+-- (`create or replace function ...`). Суммарный размер тел в живой базе — ~303 КБ;
+-- дублировать их здесь смысла нет, а расхождение копий потом только путает.
+-- Ниже — полный реестр: схема, имя, аргументы, тип результата, категория, SECURITY DEFINER/INVOKER,
+-- volatile/stable/immutable и право EXECUTE у роли authenticated.
+-- Проверено сверкой: 121 из 122 подпрограмм есть в миграциях. Единственное исключение —
+-- public.rls_auto_enable() (служебный event trigger от Supabase, появился в базе, а не в миграциях).
+--
+-- Права по умолчанию: у большинства функций `revoke all from public, anon` и `grant execute`
+-- только нужной роли. В реестре `auth=` означает наличие EXECUTE у authenticated.
+-- У всех service_* и внутренних smartmaktab_private.* EXECUTE у authenticated снят.
+
+-- ===================== public: админские RPC =====================
+
+-- public.admin_assign_membership(p_user_id uuid, p_org_id uuid, p_role text, p_primary_position text, p_extra_positions text[], p_max_extra_positions integer, p_max_devices integer, p_account_active boolean, p_aliya_enabled boolean, p_custom_method_name text, p_grant_days integer, p_storage_pack_count integer) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_control_personal_subscription(p_membership_id uuid, p_action text, p_expires_at timestamptz, p_test_locked boolean) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_delete_admin_manager(p_user_id uuid) returns boolean  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_delete_document_category(p_id uuid) returns boolean  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_delete_document_subcategory(p_id uuid) returns boolean  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_delete_document_template(p_id uuid) returns boolean  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_delete_location(p_id uuid) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_delete_organization(p_org_id uuid, p_force boolean) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_get_payment_receipt_image(p_payment_id uuid) returns text  -- SECURITY DEFINER, stable, auth=yes
+-- public.admin_list_admin_managers() returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.admin_list_blacklist() returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.admin_list_content_revisions() returns table(id uuid, sequence integer, payload jsonb, comment text, published_tag text, published_url text, created_by uuid, created_by_email text, created_at timestamptz)  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_list_document_catalog() returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.admin_list_payment_submissions() returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.admin_mark_content_published(p_revision_id uuid, p_published_tag text, p_published_url text) returns public.content_pack_revisions  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_remove_membership(p_membership_id uuid) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_reset_user_devices(p_user_id uuid, p_org_id uuid, p_device_id text) returns integer  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_review_payment(p_payment_id uuid, p_decision text, p_review_note text, p_extend_days integer, p_plan_code text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_rollback_content_revision(p_revision_id uuid, p_comment text) returns public.content_pack_revisions  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_save_content_revision(p_payload jsonb, p_comment text, p_expected_seq integer, p_published_tag text, p_published_url text) returns public.content_pack_revisions  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_set_blacklist_status(p_user_id uuid, p_blacklisted boolean, p_note text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_set_license(p_org_id uuid, p_status text, p_plan_code text, p_expires_at timestamptz, p_grace_days integer, p_notes text, p_max_accounts integer, p_max_positions_per_account integer, p_default_max_devices integer) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_admin_manager(p_user_id uuid, p_full_name text, p_login_name text, p_permissions text[], p_region_scope text, p_is_active boolean, p_notes text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_document_category(p_id uuid, p_position_codes text[], p_title_tg text, p_title_ru text, p_icon text, p_sort_order integer, p_is_active boolean, p_target_subjects text[]) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_document_subcategory(p_id uuid, p_category_id uuid, p_title_tg text, p_title_ru text, p_sort_order integer, p_is_active boolean, p_target_subjects text[]) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_document_template(p_id uuid, p_category_id uuid, p_subcategory_id uuid, p_position_codes text[], p_title_tg text, p_title_ru text, p_description_tg text, p_page_orientation text, p_page_margins_mm jsonb, p_lang text, p_school_type_filter text, p_shift_filter text, p_edit_mode text, p_strict_native_only boolean, p_status text, p_sort_order integer, p_storage_path text, p_content_json jsonb, p_doc_format text, p_pdf_storage_path text, p_pdf_size_bytes integer, p_target_subjects text[]) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_location(p_region_name text, p_district_name text, p_jamoat_name text, p_village_name text, p_id uuid) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_organization(p_name text, p_kind text, p_parent_id uuid, p_authority_tier text, p_region_name text, p_district_name text, p_school_code text, p_org_id uuid, p_jamoat_name text, p_village_name text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_role_tariff(p_position_code text, p_base_price_tjs numeric, p_extra_price_tjs numeric, p_duration_days integer, p_default_max_devices integer, p_can_receive_login boolean, p_is_active boolean, p_title_tg text, p_title_ru text) returns text  -- SECURITY DEFINER, volatile, auth=yes
+-- public.admin_upsert_subscription_plan(p_code text, p_title_tg text, p_title_ru text, p_price_tjs numeric, p_duration_days integer, p_recipient_phone text, p_supported_providers text[], p_is_active boolean) returns text  -- SECURITY DEFINER, volatile, auth=yes
+
+-- ===================== public: школьные RPC =====================
+
+-- public.cancel_student_update_request(p_request_id uuid, p_note text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.claim_device_session(p_org_id uuid, p_device_id text, p_device_label text, p_cabinet_id text, p_device_kind text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.consume_offline_pair_request(p_request_id uuid, p_device_id text, p_user_id uuid, p_organization_id uuid, p_expires_at timestamptz, p_grant_envelope jsonb) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.copy_template_to_user_folder(p_template_id uuid, p_folder_id uuid, p_custom_title text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.create_user_document_folder(p_name text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.delete_school_student(p_org_id uuid, p_student_id uuid) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.delete_user_document_folder(p_id uuid) returns boolean  -- SECURITY DEFINER, volatile, auth=yes
+-- public.director_review_submission(p_submission_id uuid, p_decision text, p_note text, p_forward_to_maorif boolean) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.get_aliya_school_context(p_org_id uuid, p_active_position text) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_analytics_summary(p_org_id uuid, p_year_start integer, p_period text) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_license_status(p_org_id uuid) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_managed_users(p_org_id uuid) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_my_device_sessions(p_org_id uuid) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_my_notifications() returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_my_payment_submissions(p_org_id uuid) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_my_workspace_context() returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_pending_account_verifications(p_org_id uuid) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_position_document_library(p_position_code text, p_org_id uuid, p_subject_codes text[]) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_registration_bootstrap() returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_school_colleagues_directory(p_org_id uuid) returns jsonb  -- SECURITY DEFINER, stable, auth=yes
+-- public.get_school_records_detail(p_org_id uuid, p_record_type text, p_include_deleted boolean) returns table(id uuid, record_type text, title text, payload jsonb, deleted_at timestamptz, created_at timestamptz, updated_at timestamptz)  -- SECURITY DEFINER, stable, auth=yes
+-- public.log_document_print(p_template_id uuid, p_org_id uuid, p_folder_item_id uuid, p_title text, p_platform text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.manage_library_book(p_org_id uuid, p_inventory_code text, p_title text, p_author text, p_total_copies integer) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.manage_library_loan(p_org_id uuid, p_action text, p_book_id uuid, p_loan_id uuid, p_reader_code text, p_reader_name text, p_action_date date, p_due_date date) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.manage_reset_user_devices(p_membership_id uuid, p_device_id text) returns integer  -- SECURITY DEFINER, volatile, auth=yes
+-- public.manage_set_user_active(p_membership_id uuid, p_active boolean) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.maorif_review_submission(p_submission_id uuid, p_decision text, p_note text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.mark_notifications_read(p_ids uuid[]) returns integer  -- SECURITY DEFINER, volatile, auth=yes
+-- public.remove_user_document_item(p_item_id uuid) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.rename_user_document_folder(p_id uuid, p_name text) returns boolean  -- SECURITY DEFINER, volatile, auth=yes
+-- public.reset_user_document_draft(p_item_id uuid) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.review_account_verification(p_membership_id uuid, p_decision text, p_note text, p_verify_org boolean) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.review_student_update_request(p_request_id uuid, p_decision text, p_note text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.revoke_my_device_session(p_org_id uuid, p_device_id text) returns integer  -- SECURITY DEFINER, volatile, auth=yes
+-- public.rls_auto_enable() returns event_trigger  -- SECURITY DEFINER, volatile, auth=yes; служебная функция Supabase, в миграциях отсутствует
+-- public.save_accountant_payroll_config(p_org_id uuid, p_base_rate numeric, p_category_bonus jsonb, p_class_leadership numeric, p_notebook_check numeric, p_income_tax_pct numeric, p_social_tax_pct numeric, p_holiday_dates text[], p_excluded_weekdays integer[]) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.save_quarter_grades(p_org_id uuid, p_year_start integer, p_period text, p_class_code text, p_subject text, p_entries jsonb) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.save_school_record(p_org_id uuid, p_record_type text, p_title text, p_payload jsonb, p_record_id uuid) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.save_user_document_draft(p_template_id uuid, p_folder_id uuid, p_custom_title text, p_draft_storage_path text, p_draft_gzip_b64 text, p_size_bytes integer) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.set_school_record_deleted(p_org_id uuid, p_record_id uuid, p_deleted boolean) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.submit_account_verification(p_org_id uuid, p_full_name text, p_birth_date text, p_phone text, p_passport_number text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.submit_for_verification(p_org_id uuid, p_source_cabinet text, p_category text, p_title text, p_period_label text, p_payload jsonb, p_submitted_by_name text, p_direct_to_maorif boolean) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.submit_payment_receipt(...17 аргументов, см. миграцию 20261128000100) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.submit_payment_receipt_v2(p_org_id uuid, p_receipt_hash text, p_provider_code text, p_amount_declared numeric, p_currency text, p_ocr_text text, p_ocr_confidence numeric, p_ocr_payload jsonb, p_transaction_id text, p_recipient_account text, p_sender_account text, p_receipt_paid_at timestamptz, p_status_confirmed boolean, p_plan_code text, p_primary_position text, p_extra_positions text[], p_include_aliya boolean, p_months integer, p_storage_pack_count integer, p_receipt_image_data text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes; самая большая функция в базе (~29 КБ)
+-- public.submit_student_update_request(p_org_id uuid, p_class_code text, p_action_type text, p_replace_class boolean, p_rows_payload jsonb, p_summary_text text, p_requested_by_name text, p_requested_by_position text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.territory_summary(p_authority uuid, p_year integer, p_period text) returns table(schools bigint, enrolled bigint, assessed bigint, passed bigint, quality bigint)  -- SECURITY DEFINER, stable, auth=yes
+-- public.toggle_user_document_favorite(p_template_id uuid, p_favorite boolean) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.update_pending_student_request(p_request_id uuid, p_class_code text, p_action_type text, p_replace_class boolean, p_rows_payload jsonb, p_summary_text text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.update_school_summary(p_request uuid, p_school uuid, p_year integer, p_period text, p_action text, p_revision uuid, p_enrolled integer, p_assessed integer, p_passed integer, p_quality integer, p_reason text) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+-- public.upsert_my_position_profiles(p_org_id uuid, p_full_name text, p_profile_details jsonb, p_position_profiles jsonb, p_custom_method_name text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.upsert_my_profile(p_full_name text, p_preferred_lang text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.upsert_school_students(p_org_id uuid, p_rows jsonb, p_replace_class text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.upsert_teacher_workload(p_org_id uuid, p_teacher_name text, p_category text, p_attestation_year integer, p_weekly_hours numeric, p_subject text, p_class_codes text[], p_class_leadership boolean, p_notebook_check boolean, p_notes text, p_workload_id uuid) returns uuid  -- SECURITY DEFINER, volatile, auth=yes
+
+-- ===================== public: offline/local-document sync =====================
+
+-- public.sync_local_document_delete(p_document_id uuid, p_base_revision integer) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.sync_local_document_delete_checked(p_document_id uuid, p_revision integer) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.sync_local_document_list(p_org_id uuid, p_cabinet_id text, p_include_html boolean) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.sync_local_document_push(p_client_doc_id text, p_org_id uuid, p_cabinet_id text, p_title text, p_html text, p_content_hash text, p_base_revision integer, p_client_token text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.sync_local_document_resolve(p_document_id uuid, p_choice text, p_client_token text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+-- public.sync_local_document_resolve_checked(p_document_id uuid, p_choice text, p_revision integer, p_server_html text, p_server_hash text, p_title text, p_device_html text, p_device_hash text, p_device_title text) returns jsonb  -- SECURITY DEFINER, volatile, auth=yes
+
+-- ===================== public: service_* (только service_role, auth=no) =====================
+
+-- public.service_check_manage_permission(p_actor_id uuid, p_target_user_id uuid, p_org_id uuid) returns jsonb  -- SECURITY DEFINER, stable
+-- public.service_delete_managed_membership(p_target_user_id uuid, p_org_id uuid) returns jsonb  -- SECURITY DEFINER, volatile
+-- public.service_is_privileged_admin(p_user_id uuid) returns boolean  -- SECURITY DEFINER, stable
+-- public.service_list_user_profiles() returns table(user_id uuid, full_name text, preferred_lang text, login_name text)  -- SECURITY DEFINER, stable
+-- public.service_lookup_access_role(p_position_code text) returns text  -- SECURITY DEFINER, stable
+-- public.service_purge_user_account(p_target_user_id uuid) returns jsonb  -- SECURITY DEFINER, volatile
+-- public.service_register_account(p_user_id uuid, p_org_id uuid, p_new_school jsonb, p_primary_position text, p_extra_positions text[], p_full_name text, p_preferred_lang text, p_login_name text, p_custom_method_name text, p_profile_details jsonb, p_position_profiles jsonb) returns jsonb  -- SECURITY DEFINER, volatile
+-- public.service_upsert_user_profile(p_user_id uuid, p_full_name text, p_login_name text, p_preferred_lang text) returns void  -- SECURITY DEFINER, volatile
+
+-- ===================== smartmaktab_private: хелперы доступа и служебное =====================
+-- Публичные хелперы (auth=yes) вызываются из RLS-политик; остальные доступны только владельцу схемы.
+
+-- smartmaktab_private.audit_write() returns trigger  -- SECURITY DEFINER, volatile; auth=no
+-- smartmaktab_private.can_approve_student_updates(p_org_id uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.can_manage_membership(p_actor_id uuid, p_target_mem_id uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.can_read_org(target uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.can_review_school_as_authority(target uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.can_sync_local_documents(p_org_id uuid, p_cabinet_id text) returns boolean  -- SECURITY DEFINER, stable; auth=no
+-- smartmaktab_private.can_write_school(target uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.has_admin_permission(p_perm text, p_region text) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.has_personal_subscription(p_org_id uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.is_active_admin_manager() returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.is_developer() returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.is_school_account_verifier(target uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.is_school_director(target uuid) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.is_super_admin() returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.legacy_local_document_rpcs_enabled() returns boolean  -- SECURITY DEFINER, stable; auth=no
+-- smartmaktab_private.mask_user_login(p_login text) returns text  -- IMMUTABLE, обычная функция; auth=no
+-- smartmaktab_private.prune_previous_user_receipt_images() returns trigger  -- SECURITY DEFINER, volatile, auth=yes
+-- smartmaktab_private.purge_user_account_data(p_target_user_id uuid) returns jsonb  -- SECURITY DEFINER, volatile; auth=no
+-- smartmaktab_private.push_payment_approval_notifications(p_user_id uuid, p_org_id uuid, p_expires_at timestamptz, p_amount_declared numeric, p_expected_amount numeric, p_payment_id uuid) returns void  -- SECURITY DEFINER, volatile; auth=no
+-- smartmaktab_private.set_legacy_local_document_rpcs(p_allow boolean) returns boolean  -- SECURITY DEFINER, volatile; auth=no
+-- smartmaktab_private.summary_allowed(target uuid, access text) returns boolean  -- SECURITY DEFINER, stable, auth=yes
+-- smartmaktab_private.sync_school_summary_scope() returns trigger  -- SECURITY DEFINER, volatile; auth=no
+-- smartmaktab_private.unlock_subscription_test_on_verified_payment() returns trigger  -- SECURITY DEFINER, volatile, auth=yes
+-- smartmaktab_private.upsert_org_license_internal(p_org_id uuid, p_status text, p_plan_code text, p_expires_at timestamptz, p_grace_days integer, p_notes text, p_max_accounts integer, p_max_positions_per_account integer, p_default_max_devices integer, p_actor_id uuid) returns uuid  -- SECURITY DEFINER, volatile; auth=no
+-- smartmaktab_private.user_document_quota(p_user_id uuid) returns jsonb  -- SECURITY DEFINER, stable; auth=no
