@@ -1,5 +1,10 @@
 # Offline Windows via Android — staged plan
 
+> **Исторический документ. Офлайн-пакет удалён 2026-12-13.** Отдельный офлайн-режим
+> (подписанный ZIP + `.sig`, grant-ключи, перенос веб-кода через USB) больше не нужен:
+> приложение работает из кеша браузера. Актуальное состояние — `docs/cache-instead-of-offline-package.md`.
+> Всё описанное ниже сохранено только как история решений и НЕ является инструкцией к действию.
+
 ## Current behaviour
 The Android app downloads the existing unsigned Windows setup from Releases, checks its SHA-256 against the checksum published alongside it, and lets the user save it for manual USB transfer. This detects accidental corruption, not an attacker who can replace both files. Windows loads the live HTTPS site and explicitly disables its HTTP cache; the service worker does not cache the application shell. An installer transfer alone does not make the site work offline.
 
@@ -21,3 +26,4 @@ Test real Android USB/MTP and supported Windows versions, clean first run, onlin
 
 ## Explicit offline preview integration
 After verified import and a native confirmation, the Windows app can open the selected signed package in a separate ephemeral Electron session with no preload bridge, permission grants, downloads, shared account storage or external navigation. HTTPS is served from the reverified package and other network schemes are blocked by the experimental adapter. This is a preview only, not account access: the public key is not yet pinned, data is not retained, pairing and subscription enforcement are not implemented, and it cannot be used as a production offline cabinet. When the online home cannot load, the native error dialog can import a package or reopen the previously selected preview without first loading the website. The normal online session is not modified. Tests use temporary keys; a real signed release and real-device verification remain required.
+

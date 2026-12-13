@@ -1,2 +1,0 @@
-// Pinned Ed25519 PUBLIC key for offline grants (matches OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64).
-export const OFFLINE_GRANT_PUBLIC_KEY = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAh/ZTZhJXt7chKG2uYSb7Ds+OwNu9+OJsKrYhVnZlOv0=\n-----END PUBLIC KEY-----\n";

@@ -4,8 +4,8 @@ _Сгенерировано `python3 scripts/build-inventory.py`. Не реда�
 
 ## 1. Что устанавливается один раз (EXE)
 
-Список из `native/windows/builder.cjs` (`files`). Внутри — только оболочка; веб-программа
-приходит отдельным подписанным пакетом.
+Список из `native/windows/builder.cjs` (`files`). Внутри — только оболочка: она открывает
+веб-программу из сети, а после первого открытия страницы и скрипты берутся из кеша браузера.
 
 | файл | роль |
 | --- | --- |
@@ -13,21 +13,7 @@ _Сгенерировано `python3 scripts/build-inventory.py`. Не реда�
 | `preload.cjs` | мост в страницу (окно, печать) |
 | `icon.png` | значок |
 | `release-download.cjs` | скачивание обновлений и офлайн-пакетов |
-| `offline-import.cjs` | выбор и проверка пакета обновления |
-| `offline-preview.cjs` | изолированное окно офлайн-версии |
-| `offline-protocol.cjs` | HTTPS-перехват для офлайн-версии |
-| `offline-package-selection.cjs` | указатель на выбранную версию |
-| `offline-package-resources.cjs` | выдача файлов из проверенного архива |
-| `offline-trust.cjs` | закреплённый ключ доверия |
-| `offline-package-store.cjs` | хранение пакетов, атомарная запись |
-| `offline-package-inspect.cjs` | полная проверка архива |
-| `offline-package-signature.cjs` | проверка подписи Ed25519 |
-| `offline-authorization.cjs` | сопряжение и разрешение аккаунта |
-| `offline-data-transfer.cjs` | шифрованный файл данных |
-| `offline-pairing.cjs` | сопряжение с телефоном |
-| `offline-preload.cjs` | мост офлайн-режима |
-| `offline-usb-discovery.cjs` | поиск USB-устройств и файлов |
-| `offline-usb-watch.cjs` | мониторинг USB-устройств и импорт |
+| `direct-doc-sync-server.cjs` | приём документов с телефона по локальной сети |
 
 ## 2. APK
 
@@ -40,11 +26,8 @@ _Сгенерировано `python3 scripts/build-inventory.py`. Не реда�
 
 | что | как | где проверяется |
 | --- | --- | --- |
-| веб-программа (страницы, модули) | подписанный ZIP с телефона или из сети | `offline-package-inspect.cjs` |
-| отдельные материалы (документы, книги) | те же ZIP-пакеты | `offline-package-resources.cjs` |
-| данные аккаунта | отдельный шифрованный файл | `offline-data-transfer.cjs` |
-| содержимое веб-пакета | корневые файлы: icon.svg, index.html, manifest.webmanifest, pwa-192.png, pwa-512.png, sw.js | `scripts/offline-web-package.py` |
-| каталоги в пакете | cabinets, kitobkhona, shared, startup, vendor | там же |
+| веб-программа и её обновления | обычная загрузка из сети; после первого открытия — кеш браузера | `tests/cache-offline.browser.mjs` |
+| данные аккаунта на устройстве | локальное хранилище приложения и его scope-записи | `shared/offline-scope-store.mjs` |
 
 ## 4. Где лежат записи
 

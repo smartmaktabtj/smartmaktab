@@ -84,7 +84,6 @@ jobs:
           run_bt test:role-profiles:browser
           run_bt test:library:browser
           run_bt test:kitobkhona-reader:browser
-          run_bt test:portable:browser
           run_bt test:phase2:browser
           run_bt test:verification:browser
           run_bt test:document-library:browser
@@ -92,6 +91,7 @@ jobs:
           run_bt test:kitobkhona-portal:browser
           run_bt test:two-accounts:browser
           run_bt test:scoped-store:browser
+          run_bt test:cache-offline:browser
           run_bt test:offline-truth:browser
           run_bt test:local-docs-restart:browser
           run_bt test:local-docs-sync:browser
@@ -206,7 +206,9 @@ jobs:
           grep -q "^FAILED" "$LOG" && annotate
           tail -6 "$LOG"
 
-  electron-offline-smoke:
+  electron-desktop-restart:
+    # The name used to say "offline smoke": that Electron test covered the offline package,
+    # which was removed. What remains is the real restart test for local Word documents.
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
@@ -222,8 +224,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm --prefix native/windows ci --no-audit --no-fund
-      - name: Run isolated Electron offline HTTPS smoke test
-        run: node native/windows/node_modules/electron/cli.js tests/offline-protocol.electron.cjs
       # The test is the parent: it starts the application twice as two separate processes, so
       # "closed and started again" is a real restart and not a window reload.
       - name: Local Word documents survive a full Electron restart

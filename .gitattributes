@@ -1,0 +1,20 @@
+# One normal form for every text file, checked out the same way on Windows, Linux
+# and macOS. Without this, a Windows checkout turns LF into CRLF and generated
+# bundles look modified even when no source changed.
+* text=auto eol=lf
+
+# Files that must keep their exact bytes: signatures and checksums cover them.
+*.png binary -text
+*.jpg binary -text
+*.jpeg binary -text
+*.ico binary -text
+*.ttf binary -text
+*.pfb binary -text
+*.zip binary -text
+*.exe binary -text
+*.apk binary -text
+*.aab binary -text
+*.jks binary -text
+*.keystore binary -text
+*.br binary -text
+*.sig binary -text

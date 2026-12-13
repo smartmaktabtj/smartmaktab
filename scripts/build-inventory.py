@@ -36,23 +36,23 @@ def android_package():
     """The APK has no bundled web assets: it is a shell around the live site."""
     manifest = read('native/android/app/src/main/AndroidManifest.xml')
     activity = read('native/android/app/src/main/java/tj/smartmaktab/app/MainActivity.java')
-    assets = (ROOT / 'native/android/app/src/main/assets')
     home = re.search(r'LIVE_HOME=LIVE_ORIGIN\+"(/[^\"]*)"', activity)
+    # The APK bundles nothing on its own: `assets/web`, `web-manifest.json` and
+    # `windows-release-repository.txt` are all produced by scripts/stage-native-web.py, are
+    # ignored by git and are recreated by packaging and by the tests. Counting them here made
+    # this inventory change after any local package run, so what is committed is what counts.
+    names = []
     return {
-        'bundled_web_assets': sorted(p.name for p in assets.glob('*')) if assets.is_dir() else [],
+        'bundled_web_assets': names,
         'live_home': home.group(1) if home else '',
         'internet_permission': 'android.permission.INTERNET' in manifest,
     }
 
 
 def page_lists():
-    """What a web package can contain, from the packaging script's own allow-list."""
-    script = read('scripts/offline-web-package.py')
-    root_files = set(re.findall(r"'([^']+)'", re.search(r"ROOT_FILES = \{([^}]*)\}", script).group(1)))
-    dirs = sorted(re.findall(r"'([^']+)'", re.search(r"DIRS = \{([^}]*)\}", script).group(1)))
-    exts = sorted(re.findall(r"'([^']+)'", re.search(r"EXTS = \{([^}]*)\}", script).group(1)))
-    counted = {directory: len(list((ROOT / directory).rglob('*'))) for directory in dirs if (ROOT / directory).is_dir()}
-    return {'root_files': sorted(root_files), 'dirs': dirs, 'exts': exts, 'files_on_disk': counted}
+    """The offline package was removed: the app runs from the browser cache (see
+    docs/cache-instead-of-offline-package.md), so there is no package allow-list to read."""
+    return {'root_files': [], 'dirs': [], 'exts': [], 'files_on_disk': {}}
 
 
 def storage_keys():
@@ -110,45 +110,30 @@ def render(data):
     lines = ['# Сборка и хранение: инвентаризация по коду', '',
              '_Сгенерировано `python3 scripts/build-inventory.py`. Не редактировать вручную._', '']
     lines += ['## 1. Что устанавливается один раз (EXE)', '',
-              'Список из `native/windows/builder.cjs` (`files`). Внутри — только оболочка; веб-программа', 'приходит отдельным подписанным пакетом.', '']
+              'Список из `native/windows/builder.cjs` (`files`). Внутри — только оболочка: она открывает', 'веб-программу из сети, а после первого открытия страницы и скрипты берутся из кеша браузера.', '']
     lines += ['| файл | роль |', '| --- | --- |']
     roles = {
         'main.cjs': 'главный процесс, окно, меню, печать',
+        'direct-doc-sync-server.cjs': 'приём документов с телефона по локальной сети',
         'preload.cjs': 'мост в страницу (окно, печать)',
-        'offline-import.cjs': 'выбор и проверка пакета обновления',
-        'offline-preview.cjs': 'изолированное окно офлайн-версии',
-        'offline-protocol.cjs': 'HTTPS-перехват для офлайн-версии',
-        'offline-package-selection.cjs': 'указатель на выбранную версию',
-        'offline-package-store.cjs': 'хранение пакетов, атомарная запись',
-        'offline-package-inspect.cjs': 'полная проверка архива',
-        'offline-package-signature.cjs': 'проверка подписи Ed25519',
-        'offline-package-resources.cjs': 'выдача файлов из проверенного архива',
-        'offline-authorization.cjs': 'сопряжение и разрешение аккаунта',
-        'offline-data-transfer.cjs': 'шифрованный файл данных',
-        'offline-pairing.cjs': 'сопряжение с телефоном',
-        'offline-preload.cjs': 'мост офлайн-режима',
-        'offline-trust.cjs': 'закреплённый ключ доверия',
         'release-download.cjs': 'скачивание обновлений и офлайн-пакетов',
-        'offline-usb-discovery.cjs': 'поиск USB-устройств и файлов',
-        'offline-usb-watch.cjs': 'мониторинг USB-устройств и импорт',
         'icon.png': 'значок',
     }
     for name in data['exe_files']:
         lines.append(f"| `{name}` | {roles.get(name, '—')} |")
     apk = data['apk']
     lines += ['', '## 2. APK', '',
-              f"- встроенных веб-файлов: {len(apk['bundled_web_assets'])}"
-              + (f" ({', '.join(apk['bundled_web_assets'])})" if apk['bundled_web_assets'] else ' — APK открывает сайт из сети'),
+              # Three answers, not two: a release package stages a whole web copy, while a
+              # plain checkout has nothing bundled and opens the live site.
+              (f"- встроенных веб-файлов: {len(apk['bundled_web_assets'])} ({', '.join(apk['bundled_web_assets'])})"
+               if apk['bundled_web_assets'] else '- встроенных веб-файлов: 0 — APK открывает сайт из сети'),
               f"- домашний адрес: `{apk['live_home']}`",
               f"- разрешение INTERNET: {'да' if apk['internet_permission'] else 'нет'}",
               '- офлайн-возможности APK: SQLite `kv_store` (те же ключи, что в браузере) + скачанные книги',
               '', '## 3. Что приходит позже', '',
               '| что | как | где проверяется |', '| --- | --- | --- |',
-              '| веб-программа (страницы, модули) | подписанный ZIP с телефона или из сети | `offline-package-inspect.cjs` |',
-              '| отдельные материалы (документы, книги) | те же ZIP-пакеты | `offline-package-resources.cjs` |',
-              '| данные аккаунта | отдельный шифрованный файл | `offline-data-transfer.cjs` |',
-              f"| содержимое веб-пакета | корневые файлы: {', '.join(data['web_pages']['root_files'])} | `scripts/offline-web-package.py` |",
-              f"| каталоги в пакете | {', '.join(data['web_pages']['dirs'])} | там же |",
+              '| веб-программа и её обновления | обычная загрузка из сети; после первого открытия — кеш браузера | `tests/cache-offline.browser.mjs` |',
+              '| данные аккаунта на устройстве | локальное хранилище приложения и его scope-записи | `shared/offline-scope-store.mjs` |',
               '', '## 4. Где лежат записи', '', '| что | ключ | код |', '| --- | --- | --- |']
     for name, hit in data['storage'].items():
         if hit:

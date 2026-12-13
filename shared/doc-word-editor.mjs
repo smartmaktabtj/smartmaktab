@@ -285,6 +285,7 @@ function getEditorTexts() {
     save: 'Сабт дар система',
     saving: 'Сабт шуда истодааст…',
     saved: 'Дар система сабт шуд ✓',
+    deviceSaved: 'Нусхаи HTML ба дастгоҳ боргирӣ шуд (дар система сабт нашудааст).',
     unsaved: 'Тағйироти сабтнашуда мавҷуд аст',
     reset: 'Барқарор кардани қолаб',
     print: 'Чоп',
@@ -1238,7 +1239,8 @@ export function openDocumentEditorModal(options = {}) {
 
   const topbar = document.createElement('div');
   topbar.className = 'sm-we-topbar';
-  const titleText = String(options.title || 'Ҳуҷҷати SmartMaktab');
+  let titleText = String(options.title || 'Ҳуҷҷати SmartMaktab');
+  let titleAsked = false;
   const quotaText = options.quota
     ? `${t.draftsQuota}: ${options.quota.drafts_used ?? 0}/${options.quota.drafts_limit ?? 50}`
     : '';
@@ -1256,7 +1258,7 @@ export function openDocumentEditorModal(options = {}) {
     <div class="sm-we-actions">
       <button type="button" class="sm-we-topbtn" data-we-aliya style="background:linear-gradient(135deg,#e8c96d,#c89b3b);border-color:#b88939;color:#0f172a;font-weight:700;">${smIcon('sparkles', 14)}<span>Алия AI</span></button>
       <button type="button" class="sm-we-topbtn theme" data-we-theme aria-label="Рӯз / Шаб">${renderWeThemeLabel(currentTheme)}</button>
-      ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span></button>` : ''}
+      ${options.onSave ? `<button type="button" class="sm-we-topbtn primary" data-we-save>${smIcon('save', 14)}<span>${escapeHtml(options.saveLabel || t.save)}</span></button>` : ''}
       ${!options.strictNativeOnly && options.editMode !== 'fields_only' ? `<button type="button" class="sm-we-topbtn" data-we-save-device title="HTML · офлайн">${smIcon('download',14)}<span>Сабт дар дастгоҳ</span></button>` : ''}
       ${options.onChooseTemplate ? `<button type="button" class="sm-we-topbtn" data-we-template>${smIcon('fileText', 14)}<span>${document.documentElement.lang === 'ru' ? 'Из шаблона' : 'Аз қолаб'}</span></button>` : ''}
       ${options.hasDraft && options.onReset ? `<button type="button" class="sm-we-topbtn" data-we-reset>${smIcon('refresh', 14)}<span>${escapeHtml(t.reset)}</span></button>` : ''}
@@ -1358,6 +1360,19 @@ export function openDocumentEditorModal(options = {}) {
 
   const onSaveClick = async () => {
     if (!options.onSave) return;
+    // A first save asks for the name once. The caller decides whether that matters
+    // (`askTitle`), so cloud template drafts keep their existing behaviour.
+    if (options.askTitle && !titleAsked) {
+      const picked = await options.askTitle(titleText);
+      if (picked === null) return;
+      titleAsked = true;
+      const clean = String(picked || '').trim().slice(0, 180);
+      if (clean) {
+        titleText = clean;
+        const titleEl = topbar.querySelector('.sm-we-doc-title');
+        if (titleEl) titleEl.textContent = clean;
+      }
+    }
     const btn = topbar.querySelector('[data-we-save]');
     if (btn) { setBtnLoading(btn, true); btn.innerHTML = `<span>${escapeHtml(t.saving)}</span>`; }
     try {
@@ -1370,19 +1385,25 @@ export function openDocumentEditorModal(options = {}) {
       });
       const res = await options.onSave({
         ...payload,
+        // The compressed payload carries no title (it is meant for the cloud template
+        // draft), so the caller gets the one that is on screen right now.
+        title: titleText,
         html: editor.getHtml(),
         ...setup,
       });
-      editor.markSaved(t.saved);
+      // A save reports where the bytes actually are. The editor never turns a download
+      // into "saved in the system": that sentence is only shown when a caller says so.
+      const savedText = res?.savedText || t.saved;
+      editor.markSaved(savedText);
       if (res?.quota) {
         const qb = topbar.querySelector('#smWeQuotaBadge');
         if (qb) qb.textContent = `${t.draftsQuota}: ${res.quota.drafts_used ?? 0}/${res.quota.drafts_limit ?? 50}`;
       }
-      showEditorToast(t.saved);
+      showEditorToast(savedText);
     } catch (err) {
       showEditorToast(err?.message || 'Хатои сабт');
     } finally {
-      if (btn) { setBtnLoading(btn, false); btn.innerHTML = `${smIcon('save', 14)}<span>${escapeHtml(t.save)}</span>`; }
+      if (btn) { setBtnLoading(btn, false); btn.innerHTML = `${smIcon('save', 14)}<span>${escapeHtml(options.saveLabel || t.save)}</span>`; }
     }
   };
 
@@ -1451,7 +1472,11 @@ export function openDocumentEditorModal(options = {}) {
       closing = true;
       const ok = await smConfirm({
         title: t.confirmCloseTitle,
-        message: t.confirmClose,
+        message: options.localOnly
+          ? (document.documentElement.lang === 'ru'
+              ? 'Есть несохранённые изменения. Закрыть редактор без сохранения?'
+              : 'Тағйироти сабтнашуда мавҷуд аст. Муҳаррир бе сабт пӯшида шавад?')
+          : t.confirmClose,
         confirmLabel: t.confirmYes,
         cancelLabel: t.confirmCancel,
         danger: true,
@@ -1464,7 +1489,10 @@ export function openDocumentEditorModal(options = {}) {
     aliyaCtrl?.destroy?.();
     editor.destroy();
     modal.remove();
-    options.onClose?.();
+    // A caller can refuse to let the editor go (for example when closing would hide a
+    // document that was never saved anywhere). It runs after the interface is gone, so a
+    // refusal must be able to re-open the same work instead of losing it.
+    try { options.onClose?.(); } catch {}
   };
 
   topbar.querySelector('[data-we-template]')?.addEventListener('click', async () => {
@@ -1477,15 +1505,34 @@ export function openDocumentEditorModal(options = {}) {
     const margins=setup.pageMarginsMm;
     const html=`<!doctype html><html lang="tg"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(titleText)}</title><style>@page{size:A4 ${setup.pageOrientation};margin:${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm}body{font-family:"Times New Roman",serif;font-size:14pt;color:#111;background:#fff;line-height:1.4}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #555;padding:4px}img{max-width:100%}</style></head><body>${sanitizeDocHtml(editor.getHtml())}</body></html>`;
     downloadBytes(new TextEncoder().encode(html),`SmartMaktab-document-${Date.now()}.html`,'text/html;charset=utf-8');
-    showEditorToast('Нусхаи HTML ба боргириҳои дастгоҳ фиристода шуд.');
+    showEditorToast(t.deviceSaved);
   });
 
   topbar.querySelector('[data-we-reset]')?.addEventListener('click', onResetClick);
   topbar.querySelector('[data-we-print]')?.addEventListener('click', onPrintClick);
   topbar.querySelectorAll('[data-we-close]').forEach((b) => b.addEventListener('click', closeFn));
 
+  // The system "back" on Android and Escape on a computer must behave like the close
+  // button: same unsaved-changes question, never a silent exit.
+  const onSystemBack = (event) => {
+    if (!event.cancelable) return;
+    event.preventDefault();
+    void closeFn();
+  };
+  document.addEventListener('sm:native-back', onSystemBack);
+  cleanupFns.push(() => document.removeEventListener('sm:native-back', onSystemBack));
+
   const onKeyDown = (e) => {
     const key = String(e.key || '').toLowerCase();
+    if (key === 'escape' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // A dialog opened from the editor owns Escape until it closes itself.
+      if (document.querySelector('.sm-dlg-backdrop')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      void closeFn();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && key === 's') {
       e.preventDefault();
       onSaveClick();

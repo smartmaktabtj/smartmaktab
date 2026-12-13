@@ -35,6 +35,7 @@ html.sm-workspace-ready #smBootSplash{opacity:0;visibility:hidden;pointer-events
 
 SPLASH_HTML='<!-- SMARTMAKTAB SPLASH START --><div id="smBootSplash" role="status" aria-label="Омодасозии утоқи корӣ"><svg class="sm-boot-art" aria-hidden="true" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid slice"><ellipse cx="500" cy="304" rx="368" ry="171" transform="rotate(-12 500 304)" pathLength="1"/><ellipse cx="500" cy="310" rx="408" ry="209" transform="rotate(13 500 310)" pathLength="1"/><circle cx="184" cy="308" r="4"/><circle cx="769" cy="175" r="3"/><circle cx="720" cy="419" r="2.6"/></svg><div class="sm-boot-card"><span class="sm-boot-kind">Барномаи идоракунии мактаб</span><strong class="sm-boot-word"><span>Smart</span><span class="accent">Maktab</span></strong><span class="sm-boot-caption">Ҷойи кории шумо дар як ҷо</span><span class="sm-boot-meter" aria-hidden="true"></span></div></div><!-- SMARTMAKTAB SPLASH END -->'
 
+
 def assemble():
     css='\n'.join((ROOT/path).read_text(encoding='utf8') for path in ('shared/cabinets.css','shared/design-v5.css'))
     routes={}
@@ -57,10 +58,14 @@ def assemble():
         return f'shared/generated/{name}'
     css_asset=asset('cabinet-style','css',css)
     js_assets={entry:asset('cabinet-'+Path(entry).stem,'js',js) for entry,js in bundles.items()}
+    # The splash must not outstay its welcome. It is cleared as soon as the page has loaded, but
+    # never later than this short maximum: a cabinet that never loads its external bundle (an
+    # isolated viewer, a broken asset) must not stay covered by a full-screen overlay.
     preboot_js=(
         '(function(){'
         'try{var t=localStorage.getItem("smartmaktab.theme.v1")||localStorage.getItem("smartmaktab.theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch(e){}'
-        'var done=function(){setTimeout(function(){document.documentElement.classList.add("sm-workspace-ready");},8000);};'
+        'var ready=function(){document.documentElement.classList.add("sm-workspace-ready");};'
+        'var done=function(){setTimeout(ready,1200);};'
         'if(document.readyState==="complete")done();else window.addEventListener("load",done,{once:true});'
         '})();'
     )
@@ -90,6 +95,10 @@ def assemble():
         js_href=posixpath.relpath(js_assets[entry],posixpath.dirname(path))
         runtime=f'<!-- SMARTMAKTAB INLINE START --><meta name="smartmaktab-path" content="{path}"><script defer src="{js_href}"></script><!-- SMARTMAKTAB INLINE END -->'
         page_head=head_block.replace('@@SHARED_CABINET_CSS@@',posixpath.relpath(css_asset,posixpath.dirname(path)))
+        # Cabinet work must not depend on the external bundle alone. This tiny inline script is
+        # the part that can never fail to load; it makes the intake form and the school picker
+        # usable when the bundle is missing (an isolated viewer) and stays out of the way when
+        # the bundle does load, because the bundle then takes over the same elements.
         out=source.replace('</head>',page_head+'</head>',1).replace('<body>','<body>'+SPLASH_HTML,1).replace('</body>',runtime+'</body>',1)
         f.write_text(out,encoding='utf8')
     # Remove only files owned by this generator. Never touch source modules.

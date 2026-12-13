@@ -14,17 +14,19 @@ function safeUrl(value) {
   if (u.protocol !== 'https:' || !ALLOWED.has(u.hostname) || u.username || u.password || u.port) throw new Error('Unsafe download URL');
   return u;
 }
+// Only the installer is downloaded any more: the offline web package was removed on
+// 2026-12-13 and the app runs from the live site and the browser cache.
 function selectAsset(releases, kind) {
-  if (!['exe','zip','sig'].includes(kind)) throw new Error('Unknown release asset');
+  if (kind !== 'exe') throw new Error('Unknown release asset');
   const candidates = [];
   for (const release of Array.isArray(releases) ? releases : []) {
     const match = /^windows-(?:unsigned-)?v((?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8}))$/.exec(release.tag_name || '');
     if (!match || release.draft || release.prerelease) continue;
     const version = match[1];
-    const name = kind === 'exe' ? `SmartMaktab-${version}-Windows-Setup-UNSIGNED.exe` : `SmartMaktab-${version}-Web.${kind}`;
+    const name = `SmartMaktab-${version}-Windows-Setup-UNSIGNED.exe`;
     const matches = (release.assets || []).filter(a => a.name === name && a.state === 'uploaded');
     if (matches.length !== 1) continue;
-    const asset = matches[0], limit = kind === 'exe' ? MAX_EXE : kind === 'zip' ? 150 * 1024 * 1024 : 4096;
+    const asset = matches[0], limit = MAX_EXE;
     if (!Number.isSafeInteger(asset.size) || asset.size < 1 || asset.size > limit || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || '')) continue;
     const expectedUrl = `https://github.com/smartmaktabtj/smartmaktab/releases/download/${release.tag_name}/${name}`;
     if (asset.browser_download_url !== expectedUrl) continue;
@@ -65,25 +67,4 @@ async function downloadAsset(asset, destination, onProgress = () => {}) {
     await fsp.rename(tmp,destination);
   } finally { await fsp.unlink(tmp).catch(()=>{}); }
 }
-// Export only verified files. Never overwrite a user's existing files; if either
-// write fails, remove only files created by this invocation.
-async function exportPair(directory, files) {
-  const path = require('node:path');
-  if (!Array.isArray(files) || files.length !== 2 || files.some(file =>
-    !file || typeof file.name !== 'string' || path.basename(file.name) !== file.name ||
-    !/^SmartMaktab-(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})-Web\.(?:zip|sig)$/.test(file.name) || !Buffer.isBuffer(file.bytes))) throw new Error('Invalid export');
-  if (!files[0].name.endsWith('-Web.zip') || files[1].name !== files[0].name.slice(0,-3)+'sig') throw new Error('Mismatched export');
-  const created = [];
-  try {
-    for (const file of files) {
-      const dest = path.join(directory, file.name);
-      const handle = await fsp.open(dest, 'wx', 0o600);
-      created.push(dest);
-      try { await handle.writeFile(file.bytes); await handle.sync(); } finally { await handle.close(); }
-    }
-  } catch (error) {
-    await Promise.all(created.map(dest => fsp.unlink(dest).catch(() => {})));
-    throw error;
-  }
-}
-module.exports = { selectAsset, downloadAsset, safeUrl, exportPair };
+module.exports = { selectAsset, downloadAsset, safeUrl };

@@ -5,6 +5,7 @@ import {openKitobkhonaNewsModal} from './kitobkhona-feed-hub.mjs';
 import {mountV5Panels} from './design-v5-panels.mjs';
 import {openDocumentEditorModal} from './doc-word-editor.mjs';
 import {escapeHtml,sanitizeDocHtml} from './doc-template-engine.mjs';
+import {smPrompt} from './sm-dialog.mjs';
 
 export function mountDesignV5({article,views,school,store}){
  const $=id=>document.getElementById(id);
@@ -54,7 +55,69 @@ export function mountDesignV5({article,views,school,store}){
   if(phoneLayout.matches){switchLabel.dataset.profGroup='account';switchLabel.hidden=!document.querySelector('[data-profile-tab="settings"][aria-selected="true"]');$('workspaceSettings')?.append(switchLabel);}
   else{switchLabel.removeAttribute('data-prof-group');switchLabel.hidden=false;switchAnchor.after(switchLabel);}
  };
- phoneLayout.addEventListener('change',()=>{placeAliya();placeSwitcher();});placeAliya();placeSwitcher();
+ phoneLayout.addEventListener('change',()=>{placeAliya();placeSwitcher();placeHomeNewDoc();});placeAliya();placeSwitcher();
+ // ---------------------------------------------------------------------------
+ // Work mode / Library mode. The default is the existing Home with everything in place;
+ // these are an addition, not a replacement, and the choice is remembered per cabinet.
+ // ---------------------------------------------------------------------------
+ // Both cabinets build Home at different moments, so the boxes are looked up when the mode is
+ // rendered, not when this module runs. `remember` keeps the original place of a node the
+ // first time we move it, so work mode can put it back exactly where it was.
+ const restorable=[];
+ const remember=node=>{if(!node)return;if(restorable.some(item=>item.node===node))return;restorable.push({node,parent:node.parentElement,next:node.nextElementSibling});};
+ const homeModeKey=`smartmaktab.ui.home_mode.v1.${article.dataset.cabinetId||''}`;
+ let homeMode='work';
+ try{const saved=localStorage.getItem(homeModeKey);if(saved==='library')homeMode='library';}catch{}
+ const modeSwitch=make('div','sm-v5-mode-switch');
+ modeSwitch.setAttribute('role','group');
+ modeSwitch.setAttribute('aria-label',word('Реҷаи саҳифаи асосӣ','Режим главной страницы'));
+ const modeWork=make('button','sm-v5-mode-btn',word('Реҷаи корӣ','Рабочий режим'));modeWork.type='button';
+ const modeLibrary=make('button','sm-v5-mode-btn',word('Реҷаи китобхона','Режим библиотеки'));modeLibrary.type='button';
+ modeSwitch.append(modeWork,modeLibrary);
+ function renderHomeMode(){
+  const library=homeMode==='library';
+  modeWork.setAttribute('aria-pressed',String(!library));
+  modeLibrary.setAttribute('aria-pressed',String(library));
+  article.classList.toggle('sm-v5-home-library',library);
+  document.documentElement.classList.toggle('sm-v5-home-library',library);
+  const homeSplit=$('smHomeSplitGrid'),homeRight=$('smHomeRightCol');
+  // The switch sits under the greeting in the right column, and the portal sits in the left
+  // column; library mode hides both. So the working state is "phone": nothing is moved and
+  // the existing phone Home stays exactly as it is.
+  const active=library&&!phoneLayout.matches;
+  if(!active){
+   for(const item of restorable){
+    if(item.parent&&item.node.parentElement!==item.parent)item.parent.insertBefore(item.node,item.next?item.next.parentElement===item.parent?item.next:null:null);
+   }
+   if(homeRight&&modeSwitch.parentElement!==homeRight)greeting.after(modeSwitch);
+   return;
+  }
+  // The split grid is the one box that stays in place and is never hidden, so both the
+  // portal and the switch move into it: the switch first, the portal filling the rest.
+  if(!homeSplit)return;
+  const portal=$('smKitobkhonaHub');
+  if(portal&&portal.parentElement!==homeSplit){remember(portal);homeSplit.append(portal);}
+  if(modeSwitch.parentElement!==homeSplit)homeSplit.prepend(modeSwitch);
+ }
+ function setHomeMode(next,{persist=true}={}){
+  homeMode=next==='library'?'library':'work';
+  if(persist)try{localStorage.setItem(homeModeKey,homeMode);}catch{}
+  renderHomeMode();
+  document.dispatchEvent(new CustomEvent('sm:home-mode-changed',{detail:{mode:homeMode}}));
+ }
+ modeWork.addEventListener('click',()=>setHomeMode('work'));
+ modeLibrary.addEventListener('click',()=>setHomeMode('library'));
+ phoneLayout.addEventListener('change',renderHomeMode);
+ document.addEventListener('sm:doc-sidebar-state',()=>renderHomeMode());
+ // The switch lives under the greeting, before the rest of Home.
+ greeting.after(modeSwitch);
+
+ // The drawer's "Ҳуҷҷати нав" button is inside the drawer, and a phone lands on Home with the
+ // drawer closed. This is the same event, not a second implementation.
+ const homeNewDoc=make('button','sm-v5-home-new-doc');homeNewDoc.type='button';
+ homeNewDoc.innerHTML=`${smIcon('plus',15)}<span>${word('Ҳуҷҷати нав','Новый документ')}</span>`;
+ homeNewDoc.addEventListener('click',()=>document.dispatchEvent(new CustomEvent('sm:new-blank-document')));
+ const placeHomeNewDoc=()=>{if(!phoneLayout.matches){homeNewDoc.remove();return;}if(!homeNewDoc.isConnected)greeting.after(homeNewDoc);};
  const summary=make('section','sm-v5-card');summary.id='smV5Metrics';
  const summaryTitle=make('h3'),summaryGrid=make('div','sm-v5-metrics-grid'),summaryNote=make('p');
  const metrics=[
@@ -122,16 +185,47 @@ export function mountDesignV5({article,views,school,store}){
  }
  templateSearch.addEventListener('input',renderTemplates);
  const openTemplates=()=>{renderTemplates();views.open(templates.id);};
+ // A new document is saved where the person can find it again: on this device, in the
+ // scoped local store, with the same account/school/position rules as everything else.
+ // If that store is unavailable (no verified account yet), the button keeps the old,
+ // clearly described download instead of pretending the text is in the system.
  document.addEventListener('sm:new-blank-document',()=>{
-  const title=word('Ҳуҷҷати нав','Новый документ');
+  const defaultTitle=word('Ҳуҷҷати нав','Новый документ');
+  const api=window.__smDocSidebarApi;
+  const canSaveHere=Boolean(api?.saveLocalDocument);
+  let documentId='';
   openDocumentEditorModal({
-   title,initialHtml:'<p><br></p>',editMode:'full',onChooseTemplate:openTemplates,cabinetId:article.dataset.cabinetId,orgId:school?.()?.id||'',
-   localOnly:true,localNote:word('Сабт — боргирии файли HTML ба дастгоҳ; Чоп — коғаз ё PDF. Ба сервер фиристода намешавад.','Сохранить — скачать HTML на устройство; печать — на бумагу или в PDF. На сервер не отправляется.'),
-   onSave:async({html})=>{
-    const blob=new Blob([`<!doctype html><html lang="tg"><meta charset="utf-8"><title>${escapeHtml(title)}</title><body>${sanitizeDocHtml(html)}</body></html>`],{type:'text/html;charset=utf-8'});
+   title:defaultTitle,initialHtml:'<p><br></p>',editMode:'full',onChooseTemplate:openTemplates,cabinetId:article.dataset.cabinetId,orgId:school?.()?.id||'',
+   saveLabel:canSaveHere?word('Сабт дар система','Сохранить в системе'):undefined,
+   askTitle:canSaveHere?async current=>{
+     const picked=await smPrompt({
+       title:word('Номи ҳуҷҷат','Название документа'),
+       message:word('Номро нависед — бо ҳамин ном ҳуҷҷат дар дастгоҳ ва баъд дар система пайдо мешавад.','Введите название — под этим именем документ будет на устройстве и затем в системе.'),
+       defaultValue:String(current||'').trim()===defaultTitle?'':current,
+       placeholder:defaultTitle,
+       confirmLabel:word('Сабт','Сохранить'),
+       cancelLabel:word('Бекор','Отмена'),
+       maxLength:180,
+     });
+     return picked===null?null:(String(picked||'').trim()||defaultTitle);
+   }:undefined,
+   localOnly:true,
+   localNote:canSaveHere
+     ? word('Сабт — дар ҳамин дастгоҳ (ба ҳисоби шумо); интернет лозим нест. Баъд ба система фиристода мешавад.','Сохранение — на этом устройстве (в вашем аккаунте); интернет не нужен. Затем отправится в систему.')
+     : word('Сабт — боргирии файли HTML ба дастгоҳ; Чоп — коғаз ё PDF. Ба сервер фиристода намешавад.','Сохранить — скачать HTML на устройство; печать — на бумагу или в PDF. На сервер не отправляется.'),
+   onSave:async({html,title:typedTitle})=>{
+    if(canSaveHere){
+      const res=await api.saveLocalDocument({title:typedTitle||defaultTitle,html,documentId});
+      if(res?.ok){
+        documentId=res.documentId;
+        return {savedText:word('Дар дастгоҳ сабт шуд ✓','Сохранено на устройстве ✓')};
+      }
+      throw new Error(word('Дар дастгоҳ сабт нашуд. Ба ҳисоб ворид шавед ё «Сабт дар дастгоҳ»-ро истифода баред.','Не удалось сохранить на устройстве. Войдите в аккаунт или используйте «Сохранить на устройстве».'));
+    }
+    const blob=new Blob([`<!doctype html><html lang="tg"><meta charset="utf-8"><title>${escapeHtml(typedTitle||defaultTitle)}</title><body>${sanitizeDocHtml(html)}</body></html>`],{type:'text/html;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='SmartMaktab-document.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    return {};
+    return {savedText:word('Нусхаи HTML ба дастгоҳ боргирӣ шуд','Копия HTML скачана на устройство')};
    },
   });
  });
@@ -163,7 +257,7 @@ export function mountDesignV5({article,views,school,store}){
   booksTitle.textContent=word('Китобҳои ман','Мои книги');
   personalTitle.textContent=word('Китобҳои ман ва папкаҳо','Мои книги и папки');
   libraryButton.innerHTML=`${smIcon('bookOpen',16)}<span>${word('Китобҳои ман','Мои книги')}</span>`;
-  moduleLabel.textContent=word('Бахшҳои корӣ','Рабочие разделы');
+  moduleLabel.textContent=word('Бахшҳои корӣ','Рабочие разделы');placeHomeNewDoc();renderHomeMode();
   moduleCount.textContent=String(($('smMainModules')?.querySelectorAll('button').length||0)+(phoneLayout.matches?1:0));
   summaryTitle.textContent=word('Нишондиҳандаҳои асосӣ','Основные показатели');
   summaryNote.textContent=word('Аз феҳристҳои дастраси ҳамин утоқ.','Из доступных реестров этого кабинета.');
@@ -233,5 +327,5 @@ export function mountDesignV5({article,views,school,store}){
  $('workspaceSettings')?.append(themeButton);
  mountV5Panels({article,views,store});
  sync();
- return {syncIdentity,openLibrary:()=>{views.closeAll?.();openBooks();},openKitobkhona:trigger=>views.open(portalPanel.id,trigger)};
+ return {syncIdentity,openLibrary:()=>{views.closeAll?.();openBooks();},openKitobkhona:trigger=>views.open(portalPanel.id,trigger),setHomeMode,homeMode:()=>homeMode};
 }

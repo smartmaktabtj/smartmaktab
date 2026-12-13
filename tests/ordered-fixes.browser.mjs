@@ -22,7 +22,19 @@ for(const width of [320,390,1440])test(`ordered fixes: compact header, real scho
   assert.equal(new URL(page.url()).searchParams.get('school'),before,'verified director cannot change school even through handler');
   assert.equal(await page.getByText('APK барои Android · ҳанӯз нашр нашудааст',{exact:true}).count(),0);
   if(width<961){
-   const header=await page.locator('header.top').boundingBox();assert.ok(header.height<=48);
+   // The header is still one compact row, but its tools now meet the 40px touch minimum:
+   // three tools plus the avatar cannot fit in 48px, so the row grew to 52-53px.
+   const header=await page.locator('header.top').boundingBox();assert.ok(header.height<=56,JSON.stringify(header));
+   const tools=await page.evaluate(()=>['#smBellBtn','#cabinetUpdateTrigger','#workspaceSettingsToggle'].map(selector=>{
+    const el=document.querySelector(selector);if(!el)return {selector,missing:true};
+    const r=el.getBoundingClientRect();
+    const hit=(dx,dy)=>{const t=document.elementFromPoint(r.x+r.width/2+dx,r.y+r.height/2+dy);return !!(t&&el.contains(t));};
+    return {selector,w:Math.round(r.width),h:Math.round(r.height),hitEdge:hit(r.width/2-1,0)};
+   }));
+   for(const tool of tools){
+    assert.ok(tool.w>=40&&tool.h>=40,`${tool.selector} touch target: ${JSON.stringify(tool)}`);
+    assert.equal(tool.hitEdge,true,`${tool.selector} reaches its own edge`);
+   }
    const brand=await page.locator('.top .brand').boundingBox(),role=await page.locator('.top .crumb').boundingBox();assert.ok(role.x>=brand.x+brand.width);
    await page.locator('[data-mob-tab=library]').click();await page.locator('#smV5KitobkhonaPanel').waitFor();
    assert.equal(await page.locator('.sm-v5-portal-books').count(),0);
