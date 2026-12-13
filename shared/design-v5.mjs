@@ -5,6 +5,7 @@ import {openKitobkhonaNewsModal} from './kitobkhona-feed-hub.mjs';
 import {mountV5Panels} from './design-v5-panels.mjs';
 import {openDocumentEditorModal} from './doc-word-editor.mjs';
 import {escapeHtml,sanitizeDocHtml} from './doc-template-engine.mjs';
+import {smPrompt} from './sm-dialog.mjs';
 
 export function mountDesignV5({article,views,school,store}){
  const $=id=>document.getElementById(id);
@@ -122,16 +123,47 @@ export function mountDesignV5({article,views,school,store}){
  }
  templateSearch.addEventListener('input',renderTemplates);
  const openTemplates=()=>{renderTemplates();views.open(templates.id);};
+ // A new document is saved where the person can find it again: on this device, in the
+ // scoped local store, with the same account/school/position rules as everything else.
+ // If that store is unavailable (no verified account yet), the button keeps the old,
+ // clearly described download instead of pretending the text is in the system.
  document.addEventListener('sm:new-blank-document',()=>{
-  const title=word('Ҳуҷҷати нав','Новый документ');
+  const defaultTitle=word('Ҳуҷҷати нав','Новый документ');
+  const api=window.__smDocSidebarApi;
+  const canSaveHere=Boolean(api?.saveLocalDocument);
+  let documentId='';
   openDocumentEditorModal({
-   title,initialHtml:'<p><br></p>',editMode:'full',onChooseTemplate:openTemplates,cabinetId:article.dataset.cabinetId,orgId:school?.()?.id||'',
-   localOnly:true,localNote:word('Сабт — боргирии файли HTML ба дастгоҳ; Чоп — коғаз ё PDF. Ба сервер фиристода намешавад.','Сохранить — скачать HTML на устройство; печать — на бумагу или в PDF. На сервер не отправляется.'),
-   onSave:async({html})=>{
-    const blob=new Blob([`<!doctype html><html lang="tg"><meta charset="utf-8"><title>${escapeHtml(title)}</title><body>${sanitizeDocHtml(html)}</body></html>`],{type:'text/html;charset=utf-8'});
+   title:defaultTitle,initialHtml:'<p><br></p>',editMode:'full',onChooseTemplate:openTemplates,cabinetId:article.dataset.cabinetId,orgId:school?.()?.id||'',
+   saveLabel:canSaveHere?word('Сабт дар система','Сохранить в системе'):undefined,
+   askTitle:canSaveHere?async current=>{
+     const picked=await smPrompt({
+       title:word('Номи ҳуҷҷат','Название документа'),
+       message:word('Номро нависед — бо ҳамин ном ҳуҷҷат дар дастгоҳ ва баъд дар система пайдо мешавад.','Введите название — под этим именем документ будет на устройстве и затем в системе.'),
+       defaultValue:String(current||'').trim()===defaultTitle?'':current,
+       placeholder:defaultTitle,
+       confirmLabel:word('Сабт','Сохранить'),
+       cancelLabel:word('Бекор','Отмена'),
+       maxLength:180,
+     });
+     return picked===null?null:(String(picked||'').trim()||defaultTitle);
+   }:undefined,
+   localOnly:true,
+   localNote:canSaveHere
+     ? word('Сабт — дар ҳамин дастгоҳ (ба ҳисоби шумо); интернет лозим нест. Баъд ба система фиристода мешавад.','Сохранение — на этом устройстве (в вашем аккаунте); интернет не нужен. Затем отправится в систему.')
+     : word('Сабт — боргирии файли HTML ба дастгоҳ; Чоп — коғаз ё PDF. Ба сервер фиристода намешавад.','Сохранить — скачать HTML на устройство; печать — на бумагу или в PDF. На сервер не отправляется.'),
+   onSave:async({html,title:typedTitle})=>{
+    if(canSaveHere){
+      const res=await api.saveLocalDocument({title:typedTitle||defaultTitle,html,documentId});
+      if(res?.ok){
+        documentId=res.documentId;
+        return {savedText:word('Дар дастгоҳ сабт шуд ✓','Сохранено на устройстве ✓')};
+      }
+      throw new Error(word('Дар дастгоҳ сабт нашуд. Ба ҳисоб ворид шавед ё «Сабт дар дастгоҳ»-ро истифода баред.','Не удалось сохранить на устройстве. Войдите в аккаунт или используйте «Сохранить на устройстве».'));
+    }
+    const blob=new Blob([`<!doctype html><html lang="tg"><meta charset="utf-8"><title>${escapeHtml(typedTitle||defaultTitle)}</title><body>${sanitizeDocHtml(html)}</body></html>`],{type:'text/html;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download='SmartMaktab-document.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    return {};
+    return {savedText:word('Нусхаи HTML ба дастгоҳ боргирӣ шуд','Копия HTML скачана на устройство')};
    },
   });
  });

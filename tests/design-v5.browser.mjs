@@ -6,6 +6,17 @@ import {installMockSupabase,TEST_SCHOOL_UUID_1} from './onboarding-fixtures.mjs'
 const base=process.env.SM_BASE_URL??'http://localhost:4180';
 const route=`${base}/cabinets/school/director.html?school=${TEST_SCHOOL_UUID_1}&lang=tg`;
 
+// A device save belongs to an account, so these tests sign in once. A direct visit to the
+// cabinet route is a valid read-only view but has no verified identity to file a document under.
+async function signIn(page){
+ await page.goto(`${base}/?setup=1&lang=tg`);
+ await page.locator('#loginIdentifier').fill('synthetic_director');
+ await page.locator('#loginPassword').fill('Password123');
+ await page.locator('#loginSubmit').click();
+ await page.waitForURL('**/director.html?**');
+ await page.locator('html.sm-workspace-ready').waitFor();
+}
+
 for(const width of [320,390,768,1024,1440]){
  test(`v5 design uses real views, identity and responsive geometry at ${width}px`,async()=>{
   const browser=await chromium.launch();
@@ -77,17 +88,79 @@ for(const width of [320,390,768,1024,1440]){
  });
 }
 
-test('v5 new document opens the real editor and downloads the edited file',async()=>{
+// The "Save in the system" button of a new document must keep the text somewhere it can be
+// found again, and must not download a file while claiming it was saved.
+test('v5 new document is saved on the device and survives a reload',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const width of [1440,390]){
+   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+   const downloads=[];page.on('download',d=>downloads.push(d.suggestedFilename()));
+   await installMockSupabase(page,{primaryPosition:'school-director'});await signIn(page);
+   if(width<=960)await page.locator('[data-mob-tab=docs]').click();
+   await page.locator('.sm-v5-new-document').click();
+   const modal=page.locator('#smWordEditorModal');await modal.waitFor();
+   assert.equal((await modal.locator('[data-we-save]').innerText()).trim(),'Сабт дар система');
+   const editor=modal.locator('[contenteditable="true"]').first();await editor.fill('Матни санҷишии тарҳи нав');
+   await modal.locator('[data-we-save]').click();
+   const dialog=page.locator('.sm-dlg-backdrop');await dialog.waitFor();
+   assert.equal(await page.locator('.sm-dlg-title').innerText(),'Номи ҳуҷҷат');
+   await page.locator('.sm-dlg-input').fill('Ҳуҷҷати тарҳи нав');
+   await page.locator('.sm-dlg-btn.primary').click();
+   await page.waitForFunction(()=>document.querySelector('#smWeToast')?.textContent?.includes('Дар дастгоҳ сабт шуд'));
+   assert.deepEqual(downloads,[],'a save must not download a file');
+   await modal.locator('[data-we-close]').click();
+   await page.waitForFunction(()=>!document.getElementById('smWordEditorModal'));
+   assert.equal(await page.locator('.sm-doc-local .sm-doc-recent-open').count(),1);
+   assert.match(await page.locator('.sm-doc-local .sm-doc-recent-open').first().innerText(),/Ҳуҷҷати тарҳи нав/);
+   await page.reload();
+   await page.locator('html.sm-workspace-ready').waitFor();
+   if(width<=960)await page.locator('[data-mob-tab=docs]').click();
+   await page.locator('.sm-doc-local .sm-doc-recent-open').first().click();
+   await page.locator('#smWordEditorModal').waitFor();
+   assert.match(await page.locator('#smWordEditorModal [contenteditable="true"]').first().innerText(),/Матни санҷишии тарҳи нав/);
+   await page.keyboard.press('Escape');
+   await page.waitForFunction(()=>!document.getElementById('smWordEditorModal'));
+   await page.close();
+  }
+ }finally{await browser.close();}
+});
+
+// The other half of the same story: the button that downloads keeps working and says so.
+test('v5 new document "save on device" downloads a copy and says it is a copy',async()=>{
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:1440,height:920},serviceWorkers:'block',reducedMotion:'reduce'});
-  await installMockSupabase(page);await page.goto(route);
+  await installMockSupabase(page,{primaryPosition:'school-director'});await signIn(page);
   await page.locator('.sm-v5-new-document').click();
   const modal=page.locator('#smWordEditorModal');await modal.waitFor();
-  const editor=modal.locator('[contenteditable="true"]').first();await editor.fill('Матни санҷишии тарҳи нав');
-  const download=page.waitForEvent('download');await modal.locator('[data-we-save]').click();
-  const file=await download;assert.equal(file.suggestedFilename(),'SmartMaktab-document.html');
+  await modal.locator('[contenteditable="true"]').first().fill('Матни нусха');
+  const download=page.waitForEvent('download');await modal.locator('[data-we-save-device]').click();
+  const file=await download;assert.match(file.suggestedFilename(),/^SmartMaktab-document-\d+\.html$/);
   const stream=await file.createReadStream();const chunks=[];for await(const chunk of stream)chunks.push(chunk);
-  assert.match(Buffer.concat(chunks).toString(),/Матни санҷишии тарҳи нав/);
+  assert.match(Buffer.concat(chunks).toString(),/Матни нусха/);
+  await page.waitForFunction(()=>document.querySelector('#smWeToast')?.textContent?.includes('дар система сабт нашудааст'));
+ }finally{await browser.close();}
+});
+
+// Escape and the system back are the same exit as the close button: unsaved work asks first.
+test('v5 document editor confirms before leaving unsaved work',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+  await installMockSupabase(page,{primaryPosition:'school-director'});await signIn(page);
+  await page.locator('[data-mob-tab=docs]').click();
+  await page.locator('.sm-v5-new-document').click();
+  const modal=page.locator('#smWordEditorModal');await modal.waitFor();
+  await modal.locator('[contenteditable="true"]').first().fill('Матни беном');
+  await page.keyboard.press('Escape');
+  await page.locator('.sm-dlg-backdrop').waitFor();
+  assert.equal(await page.locator('.sm-dlg-title').innerText(),'Ҳуҷҷат пӯшида шавад?');
+  assert.equal(await page.evaluate(()=>window.smartMaktabBack()),true,'the system back is handled');
+  await page.locator('.sm-dlg-actions .sm-dlg-btn').first().click();
+  assert.equal(await page.locator('#smWordEditorModal').count(),1,'a cancelled question keeps the editor');
+  await page.evaluate(()=>window.smartMaktabBack());
+  await page.locator('.sm-dlg-actions .sm-dlg-btn').last().click();
+  await page.waitForFunction(()=>!document.getElementById('smWordEditorModal'));
  }finally{await browser.close();}
 });

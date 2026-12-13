@@ -72,8 +72,8 @@ const SIDEBAR_CSS = `
 
 .sm-doc-scroll-zone{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px 14px;scrollbar-width:thin}
 
-.sm-doc-recent{border:1px solid var(--line,#c8ddd1);border-radius:11px;padding:7px 9px;margin-bottom:9px;background:linear-gradient(180deg,rgba(15,98,72,.04),transparent)}
-[data-theme="dark"] .sm-doc-recent{background:rgba(156,226,189,.04);border-color:var(--line,#355044)}
+.sm-doc-local,.sm-doc-recent{border:1px solid var(--line,#c8ddd1);border-radius:11px;padding:7px 9px;margin-bottom:9px;background:linear-gradient(180deg,rgba(15,98,72,.04),transparent)}
+[data-theme="dark"] .sm-doc-local,[data-theme="dark"] .sm-doc-recent{background:rgba(156,226,189,.04);border-color:var(--line,#355044)}
 .sm-doc-recent-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:11.5px;font-weight:750;color:var(--muted,#4b6358);text-transform:uppercase;letter-spacing:.03em}
 .sm-doc-recent-head span{display:inline-flex;align-items:center;gap:5px}
 .sm-doc-recent-clear{border:0;background:transparent;color:var(--muted,#4b6358);font-size:11px;cursor:pointer;padding:2px 5px;border-radius:5px}
@@ -1265,6 +1265,70 @@ export function setupDocumentSidebar({
     }
   }
 
+  // Documents written on this device. They are listed before anything from the cloud:
+  // what a person typed here must be reachable without a network and without hunting.
+  function renderLocalDocuments() {
+    const lang = getLang();
+    let zone = sidebarHost.querySelector('.sm-doc-local');
+    const docs = localBlankDocuments();
+    if (!docs.length) {
+      zone?.remove();
+      return;
+    }
+    if (!zone) {
+      zone = document.createElement('section');
+      zone.className = 'sm-doc-local';
+      sidebarHost.querySelector('.sm-doc-recent')?.before(zone) || sidebarHost.append(zone);
+    }
+    zone.replaceChildren();
+    const heading = document.createElement('div');
+    heading.className = 'sm-doc-recent-head';
+    const title = document.createElement('b');
+    title.textContent = lang === 'ru' ? 'На этом устройстве' : 'Дар ҳамин дастгоҳ';
+    const count = document.createElement('span');
+    count.className = 'sm-doc-count-pill';
+    count.textContent = String(docs.length);
+    heading.append(title, count);
+    zone.append(heading);
+    for (const doc of docs.slice(0, 8)) {
+      const row = document.createElement('div');
+      row.className = 'sm-doc-recent-item';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'sm-doc-recent-open';
+      open.dataset.localDocId = doc.id;
+      open.setAttribute('aria-label', doc.title);
+      const onlyHere = !doc.remoteId;
+      open.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;">${smIcon(onlyHere ? 'fileText' : 'shieldCheck', 14)}<span>${escapeHtml(doc.title)}</span></span>`;
+      open.title = doc.title;
+      open.addEventListener('click', () => {
+        mobileOpen = false;
+        syncShellClasses();
+        let documentId = doc.id;
+        openDocumentEditorModal({
+          title: doc.title,
+          initialHtml: doc.html,
+          editMode: 'full',
+          cabinetId,
+          localOnly: true,
+          saveLabel: lang === 'ru' ? 'Сохранить в системе' : 'Сабт дар система',
+          localNote: lang === 'ru'
+            ? 'Этот документ хранится на этом устройстве.'
+            : 'Ин ҳуҷҷат дар ҳамин дастгоҳ нигоҳ дошта мешавад.',
+          onSave: async ({ html, title: typedTitle }) => {
+            const res = await saveBlankDocumentHere({ title: typedTitle || doc.title, html, documentId });
+            if (!res?.ok) throw new Error(lang === 'ru' ? 'Не удалось сохранить на устройстве.' : 'Дар дастгоҳ сабт нашуд.');
+            documentId = res.documentId;
+            renderLocalDocuments();
+            return { savedText: lang === 'ru' ? 'Сохранено на устройстве ✓' : 'Дар дастгоҳ сабт шуд ✓' };
+          },
+        });
+      });
+      row.append(open);
+      zone.append(row);
+    }
+  }
+
   function renderContentPane(host, t, lang) {
     host.replaceChildren();
     booksHost.hidden = activeTab !== 'books';
@@ -1288,6 +1352,7 @@ export function setupDocumentSidebar({
       return;
     }
 
+    renderLocalDocuments();
     renderRecentDocuments();
     const cats = library?.categories || [];
     const subs = library?.subcategories || [];
@@ -1553,10 +1618,70 @@ export function setupDocumentSidebar({
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // Documents written on this device. The store already existed and enforced the
+  // scope rules (one account, one school, one position); it had no way in from the
+  // interface once the old "on this computer" pane was retired. This window is that
+  // way in: it saves a blank document here, optionally sends it to the account, and
+  // reports where the bytes actually are.
+  // ---------------------------------------------------------------------------
+  async function saveBlankDocumentHere({ title, html, documentId = '' }) {
+    const docs = getLocalDocs();
+    if (!docs) return { ok: false, reason: 'no_scope' };
+    const cleanTitle = String(title || '').trim().replace(/\s+/g, ' ').slice(0, 180) || 'Ҳуҷҷати нав';
+    let saved = null;
+    if (documentId && docs.documents().some(doc => doc.id === documentId)) {
+      saved = docs.saveDocument({ documentId, html, title: cleanTitle });
+      if (!saved?.ok) {
+        // The document might have been removed on this device while the editor was open.
+        // Writing it again as a new record is better than refusing to keep the text.
+        saved = docs.createDocument({ title: cleanTitle, html });
+      }
+    } else {
+      saved = docs.createDocument({ title: cleanTitle, html });
+    }
+    if (!saved?.ok) return { ok: false, reason: saved?.reason || 'write_failed' };
+    const doc = saved.document;
+    revealSidebar();
+    // The upload attempt happens in the background and is not part of the answer: the
+    // answer only says the bytes are on this device. A failed upload never undoes them.
+    const sync = getLocalSync();
+    if (sync) void syncPendingWhenOnline();
+    return {
+      ok: true,
+      documentId: doc.id,
+      title: doc.title,
+      onDevice: true,
+      hasAccount: Boolean(sync),
+      savedText: 'Дар дастгоҳ сабт шуд ✓',
+    };
+  }
+
+  function localBlankDocuments() {
+    const docs = getLocalDocs();
+    return docs ? docs.documents() : [];
+  }
+
+  // The sidebar is a drawer on a phone. After a save the document must be somewhere the
+  // person can see and open it again, so the drawer is brought back into view.
+  function revealSidebar() {
+    if (typeof window === 'undefined') return;
+    if (window.innerWidth <= 960) {
+      mobileOpen = true;
+    } else {
+      collapsed = false;
+      savePinPref(false);
+    }
+    syncShellClasses();
+    render();
+  }
+
   // Expose searchable catalog for Global Quick Search (Ctrl+K)
   if (typeof window !== 'undefined') {
     window.__smDocSidebarApi = {
       isMobileOpen: () => mobileOpen,
+      saveLocalDocument: options => saveBlankDocumentHere(options),
+      localDocuments: () => localBlankDocuments(),
       openBooks: () => {
         activeTab = 'books';saveTabPref(activeTab);
         if (window.innerWidth <= 960) mobileOpen = true;
