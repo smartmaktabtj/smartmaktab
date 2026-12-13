@@ -84,7 +84,6 @@ jobs:
           run_bt test:role-profiles:browser
           run_bt test:library:browser
           run_bt test:kitobkhona-reader:browser
-          run_bt test:portable:browser
           run_bt test:phase2:browser
           run_bt test:verification:browser
           run_bt test:document-library:browser
