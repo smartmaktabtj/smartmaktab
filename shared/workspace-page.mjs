@@ -1189,6 +1189,8 @@ export function setupWorkspace({configured,school}){
   det.className='sm-prof-accordion';
   det.dataset.profGroup=group;
   det.dataset.accTarget=el.id||'smUnifiedProfileCard';
+  det.dataset.accKind=group;
+  if(keepInitialIntakeOpen||missingSchoolAtBuild)det.dataset.accFilled='';
   det.open=Boolean(defaultOpen);
   const titleEl=el.querySelector('h2,h3,h4,.eyebrow');
   const sum=document.createElement('summary');
@@ -1207,6 +1209,16 @@ export function setupWorkspace({configured,school}){
  }
 
  const keepInitialIntakeOpen=!configured;
+ // Two different reasons to open the profile screen: the workshop is not set up at all, or
+ // it has a name but no school. The first is already `keepInitialIntakeOpen`; the second is
+ // remembered here because by the time the screen opens the name may already be saved.
+ const missingSchoolAtBuild=!school?.()?.id;
+ // A first visit has to fill the intake form, so its section starts open; otherwise the
+ // profile screen would show a collapsed row and the form a person must fill would be hidden.
+ const openIntakeSections=()=>{
+  if(!keepInitialIntakeOpen&&!missingSchoolAtBuild)return;
+  drawer.querySelectorAll('details.sm-prof-accordion[data-acc-filled]').forEach(details=>{details.open=true;});
+ };
  drawer.append(wrapAccordion(profCard.card,label('Личные данные и анкета','Маълумоти шахсӣ ва анкета'),false,'personal'));
  const personalSectionIds=new Set(['directorPersonnel','directorCourses','directorProfilePanel','teacherProfilePanel','libraryProfilePanel']);
  // Keep the legacy data nodes for cabinet scripts, but do not expose this redundant section in Profile.
@@ -1925,8 +1937,20 @@ export function setupWorkspace({configured,school}){
  document.addEventListener('sm:cloud-context-changed',()=>{syncProfTopBar();syncProfSubBar();sync();});
  const design=mountDesignV5({article,views,school,store:persistentStore});
  sync();
- // Home is the default screen from v5 on. A new account that has not chosen a
- // school yet keeps the real intake form reachable from the profile screen;
- // opening that screen automatically made every first visit look like settings.
+ // Home is the default screen from v5 on. Opening the profile screen on every
+ // visit made every first visit look like settings, so that was removed. But a
+ // cabinet with no school chosen yet has nothing on Home: the intake form is the
+ // only way forward, and it lives in that screen. Open it for that case only.
+ // A name alone is not a finished cabinet: without a school chosen the intake form is still
+ // the way forward, so it opens Home's profile screen too.
+ const needsIntake=drawer.querySelector('details.sm-prof-accordion[data-acc-filled]')!==null;
+ // setSettings() resets the accordions itself, so the sections open after it.
+ if(needsIntake){
+  setSettings(true);openIntakeSections();
+  // Marking a screen current is what gives its frame the room to scroll. A view opened
+  // before the workspace has its own height would otherwise stay clipped to the shell.
+  const frame=article.closest('main');
+  if(frame&&article.dataset.smScreen&&!article.querySelector('.sm-screen-current'))frame.scrollTop=0;
+ }
  document.documentElement.classList.add('sm-workspace-ready');
 }
