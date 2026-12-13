@@ -905,3 +905,23 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
  .sm-v5-home-new-doc svg{color:var(--brand)}
  .sm-v5-home-new-doc:active{background:var(--tint)}
 }
+
+/* Phone settings: the same 40px rule as the header tools. These were the remaining small
+   targets inside the profile drawer — the filter pills and the close button were 30-31px,
+   and 2-line wrapping padded rows into 35px chips that missed the line. */
+@media(max-width:960px){
+ :root[data-sm-design=v5] .sm-app-layout #closeWorkspaceSettings{min-height:40px;padding:8px 12px;font-size:12px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-v5-profile-tab{min-height:40px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-prof-tabs{gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-prof-tab{min-height:40px;padding:8px 12px;font-size:12px}
+ :root[data-sm-design=v5] .sm-app-layout .sm-prof-tab[data-prof-filter=account]{padding-inline:12px}
+ /* Text options ticked by a checkbox: the label is the target, so it must be a full row. */
+ :root[data-sm-design=v5] .sm-app-layout .class-choices{gap:6px}
+ :root[data-sm-design=v5] .sm-app-layout .class-choices label{min-height:40px;padding:8px 12px;border-radius:10px;line-height:1.25}
+ :root[data-sm-design=v5] .sm-app-layout .class-choices input{width:16px;height:16px;margin:0}
+}
+
+/* Phone settings accordions: the row that opens a section is also a target. */
+@media(max-width:960px){
+ :root[data-sm-design=v5] .sm-app-layout .sm-prof-acc-summary{min-height:40px;padding:2px 0}
+}

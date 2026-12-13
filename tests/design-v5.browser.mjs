@@ -224,3 +224,44 @@ test('v5 document editor confirms before leaving unsaved work',async()=>{
   await page.waitForFunction(()=>!document.getElementById('smWordEditorModal'));
  }finally{await browser.close();}
 });
+
+// Phone settings: every control a person touches there is at least 40px tall, and none of
+// them pushes the page sideways.
+test('v5 phone settings has no sub-40px controls',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const width of [320,390]){
+   const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+   await installMockSupabase(page,{primaryPosition:'school-director'});
+   await signIn(page);
+   await page.locator('#workspaceSettingsToggle').click();
+   await page.locator('#workspaceSettings').waitFor();
+   const report=await page.evaluate(()=>{
+    const root=document.getElementById('workspaceSettings');
+    const small=[];
+    for(const el of root.querySelectorAll('button,a[href],summary,select,textarea')){
+     if(el.closest('[hidden]'))continue;
+     const r=el.getBoundingClientRect();
+     if(!r.width||!r.height)continue;
+     if(r.height<40)small.push({tag:el.tagName,text:(el.textContent||'').trim().slice(0,24),h:Math.round(r.height)});
+    }
+    for(const el of root.querySelectorAll('input')){
+     if(el.closest('[hidden]'))continue;
+     if(el.type==='checkbox'||el.type==='radio'){
+      const label=el.closest('label');
+      const r=label?label.getBoundingClientRect():el.getBoundingClientRect();
+      if(!r.width||!r.height)continue;
+      if(r.height<40)small.push({tag:'label',text:(label?.textContent||'').trim().slice(0,24),h:Math.round(r.height)});
+      continue;
+     }
+     const r=el.getBoundingClientRect();
+     if(r.width&&r.height&&r.height<40)small.push({tag:'input',type:el.type,h:Math.round(r.height)});
+    }
+    return {small,overflow:document.documentElement.scrollWidth-innerWidth};
+   });
+   assert.deepEqual(report.small,[],`${width}px settings controls: ${JSON.stringify(report)}`);
+   assert.equal(report.overflow,0);
+   await page.close();
+  }
+ }finally{await browser.close();}
+});
