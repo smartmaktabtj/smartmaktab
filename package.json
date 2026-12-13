@@ -26,6 +26,7 @@
     "test:legacy-snapshot:browser": "node --test --test-name-pattern=legacy\\ cloud\\ snapshots tests/two-accounts.browser.mjs",
     "test:scoped-store:browser": "node --test tests/scoped-store.browser.mjs",
     "test:rollback:browser": "node --test tests/rollback.browser.mjs",
+    "test:cache-offline:browser": "node --test tests/cache-offline.browser.mjs",
     "test:offline-truth:browser": "node --test tests/offline-cabinet-truth.browser.mjs",
     "test:local-docs-restart:browser": "node --test tests/local-docs-restart.browser.mjs",
     "test:local-docs-sync:browser": "node --test tests/local-docs-sync.browser.mjs",
