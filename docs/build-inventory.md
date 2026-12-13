@@ -28,6 +28,7 @@ _Сгенерировано `python3 scripts/build-inventory.py`. Не реда�
 | `offline-preload.cjs` | мост офлайн-режима |
 | `offline-usb-discovery.cjs` | поиск USB-устройств и файлов |
 | `offline-usb-watch.cjs` | мониторинг USB-устройств и импорт |
+| `direct-doc-sync-server.cjs` | приём документов с телефона по локальной сети |
 
 ## 2. APK
 

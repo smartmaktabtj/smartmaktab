@@ -38,8 +38,20 @@ def android_package():
     activity = read('native/android/app/src/main/java/tj/smartmaktab/app/MainActivity.java')
     assets = (ROOT / 'native/android/app/src/main/assets')
     home = re.search(r'LIVE_HOME=LIVE_ORIGIN\+"(/[^\"]*)"', activity)
+    # The staged web copy is a build product, not something committed: reading it here
+    # made the inventory change after every local packaging run. `web` is therefore
+    # counted only when a real staged build exists, and named as a build product.
+    staged = bool(assets.is_dir() and (assets / 'web' / 'index.html').is_file())
+    names = []
+    if assets.is_dir():
+        names = sorted(
+            p.name + (' (build product)' if p.name == 'web' and staged else '')
+            for p in assets.glob('*')
+            if p.name == 'web' and staged
+            or p.name in ('web-manifest.json', 'windows-release-repository.txt') and p.is_file()
+        )
     return {
-        'bundled_web_assets': sorted(p.name for p in assets.glob('*')) if assets.is_dir() else [],
+        'bundled_web_assets': names,
         'live_home': home.group(1) if home else '',
         'internet_permission': 'android.permission.INTERNET' in manifest,
     }
@@ -114,6 +126,7 @@ def render(data):
     lines += ['| файл | роль |', '| --- | --- |']
     roles = {
         'main.cjs': 'главный процесс, окно, меню, печать',
+        'direct-doc-sync-server.cjs': 'приём документов с телефона по локальной сети',
         'preload.cjs': 'мост в страницу (окно, печать)',
         'offline-import.cjs': 'выбор и проверка пакета обновления',
         'offline-preview.cjs': 'изолированное окно офлайн-версии',
