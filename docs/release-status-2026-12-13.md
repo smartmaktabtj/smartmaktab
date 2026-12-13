@@ -10,24 +10,21 @@
 | `SmartMaktab-1.0.0-Windows-Setup-UNSIGNED.exe` | Releases, тег `windows-unsigned-v1.0.0` | **без цифровой подписи** (Windows/NSIS, статус `NotSigned` проверяется в workflow) |
 | `SmartMaktab-1.0.0-Windows-x64-UNSIGNED.exe` | там же | без подписи |
 | `SmartMaktab-1.0.0-Windows-ia32-UNSIGNED.exe` | там же | без подписи |
-| `SmartMaktab-1.0.0-Web.zip` + `.sig` | там же | **Ed25519, подписано** (`OFFLINE_WEB_SIGNING_KEY_BASE64`) |
+| ~~`SmartMaktab-1.0.0-Web.zip` + `.sig`~~ | там же (остаток старого релиза) | офлайн-пакет **больше не нужен и удалён из кода**; файлы остались только в старом релизе |
 | `SHA256SUMS.txt` | там же | контрольные суммы всех файлов |
 
-Проверено 2026-12-13: релиз содержит все шесть файлов; `Web.sig` имеет размер 296 байт,
-то есть подпись реально создана. Проверить подпись закреплённым ключом из этой песочницы
-не удалось: скачивание ассетов идёт через `release-assets.githubusercontent.com`, который
-не входит в разрешённые хосты песочницы. Проверка подписи на Windows с закреплённым
-`packagePublicKey` остаётся за рабочей машиной.
+Проверено 2026-12-13: релиз содержит все шесть файлов. **После решения владельца от
+2026-12-13 офлайн-пакет больше не является частью продукта** — код удалён, приложение
+работает из кеша браузера (`docs/cache-instead-of-offline-package.md`). Старый релиз я не
+создавал и не удалял: он появился 2026-12-07, до начала этой работы.
 
 ## 2. Ключи
 
-- `native/windows/offline-trust.cjs`: package key `c355c76c…0b8a`, grant key `12df8b8c…4f9d`
-  (SHA-256 от SPKI DER). Оба Ed25519, ключи разные.
-- `shared/offline-trust.mjs`: тот же grant key.
-- Grant key сверен с секретом `OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64` в production —
-  совпадает.
-- Приватные ключи в репозитории отсутствуют. `OFFLINE_WEB_SIGNING_KEY_BASE64` живёт только
-  в GitHub secrets.
+Офлайн-ключи пакета и grant больше не используются: вместе с офлайн-пакетом удалены
+`native/windows/offline-trust.cjs`, `shared/offline-trust.mjs` и скрипты генерации/подписи.
+Секреты `OFFLINE_WEB_SIGNING_KEY_BASE64` и `OFFLINE_GRANT_SIGNING_PUBLIC_KEY_BASE64` в
+GitHub остались, но ни один workflow их больше не читает — их можно удалить вручную.
+Приватных ключей в репозитории нет.
 
 ## 3. Android (APK/AAB)
 

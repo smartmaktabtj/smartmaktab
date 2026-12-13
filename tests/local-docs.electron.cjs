@@ -4,18 +4,18 @@
 // A window reload is not a restart. This test therefore runs the application twice as two
 // separate processes:
 //
-//   1. `tests/helpers/local-docs-first-run.cjs` — opens the signed packaged web program the way
+//   1. `tests/helpers/local-docs-first-run.cjs` — opens the cabinet the way
 //      native/windows/main.cjs does, seeds a previously saved folder/document record, and quits.
 //   2. `tests/helpers/local-docs-second-run.cjs` — a new process, the same profile directory on
-//      disk, nothing re-seeded and no network. It must preserve the exact folder/document bytes
-//      while the retired local/offline pane remains absent.
+//      disk, nothing re-seeded and the cloud blocked. It must preserve the exact folder/document
+//      bytes while the retired local/offline pane remains absent.
 //
-// This file is the parent: it builds and signs the package once with an ephemeral key, starts
-// both processes in turn, waits for the first one to exit before starting the second, and fails
-// if either of them fails. It never touches a production account, key or release.
+// This file is the parent: it starts both processes in turn, waits for the first one to exit
+// before starting the second, and fails if either of them fails. It never touches a production
+// account, key or release. There is no offline package any more: the app runs from the live
+// site and the browser cache (docs/cache-instead-of-offline-package.md).
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
@@ -45,19 +45,13 @@ async function main() {
   try {
     const userData = path.join(dir, 'profile');
     const storeRoot = path.join(dir, 'store');
-    const zip = path.join(dir, 'web.zip');
     await fsp.mkdir(storeRoot, { recursive: true });
     await fsp.mkdir(userData, { recursive: true });
 
-    // The real packaged web program, built once and signed with an ephemeral key.
-    const built = spawnSync('python', ['scripts/offline-web-package.py', 'build', '--version', '1.0.0', '--output', zip], { cwd: ROOT, encoding: 'utf8', timeout: 180000 });
-    assert.equal(built.status, 0, `the web package was not built\n${built.stderr}`);
-    const keys = crypto.generateKeyPairSync('ed25519', {
-      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
-      publicKeyEncoding: { type: 'spki', format: 'pem' },
-    });
+    // No offline package and no signature any more: both processes open the live site and keep
+    // their data in the profile on disk (see docs/cache-instead-of-offline-package.md).
     const optionsFile = path.join(dir, 'run.json');
-    fs.writeFileSync(optionsFile, JSON.stringify({ zip, storeRoot, userData, privateKey: keys.privateKey, publicKey: keys.publicKey }));
+    fs.writeFileSync(optionsFile, JSON.stringify({ userData }));
 
     // ---- process 1: write, save, quit ------------------------------------------------------
     const first = runProcess('first run', 'tests/helpers/local-docs-first-run.cjs', optionsFile);

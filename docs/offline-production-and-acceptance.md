@@ -1,5 +1,9 @@
 # SmartMaktab Offline Readiness — Production Runbook & Physical Acceptance Checklist
 
+> **Исторический документ. Офлайн-пакет удалён 2026-12-13.** Отдельный офлайн-режим
+> (подписанный ZIP + `.sig`, grant-ключи, перенос веб-кода через USB) больше не нужен:
+> приложение работает из кеша браузера. Актуальное состояние — `docs/cache-instead-of-offline-package.md`.
+> Всё описанное ниже сохранено только как история решений и НЕ является инструкцией к действию.
 This document specifies the exact production rollout sequence, cryptographic key ceremony, zero-downtime legacy RPC sunset plan, and physical device acceptance protocol for SmartMaktab's complete offline workflow across Web, Android APK/AAB, and Windows Desktop (Windows 7/8.1/10/11).
 
 ---
@@ -121,3 +125,4 @@ Current implementation limits and verified-by-code behavior before physical acce
   - Import `.smphone.answer.json` back on the offline PC and verify `remoteRevision` updates cleanly.
   - Edit the same document on cloud first, then push an older-base edit via `.smphone.json`: verify **both** versions and **both** titles (`title` and `conflict_title`) are preserved in conflict state without silent overwrite.
   - Delete a document on cloud, then push a local edit: verify the local copy is preserved as `serverDeleted` until the user explicitly chooses **Recover as new copy** or **Discard**.
+

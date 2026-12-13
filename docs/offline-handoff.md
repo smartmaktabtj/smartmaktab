@@ -1,5 +1,9 @@
 # Передача: гибридный офлайн SmartMaktab
 
+> **Исторический документ. Офлайн-пакет удалён 2026-12-13.** Отдельный офлайн-режим
+> (подписанный ZIP + `.sig`, grant-ключи, перенос веб-кода через USB) больше не нужен:
+> приложение работает из кеша браузера. Актуальное состояние — `docs/cache-instead-of-offline-package.md`.
+> Всё описанное ниже сохранено только как история решений и НЕ является инструкцией к действию.
 > **Историческая заметка, не инструкция для текущего развёртывания.** Приведённые ниже сведения о PR, миграциях, ключах и APK устарели. Семь офлайн-миграций уже выполнены через SQL Editor, `offline-pair` установлен, открытые ключи закреплены, а Android APK содержит веб-ресурсы. Не повторяйте миграции и не создавайте новые ключи по этой заметке. Актуальные проверенные сведения и оставшиеся ограничения — в `docs/offline-production-and-acceptance.md` и текущем состоянии GitHub.
 
 Состояние на момент подготовки. Проверяйте актуальный `git status`, состояние PR и CI через `gh` — они могут измениться после написания файла. Репозиторий: `smartmaktabtj/smartmaktab`, рабочая ветка сессии `arena/80f35106-smartmaktab`. Работать только на назначенной текущей ветке сессии; не создавать и не переключать ветки без платформенного разрешения.
@@ -35,3 +39,4 @@ Android и Windows должны работать офлайн с личными 
 - `native/windows/offline-*.cjs`, `native/android/app/src/main/java/tj/smartmaktab/app/` — оболочки, импорт и мост. `docs/offline-data-inventory.md`, `docs/offline-windows-plan.md`, `docs/offline-upgrade-impact.md` — ранняя инвентаризация, проверяйте актуальность по коду.
 - `python3 scripts/build_clickable_files.py` регенерирует встроенные HTML после изменений shared-кода. `git diff --check`; `npm test` требует закоммиченного дерева для package-тестов. GitHub CI проверяет браузер, Android Java и Electron. Локально в этой среде Playwright browser binaries и Java могут отсутствовать; Android/Electron результаты брать из CI. Не добавлять лишние packaging builds.
 - Проверяйте `gh pr view <number> --json state,headRefOid,statusCheckRollup`, CI именно для текущего SHA. При `gh run view --log-failed` с EOF доступны аннотации через `gh api repos/smartmaktabtj/smartmaktab/check-runs/<job_id>/annotations`.
+
