@@ -1341,6 +1341,9 @@ export function setupDocumentSidebar({
     }
     const { hasSession } = getCloudSessionAndClient();
     if (!hasSession || (loading && !library)) {
+      // Documents on this device are exactly what a person without a session can still
+      // open, so they are listed before the sign-in hint instead of behind it.
+      renderLocalDocuments();
       const hint = document.createElement('p');hint.className = 'sm-doc-empty';
       hint.textContent = hasSession ? '…' : t.signInHint;host.append(hint);return;
     }

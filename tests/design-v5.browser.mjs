@@ -116,6 +116,12 @@ test('v5 new document is saved on the device and survives a reload',async()=>{
    await page.reload();
    await page.locator('html.sm-workspace-ready').waitFor();
    if(width<=960)await page.locator('[data-mob-tab=docs]').click();
+   // Without a cloud session the local list is still the way in: it must not hide behind
+   // the sign-in hint.
+   await page.evaluate(()=>{ try{ localStorage.removeItem('smartmaktab.cloud.session.v1'); }catch{} });
+   await page.reload();
+   await page.locator('html.sm-workspace-ready').waitFor();
+   if(width<=960)await page.locator('[data-mob-tab=docs]').click();
    await page.locator('.sm-doc-local .sm-doc-recent-open').first().click();
    await page.locator('#smWordEditorModal').waitFor();
    assert.match(await page.locator('#smWordEditorModal [contenteditable="true"]').first().innerText(),/Матни санҷишии тарҳи нав/);
