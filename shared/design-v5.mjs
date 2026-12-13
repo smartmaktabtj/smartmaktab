@@ -56,6 +56,62 @@ export function mountDesignV5({article,views,school,store}){
   else{switchLabel.removeAttribute('data-prof-group');switchLabel.hidden=false;switchAnchor.after(switchLabel);}
  };
  phoneLayout.addEventListener('change',()=>{placeAliya();placeSwitcher();placeHomeNewDoc();});placeAliya();placeSwitcher();
+ // ---------------------------------------------------------------------------
+ // Work mode / Library mode. The default is the existing Home with everything in place;
+ // these are an addition, not a replacement, and the choice is remembered per cabinet.
+ // ---------------------------------------------------------------------------
+ // Both cabinets build Home at different moments, so the boxes are looked up when the mode is
+ // rendered, not when this module runs. `remember` keeps the original place of a node the
+ // first time we move it, so work mode can put it back exactly where it was.
+ const restorable=[];
+ const remember=node=>{if(!node)return;if(restorable.some(item=>item.node===node))return;restorable.push({node,parent:node.parentElement,next:node.nextElementSibling});};
+ const homeModeKey=`smartmaktab.ui.home_mode.v1.${article.dataset.cabinetId||''}`;
+ let homeMode='work';
+ try{const saved=localStorage.getItem(homeModeKey);if(saved==='library')homeMode='library';}catch{}
+ const modeSwitch=make('div','sm-v5-mode-switch');
+ modeSwitch.setAttribute('role','group');
+ modeSwitch.setAttribute('aria-label',word('Реҷаи саҳифаи асосӣ','Режим главной страницы'));
+ const modeWork=make('button','sm-v5-mode-btn',word('Реҷаи корӣ','Рабочий режим'));modeWork.type='button';
+ const modeLibrary=make('button','sm-v5-mode-btn',word('Реҷаи китобхона','Режим библиотеки'));modeLibrary.type='button';
+ modeSwitch.append(modeWork,modeLibrary);
+ function renderHomeMode(){
+  const library=homeMode==='library';
+  modeWork.setAttribute('aria-pressed',String(!library));
+  modeLibrary.setAttribute('aria-pressed',String(library));
+  article.classList.toggle('sm-v5-home-library',library);
+  document.documentElement.classList.toggle('sm-v5-home-library',library);
+  const homeSplit=$('smHomeSplitGrid'),homeRight=$('smHomeRightCol');
+  // The switch sits under the greeting in the right column, and the portal sits in the left
+  // column; library mode hides both. So the working state is "phone": nothing is moved and
+  // the existing phone Home stays exactly as it is.
+  const active=library&&!phoneLayout.matches;
+  if(!active){
+   for(const item of restorable){
+    if(item.parent&&item.node.parentElement!==item.parent)item.parent.insertBefore(item.node,item.next?item.next.parentElement===item.parent?item.next:null:null);
+   }
+   if(homeRight&&modeSwitch.parentElement!==homeRight)greeting.after(modeSwitch);
+   return;
+  }
+  // The split grid is the one box that stays in place and is never hidden, so both the
+  // portal and the switch move into it: the switch first, the portal filling the rest.
+  if(!homeSplit)return;
+  const portal=$('smKitobkhonaHub');
+  if(portal&&portal.parentElement!==homeSplit){remember(portal);homeSplit.append(portal);}
+  if(modeSwitch.parentElement!==homeSplit)homeSplit.prepend(modeSwitch);
+ }
+ function setHomeMode(next,{persist=true}={}){
+  homeMode=next==='library'?'library':'work';
+  if(persist)try{localStorage.setItem(homeModeKey,homeMode);}catch{}
+  renderHomeMode();
+  document.dispatchEvent(new CustomEvent('sm:home-mode-changed',{detail:{mode:homeMode}}));
+ }
+ modeWork.addEventListener('click',()=>setHomeMode('work'));
+ modeLibrary.addEventListener('click',()=>setHomeMode('library'));
+ phoneLayout.addEventListener('change',renderHomeMode);
+ document.addEventListener('sm:doc-sidebar-state',()=>renderHomeMode());
+ // The switch lives under the greeting, before the rest of Home.
+ greeting.after(modeSwitch);
+
  // The drawer's "Ҳуҷҷати нав" button is inside the drawer, and a phone lands on Home with the
  // drawer closed. This is the same event, not a second implementation.
  const homeNewDoc=make('button','sm-v5-home-new-doc');homeNewDoc.type='button';
@@ -201,7 +257,7 @@ export function mountDesignV5({article,views,school,store}){
   booksTitle.textContent=word('Китобҳои ман','Мои книги');
   personalTitle.textContent=word('Китобҳои ман ва папкаҳо','Мои книги и папки');
   libraryButton.innerHTML=`${smIcon('bookOpen',16)}<span>${word('Китобҳои ман','Мои книги')}</span>`;
-  moduleLabel.textContent=word('Бахшҳои корӣ','Рабочие разделы');placeHomeNewDoc();
+  moduleLabel.textContent=word('Бахшҳои корӣ','Рабочие разделы');placeHomeNewDoc();renderHomeMode();
   moduleCount.textContent=String(($('smMainModules')?.querySelectorAll('button').length||0)+(phoneLayout.matches?1:0));
   summaryTitle.textContent=word('Нишондиҳандаҳои асосӣ','Основные показатели');
   summaryNote.textContent=word('Аз феҳристҳои дастраси ҳамин утоқ.','Из доступных реестров этого кабинета.');
@@ -271,5 +327,5 @@ export function mountDesignV5({article,views,school,store}){
  $('workspaceSettings')?.append(themeButton);
  mountV5Panels({article,views,store});
  sync();
- return {syncIdentity,openLibrary:()=>{views.closeAll?.();openBooks();},openKitobkhona:trigger=>views.open(portalPanel.id,trigger)};
+ return {syncIdentity,openLibrary:()=>{views.closeAll?.();openBooks();},openKitobkhona:trigger=>views.open(portalPanel.id,trigger),setHomeMode,homeMode:()=>homeMode};
 }

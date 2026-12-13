@@ -265,3 +265,87 @@ test('v5 phone settings has no sub-40px controls',async()=>{
   }
  }finally{await browser.close();}
 });
+
+// Desktop work mode / library mode. The default Home is the work mode and must not change;
+// library mode puts the real shelf on the whole centre of the screen, hides both side
+// columns, keeps the documents rail, and is remembered across a reload.
+test('v5 desktop library mode takes the whole screen and can be left again',async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const width of [1024,1440]){
+   const page=await browser.newPage({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+   await installMockSupabase(page,{primaryPosition:'school-director'});
+   await signIn(page);
+   const switchCount=await page.locator('.sm-v5-mode-switch').count();
+   assert.equal(switchCount,1,'one switch on Home');
+   const modeButtons=page.locator('.sm-v5-mode-btn');
+   assert.equal(await modeButtons.count(),2);
+   assert.equal(await modeButtons.first().getAttribute('aria-pressed'),'true','work mode is the default');
+   const work=await page.evaluate(()=>{
+    const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height)};};
+    return {left:box('#smHomeLeftCol'),right:box('#smHomeRightCol'),portal:box('#smKitobkhonaHub'),split:box('#smHomeSplitGrid')};
+   });
+   assert.ok(work.left.w>300&&work.right.w>150,'work mode keeps both side columns');
+   assert.ok(work.portal.w>300&&work.portal.h>300,'work mode keeps the shelf in the left column');
+
+   await modeButtons.nth(1).click();
+   await page.waitForFunction(()=>document.documentElement.classList.contains('sm-v5-home-library'));
+   await page.waitForTimeout(150);
+   const library=await page.evaluate(()=>{
+    const el=selector=>document.querySelector(selector);
+    const box=selector=>{const r=el(selector).getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height)};};
+    return {
+     split:box('#smHomeSplitGrid'),portal:box('#smKitobkhonaHub'),sidebar:box('#smDocSidebar'),
+     leftDisplay:getComputedStyle(el('#smHomeLeftCol')).display,
+     rightDisplay:getComputedStyle(el('#smHomeRightCol')).display,
+     portalParent:el('#smKitobkhonaHub').parentElement.id,
+     overflow:document.documentElement.scrollWidth-innerWidth
+    };
+   });
+   assert.equal(library.leftDisplay,'none','library mode hides the left column');
+   assert.equal(library.rightDisplay,'none','library mode hides the right column');
+   assert.equal(library.portalParent,'smHomeSplitGrid');
+   assert.ok(library.portal.w>=library.split.w-2,`shelf fills the split: ${JSON.stringify(library)}`);
+   assert.ok(library.portal.h>=400,`shelf is tall enough: ${JSON.stringify(library)}`);
+   assert.ok(library.sidebar.w>0,'the documents rail stays');
+   assert.equal(library.overflow,0);
+   assert.equal(await modeButtons.nth(1).getAttribute('aria-pressed'),'true');
+
+   // The choice survives a reload.
+   await page.reload();
+   await page.locator('html.sm-workspace-ready').waitFor();
+   await page.waitForLoadState('networkidle').catch(()=>{});
+   assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sm-v5-home-library')),true);
+   assert.equal(await page.locator('.sm-v5-mode-btn').nth(1).getAttribute('aria-pressed'),'true');
+
+   // And the switch is still reachable, so the person can go back.
+   await page.locator('.sm-v5-mode-btn').nth(0).click();
+   await page.waitForFunction(()=>!document.documentElement.classList.contains('sm-v5-home-library'));
+   await page.waitForTimeout(150);
+   const back=await page.evaluate(()=>{
+    const box=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height)};};
+    return {
+     leftDisplay:getComputedStyle(document.querySelector('#smHomeLeftCol')).display,
+     rightDisplay:getComputedStyle(document.querySelector('#smHomeRightCol')).display,
+     portal:box('#smKitobkhonaHub'),left:box('#smHomeLeftCol')
+    };
+   });
+   assert.notEqual(back.leftDisplay,'none');
+   assert.notEqual(back.rightDisplay,'none');
+   assert.ok(Math.abs(back.portal.w-back.left.w)<=2,`shelf is back in the left column: ${JSON.stringify(back)}`);
+   await page.close();
+  }
+ }finally{await browser.close();}
+});
+
+// The phone layout has no library mode: the switch is hidden and Home stays as it was.
+test('v5 phone keeps the existing home without the desktop mode switch',async()=>{
+ const browser=await chromium.launch();
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+  await installMockSupabase(page,{primaryPosition:'school-director'});
+  await signIn(page);
+  assert.equal(await page.locator('.sm-v5-mode-switch').evaluate(el=>getComputedStyle(el).display),'none');
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('sm-v5-home-library')),false);
+ }finally{await browser.close();}
+});

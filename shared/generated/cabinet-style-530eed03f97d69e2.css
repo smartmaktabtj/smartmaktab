@@ -2301,3 +2301,25 @@ html.sm-v5-inner-screen .sm-app-layout #workspaceSettings{max-width:1280px;paddi
 @media(max-width:960px){
  :root[data-sm-design=v5] .sm-app-layout .sm-prof-acc-summary{min-height:40px;padding:2px 0}
 }
+
+/* Desktop work mode / library mode. The default Home is untouched; these rules only apply
+   when the person explicitly chose library mode (or on the phone, where the switch is
+   hidden and the existing phone layout stays as it is). */
+.sm-v5-mode-switch{display:flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--card-2);width:fit-content;margin:10px 0 0}
+.sm-v5-mode-btn{min-height:34px;padding:0 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink-3);font:inherit;font-size:12px;font-weight:750;cursor:pointer;white-space:nowrap}
+.sm-v5-mode-btn[aria-pressed=true]{background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:var(--sh-xs)}
+@media(min-width:961px){
+ /* Same specificity as the work-mode grid rules, which is why the screen flag is spelled out
+    here: otherwise their !important declarations win and the grid stays a 3-column grid. */
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid{display:flex!important;flex-direction:column;gap:10px;grid-template-columns:none!important;grid-template-rows:none!important;height:100%!important;overflow:hidden!important}
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeLeftCol,
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeRightCol{display:none!important}
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeCenterCol{display:none!important}
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout #smDocSidebar{display:flex!important}
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid>#smKitobkhonaHub{height:auto!important;flex:1 1 auto;min-height:0!important;width:100%}
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid>.sm-v5-mode-switch{flex:none;margin:0}
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid>#smKitobkhonaHub .sm-kitobkhona-portal-shell,
+ :root[data-sm-design=v5].sm-v5-home-library .sm-app-layout article[data-sm-screen=""] #smHomeSplitGrid>#smKitobkhonaHub .sm-kitobkhona-portal-frame{height:100%!important;min-height:0!important}
+}
+@media(max-width:960px){.sm-v5-mode-switch{display:none!important}}
+
