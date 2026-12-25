@@ -71,4 +71,4 @@ for row in rows:
             assert m,row['path'];point=m.end()
         s=s[:point]+'\n'+block+'\n'+s[point:]
     s=re.sub(r'\s*<!-- ROLE-WORKSPACE START -->.*?<!-- ROLE-WORKSPACE END -->', '', s, count=1, flags=re.S)
-    p.write_text(s+tail)
+    p.write_text(s+tail, encoding='utf8', newline='\n')

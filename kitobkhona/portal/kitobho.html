@@ -329,6 +329,30 @@
       return await response.json();
     } finally { clearTimeout(timer); }
   }
+  // The packaged search index is the local snapshot shipped with the app. It keeps
+  // category pages usable when raw.githubusercontent.com or the CDN is slow/blocked.
+  let localSearchIndexPromise = null;
+  function readLocalSearchIndex() {
+    if (!localSearchIndexPromise) {
+      localSearchIndexPromise = fetch('search-index.json', { cache: 'force-cache' })
+        .then(response => response.ok ? response.json() : null)
+        .then(data => Array.isArray(data?.items) ? data.items : [])
+        .catch(() => []);
+    }
+    return localSearchIndexPromise;
+  }
+  async function localManifest(key) {
+    const items = await readLocalSearchIndex();
+    return items
+      .filter(book => String(book.folder || '') === key)
+      .map(book => ({
+        name: book.name,
+        file: book.file,
+        folder: book.folder,
+        author: book.author || '',
+        size: Number(book.size) || 0,
+      }));
+  }
   async function fetchManifest(su, force = false) {
     const key = String(su && su.folder || '');
     if (!key) return [];
@@ -341,9 +365,13 @@
       return cached.items;
     }
     if (!cached) cached = readManifestCacheEntry(key);
-    if (navigator.onLine === false && cached && Array.isArray(cached.items)) {
-      manifestCache.set(key, cached);
-      return cached.items;
+    if (navigator.onLine === false) {
+      if (cached && Array.isArray(cached.items)) {
+        manifestCache.set(key, cached);
+        return cached.items;
+      }
+      const local = await localManifest(key);
+      if (local.length) return writeManifestCacheEntry(key, local).items;
     }
 
     const repo = DATA?.repo || BOOKS_REPO;
@@ -354,13 +382,22 @@
     let manifestLoaded = false;
     for (const url of [base + '?t=' + Date.now(), cdn + '?t=' + Date.now()]) {
       try {
-        const json = await fetchJsonWithTimeout(url, 8000);
+        const json = await fetchJsonWithTimeout(url, 6000);
         if (Array.isArray(json.books)) {
           list = json.books;
           manifestLoaded = true;
           break;
         }
       } catch(e) {}
+    }
+    // If both remote mirrors are unavailable, use the packaged snapshot instead of
+    // leaving the grid empty while the (rate-limited) GitHub API is tried.
+    if (!manifestLoaded) {
+      const local = await localManifest(key);
+      if (local.length) {
+        list = local;
+        manifestLoaded = true;
+      }
     }
     // GitHub's anonymous Contents API is only a last-resort fallback (it is rate limited).
     // A current generated manifest is the authoritative, cache-friendly source.
@@ -999,6 +1036,17 @@
     }
     if(!document.getElementById('searchInput').value.trim())updateCatalogResults(0,'Боргирӣ...');
     if(!document.getElementById('searchInput').value.trim())grid.innerHTML = '<div class="loader" style="grid-column:1/-1;"></div>';
+    // The packaged snapshot paints the grid immediately. Remote mirrors are still
+    // requested below and replace it when they answer, so a slow network or a CDN
+    // outage cannot leave the catalog stuck on a spinner.
+    let local = [];
+    try { local = await localManifest(sub.folder); } catch(e) {}
+    if (requestSequence!==catalogLoadSequence) return;
+    if (local.length) {
+      books = local;
+      if (CacheManager) CacheManager.set(cacheKey, local);
+      if(!document.getElementById('searchInput').value.trim())renderBooks(local);
+    }
     try {
       list = await fetchManifest(sub);
       if(requestSequence!==catalogLoadSequence)return;
@@ -1007,6 +1055,7 @@
       if (CacheManager) CacheManager.set(cacheKey, list);
     } catch(e) {
       if(requestSequence!==catalogLoadSequence||document.getElementById('searchInput').value.trim())return;
+      if (local.length) return; // Keep showing the packaged snapshot.
       updateCatalogResults(0,'Хатогии боргирӣ');
       grid.innerHTML = '<div class="empty">Хатогӣ: ' + esc(e.message) + '</div>';
     }
@@ -1056,20 +1105,25 @@
       if (remoteItems) {
         globalBooksIndex = remoteItems;
       } else {
-        const subcategories = (DATA?.categories || []).flatMap(category => category.subs || []);
-        const groups = await Promise.all(subcategories.map(async categorySub => {
-          try {
-            const list = await fetchManifest(categorySub);
-            return (list || []).map(book => ({ ...book, folder: categorySub.folder || book.folder || '', category: categorySub.name || '' }));
-          } catch (e) { return []; }
-        }));
-        const seen = new Set();
-        globalBooksIndex = groups.flat().filter(book => {
-          const key = String(book.folder || '') + '/' + String(book.file || book.name || '');
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
+        const local = await readLocalSearchIndex();
+        if (local.length) {
+          globalBooksIndex = local;
+        } else {
+          const subcategories = (DATA?.categories || []).flatMap(category => category.subs || []);
+          const groups = await Promise.all(subcategories.map(async categorySub => {
+            try {
+              const list = await fetchManifest(categorySub);
+              return (list || []).map(book => ({ ...book, folder: categorySub.folder || book.folder || '', category: categorySub.name || '' }));
+            } catch (e) { return []; }
+          }));
+          const seen = new Set();
+          globalBooksIndex = groups.flat().filter(book => {
+            const key = String(book.folder || '') + '/' + String(book.file || book.name || '');
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        }
       }
       globalBooksIndexLoadedAt = Date.now();
       try { localStorage.setItem(cacheKey, JSON.stringify({ ts: globalBooksIndexLoadedAt, items: globalBooksIndex })); } catch (e) {}

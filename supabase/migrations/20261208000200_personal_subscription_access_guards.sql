@@ -6,7 +6,7 @@ begin
     where n.nspname='smartmaktab_private' and p.proname=any(array['can_read_org','can_write_school','summary_allowed','can_review_school_as_authority','is_school_director','is_school_account_verifier','can_manage_membership','can_approve_student_updates'])
   loop
     seen := seen + 1;
-    def := pg_get_functiondef(r.oid);
+    def := replace(pg_get_functiondef(r.oid), chr(13), ''); -- SQL Editor may preserve CRLF.
     if position('subscription_test_locked' in def) > 0 then continue; end if;
     if position('and m.account_active = true' in def) = 0 then raise exception 'authorizer format changed: %',r.proname; end if;
     patched := replace(def, 'and m.account_active = true', 'and m.account_active = true and m.subscription_status in (''trial'',''active'') and m.subscription_expires_at > now() and not m.subscription_test_locked');
@@ -56,7 +56,7 @@ begin
     where n.nspname='public' and p.proname=any(array['create_user_document_folder','rename_user_document_folder','delete_user_document_folder','toggle_user_document_favorite','copy_template_to_user_folder','remove_user_document_item','save_user_document_draft','reset_user_document_draft','log_document_print','get_position_document_library','get_aliya_school_context','territory_summary','upsert_my_position_profiles','upsert_my_profile'])
   loop
     seen := seen + 1;
-    def := pg_get_functiondef(r.oid);
+    def := replace(pg_get_functiondef(r.oid), chr(13), ''); -- SQL Editor may preserve CRLF.
     if position('personal subscription required' in def) > 0 then continue; end if;
     if position(E'\nbegin\n' in def)=0 then raise exception 'RPC format changed: %',r.proname; end if;
     arg := case when r.proname in ('get_position_document_library','get_aliya_school_context','upsert_my_position_profiles') then 'p_org_id' when r.proname='territory_summary' then 'p_authority' else 'null' end;

@@ -38,16 +38,16 @@
         </span>
         <h2 data-t="loginTitle"></h2>
       </div>
-      <form id="admLoginForm" class="adm-login-form" autocomplete="off">
-        <label class="adm-field">
+      <form id="admLoginForm" class="adm-login-form" autocomplete="on">
+        <label class="adm-field" for="loginEmail">
           <span data-t="emailOrLogin"></span>
-          <input id="loginEmail" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required value="sinamostudio@gmail.com">
+          <input id="loginEmail" type="text" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required>
         </label>
-        <label class="adm-field">
+        <label class="adm-field" for="loginPassword">
           <span data-t="password"></span>
           <div class="adm-pass-wrap">
-            <input id="loginPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="••••••••">
-            <button type="button" id="toggleAdmLoginPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            <input id="loginPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="current-password" required placeholder="••••••••">
+            <button type="button" id="toggleAdmLoginPassword" class="adm-pass-eye" aria-label="Нишон додани рамз"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
           </div>
         </label>
         <p class="adm-latin-warn" id="admLoginLatinWarn" hidden><svg class="sm-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Ба забони лотинӣ (англисӣ: a-z, 0-9) нависед — ҳуруфи кириллӣ истифода шудаанд.</span></p>
@@ -62,7 +62,7 @@
       <section id="admPasswordCard" class="adm-card" style="margin-bottom:14px" hidden>
         <h2 data-t="setPasswordTitle"></h2>
         <form id="admPasswordForm" class="adm-grid">
-          <label class="adm-field"><span data-t="newPassword"></span><div class="adm-pass-wrap"><input id="newPasswordInput" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="8" required><button type="button" id="toggleAdmNewPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+          <label class="adm-field"><span data-t="newPassword"></span><div class="adm-pass-wrap"><input id="newPasswordInput" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="8" required><button type="button" id="toggleAdmNewPassword" class="adm-pass-eye" aria-label="Нишон додани рамз"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
           <div class="adm-row" style="align-self:end"><button type="submit" class="btn" data-t="save"></button></div>
         </form>
       </section>
@@ -74,7 +74,7 @@
               <strong id="admRoleLabel">Супер-админ</strong>
               <span id="admScopeLabel">Ҳамаи минтақаҳо</span>
             </div>
-            <button id="admSidebarCollapseBtn" type="button" class="btn alt sm adm-sidebar-collapse" aria-label="Свернуть панель" aria-expanded="true"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+            <button id="admSidebarCollapseBtn" type="button" class="btn alt sm adm-sidebar-collapse" aria-label="Пӯшидани паҳлӯпанел" title="Пӯшидани паҳлӯпанел" aria-expanded="true"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
           </div>
           <nav class="adm-tabs" role="tablist">
             <button type="button" class="btn alt" data-tab="orgs"><span class="adm-tab-label"><span class="adm-tab-ico" aria-hidden="true"><svg class="sm-ico" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="22" x2="21" y2="22"/><line x1="6" y1="18" x2="6" y2="11"/><line x1="10" y1="18" x2="10" y2="11"/><line x1="14" y1="18" x2="14" y2="11"/><line x1="18" y1="18" x2="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg></span><span class="adm-tab-txt" data-t="tabOrgs"></span></span></button>
@@ -294,7 +294,7 @@
               <div class="adm-modal-dialog">
                 <div class="adm-modal-head">
                   <h3 id="roleModalTitle"></h3>
-                  <button id="roleModalCloseBtn" type="button" class="btn alt sm" aria-label="Закрыть"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                  <button id="roleModalCloseBtn" type="button" class="btn alt sm" aria-label="Пӯшидан"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
                 </div>
 
                 <section id="roleModalIssued" class="adm-wide" hidden><pre id="roleModalIssuedText" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><button id="roleModalIssuedCopy" type="button" class="btn alt sm">Нусхабардорӣ</button></section>
@@ -319,8 +319,8 @@
                     <label class="adm-field">
                       <span data-t="tempPassword"></span>
                       <div class="adm-inline">
-                        <div class="adm-pass-wrap" style="flex:1"><input id="roleTempPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="new-password"><button type="button" id="toggleRoleTempPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
-                        <button type="button" id="roleGenPassBtn" class="btn alt sm" title="Генерировать пароль">Парол</button>
+                        <div class="adm-pass-wrap" style="flex:1"><input id="roleTempPassword" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="new-password"><button type="button" id="toggleRoleTempPassword" class="adm-pass-eye" aria-label="Нишон додани рамз"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+                        <button type="button" id="roleGenPassBtn" class="btn alt sm" title="Сохтани рамз">Парол</button>
                       </div>
                       <small data-t="tempPassHint"></small>
                     </label>
@@ -638,11 +638,11 @@
               </div>
             </section>
 
-            <div id="admReceiptImageModal" class="adm-modal-backdrop" role="dialog" aria-modal="true" hidden>
+            <div id="admReceiptImageModal" class="adm-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="admReceiptModalTitle" hidden>
               <div class="adm-modal-dialog" style="max-width:740px">
                 <div class="adm-modal-head">
                   <h3 id="admReceiptModalTitle">Чеки пардохт</h3>
-                  <button id="admReceiptModalCloseBtn" type="button" class="btn alt sm" aria-label="Закрыть">✕</button>
+                  <button id="admReceiptModalCloseBtn" type="button" class="btn alt sm" aria-label="Пӯшидан">✕</button>
                 </div>
                 <div id="admReceiptModalMeta" class="adm-meta" style="margin-bottom:10px"></div>
                 <div id="admReceiptModalBody" class="adm-receipt-viewer"></div>
@@ -937,7 +937,7 @@
               </label>
               <label class="adm-field">
                 <span data-t="mgrPassword"></span>
-                <div class="adm-pass-wrap"><input id="mgrPassword" name="sm_mgr_pass_x" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="one-time-code"><button type="button" id="toggleMgrPassword" class="adm-pass-eye" aria-label="Показать пароль"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+                <div class="adm-pass-wrap"><input id="mgrPassword" name="sm_mgr_pass_x" type="password" lang="en" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" autocomplete="one-time-code"><button type="button" id="toggleMgrPassword" class="adm-pass-eye" aria-label="Нишон додани рамз"><svg class="sm-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
                 <small data-t="tempPassHint"></small>
               </label>
               <label class="adm-field">

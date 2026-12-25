@@ -47,7 +47,7 @@ web_dir.mkdir(parents=True, exist_ok=True)
 repo = os.environ.get('GITHUB_REPOSITORY', 'smartmaktabtj/smartmaktab')
 if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}', repo) or repo.endswith(('/.', '/..')):
     raise SystemExit('Invalid GitHub repository for Windows downloads.')
-(assets_dir / 'windows-release-repository.txt').write_text(repo + '\n', encoding='ascii')
+(assets_dir / 'windows-release-repository.txt').write_text(repo + '\n', encoding='ascii', newline='\n')
 
 paths = sorted(ROOT_FILES | DIRS)
 tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', *paths], cwd=root).split(b'\0')
@@ -78,6 +78,7 @@ manifest = {
     'files': files_meta,
 }
 (assets_dir / 'web-manifest.json').write_text(
+
     json.dumps(manifest, ensure_ascii=True, sort_keys=True, separators=(',', ':')) + '\n',
     encoding='ascii',
 )

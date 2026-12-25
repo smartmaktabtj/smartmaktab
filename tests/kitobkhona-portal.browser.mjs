@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from './helpers/launch.mjs';
-import { homeView, pickClass } from './onboarding-fixtures.mjs';
+import { homeView, pickClass, installMockSupabase, TEST_SCHOOL_UUID_1 } from './onboarding-fixtures.mjs';
 
 const host = process.env.SM_BASE_URL ?? 'http://localhost:4180';
 
-test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona portal + reader/news bridges', async () => {
+test('two-column full-height desktop cabinet home and real sharipovip/kitobkhona portal + reader/news bridges', async () => {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
@@ -17,13 +17,16 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
 
+    // The cabinet onboarding now offers real UUID schools from the registration
+    // bootstrap, not the retired demo-* identifiers.
+    await installMockSupabase(page);
     await page.goto(`${host}/cabinets/school/teacher.html?lang=tg`);
     await page.locator('[data-intake-field="first"]').fill('Сорбон');
     await page.locator('[data-intake-field="last"]').fill('Шарипов');
     await page.locator('#saveRoleIntake').click();
-    await page.locator('#institutionChoice').selectOption('demo-a');
+    await page.locator('#institutionChoice').selectOption(TEST_SCHOOL_UUID_1);
     await page.locator('#confirmInstitution').click();
-    await page.waitForURL(url => url.pathname.endsWith('/school/teacher.html') && url.searchParams.get('school') === 'demo-a');
+    await page.waitForURL(url => url.pathname.endsWith('/school/teacher.html') && url.searchParams.get('school') === TEST_SCHOOL_UUID_1);
 
     await page.locator('#instructionLanguage').selectOption('tg');
     await pickClass(page.locator('#teacherProfileClasses'), '8А');
@@ -33,39 +36,45 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
     await page.locator('#smHomeSplitGrid').waitFor();
     await page.locator('#smKitobkhonaPortalFrame').waitFor();
 
-    // 1. Verify 3-column full-height desktop layout (Left: Kitobkhona, Center: Books/Folders, Right: Buttons)
+    // 1. Verify the current two-column full-height desktop home: the real portal takes the
+    // wide left area, the work modules sit in a compact right aside, and the personal books
+    // shelf lives in the remembered Books sidebar tab instead of a third Home column.
     const layout = await page.evaluate(() => {
       const left = document.getElementById('smHomeLeftCol')?.getBoundingClientRect();
-      const center = document.getElementById('smHomeCenterCol')?.getBoundingClientRect();
+      const center = document.getElementById('smHomeCenterCol');
       const right = document.getElementById('smHomeRightCol')?.getBoundingClientRect();
-      const dual = document.getElementById('smHomeDualGrid')?.getBoundingClientRect();
-      const mods = document.getElementById('smMainModules')?.getBoundingClientRect();
+      const split = document.getElementById('smHomeSplitGrid');
       return {
         leftX: left?.x ?? 0, leftW: left?.width ?? 0, leftH: left?.height ?? 0,
-        centerX: center?.x ?? 0, centerW: center?.width ?? 0, centerH: center?.height ?? 0,
+        centerW: center?.getBoundingClientRect().width ?? 0,
+        centerH: center?.getBoundingClientRect().height ?? 0,
+        centerParentId: center?.parentElement?.id || '',
+        booksHostHidden: document.getElementById('smDocBooksHost')?.hidden ?? false,
         rightX: right?.x ?? 0, rightW: right?.width ?? 0, rightH: right?.height ?? 0,
-        dualY: dual?.y ?? 0, dualH: dual?.height ?? 0,
-        modsY: mods?.y ?? 0,
+        splitW: split?.getBoundingClientRect().width ?? 0,
+        splitTemplate: split ? getComputedStyle(split).gridTemplateColumns : '',
         docScrollH: document.documentElement.scrollHeight,
         winH: window.innerHeight,
         sessionKeys: Object.keys(sessionStorage),
       };
     });
 
-    assert.ok(layout.leftW >= 270 && layout.leftW <= 420, `Left Kitobkhona column width expected 270..420px, got ${layout.leftW}`);
-    assert.ok(layout.centerX >= layout.leftX + layout.leftW - 2, 'Center column must sit to the right of Left Kitobkhona column');
-    assert.ok(layout.centerW >= 220, `Center column must hold textbooks/folders, got ${layout.centerW}px`);
-    assert.ok(layout.rightX >= layout.centerX + layout.centerW - 2, 'Right buttons column must sit to the right of Center column');
-    assert.ok(layout.rightW >= 185 && layout.rightW <= 290, `Right buttons column must be compact, got ${layout.rightW}px`);
-    assert.ok(Math.abs(layout.dualY - layout.modsY) < 24, 'Textbooks/Folders card must sit side-by-side in Center column, NOT stacked under Right buttons');
-    assert.ok(layout.leftH >= 520 && layout.centerH >= 520 && layout.rightH >= 520, 'All 3 columns must stretch full desktop height');
+    assert.ok(layout.leftW >= 600, `Wide Kitobkhona portal column expected at least 600px, got ${layout.leftW}`);
+    assert.ok(layout.rightX >= layout.leftX + layout.leftW, 'Right work column must sit to the right of the Kitobkhona column');
+    assert.ok(layout.rightW >= 255 && layout.rightW <= 300, `Right work column must stay compact, got ${layout.rightW}px`);
+    assert.equal(layout.centerParentId, 'smDocBooksHost', 'Personal books must live in the remembered Books sidebar tab, not a third Home column');
+    assert.equal(layout.booksHostHidden, true, 'Books tab content must stay hidden until the user opens it');
+    assert.ok(layout.leftH >= 520 && layout.rightH >= 520, 'Both desktop home columns must stretch full height');
     assert.ok(layout.docScrollH <= layout.winH + 2, `Desktop home must have zero outer scroll (${layout.docScrollH} vs ${layout.winH})`);
     assert.equal(layout.sessionKeys.some(k => k.startsWith('kk_')), false, 'Portal iframe must never pollute shared sessionStorage');
 
     // 2. Verify real sharipovip/kitobkhona portal home inside #smKitobkhonaPortalFrame
     const portalFrame = page.frameLocator('#smKitobkhonaPortalFrame');
     await portalFrame.locator('.home-jumpbar button[data-home-catalog="1"]').waitFor();
-    await portalFrame.locator('#newsScroll .news-card-v3').first().waitFor({ timeout: 10000 });
+    // The news carousel intentionally starts on a random card, so the first DOM card is
+    // usually translated outside the clipped strip. Wait for the feed content, not for
+    // that first card to be inside the current viewport.
+    await portalFrame.locator('#newsScroll .news-card-v3').first().waitFor({ state: 'attached', timeout: 10000 });
     await portalFrame.locator('#ozmunList').waitFor();
     await portalFrame.locator('#pesvoBooks .book-card-v3').first().waitFor({ timeout: 10000 });
 
@@ -99,21 +108,26 @@ test('3-column full-height desktop cabinet layout and real sharipovip/kitobkhona
     const flatCheck = await page.evaluate(() => {
       const topBar = document.querySelector('.sm-app-layout .top');
       const firstRightBtn = document.querySelector('#smHomeRightCol button, #smHomeRightCol .sm-module-card');
-      const dualCard = document.getElementById('smHomeDualGrid');
       const hubCard = document.getElementById('smKitobkhonaHub');
       return {
         firstBtnClearance: firstRightBtn && topBar ? Math.round(firstRightBtn.getBoundingClientRect().top - topBar.getBoundingClientRect().bottom) : 0,
-        dualBorder: dualCard ? getComputedStyle(dualCard).borderTopWidth : '',
         hubBorder: hubCard ? getComputedStyle(hubCard).borderTopWidth : '',
+        hubInLeftCol: !!hubCard?.closest('#smHomeLeftCol'),
+        hubRadius: hubCard ? getComputedStyle(hubCard).borderTopLeftRadius : '',
       };
     });
     assert.ok(flatCheck.firstBtnClearance >= 10, `First right button (Алия AI 30с) must have clean top gap from top bar, got ${flatCheck.firstBtnClearance}px`);
-    assert.equal(flatCheck.dualBorder, '0px', 'Center textbooks/folders switcher must sit directly on main menu without nested window border');
-    assert.equal(flatCheck.hubBorder, '0px', 'Kitobkhona portal shell must sit directly in layout without outer card border');
+    assert.equal(flatCheck.hubInLeftCol, true, 'Kitobkhona portal must sit directly in the left Home column');
+    assert.equal(flatCheck.hubBorder, '1px', 'The supplied desktop design frames the portal with a 1px border');
+    assert.equal(flatCheck.hubRadius, '18px', 'The supplied desktop design uses an 18px rounded portal frame');
 
     // 3. Clicking a news item opens SmartMaktab's in-app news viewer modal (#smInappBrowserModal)
     await page.route('https://**/*', async route => {
       const u = route.request().url();
+      if (/supabase\.co/i.test(u)) {
+        await route.fallback();
+        return;
+      }
       if (/sharipovip\.github\.io|raw\.githubusercontent\.com|jsdelivr\.net|localhost|127\.0\.0\.1/.test(u)) {
         await route.continue();
         return;
@@ -309,6 +323,9 @@ test('Director UUID refresh stays on Home, Китобҳои дарсии ман 
     await portalFrame.locator('dialog.catalog-actions-dialog[open] .btn-mybook').waitFor();
     await portalFrame.locator('dialog.catalog-actions-dialog[open] .btn-mybook').click();
 
+    // The shelf is the remembered "Китобҳо" sidebar tab on desktop; opening it must show
+    // the book that was just selected without a reload.
+    await page.locator('#smDocSidebar [data-doc-tab="books"]').click();
     await page.locator('.sm-center-book-row').first().waitFor();
     assert.equal(await page.locator('.sm-center-book-row').count(), 1, 'Selected book must appear immediately in Китобҳои дарсии ман');
 

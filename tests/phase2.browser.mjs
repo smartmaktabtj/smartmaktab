@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from './helpers/launch.mjs';
 import { fillStartupProfile, homeView, installMockSupabase, openView } from './onboarding-fixtures.mjs';
 import { buildSimpleDocxBytes } from '../shared/spreadsheet-import.mjs';
 
 const base = process.env.SM_BASE_URL ?? 'http://localhost:4180';
-const repoRoot = resolve(new URL('..', import.meta.url).pathname);
+const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 function startAdminStaticServer() {
   const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
@@ -122,7 +123,8 @@ test('Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll,
     await page.waitForFunction(() => /Бекор шуд|Отменено/i.test(document.getElementById('smStudentsPanel')?.textContent || ''));
 
     // Return home & verify Teacher Workload panel is restricted away from ordinary school-teacher,
-    // copyright is moved to Profile footer, module cards are compact title-only, and Dual Home Split is active
+    // the visible copyright footer stays removed (author metadata is kept), module cards are compact
+    // title-only, and Dual Home Split is active
     await homeView(page);
     assert.equal(await page.locator('#smMainModules [data-open-phase2="smTeacherWorkloadPanel"]').count(), 0);
     assert.equal(await page.locator('#smHomeDualGrid').count(), 1);
@@ -130,7 +132,8 @@ test('Phase 2 browser: Step 4 new school self-registration, teacher zero-scroll,
     assert.ok(await page.locator('#smMainModules .sm-module-card small:visible').count() > 0, 'v5 desktop modules show their real descriptions');
     assert.equal(await page.locator('#cabinetHome > article > footer.ownership-notice').count(), 0);
     await page.locator('#workspaceSettingsToggle').click();
-    assert.equal(await page.locator('#workspaceSettings .sm-prof-ownership-footer').count(), 1);
+    assert.equal(await page.locator('#workspaceSettings .sm-prof-ownership-footer').count(), 0);
+    assert.match(await page.locator('meta[name="author"]').getAttribute('content'), /Парвиз Шарипов/);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

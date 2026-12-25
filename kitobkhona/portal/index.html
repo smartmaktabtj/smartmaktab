@@ -1780,31 +1780,46 @@ function prepareHomeNews(items){
   // Агар кэш/манбаъ зиёда аз 24 соат нав нашуда бошад ҳам, лента холӣ намемонад.
   return{items:(recent.length?recent:valid).slice(0,20),stale:recent.length===0&&valid.length>0};
 }
-async function loadNews(){
-  newsShowSkeleton();
-  let cached=null,items=null,usedCached=false;
-  try{
-    const raw=localStorage.getItem('kk_news_cache');
-    if(raw){const value=JSON.parse(raw);if(value&&Array.isArray(value.items))cached=value;}
-  }catch(e){}
-  if(cached&&cached.ts&&Date.now()-cached.ts<30*60*1000){items=cached.items;usedCached=true;}
-  if(!items){
-    try{
-      const newsUrls=['https://sharipovip.github.io/kitobkhona/news.json?t='+Date.now(),'https://raw.githubusercontent.com/sharipovip/kitobkhona/main/news.json?t='+Date.now(),'news.json'];
-      for(const nu of newsUrls){
-        try{
-          const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),3500);
-          const r=await fetch(nu,{cache:'no-store',signal:ctrl.signal}).finally(()=>clearTimeout(tm));
-          if(r.ok){const data=await r.json();if(Array.isArray(data.items)&&data.items.length){items=data.items;usedCached=nu==='news.json'&&navigator.onLine===false;try{localStorage.setItem('kk_news_cache',JSON.stringify({ts:Date.now(),items:items}))}catch(e){}break;}}
-        }catch(e){}
-      }
-    }catch(e){}
-  }
-  if(!items&&cached){items=cached.items;usedCached=true;}
+function applyNewsItems(items,usedCached){
   const result=prepareHomeNews(items||[]);
   NEWS_ITEMS=result.items;
   NEWS_FROM_CACHE=(usedCached&&navigator.onLine===false)||result.stale||navigator.onLine===false;
   newsRender();
+}
+async function loadNews(){
+  newsShowSkeleton();
+  let cached=null,items=null,usedCached=false,freshCache=false;
+  try{
+    const raw=localStorage.getItem('kk_news_cache');
+    if(raw){const value=JSON.parse(raw);if(value&&Array.isArray(value.items))cached=value;}
+  }catch(e){}
+  if(cached&&cached.ts&&Date.now()-cached.ts<30*60*1000){items=cached.items;usedCached=true;freshCache=true;}
+  // The packaged snapshot paints immediately. A slow or unreachable remote feed
+  // must never leave the home news strip on a skeleton until the page is reloaded.
+  if(!items){
+    try{
+      // A same-origin file needs no abort race: on a loaded machine even a local
+      // read can take longer than a network timeout and must still paint the feed.
+      const r=await fetch('news.json',{cache:'force-cache'});
+      if(r.ok){const data=await r.json();if(Array.isArray(data.items)&&data.items.length)items=data.items;}
+    }catch(e){}
+  }
+  if(!items&&cached){items=cached.items;usedCached=true;}
+  if(items)applyNewsItems(items,usedCached);
+  if(freshCache)return;
+  let fresh=null;
+  try{
+    const newsUrls=['https://sharipovip.github.io/kitobkhona/news.json?t='+Date.now(),'https://raw.githubusercontent.com/sharipovip/kitobkhona/main/news.json?t='+Date.now()];
+    for(const nu of newsUrls){
+      try{
+        const ctrl=new AbortController(),tm=setTimeout(()=>ctrl.abort(),3500);
+        const r=await fetch(nu,{cache:'no-store',signal:ctrl.signal}).finally(()=>clearTimeout(tm));
+        if(r.ok){const data=await r.json();if(Array.isArray(data.items)&&data.items.length){fresh=data.items;try{localStorage.setItem('kk_news_cache',JSON.stringify({ts:Date.now(),items:fresh}))}catch(e){}break;}}
+      }catch(e){}
+    }
+  }catch(e){}
+  if(fresh)applyNewsItems(fresh,false);
+  else if(!items)applyNewsItems([],false);
 }
 
 

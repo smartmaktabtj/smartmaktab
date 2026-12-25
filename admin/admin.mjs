@@ -1457,25 +1457,47 @@ function setRoleFormStatus(msg, kind = '') {
   el.hidden = !msg;
 }
 
+let roleModalReturnFocus = null;
 function openRoleEditorModal({ focusId = '' } = {}) {
   const modal = $('roleEditorModal');
   if (!modal) return;
+  if (modal.hidden) roleModalReturnFocus = document.activeElement;
   setRoleFormStatus('');
   modal.hidden = false;
   syncRoleEditorModeUi();
-  if (focusId) {
-    setTimeout(() => $(focusId)?.focus(), 10);
-  }
+  setTimeout(() => ($(focusId) || $('roleModalCloseBtn'))?.focus(), 10);
 }
 
 function closeRoleEditorModal() {
+  const modal = $('roleEditorModal');
+  const wasOpen = Boolean(modal && !modal.hidden);
   $('roleModalIssuedText').textContent='';
   $('roleModalIssued').hidden=true;
-  const modal = $('roleEditorModal');
   if (modal) modal.hidden = true;
   setRoleFormStatus('');
   selectedRoleUser = null;
   renderTables();
+  if (wasOpen) {
+    const target = roleModalReturnFocus;
+    roleModalReturnFocus = null;
+    if (target && document.contains(target)) setTimeout(() => target.focus(), 0);
+  }
+}
+
+function trapModalFocus(modal, event) {
+  if (!modal || event.key !== 'Tab') return;
+  const items = [...modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.disabled && el.getClientRects().length > 0);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function syncRoleEditorModeUi() {
@@ -2639,13 +2661,25 @@ function renderSvgHorizontalBars(title, entries, unit = 'с.') {
   `;
 }
 
+let receiptModalReturnFocus = null;
+function closeReceiptPreviewModal() {
+  const modal = $('admReceiptImageModal');
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  const target = receiptModalReturnFocus;
+  receiptModalReturnFocus = null;
+  if (target && document.contains(target)) target.focus();
+}
+
 async function openReceiptPreviewModal(p) {
   const modal = $('admReceiptImageModal');
   const titleEl = $('admReceiptModalTitle');
   const metaEl = $('admReceiptModalMeta');
   const bodyEl = $('admReceiptModalBody');
   if (!modal || !bodyEl) return;
+  if (modal.hidden) receiptModalReturnFocus = document.activeElement;
   modal.hidden = false;
+  setTimeout(() => $('admReceiptModalCloseBtn')?.focus(), 10);
   if (titleEl) {
     titleEl.textContent = lang === 'ru' ? 'Чек оплаты' : 'Чеки пардохт';
   }
@@ -3299,11 +3333,9 @@ $('admPayJumpUnderpaidBtn')?.addEventListener('click', () => {
 $('admPayJumpBlacklistBtn')?.addEventListener('click', () => {
   $('admBlacklistSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('admReceiptModalCloseBtn')?.addEventListener('click', () => {
-  if ($('admReceiptImageModal')) $('admReceiptImageModal').hidden = true;
-});
+$('admReceiptModalCloseBtn')?.addEventListener('click', closeReceiptPreviewModal);
 $('admReceiptImageModal')?.addEventListener('click', e => {
-  if (e.target === $('admReceiptImageModal')) $('admReceiptImageModal').hidden = true;
+  if (e.target === $('admReceiptImageModal')) closeReceiptPreviewModal();
 });
 $('roleSwitchToCreateBtn')?.addEventListener('click', () => {
   resetRoleFormToCreateMode({ openModal: true });
@@ -3366,10 +3398,15 @@ $('roleModalCancelBtn')?.addEventListener('click', closeRoleEditorModal);
 $('roleEditorModal')?.addEventListener('click', e => {
   if (e.target === $('roleEditorModal')) closeRoleEditorModal();
 });
+$('roleEditorModal')?.addEventListener('keydown', e => trapModalFocus(e.currentTarget, e));
+$('admReceiptImageModal')?.addEventListener('keydown', e => trapModalFocus(e.currentTarget, e));
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && $('roleEditorModal') && !$('roleEditorModal').hidden && !document.querySelector('.sm-dlg-backdrop')) {
+  if (e.key !== 'Escape' || document.querySelector('.sm-dlg-backdrop')) return;
+  if ($('roleEditorModal') && !$('roleEditorModal').hidden) {
     closeRoleEditorModal();
+    return;
   }
+  if ($('admReceiptImageModal') && !$('admReceiptImageModal').hidden) closeReceiptPreviewModal();
 });
 $('roleModalResetPassBtn')?.addEventListener('click', async () => {
   if (!selectedRoleUser?.userId) return;
@@ -3861,13 +3898,18 @@ const hasCyrillic = v => /[\u0400-\u04FF]/.test(String(v || ''));
 function wirePassEye(btnId, inpId) {
   const btn = $(btnId);
   if (!btn) return;
-  btn.innerHTML = smIcon('eye', 16);
+  const sync = () => {
+    const shown = $(inpId)?.type === 'text';
+    btn.innerHTML = smIcon(shown ? 'eyeOff' : 'eye', 16);
+    btn.setAttribute('aria-label', shown ? 'Пинҳон кардани рамз' : 'Нишон додани рамз');
+    btn.setAttribute('aria-pressed', String(shown));
+  };
+  sync();
   btn.addEventListener('click', () => {
     const inp = $(inpId);
     if (!inp) return;
-    const show = inp.type === 'password';
-    inp.type = show ? 'text' : 'password';
-    btn.innerHTML = smIcon(show ? 'eyeOff' : 'eye', 16);
+    inp.type = inp.type === 'password' ? 'text' : 'password';
+    sync();
   });
 }
 wirePassEye('toggleAdmLoginPassword', 'loginPassword');

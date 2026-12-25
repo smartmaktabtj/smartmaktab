@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.100.1",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.3",
     "pdfjs-dist": "5.4.624",
     "qrcode-generator": "^1.5.2"
   },

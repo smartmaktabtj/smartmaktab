@@ -53,7 +53,7 @@ def assemble():
     used_assets=set()
     def asset(kind,suffix,content):
         name=f'{kind}-{hashlib.sha256(content.encode("utf8")).hexdigest()[:16]}.{suffix}'
-        (assets_dir/name).write_text(content,encoding='utf8')
+        (assets_dir/name).write_text(content,encoding='utf8',newline='\n')
         used_assets.add(name)
         return f'shared/generated/{name}'
     css_asset=asset('cabinet-style','css',css)
@@ -100,7 +100,7 @@ def assemble():
         # usable when the bundle is missing (an isolated viewer) and stays out of the way when
         # the bundle does load, because the bundle then takes over the same elements.
         out=source.replace('</head>',page_head+'</head>',1).replace('<body>','<body>'+SPLASH_HTML,1).replace('</body>',runtime+'</body>',1)
-        f.write_text(out,encoding='utf8')
+        f.write_text(out,encoding='utf8',newline='\n')
     # Remove only files owned by this generator. Never touch source modules.
     for old in assets_dir.iterdir():
         if re.fullmatch(r'cabinet-[a-z-]+-[0-9a-f]{16}\.(?:js|css)',old.name) and old.name not in used_assets:

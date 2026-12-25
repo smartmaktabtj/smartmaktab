@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium } from './helpers/launch.mjs';
 import { fillStartupProfile } from './onboarding-fixtures.mjs';
 
@@ -18,7 +19,17 @@ function canonicalRegionName(raw) {
 }
 
 const base = process.env.SM_BASE_URL ?? 'http://localhost:4180';
-const repoRoot = resolve(new URL('..', import.meta.url).pathname);
+const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
+
+// v5 keeps account-only controls (cloud, subscription, devices) in the "Настройки"
+// profile tab. The default "Все" tab intentionally hides every account-group section.
+async function openProfileAccountTab(page) {
+  const toggle = page.locator('#workspaceSettingsToggle');
+  await page.locator('#workspaceSettingsToggle:not([disabled])').waitFor();
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  await page.locator('[data-profile-tab="settings"]').click();
+  await page.locator('#cloudSystemTriggerBtn').waitFor();
+}
 
 function startAdminStaticServer() {
   const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
@@ -310,9 +321,7 @@ test('Verification & Territory browser: verification form submission, primary-on
     assert.equal(submittedVerifPayload?.p_passport_number, 'A7654321');
 
     // Primary cabinet: open standalone Подписка / Обуна window -> shows locked positions (50 + 10 = 60 TJS/mo) & recalculates 12-month 15% discount (60 * 12 * 0.85 = 612 TJS)
-    if (await page.locator('#workspaceSettings').isHidden()) {
-      await page.locator('#workspaceSettingsToggle').click();
-    }
+    await openProfileAccountTab(page);
     await page.locator('[data-subscription-panel-trigger]').click();
     assert.equal(await page.locator('#cloudReceiptForm').isHidden(), false);
     assert.equal(await page.locator('#cloudPayPrimaryOnlyNotice').isHidden(), true);
@@ -325,9 +334,7 @@ test('Verification & Territory browser: verification form submission, primary-on
 
     // Extra position cabinet (five-method-groups) HIDES payment form & shows primary-only notice!
     await page.goto(`${base}/cabinets/school/five-method-groups.html?school=${orgId}&lang=ru`);
-    if (await page.locator('#workspaceSettings').isHidden()) {
-      await page.locator('#workspaceSettingsToggle').click();
-    }
+    await openProfileAccountTab(page);
     await page.locator('[data-subscription-panel-trigger]').click();
     await page.locator('#cloudPayPrimaryOnlyNotice:not([hidden])').waitFor();
     assert.equal(await page.locator('#cloudReceiptForm').isHidden(), true);
@@ -701,9 +708,7 @@ test('Stage 9 browser: split Система / Обуна buttons, underpaid shor
     await page.reload();
 
     // 1. Open Settings -> verify two separate buttons: Система & Подписка (with red underpaid dot!)
-    if (await page.locator('#workspaceSettings').isHidden()) {
-      await page.locator('#workspaceSettingsToggle').click();
-    }
+    await openProfileAccountTab(page);
     await page.locator('#cloudSystemTriggerBtn').waitFor();
     await page.locator('#cloudSubscriptionTriggerBtn').waitFor();
     assert.equal(await page.locator('#cloudSystemTriggerBtn').innerText(), 'Система');
