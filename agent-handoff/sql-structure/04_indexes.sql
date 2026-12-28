@@ -1,0 +1,40 @@
+-- SmartMaktab — schema snapshot, part 4: индексы, не входящие в PRIMARY KEY / UNIQUE.
+-- Источник: pg_indexes живой базы waorfkkavzzpbrsvjjln, снято только чтением 2026-12-13. Всего 37 индексов, из них 7 уникальных.
+
+create index account_verification_requests_org_idx on public.account_verification_requests using btree (organization_id, created_at desc);
+create index document_categories_subjects_gin_idx on public.document_categories using gin (target_subjects);
+create index idx_doc_categories_positions on public.document_categories using gin (position_codes);
+create index idx_doc_print_audit_user on public.document_print_audit using btree (user_id, printed_at desc);
+create index document_subcategories_subjects_gin_idx on public.document_subcategories using gin (target_subjects);
+create index idx_doc_subcategories_cat on public.document_subcategories using btree (category_id, sort_order);
+create index idx_doc_templates_positions on public.document_templates using gin (position_codes);
+create index idx_doc_templates_subcat on public.document_templates using btree (subcategory_id, sort_order);
+create index idx_doc_templates_subjects on public.document_templates using gin (target_subjects);
+create index library_books_org_idx on public.library_books using btree (organization_id);
+create unique index library_loans_active_reader_book_uidx on public.library_loans using btree (book_id, reader_code) where (status = 'out'::text);
+create index library_loans_org_status_idx on public.library_loans using btree (organization_id, status, due_on);
+create index organizations_parent_idx on public.organizations using btree (parent_id);
+create index payment_fraud_strikes_user_idx on public.payment_fraud_strikes using btree (user_id, created_at desc);
+create index payment_submissions_org_idx on public.payment_submissions using btree (organization_id, status, created_at desc);
+create unique index payment_submissions_provider_tx_uidx on public.payment_submissions using btree (provider_code, transaction_id) where ((transaction_id is not null) and (btrim(transaction_id) <> ''::text));
+create unique index payment_submissions_tx_recipient_uidx on public.payment_submissions using btree (transaction_id, recipient_account) where ((transaction_id is not null) and (btrim(transaction_id) <> ''::text) and (recipient_account is not null) and (btrim(recipient_account) <> ''::text));
+create index payment_submissions_underpaid_user_idx on public.payment_submissions using btree (submitted_by, organization_id, status) where (status = 'underpaid'::text);
+create index quarter_grades_scope_idx on public.quarter_grades using btree (organization_id, year_start, period, class_code);
+create index school_memberships_org_idx on public.school_memberships using btree (organization_id);
+create index school_memberships_verification_idx on public.school_memberships using btree (organization_id, verification_status, requested_at desc);
+create index school_records_org_idx on public.school_records using btree (organization_id, id);
+create index school_students_org_cls_idx on public.school_students using btree (organization_id, class_code) where (deleted_at is null);
+create index student_update_requests_org_idx on public.student_update_requests using btree (organization_id, status, created_at desc);
+create index summary_scope_authority_idx on smartmaktab_private.summary_scope using btree (authority_id, level);
+create unique index tajikistan_locations_unique_idx on public.tajikistan_locations using btree (lower(region_name), lower(district_name), lower(jamoat_name), lower(village_name));
+create index teacher_workloads_org_idx on public.teacher_workloads using btree (organization_id);
+create index user_device_sessions_lookup_idx on public.user_device_sessions using btree (user_id, organization_id, is_active);
+create index idx_user_doc_folders_user on public.user_document_folders using btree (user_id, sort_order, created_at);
+create index idx_user_doc_items_user on public.user_document_items using btree (user_id, updated_at desc);
+create unique index uq_user_doc_item_slot on public.user_document_items using btree (user_id, template_id, coalesce(folder_id, '00000000-0000-0000-0000-000000000000'::uuid));
+create index idx_user_local_document_revisions_doc on public.user_local_document_revisions using btree (document_id, revision desc);
+create index idx_user_local_documents_scope on public.user_local_documents using btree (user_id, organization_id, cabinet_id, updated_at desc);
+create unique index uq_user_local_documents_slot on public.user_local_documents using btree (user_id, organization_id, cabinet_id, client_doc_id);
+create unique index uq_user_local_documents_token on public.user_local_documents using btree (user_id, organization_id, cabinet_id, client_token) where (client_token is not null);
+create index user_notifications_user_idx on public.user_notifications using btree (user_id, is_read, created_at desc);
+create index verification_org_idx on public.verification_submissions using btree (organization_id, director_status, maorif_status);
