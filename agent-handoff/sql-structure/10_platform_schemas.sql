@@ -1,0 +1,21 @@
+-- SmartMaktab — schema snapshot, part 10: служебные схемы Supabase (карта, без DDL).
+-- Источник: pg_class живой базы waorfkkavzzpbrsvjjln, снято только чтением 2026-12-13.
+--
+-- Эти схемы принадлежат платформе Supabase. Повторять их DDL в репозитории бессмысленно
+-- и опасно: при локальном `supabase start` их создаёт сам Supabase CLI своей версией.
+-- Здесь — только карта того, что реально есть в рабочем проекте, чтобы при разборе
+-- приложения было понятно, откуда берутся объекты вроде auth.users(id).
+--
+--   auth                 27 таблиц  — Supabase Auth (auth.users, auth.identities, auth.sessions …).
+--                                     Прямая ссылка приложения: auth.users(id), на неё смотрят
+--                                     почти все FK из public и smartmaktab_private.
+--   storage              10 таблиц  — Storage (storage.buckets, storage.objects …). Используются
+--                                     бакеты doc-drafts-private и doc-templates-private (09_storage.sql).
+--   realtime              2 таблицы — Realtime (realtime.messages, realtime.subscription).
+--                                     Приложение Realtime не использует: подписки не настроены.
+--   vault                 2 объекта — Supabase Vault (хранилище секретов edge-функций).
+--   extensions            2 схемы   — расширения pgcrypto, "uuid-ossp", pg_stat_statements.
+--   supabase_migrations   1 таблица — schema_migrations, журнал применённых миграций (см. README).
+--   graphql / graphql_public   — присутствуют в проекте, приложением не используются.
+--
+-- Версия Postgres: 17.12.0. Регион: ap-southeast-1. Проект: waorfkkavzzpbrsvjjln.

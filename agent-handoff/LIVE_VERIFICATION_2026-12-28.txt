@@ -1,0 +1,120 @@
+СВЕЖАЯ ПРОВЕРКА ЖИВОЙ БАЗЫ SmartMaktab — только чтение (SELECT), 2026-12-28
+Проект Supabase: waorfkkavzzpbrsvjjln (smartmaktabtj's Project), регион ap-southeast-1,
+PostgreSQL 17.12, статус ACTIVE_HEALTHY. Данные пользователей НЕ снимались и сюда не входят.
+
+СЧЁТЧИКИ (живая база сегодня vs снимок в репозитории от 2026-12-13)
+- Таблицы public: 33 (было 33)
+- Таблицы smartmaktab_private: 6 (было 6)
+- Всего таблиц приложения: 39
+- Колонок во всех таблицах: 469
+- Индексов (всего, включая PK/UNIQUE): 88 (в снимке отдельно: 37 индексов вне ограничений + индекс PK/UNIQUE из ограничений)
+- Ограничений (PK, UNIQUE, FK, CHECK): 289 (было 289)
+- RLS-политик: 37 (было 37); RLS включён на 38 из 39 таблиц (выключен у smartmaktab_private.subscription_admin_audit, доступ закрыт грантами)
+- Функций/процедур: 122 = public 97 + smartmaktab_private 25 (было 122, так же 97+25)
+- Представлений (views) в public/smartmaktab_private: 0
+- Последовательностей: 3 — public.audit_events_id_seq, public.user_local_document_revisions_id_seq, smartmaktab_private.subscription_admin_audit_id_seq
+- Триггеров: 18 (см. список ниже). ВАЖНО: текст README старого снимка ошибочно говорит «1 триггер» — фактически в миграциях и в базе их 18, определения извлечены в sql-structure/11_triggers_from_migrations.sql
+- Storage-бакеты: 2, оба приватные — doc-drafts-private, doc-templates-private
+
+РАСШИРЕНИЯ (pg_extension)
+pg_stat_statements 1.11; pgcrypto 1.3; plpgsql 1.0; supabase_vault 0.3.2; uuid-ossp 1.1
+
+ТРИГГЕРЫ (18, все включены, tgenabled=O)
+public.admin_managers: audit_admin_managers
+public.content_pack_revisions: audit_content_pack_revisions
+public.library_books: audit_library_books
+public.library_loans: audit_library_loans
+public.organizations: audit_organizations, sync_school_scope_trg
+public.payment_submissions: audit_payment_submissions, subscription_test_payment_verified, trg_prune_previous_user_receipt_images
+smartmaktab_private.platform_developers: audit_developers
+public.school_licenses: audit_school_licenses
+public.school_memberships: audit_memberships
+public.school_records: audit_records
+public.school_summary_revisions: audit_summary
+public.student_update_requests: audit_student_update_requests
+public.subscription_plans: audit_subscription_plans
+public.user_device_sessions: audit_user_device_sessions
+public.verification_submissions: audit_verification_submissions
+
+ЖУРНАЛ МИГРАЦИЙ ЖИВОЙ БАЗЫ (supabase_migrations.schema_migrations) — 37 записей
+20261125174816 dev_read_only
+20261125174843 summary_review
+20261125174956 roles_library_licensing
+20261125183230 payment_tariffs_tx_unique
+20261126022100 fix_grants_and_content_revisions
+20261126115443 role_tariffs_quotas_devices_cleanup
+20261126132024 aliya_addon_profiles_positions
+20261126145133 phase2_registries_payroll_grades_verification_hierarchy
+20261127015426 account_verification_territories_subscriptions
+20261127015813 fix_admin_upsert_organization_parent_kind
+20261127021538 fix_verification_and_payment_review_rpc
+20261127133538 public_registration_bootstrap_rpc
+20261127134624 service_role_registration_rpcs
+20261127165052 stage0_cleanup
+20261127182626 stage1_locations_tariffs_devices
+20261127182724 stage1_registration_payments_quotas
+20261127182801 stage1_self_devices_and_users
+20261127182957 stage1_fix_assign_membership_and_ctx
+20261128170356 stage2_5_cleanup_and_devices
+20261128184009 stage3_document_library_editor_storage
+20261128185331 stage3_fix_students_active_filter
+20261128185448 stage3_fix_authority_tier_and_ctx
+20261128185545 stage3_fix_admin_review_payment_audit
+20261128194341 stage3_pdf_templates_support
+20261128205119 stage4_admin_managers_students_tahlil
+20261129062224 aliya_school_context_and_audit
+20261129063525 fix_aliya_school_context_fullname
+20261129071405 admin_grant_user_access
+20261129102206 full_user_account_delete_and_assign_fix
+20261129160046 student_requests_edit_and_cancel
+20261130001833 payment_receipt_fraud_notifications_and_analytics
+20261130113656 single_latest_receipt_image_and_unread_notifications
+20261130134811 teacher_subject_templates_and_strict_receipt_control
+20261130161750 subject_categories_underpayment_and_subscription_stacking
+20261201105300 personal_subscription_expiry_and_access_guards
+20261201115821 allow_subscription_test_lock_select
+20261220090440 disable_legacy_local_document_rpcs  <-- последняя; файлом в репозитории НЕТ, текст в sql-structure/12_live_only_disable_legacy_local_document_rpcs.sql
+
+В репозитории файлов миграций: 38 (в том числе два файла с одним номером 20261202000100).
+Полное описание расхождения «репозиторий vs живая база» — в sql-structure/README_snapshot_original.md (раздел «Расхождение репозитория и живой базы»).
+
+КОЛОНКИ ТАБЛИЦ (живая база, 2026-12-28; формат: таблица (число колонок): имена по порядку)
+public.account_verification_requests (10): id, membership_id, user_id, organization_id, primary_position, full_name, birth_date, phone, passport_number, created_at
+public.accountant_payroll_configs (12): organization_id, organization_kind, base_rate_18h_tjs, category_bonus_pct, class_leadership_tjs, notebook_check_tjs, income_tax_pct, social_tax_pct, holiday_dates, excluded_weekdays, updated_by, updated_at
+public.admin_managers (10): user_id, full_name, login_name, permissions, region_scope, is_active, notes, created_by, created_at, updated_at
+public.audit_events (8): id, organization_id, actor_id, db_role, action, table_name, record_id, created_at
+public.content_pack_revisions (9): id, sequence, payload, comment, published_tag, published_url, created_by, created_by_email, created_at
+public.document_categories (11): id, position_codes, title_tg, title_ru, icon, sort_order, is_active, created_by, created_at, updated_at, target_subjects
+public.document_print_audit (8): id, user_id, organization_id, template_id, folder_item_id, title, client_platform, printed_at
+public.document_subcategories (10): id, category_id, title_tg, title_ru, sort_order, is_active, created_by, created_at, updated_at, target_subjects
+public.document_templates (26): id, category_id, subcategory_id, position_codes, title_tg, title_ru, description_tg, page_orientation, page_margins_mm, lang, school_type_filter, shift_filter, edit_mode, strict_native_only, status, version, storage_path, content_json, sort_order, created_by, created_at, updated_at, doc_format, pdf_storage_path, pdf_size_bytes, target_subjects
+public.library_books (9): id, organization_id, school_kind, inventory_code, title, author, total_copies, available_copies, created_at
+public.library_loans (12): id, organization_id, school_kind, book_id, reader_code, reader_name, issued_on, due_on, returned_on, status, created_by, created_at
+public.organizations (13): id, name, kind, parent_id, parent_kind, created_at, authority_tier, region_name, district_name, school_code, jamoat_name, village_name, verification_status
+public.payment_fraud_strikes (12): id, user_id, organization_id, login_name, receipt_hash, transaction_id, sender_account, reason, matched_user_id, matched_user_login, details, created_at
+public.payment_submissions (27): id, organization_id, submitted_by, provider_code, receipt_hash, amount_declared, currency, ocr_text, ocr_confidence, ocr_payload, status, review_note, reviewed_by, reviewed_at, created_at, transaction_id, recipient_account, status_confirmed, plan_code, include_aliya, storage_pack_count, sender_account, receipt_paid_at, expected_amount, overpaid_amount, receipt_image_data, shortfall_amount
+public.quarter_grades (17): id, organization_id, organization_kind, year_start, period, class_code, subject, student_id, student_name, grade, absent_hours, updated_by, updated_at, current_grades, control_grades, period_start, period_end
+public.role_tariffs (14): position_code, group_code, access_role, title_tg, title_ru, base_price_tjs, extra_price_tjs, duration_days, default_max_devices, can_receive_login, is_active, sort_order, updated_by, updated_at
+public.school_licenses (14): id, organization_id, status, plan_code, starts_at, expires_at, grace_days, offline_token_version, notes, updated_by, updated_at, max_accounts, max_positions_per_account, default_max_devices
+public.school_memberships (26): id, user_id, organization_id, role, created_at, organization_kind, primary_position, extra_positions, max_extra_positions, max_devices, account_active, aliya_enabled, aliya_expires_at, custom_method_name, position_profiles, verification_status, verification_note, verified_by, verified_at, requested_at, subscription_status, subscription_months, subscription_expires_at, storage_pack_count, storage_pack_expires_at, subscription_test_locked
+public.school_records (10): id, organization_id, organization_kind, record_type, title, payload, deleted_at, created_at, updated_by, updated_at
+public.school_students (18): id, organization_id, organization_kind, class_code, full_name, birth_year, gender, guardian_name, guardian_phone, student_code, status, extra_data, created_by, updated_by, created_at, updated_at, deleted_at, birth_date
+public.school_summary_revisions (14): id, organization_id, school_kind, year_start, period, version, status, enrolled, assessed, passed, quality, reason, created_at, updated_at
+public.student_update_requests (17): id, organization_id, organization_kind, class_code, action_type, replace_class, rows_payload, summary_text, requested_by, requested_by_name, requested_by_position, status, reviewed_by, reviewed_by_name, review_note, created_at, reviewed_at
+public.subscription_plans (12): id, code, title_tg, title_ru, price_tjs, duration_days, recipient_phone, recipient_account, supported_providers, is_active, updated_by, updated_at
+public.tajikistan_locations (6): id, region_name, district_name, jamoat_name, village_name, created_at
+public.teacher_workloads (15): id, organization_id, organization_kind, user_id, teacher_name, category, attestation_year, weekly_hours, subject, class_codes, class_leadership, notebook_check, notes, updated_by, updated_at
+public.user_device_sessions (9): id, organization_id, user_id, device_id, device_label, is_active, first_seen_at, last_seen_at, device_kind
+public.user_document_folders (6): id, user_id, name, sort_order, created_at, updated_at
+public.user_document_items (12): id, user_id, template_id, folder_id, is_favorite, custom_title, has_draft, draft_storage_path, draft_gzip_b64, draft_size_bytes, created_at, updated_at
+public.user_local_document_revisions (11): id, document_id, user_id, organization_id, cabinet_id, revision, title, html, content_hash, source, created_at
+public.user_local_documents (19): id, user_id, organization_id, cabinet_id, client_doc_id, title, html, content_hash, revision, base_revision, conflict_html, conflict_hash, conflict_revision, conflict_detected_at, deleted_at, client_token, created_at, updated_at, conflict_title
+public.user_notifications (11): id, user_id, organization_id, kind, title_tg, title_ru, body_tg, body_ru, meta, is_read, created_at
+public.user_profiles (11): user_id, full_name, preferred_lang, created_at, updated_at, login_name, profile_details, fraud_strike_count, is_blacklisted, blacklisted_at, blacklist_reason
+public.verification_submissions (21): id, organization_id, organization_kind, source_cabinet, category, title, period_label, payload, submitted_by, submitted_by_name, submitted_at, director_status, director_by, director_note, director_at, maorif_status, maorif_org_id, maorif_by, maorif_note, maorif_at, updated_at
+smartmaktab_private.local_document_sync_config (3): id, allow_legacy_rpcs, updated_at
+smartmaktab_private.offline_pair_request_uses (7): request_id, device_id, user_id, organization_id, expires_at, grant_envelope, consumed_at
+smartmaktab_private.platform_developers (1): user_id
+smartmaktab_private.subscription_admin_audit (9): id, membership_id, actor_id, action, previous_expires_at, new_expires_at, previous_test_locked, new_test_locked, created_at
+smartmaktab_private.summary_requests (4): actor, request_id, args, revision_id
+smartmaktab_private.summary_scope (5): school_id, authority_id, level, school_kind, authority_kind
